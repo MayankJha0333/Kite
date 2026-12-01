@@ -654,8 +654,11 @@
 }
 
 /* ==== The theme editor =========================================================
-   Sections under one another: a label, then the choices. The same markup in Settings,
-   the Space editor, Customize and the Welcome tour. */
+   Sections under one another. A group (Colour, Looks, Picture) has its label above it; a
+   row (Mode, Intensity, Grain, Strength) has its label in one column and its control in
+   the next, so every label and every control lines up. The same markup in Settings, the
+   Space editor, Customize and the Welcome tour. One mark says "chosen" on every kind of
+   choice here: a ring of the ink (swatch, tile, dot); the accent ring is only for focus. */
 .theme-controls {
   display: flex;
   flex-direction: column;
@@ -676,32 +679,46 @@
 }
 
 .te-sec[data-inline] {
-  flex-direction: row;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.te-sec[data-inline] > .te-label {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-regular);
+  line-height: var(--lh-small);
+}
+
+.te-sec[data-inline] > .segmented:not(.fill) {
+  justify-self: start;
+}
+
+.te-ctl {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--h-md);
+  min-width: 0;
+}
+
+.te-ctl > :is(.slider, .segmented) {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.te-head {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
 }
 
-/* What "Custom…", "Picture…" or "Gradient…" opens takes the full width under its row. */
-.te-sec[data-inline] > .te-custom {
-  flex-basis: 100%;
-}
-
-/* Color: the row of swatches, then "Custom…". */
-.te-colors {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-/* The Space's own color on "Custom…", when it is not one of the swatches in the row. */
-.swatch-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+.te-tools {
+  display: inline-flex;
+  gap: 4px;
 }
 
 .te-label {
@@ -709,38 +726,6 @@
   font-size: var(--fs-body);
   font-weight: var(--fw-medium);
   line-height: var(--lh-body);
-}
-
-/* What opens in place under a row: your own color, the pictures, the gradients. */
-.te-custom {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: var(--r-md);
-  background: var(--fill-field);
-  animation: fade-in var(--t-pop) var(--ease-out);
-}
-
-.te-line {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: var(--h-md);
-}
-
-.te-line > :is(.slider, .hue) {
-  flex: 1;
-  width: auto;
-  min-width: 0;
-}
-
-.te-sub {
-  flex: none;
-  width: 64px;
-  color: var(--ink-2);
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
 }
 
 .te-value {
@@ -753,45 +738,58 @@
   text-align: right;
 }
 
-.te-wells {
-  flex-wrap: wrap;
-  gap: 8px 16px;
+/* The colour field: hue across, light to dark down (the same as FIELD in spaceTheme.ts:
+   the fade to white and to black reaches the field's lightest and darkest at its edges). */
+.cf {
+  position: relative;
+  height: 148px;
+  border-radius: var(--r-md);
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0) 51.4%, rgb(0 0 0 / 0.68)),
+    linear-gradient(to right in hsl longer hue, hsl(0 60% 50%), hsl(359 60% 50%));
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: crosshair;
+  touch-action: none;
 }
 
-.te-well {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-2);
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
+.cf-dot {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  padding: 0;
+  border: 3px solid var(--surface-1);
+  border-radius: 50%;
+  box-shadow: var(--elev-1);
+  cursor: grab;
+  touch-action: none;
 }
 
-.te-more > summary ~ * {
-  margin-top: 12px;
+.cf-dot:active {
+  cursor: grabbing;
 }
 
-.te-more[open] > summary ~ * {
-  animation: fade-in var(--t-pop) var(--ease-out);
+.cf-dot[data-on]:not(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
-/* Swatches. The chosen one wears a ring of the ink, not the accent: the accent would fight
-   the color it is naming. */
-.swatch-rows {
-  display: grid;
-  gap: 6px;
+.cf-dot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
+/* Looks: round swatches, ringed when chosen. */
 .swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .swatch {
   flex: none;
-  width: var(--h-sm);
-  height: var(--h-sm);
+  width: var(--h-md);
+  height: var(--h-md);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -803,71 +801,7 @@
   outline-offset: 2px;
 }
 
-/* A native color well, drawn as a swatch. */
-.color-well {
-  flex: none;
-  width: var(--h-sm);
-  height: var(--h-sm);
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-}
-
-.color-well::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-.color-well::-webkit-color-swatch {
-  border: 0;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-
-/* The hue strip: every hue, left to right. Not a .slider: its track is the choice itself. */
-.hue {
-  appearance: none;
-  height: var(--h-sm);
-  margin: 0;
-  padding: 0;
-  background: transparent;
-  cursor: default;
-}
-
-.hue::-webkit-slider-runnable-track {
-  height: 8px;
-  border-radius: var(--r-xs);
-  background: linear-gradient(to right in hsl longer hue, hsl(0 75% 62%), hsl(359 75% 62%));
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.hue::-webkit-slider-thumb {
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  margin-top: -4px;
-  border: 2px solid var(--surface-1);
-  border-radius: 50%;
-  background: var(--hue-thumb, var(--surface-1));
-  box-shadow: var(--elev-1);
-}
-
-.app .hue:focus-visible {
-  outline: none;
-}
-
-.hue:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* Tiles: a background, a picture, a gradient or a pattern, each with its name under it. */
-.tile-row {
-  display: grid;
-  grid-template-columns: repeat(3, 76px);
-  gap: 8px;
-}
-
+/* Tiles: a picture or a pattern, each with its name under it. */
 .tile-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
@@ -914,7 +848,7 @@
   opacity: 0.85;
 }
 
-.tile:is([data-on], [data-open]) {
+.tile[data-on] {
   color: var(--ink);
 }
 
@@ -927,17 +861,11 @@
   font-weight: var(--fw-medium);
 }
 
-/* A tile with no picture of its own yet: "Picture…", "Gradient…", and the slot that takes a
-   file of yours (the file input inside that one holds the focus). */
+/* The slot that takes a file of yours (the file input inside it holds the focus). */
 .tile-add {
   display: grid;
   place-items: center;
   background: var(--fill-field);
-}
-
-/* Inside an opened well the well is the field, so the slot is paper. */
-.te-custom .tile-add {
-  background: var(--surface-1);
 }
 
 .tile:has(input:focus-visible) {
@@ -948,47 +876,6 @@
 .tile[data-busy] {
   opacity: 0.45;
   pointer-events: none;
-}
-
-/* Your own gradient: its colors in a row, each removable once there are more than two. */
-.grad {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.grad-stops {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--h-md);
-}
-
-.grad-stop {
-  position: relative;
-  display: inline-flex;
-}
-
-.grad-remove {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--surface-1);
-  box-shadow: var(--elev-1);
-  color: var(--ink-2);
-  opacity: 0;
-}
-
-.grad-stop:hover .grad-remove,
-.grad-remove:focus-visible {
-  opacity: 1;
 }
 
 /* ==== Customize ================================================================

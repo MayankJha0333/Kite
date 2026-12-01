@@ -11,9 +11,10 @@ import { openMenu } from './ContextMenu';
 import { DropZone } from '../dnd';
 import { Sheet, Field, Toggle } from './Sheet';
 import { ThemeControls } from './ThemeEditor';
-import { mix } from '../theme';
+import { themeVars, tintAccent } from '../theme';
+import { useImageUrl } from '../images';
+import { useSystemDark } from '../systemDark';
 import { backdropById } from '@shared/backdrops';
-import { backdropUrl } from '../backdrops';
 import { now } from '../platform';
 
 /**
@@ -264,8 +265,14 @@ export const EMOJIS = ['🪁', '🏠', '💼', '🎨', '📚', '🧪', '🎧', '
 export function SpaceEditor({ id }: { id: ID }) {
   const space = useKite((st) => st.s.spaces.find((x) => x.id === id));
   const count = useKite((st) => st.s.spaces.length);
+  const settings = useKite((st) => st.s.settings);
+  const systemDark = useSystemDark();
+  const photoUrl = useImageUrl(space?.theme.photo?.id);
   if (!space) return null;
   const t = space.theme;
+  // Painted by the same function as the window, so the card shows what the Space will look like.
+  const look = themeVars(t, settings, systemDark, { photoUrl });
+  const done = tintAccent(t, systemDark);
   return (
     <Sheet
       title="Edit Space"
@@ -278,13 +285,13 @@ export function SpaceEditor({ id }: { id: ID }) {
             </button>
           )}
           <span className="spacer" />
-          <button className="btn primary" data-testid="space-done" onClick={() => setUi({ panel: null })}>
+          <button className="btn primary" data-testid="space-done" style={{ backgroundColor: done.accent, color: done.ink }} onClick={() => setUi({ panel: null })}>
             Done
           </button>
         </>
       }
     >
-      <div className="space-preview" data-tone={t.backdrop ? backdropById(t.backdrop)?.tone : undefined} style={{ background: t.backdrop ? `center / cover url("${backdropUrl(t.backdrop)}")` : t.gradient ? `linear-gradient(${t.gradient.angle}deg, ${t.gradient.colors.join(', ')})` : mix(t.mode === 'dark' ? '#0a0f16' : '#fafcfc', t.colors[0], 0.3) }}>
+      <div className="space-preview" data-tone={t.backdrop ? backdropById(t.backdrop)?.tone : undefined} style={{ background: t.backdrop || t.photo ? `linear-gradient(${look['--wash']}, ${look['--wash']}), ${look['--backdrop']}` : look['--backdrop'], color: look['--ink'] }}>
         <span className="space-preview-icon">{space.icon}</span>
         <span className="space-preview-name">{space.name}</span>
       </div>
