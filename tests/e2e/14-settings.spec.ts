@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { dragDot } from './colourField';
 import { test, expect, openApp, newTab, todayRows, savedState, settled, MOD, settingsTab } from './fixtures';
 
 async function openSettings(page: Page, section?: string) {
@@ -78,52 +79,39 @@ test.describe('settings: appearance', () => {
     await expect(page.getByTestId('settings-scope-spaces')).toHaveText('This Space');
     await expect(page.getByTestId('settings-scope-layout')).toHaveText('All Spaces');
     await expect(page.getByTestId('theme-controls')).toBeVisible();
-    // One row of colors: Calm Air's own (chosen on a new Kite), then nine hues.
+    // The Color tab: Calm Air (chosen on a new Kite) among seven looks, one dot on the field, Mode, Intensity and Grain.
     await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('[data-testid^="swatch-"]')).toHaveCount(9);
-    // Every swatch has a name of its own, and the chosen one is marked for the eye and for screen readers.
-    await expect(page.getByTestId('swatch-muted-9')).toHaveAttribute('aria-label', 'Navy (muted)');
-    await page.getByTestId('swatch-muted-9').click();
-    expect(await cssVar(page, '--tint-1')).toBe('#2d4468');
-    await expect(page.getByTestId('swatch-muted-9')).toHaveAttribute('aria-checked', 'true');
-    // Mode, the color row, three backgrounds and the layout are on the page; everything else opens in place.
-    for (const id of ['space-mode-system', 'backdrop-none', 'backdrop-picture', 'backdrop-gradient', 'set-side-left', 'set-density-comfortable', 'set-corners-soft', 'set-margin-float', 'set-scale-regular', 'set-reset-appearance']) await expect(page.getByTestId(id)).toBeVisible();
-    await expect(page.getByTestId('theme-backdrops').getByRole('radio')).toHaveCount(3);
-    for (const id of ['space-hue', 'swatch-pastel-1', 'backdrop-dunes', 'backdrop-upload', 'preset-tide', 'gradient-own']) await expect(page.getByTestId(id)).toHaveCount(0);
-    await expect(page.getByTestId('pattern-dots')).toBeHidden();
-    // "Custom…": the other 18 swatches, the hue strip, both colors, Intensity and Grain.
-    await page.getByTestId('theme-custom-toggle').click();
-    await expect(page.locator('[data-testid^="swatch-"]')).toHaveCount(27);
-    for (const id of ['space-hue', 'space-vivid', 'space-intensity', 'space-grain', 'color-a', 'color-b']) await expect(page.getByTestId(id)).toBeVisible();
-    // "Picture…": Kite's 11 pictures and the slot for your own. Picking one shows it, by name, on the first level.
-    await page.getByTestId('backdrop-picture').click();
+    await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(7);
+    await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(1);
+    // The chosen look is marked for the eye and for screen readers; a dot has a name saying where it is.
+    await expect(page.getByTestId('colour-dot-0')).toHaveAttribute('aria-label', /^Color 1 of 1, hue \d+°/);
+    for (const id of ['colour-field', 'space-mode-system', 'space-intensity', 'space-grain', 'set-side-left', 'set-density-comfortable', 'set-corners-soft', 'set-margin-float', 'set-scale-regular', 'set-reset-appearance']) await expect(page.getByTestId(id)).toBeVisible();
+    for (const id of ['backdrop-dunes', 'backdrop-upload', 'pattern-dots']) await expect(page.getByTestId(id)).toHaveCount(0);
+    // The Picture tab: Kite's 11 pictures and the slot for your own, then the patterns.
+    await page.getByTestId('theme-tab-picture').click();
     await expect(page.locator('[data-testid^="backdrop-"][data-tone]')).toHaveCount(11);
     await expect(page.getByTestId('backdrop-upload')).toBeVisible();
+    await expect(page.getByTestId('pattern-dots')).toBeVisible();
     await page.getByTestId('backdrop-dunes').click();
-    await expect(page.getByTestId('backdrop-picture')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('backdrop-picture')).toHaveAttribute('aria-label', 'Picture: Dunes');
-    // "Gradient…": the six ready-made gradients and one of your own, with its editor.
-    await page.getByTestId('backdrop-gradient').click();
-    await expect(page.getByTestId('backdrop-dunes')).toHaveCount(0); // one thing open at a time
-    await expect(page.getByTestId('theme-gradients').getByRole('radio')).toHaveCount(7);
+    await expect(page.getByTestId('backdrop-dunes')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('backdrop-none')).toHaveAttribute('aria-checked', 'false');
+    // A look goes back to colours: nothing is left chosen under Picture.
+    await page.getByTestId('theme-tab-colour').click();
     await page.getByTestId('preset-tide').click();
-    await expect(page.getByTestId('backdrop-gradient')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('gradient-editor')).toBeVisible();
-    // Calm Air again: the plain shell, and nothing is left chosen under Picture or Gradient.
-    await page.getByTestId('preset-quiet').click();
+    await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(3);
+    await page.getByTestId('theme-tab-picture').click();
     await expect(page.getByTestId('backdrop-none')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('theme-tab-colour').click();
+    await page.getByTestId('preset-quiet').click();
     expect(await cssVar(page, '--tint-2')).toBe('#c2187a');
     expect(await cssVar(page, '--pattern')).toBe('none');
-    // "Patterns".
-    await page.getByTestId('theme-more').click();
-    await expect(page.getByTestId('pattern-dots')).toBeVisible();
   });
 
   test('one screen: Appearance shows mode, color, background and every layout choice without scrolling', async ({ page }) => {
     await openApp(page); // 1280×800, smaller than the window Kite opens with
     await openSettings(page, 'layout');
     const main = (await page.locator('.settings-main').boundingBox())!;
-    for (const id of ['space-mode-system', 'swatch-muted-9', 'backdrop-gradient', 'set-side-left', 'set-scale-regular', 'set-reset-appearance', 'layout-more']) {
+    for (const id of ['space-mode-system', 'colour-field', 'preset-quiet', 'set-side-left', 'set-scale-regular', 'set-reset-appearance', 'layout-more']) {
       const b = (await page.getByTestId(id).boundingBox())!;
       expect(b.y + b.height, id).toBeLessThanOrEqual(main.y + main.height);
     }
@@ -430,12 +418,12 @@ test.describe('Customize', () => {
     await page.getByTestId('cb-input').press('Enter');
     const panel = page.getByTestId('customize');
     await expect(panel).toBeVisible();
-    // The short editor: one row of colors and three backgrounds, no "Custom…".
-    await expect(panel.locator('[data-testid^="swatch-"]')).toHaveCount(9);
-    await expect(panel.getByTestId('theme-custom-toggle')).toHaveCount(0);
-    await panel.getByTestId('swatch-muted-9').click();
-    expect(await cssVar(page, '--tint-1')).toBe('#2d4468');
-    await panel.getByTestId('backdrop-gradient').click();
+    // The short editor: the two tabs, the field and the looks; Mode and the rest are its own rows.
+    await expect(panel.locator('[data-testid^="preset-"]')).toHaveCount(7);
+    await expect(panel.getByTestId('space-intensity')).toHaveCount(0);
+    const tint = await cssVar(page, '--tint-1');
+    await dragDot(page, 0, 0.62, 0.72);
+    expect(await cssVar(page, '--tint-1')).not.toBe(tint);
     await panel.getByTestId('preset-ember').click();
     expect(await cssVar(page, '--tint-2')).toBe('#ffb38a');
     await page.getByTestId('cz-mode-light').click();
