@@ -163,6 +163,16 @@ test.describe('home page', () => {
     await expect(page.getByTestId('wg-timer')).toHaveAttribute('data-running', 'true');
   });
 
+  test('clicking away from the popover closes it and leaves focus where you clicked', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('start-add-shortcut').click();
+    await expect(page.getByTestId('shortcut-editor')).toBeVisible();
+    await page.getByTestId('start-input').click();
+    await expect(page.getByTestId('shortcut-editor')).toHaveCount(0);
+    await page.waitForTimeout(100);
+    await expect(page.getByTestId('start-input')).toBeFocused();
+  });
+
   test('a site is added and edited in a popover anchored to its tile; Enter saves, Esc closes and focus returns', async ({ page }) => {
     await openApp(page);
     await expect(page.getByTestId('start-empty-hint')).toBeVisible();

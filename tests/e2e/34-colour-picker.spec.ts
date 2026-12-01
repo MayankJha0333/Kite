@@ -42,6 +42,35 @@ test.describe('colour field', () => {
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
+  test('pressing a dot without dragging leaves its colour alone, and a drag keeps the grab offset', async ({ page }) => {
+    await openApp(page);
+    await openEditor(page);
+    const before = await cssVar(page, '--chrome-mid');
+    const dot = page.getByTestId('colour-dot-0');
+    const box = (await dot.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 3);
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await cssVar(page, '--chrome-mid')).toBe(before);
+    await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 3 + 40, { steps: 4 });
+    const moved = (await dot.boundingBox())!;
+    await page.mouse.up();
+    expect(Math.abs(moved.y - box.y - 40)).toBeLessThan(3);
+    expect(Math.abs(moved.x - box.x)).toBeLessThan(3);
+  });
+
+  test('a dot says its hue and how light it is, and keeps focus after a colour is added or removed', async ({ page }) => {
+    await openApp(page);
+    await openEditor(page);
+    await expect(page.getByTestId('colour-dot-0')).toHaveAttribute('aria-valuetext', /^hue \d+°, (light|medium|dark)$/);
+    await page.getByTestId('colour-add').click();
+    await expect(page.getByTestId('colour-dot-1')).toBeFocused();
+    await page.getByTestId('colour-remove').click();
+    await expect(page.getByTestId('colour-dot-0')).toBeFocused();
+  });
+
   test('add and remove dots: two or three make a gradient, one goes back to a plain colour', async ({ page }) => {
     await openApp(page);
     await openEditor(page);

@@ -13,6 +13,15 @@ test.describe('pinned tabs', () => {
     await expect(todayRows(page)).toHaveCount(1);
   });
 
+  test('⌘D on a blank new tab does nothing and says nothing', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('btn-new-tab').click();
+    await expect(page.getByTestId('btn-new-tab')).toHaveAttribute('data-active', 'true');
+    await page.keyboard.press(`${MOD}+d`);
+    await expect(pinnedRows(page)).toHaveCount(0);
+    await expect(page.getByTestId('toast')).toHaveCount(0);
+  });
+
   test('pin from the right-click menu', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
