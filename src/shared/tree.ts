@@ -90,7 +90,7 @@ export function descendants(s: AppState, id: ID): ID[] {
 export function canPlace(s: AppState, id: ID, to: Pick<Location, 'list' | 'parentId'>): boolean {
   const it = s.items[id];
   if (!it) return false;
-  if (to.list !== 'today' && isBlankTab(it)) return false;
+  if (to.list !== 'today' && isBlankTab(it) && locate(s, id)?.list !== to.list) return false;
   if (to.list === 'favorites') return it.kind === 'tab' && to.parentId === null;
   if (it.kind === 'folder' && to.list === 'today') return false; // folders live in Pinned
   if (to.parentId) {

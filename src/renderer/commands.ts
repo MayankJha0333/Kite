@@ -401,11 +401,8 @@ export const actions: Record<string, () => void> = {
   togglePin: () => {
     const id = activeId();
     if (!id) return;
-    const pinned = act((d) => {
-      ops.togglePin(d, id);
-      return ops.isPinnedOrFavorite(d, id);
-    });
-    toast(pinned ? 'Pinned' : 'Unpinned');
+    const pinned = act((d) => (ops.togglePin(d, id) ? ops.isPinnedOrFavorite(d, id) : null));
+    if (pinned !== null) toast(pinned ? 'Pinned' : 'Unpinned');
   },
   toggleSidebar: () => act((d) => void (d.settings.sidebarCollapsed = !d.settings.sidebarCollapsed)),
   copyUrl: () => void copyActiveUrl(),
