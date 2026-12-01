@@ -220,6 +220,24 @@ describe('filling an account the user picked', () => {
     expect(s.sentTo('password-offer')).toHaveLength(0);
   });
 
+  it('keeps a regenerated password even when the typed name belongs to another saved login', async () => {
+    const s = await setup();
+    await s.vault.save('https://a.com', 'taken', 'theirs');
+    const generate = async (username: string) => {
+      s.page('passwords:focus', {}, { rect, kind: 'new' });
+      s.ui('passwords:fill-generated', 'tab1', 7);
+      const fill = s.frame.send.mock.calls.filter((c) => c[0] === 'passwords:fill').at(-1)![1] as { password: string; nonce: string };
+      s.page('passwords:filled', {}, { nonce: fill.nonce, username });
+      await flush(s);
+      await flush(s);
+      return fill.password;
+    };
+    await generate('newbie');
+    const second = await generate('taken');
+    const byName = Object.fromEntries(s.vault.all().map((e) => [e.username, e.password]));
+    expect(byName).toEqual({ taken: 'theirs', newbie: second });
+  });
+
   it('refuses a generated password on a sign-in field', async () => {
     const { s } = await prompted();
     s.ui('passwords:fill-generated', 'tab1', 7);

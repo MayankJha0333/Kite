@@ -67,6 +67,7 @@ const isWebUrl = (u: string) => /^https?:\/\//i.test(u);
 
 let storage: Storage;
 let vault: Vault | null = null;
+let passwords: ReturnType<typeof setupPasswords> | null = null;
 let mainWindow: BrowserWindow | null = null;
 const littleWindows = new Set<BrowserWindow>();
 /** webContents id of a web page → the tab it belongs to + the window hosting it. */
@@ -861,9 +862,11 @@ function arcDefaultPath(): string {
 
 /** Lets Kite's UI use the saved-password vault. Its messages are answered at once (as "unavailable" until the file is read). */
 function setupVault() {
-  vault = new Vault({ storage: new Storage(app.getPath('userData'), 'passwords.json'), cipher: process.env.KITE_TEST ? createTestCipher() : keychainCipher });
+  // The throwaway key is for the test suite only: a released app keeps using the Keychain whatever its environment says.
+  const testKey = !!process.env.KITE_TEST && !app.isPackaged;
+  vault = new Vault({ storage: new Storage(app.getPath('userData'), 'passwords.json'), cipher: testKey ? createTestCipher() : keychainCipher });
   const parent = () => BrowserWindow.getFocusedWindow() ?? mainWindow;
-  setupPasswords({
+  passwords = setupPasswords({
     vault,
     authenticate: askMacOwner,
     clipboard,
@@ -1572,6 +1575,13 @@ if (!gotLock) {
 
   app.on('window-all-closed', () => {
     if (!isMac) app.quit();
+  });
+  // A copied password must not outlive Kite on the clipboard; wait (briefly) for that check, then quit.
+  app.on('before-quit', (e) => {
+    const clearing = passwords?.clearCopiedPassword();
+    if (!clearing) return;
+    e.preventDefault();
+    void Promise.race([clearing.catch(() => undefined), new Promise((r) => setTimeout(r, 500))]).then(() => app.quit());
   });
   app.on('will-quit', () => {
     globalShortcut.unregisterAll();

@@ -39,9 +39,18 @@ export interface PasswordsDeps {
 const bad = { ok: false, code: 'invalid' } as const;
 const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
 
-export function setupPasswords(d: PasswordsDeps): void {
+export function setupPasswords(d: PasswordsDeps): { clearCopiedPassword(): Promise<void> | null } {
   const { vault } = d;
   let clipboardTimer: ReturnType<typeof setTimeout> | null = null;
+  let copied: string | null = null;
+  // Only wipe what we put there: if the user copied something else since, leave it.
+  const clearCopied = async () => {
+    const password = copied;
+    copied = null;
+    if (clipboardTimer) clearTimeout(clipboardTimer);
+    clipboardTimer = null;
+    if (password !== null && (await d.clipboard.readText()) === password) await d.clipboard.clear();
+  };
 
   vault.onState((s) => d.send('passwords-vault-state', s));
   vault.onChange(() => d.send('passwords-changed', null));
@@ -118,13 +127,8 @@ export function setupPasswords(d: PasswordsDeps): void {
     if (!password) return { ok: false, code: 'not_found' };
     await d.clipboard.writeText(password);
     if (clipboardTimer) clearTimeout(clipboardTimer);
-    // Only wipe what we put there: if the user copied something else since, leave it.
-    clipboardTimer = setTimeout(() => {
-      clipboardTimer = null;
-      void (async () => {
-        if ((await d.clipboard.readText()) === password) await d.clipboard.clear();
-      })().catch(() => d.log('passwords: clearing the clipboard failed'));
-    }, CLIPBOARD_CLEAR_MS);
+    copied = password;
+    clipboardTimer = setTimeout(() => void clearCopied().catch(() => d.log('passwords: clearing the clipboard failed')), CLIPBOARD_CLEAR_MS);
     return { ok: true, value: undefined };
   });
 
@@ -163,4 +167,9 @@ export function setupPasswords(d: PasswordsDeps): void {
     await writeFile(target, toPasswordCsv(entries), { encoding: 'utf8', mode: 0o600 });
     return { ok: true, value: { count: entries.length } };
   });
+
+  return {
+    /** Before quitting: clears a copied password still on the clipboard. Null when there is none. */
+    clearCopiedPassword: () => (copied === null ? null : clearCopied()),
+  };
 }

@@ -256,7 +256,10 @@ export function setupPagePasswords(d: PagePasswordsDeps): void {
     const gen = generated.get(fill.wcId);
     if (gen && gen.origin === origin && vault.entry(gen.entryId)) {
       generated.set(fill.wcId, { ...gen, password });
-      void vault.update(gen.entryId, username ? { username, password } : { password });
+      // A name that belongs to another saved login can't be taken over; keep the password under this entry's name.
+      void vault.update(gen.entryId, username ? { username, password } : { password }).then((r) => {
+        if (!r.ok && username) void vault.update(gen.entryId, { password });
+      });
       return;
     }
     // A login already saved under this name (a change-password form): don't overwrite it before the
