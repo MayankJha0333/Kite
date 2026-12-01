@@ -662,7 +662,7 @@
 .theme-controls {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -710,15 +710,33 @@
   min-width: 0;
 }
 
-.te-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+/* Intensity and Grain side by side: each a name, its slider and its value. */
+.te-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
 }
 
-.te-tools {
-  display: inline-flex;
-  gap: 4px;
+.te-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--h-md);
+  min-width: 0;
+}
+
+.te-cell > .te-label {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-regular);
+  line-height: var(--lh-small);
+}
+
+.te-cell > .slider {
+  flex: 1;
+  min-width: 0;
+  width: auto;
 }
 
 .te-label {
@@ -730,7 +748,7 @@
 
 .te-value {
   flex: none;
-  width: 5ch;
+  width: 4ch;
   color: var(--ink-2);
   font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
@@ -742,7 +760,7 @@
    the fade to white and to black reaches the field's lightest and darkest at its edges). */
 .cf {
   position: relative;
-  height: 148px;
+  height: 88px;
   border-radius: var(--r-md);
   background:
     linear-gradient(to bottom, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0) 51.4%, rgb(0 0 0 / 0.68)),
@@ -750,6 +768,20 @@
   box-shadow: inset 0 0 0 1px var(--line);
   cursor: crosshair;
   touch-action: none;
+}
+
+/* Remove and add a dot: a small pill in the field's corner, as the field is what they act on. */
+.cf-tools {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
+  cursor: default;
 }
 
 .cf-dot {

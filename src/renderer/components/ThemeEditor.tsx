@@ -62,7 +62,18 @@ function Line({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-/** A slider row with its value at the end. */
+/** A slider with its name before it and its value after it. */
+function SliderCell({ label, ...slider }: { label: string; min: number; max: number; step: number; value: number; testId: string; onChange: (v: number) => void }) {
+  return (
+    <div className="te-cell">
+      <span className="te-label">{label}</span>
+      <Slider label={label} {...slider} />
+      <span className="te-value">{Math.round(slider.value * 100)}%</span>
+    </div>
+  );
+}
+
+/** A slider row. */
 function SliderLine({ label, ...slider }: { label: string; min: number; max: number; step: number; value: number; testId: string; onChange: (v: number) => void }) {
   return (
     <Line label={label}>
@@ -73,7 +84,7 @@ function SliderLine({ label, ...slider }: { label: string; min: number; max: num
 }
 
 /** What a dot says about itself without being seen: its hue and how light it is. */
-const dotName = (i: number, n: number, p: FieldPoint) => `Colour ${i + 1} of ${n}, hue ${Math.round(p.x * 360)}°, ${p.y < 0.34 ? 'light' : p.y < 0.67 ? 'medium' : 'dark'}`;
+const dotName = (i: number, n: number, p: FieldPoint) => `Color ${i + 1} of ${n}, hue ${Math.round(p.x * 360)}°, ${p.y < 0.34 ? 'light' : p.y < 0.67 ? 'medium' : 'dark'}`;
 
 /**
  * The colour field. Drag a dot, or press where you want the chosen one; the arrow keys move
@@ -132,28 +143,25 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
   };
   return (
     <section className="te-sec">
-      <div className="te-head">
-        <h4 className="te-label">Colour</h4>
-        <span className="te-tools">
-          <button type="button" className="icon-btn" aria-label="Remove the chosen colour" title="Remove colour" data-testid="colour-remove" disabled={dots.length < 2} onClick={() => change(dots.filter((_, j) => j !== at), Math.max(0, at - 1))}>
-            <Minus size={16} />
-          </button>
-          <button type="button" className="icon-btn" aria-label="Add a colour" title="Add a colour" data-testid="colour-add" disabled={!room} onClick={() => change([...dots, addedDot(dots)], dots.length)}>
-            <Plus size={16} />
-          </button>
-        </span>
-      </div>
       <div
         ref={field}
         className="cf"
         role="group"
-        aria-label="Colour field"
+        aria-label="Color field"
         data-testid="colour-field"
         onPointerDown={(e) => start(e, at)}
         onPointerMove={(e) => pending.current && follow(pending.current.i, pointer(e))}
         onPointerUp={end}
         onPointerCancel={end}
       >
+        <span className="cf-tools" onPointerDown={(e) => e.stopPropagation()}>
+          <button type="button" className="icon-btn" aria-label="Remove the chosen color" title="Remove color" data-testid="colour-remove" disabled={dots.length < 2} onClick={() => change(dots.filter((_, j) => j !== at), Math.max(0, at - 1))}>
+            <Minus size={16} />
+          </button>
+          <button type="button" className="icon-btn" aria-label="Add a color" title="Add a color" data-testid="colour-add" disabled={!room} onClick={() => change([...dots, addedDot(dots)], dots.length)}>
+            <Plus size={16} />
+          </button>
+        </span>
         {dots.map((c, i) => {
           const p = drag?.i === i ? drag.p : pointOf(c);
           return (
@@ -198,8 +206,7 @@ function Looks({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
   const preset = presetOf(t);
   const chosen = THEME_PRESETS.findIndex((p) => p.id === preset);
   return (
-    <section className="te-sec">
-      <h4 className="te-label">Looks</h4>
+    <Line label="Looks">
       <div className="swatches" role="radiogroup" aria-label="Looks">
         {THEME_PRESETS.map((p, i) => {
           const picked = preset === p.id;
@@ -226,7 +233,7 @@ function Looks({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
           );
         })}
       </div>
-    </section>
+    </Line>
   );
 }
 
@@ -314,7 +321,7 @@ function Panel({ spaceId, theme: t, full }: { spaceId: ID; theme: SpaceTheme; fu
   const [tab, setTab] = useState<'colour' | 'picture'>(hasPicture(t) ? 'picture' : 'colour');
   return (
     <>
-      <Segmented fill testId="theme-tab" label="Colour or picture" value={tab} onChange={setTab} options={[{ value: 'colour', label: 'Colour' }, { value: 'picture', label: 'Picture' }]} />
+      <Segmented fill testId="theme-tab" label="Colour or picture" value={tab} onChange={setTab} options={[{ value: 'colour', label: 'Color' }, { value: 'picture', label: 'Picture' }]} />
       {tab === 'colour' ? (
         <>
           <ColourField spaceId={spaceId} theme={t} />
@@ -361,8 +368,10 @@ export function ThemeControls({ spaceId }: { spaceId: ID }) {
           ]}
         />
       </Line>
-      <SliderLine label="Intensity" min={0} max={1} step={0.05} value={t.intensity} testId="space-intensity" onChange={(intensity) => setTheme(spaceId, { intensity })} />
-      <SliderLine label="Grain" min={0} max={1} step={0.05} value={grainOf(t)} testId="space-grain" onChange={(v) => setTheme(spaceId, grainPatch(v))} />
+      <div className="te-pair">
+        <SliderCell label="Intensity" min={0} max={1} step={0.05} value={t.intensity} testId="space-intensity" onChange={(intensity) => setTheme(spaceId, { intensity })} />
+        <SliderCell label="Grain" min={0} max={1} step={0.05} value={grainOf(t)} testId="space-grain" onChange={(v) => setTheme(spaceId, grainPatch(v))} />
+      </div>
     </div>
   );
 }
