@@ -3,7 +3,7 @@
 import type { Settings, SpaceTheme } from '@shared/types';
 import { hexToHsl, hslToHex, SPRINGS, springDuration, springEasing } from '@shared/designTokens';
 import { backdropUrl } from './backdrops';
-import { CALM_AIR, DEFAULT_PATTERN_STRENGTH, type PatternId } from '@shared/spaceTheme';
+import { CALM_AIR, DEFAULT_PATTERN_STRENGTH, grainOf, type PatternId } from '@shared/spaceTheme';
 
 type RGB = [number, number, number];
 
@@ -142,6 +142,14 @@ export function patternCss(pattern: PatternId | undefined, dark: boolean, streng
   }
 }
 
+/** The Space's own first colour as a button fill and the label on it, fitted so the label reads (the dialog that edits a Space uses it for its Done button). */
+export function tintAccent(theme: SpaceTheme, systemDark: boolean): { accent: string; ink: string } {
+  const dark = resolveDark(theme, systemDark);
+  const tone = dark ? TONE.dark : TONE.light;
+  const accent = fitAccent(theme.colors[0], dark, [tone.card, tone.top]);
+  return { accent, ink: inkOn(accent) };
+}
+
 /**
  * Everything the window's look needs, as CSS variables: the Space's colours and
  * light/dark mode, and the layout settings. The fixed scales (type, shape, fills, surfaces,
@@ -196,7 +204,7 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
     '--accent-soft': rgba(accent, dark ? 0.22 : 0.14),
     '--tint-1': theme.colors[0],
     '--tint-2': theme.colors[1],
-    '--grain-opacity': theme.grain ? (dark ? '.10' : '.16') : '0',
+    '--grain-opacity': String(Math.round(grainOf(theme) * (dark ? 0.2 : 0.32) * 1000) / 1000),
     '--pattern': pat.image,
     '--pattern-size': pat.size,
     '--font': FONT,

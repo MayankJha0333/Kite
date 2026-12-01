@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CALM_AIR, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, SWATCH_ROWS, defaultTheme, gradientPatch, pairFromColor, pairFromHue, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, swatchOf, PLAIN, PATTERNS, THEME_PRESETS, presetOf, presetPatch } from '@shared/spaceTheme';
+import { CALM_AIR, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, defaultTheme, gradientPatch, pairFromColor, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, PLAIN, FIELD, MAX_DOTS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, pointOf, PATTERNS, THEME_PRESETS, presetOf, presetPatch } from '@shared/spaceTheme';
+import { SWATCHES, hexToHsl, wheelColors } from '@shared/designTokens';
 import { createInitialState } from '@shared/defaults';
 import { loadState } from '@shared/persistence';
 import { setSpaceTheme } from '@shared/spaces';
@@ -17,19 +18,12 @@ const over = (rgba: string, bg: string) => {
 const foundations = readFileSync(resolve(__dirname, '../../src/renderer/styles/foundations.css'), 'utf8');
 
 describe('Space theme (Arc-style: colour, intensity, grain, light/dark/auto)', () => {
-  it('has three rows of nine swatches, each giving a valid colour pair', () => {
-    expect(SWATCH_ROWS.map((r) => r.id)).toEqual(['pastel', 'muted', 'grey']);
-    for (const row of SWATCH_ROWS) {
-      expect(row.colors).toHaveLength(9);
-      for (const c of row.colors) {
-        const pair = pairFromColor(c);
-        expect(pair[0]).toBe(c.toLowerCase());
-        expect(pair[1]).toMatch(hex);
-        expect(swatchOf({ colors: pair })).toEqual({ row: row.id, index: row.colors.indexOf(c) });
-      }
+  it('every swatch colour gives a valid colour pair', () => {
+    for (const c of Object.values(SWATCHES).flat()) {
+      const pair = pairFromColor(c);
+      expect(pair[0]).toBe(c.toLowerCase());
+      expect(pair[1]).toMatch(hex);
     }
-    expect(swatchOf({ colors: ['#123456', '#654321'] })).toBeNull();
-    expect(pairFromHue(200, 0.7).every((c) => hex.test(c))).toBe(true);
   });
 
   it('a new Kite starts on Calm Air, following the system\'s light or dark; each new Space gets the same design in its own hue', () => {
@@ -101,7 +95,7 @@ describe('Space theme (Arc-style: colour, intensity, grain, light/dark/auto)', (
 
   it('the label on an accent-filled button always reads (4.5:1), whatever colour the Space picked', () => {
     const s = fresh();
-    const picks = [...SWATCH_ROWS.flatMap((r) => r.colors.map((c) => pairFromColor(c))), ...[0, 40, 80, 120, 160, 200, 240, 280, 320].map((h) => pairFromHue(h, 0.9)), ...[0, 1, 2, 3, 4, 5, 6].map((i) => defaultTheme(i).colors)];
+    const picks = [...Object.values(SWATCHES).flat().map((c) => pairFromColor(c)), ...[0, 40, 80, 120, 160, 200, 240, 280, 320].map((h) => wheelColors(h, 32, 0.9)), ...[0, 1, 2, 3, 4, 5, 6].map((i) => defaultTheme(i).colors)];
     for (const colors of picks) {
       for (const mode of ['light', 'dark'] as const) {
         for (const intensity of [0, 0.2, 0.6, 1]) {
@@ -152,7 +146,7 @@ describe('Space theme (Arc-style: colour, intensity, grain, light/dark/auto)', (
     expect(contrast(faint['--backdrop'], '#ffffff')).toBeLessThan(contrast(v['--backdrop'], '#ffffff'));
     // San Francisco on a Mac; the bundled Figtree everywhere else.
     expect(v['--font']).toMatch(/^-apple-system, .*'Figtree'/);
-    expect(v['--grain-opacity']).toBe('.16');
+    expect(v['--grain-opacity']).toBe('0.16');
     const dark = themeVars({ colors: ['#f2c9a0', '#e58f65'], mode: 'dark', intensity: 0.55, grain: false }, s.settings, false);
     expect(dark['--card']).toBe(CALM_AIR.dark.card);
     expect(dark['--grain-opacity']).toBe('0');
@@ -160,16 +154,14 @@ describe('Space theme (Arc-style: colour, intensity, grain, light/dark/auto)', (
 
   it('text stays readable on every swatch, both modes, at the default intensity', () => {
     const s = fresh();
-    for (const row of SWATCH_ROWS) {
-      for (const c of row.colors) {
-        for (const mode of ['light', 'dark'] as const) {
-          const theme = { colors: pairFromColor(c), mode, intensity: DEFAULT_THEME.intensity, grain: false };
-          const r = readability(theme, s.settings, false);
-          expect(r.text, `${row.id} ${c} ${mode}`).toBeGreaterThanOrEqual(4.5);
-          expect(r.accent, `${row.id} ${c} ${mode} accent`).toBeGreaterThanOrEqual(3);
-          const v = themeVars(theme, s.settings, false);
-          expect(contrast(v['--ink'], v['--chrome-mid'])).toBeGreaterThanOrEqual(4.5);
-        }
+    for (const c of Object.values(SWATCHES).flat()) {
+      for (const mode of ['light', 'dark'] as const) {
+        const theme = { colors: pairFromColor(c), mode, intensity: DEFAULT_THEME.intensity, grain: false };
+        const r = readability(theme, s.settings, false);
+        expect(r.text, `${c} ${mode}`).toBeGreaterThanOrEqual(4.5);
+        expect(r.accent, `${c} ${mode} accent`).toBeGreaterThanOrEqual(3);
+        const v = themeVars(theme, s.settings, false);
+        expect(contrast(v['--ink'], v['--chrome-mid'])).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
@@ -359,5 +351,69 @@ describe('Theme presets and patterns', () => {
     expect(v['--pattern']).toContain('radial-gradient');
     expect(v['--pattern-size']).toBe('18px 18px');
     expect(themeVars(DEFAULT_THEME, fresh().settings, false)['--pattern']).toBe('none');
+  });
+});
+
+describe('the colour field and its dots', () => {
+  it('a point and its colour are the same thing: a colour from the field goes back to where it was', () => {
+    for (const x of [0, 0.1, 0.37, 0.62, 0.9]) {
+      for (const y of [0, 0.25, 0.5, 0.75, 1]) {
+        const c = colourAt({ x, y });
+        expect(c).toMatch(hex);
+        const p = pointOf(c);
+        expect(p.x).toBeCloseTo(x, 1);
+        expect(p.y).toBeCloseTo(y, 1);
+      }
+    }
+  });
+
+  it('across is the hue, down goes from light to dark, and points outside the field are held at its edge', () => {
+    expect(hexToHsl(colourAt({ x: 0.5, y: 0.5 }))[0]).toBeCloseTo(180, -1);
+    expect(hexToHsl(colourAt({ x: 0.5, y: 0 }))[2]).toBeCloseTo(FIELD.lightest, 1);
+    expect(hexToHsl(colourAt({ x: 0.5, y: 1 }))[2]).toBeCloseTo(FIELD.darkest, 1);
+    expect(colourAt({ x: 3, y: -2 })).toBe(colourAt({ x: 1, y: 0 }));
+    expect(pointOf('#ffffff').y).toBe(0);
+    expect(pointOf('#000000').y).toBe(1);
+  });
+
+  it('arrow keys move a point by a step and stop at the edge', () => {
+    expect(nudge({ x: 0.5, y: 0.5 }, 'ArrowRight', 0.1)).toEqual({ x: 0.6, y: 0.5 });
+    expect(nudge({ x: 0.5, y: 0.5 }, 'ArrowUp', 0.1)).toEqual({ x: 0.5, y: 0.4 });
+    expect(nudge({ x: 0, y: 1 }, 'ArrowLeft', 0.1)).toEqual({ x: 0, y: 1 });
+    expect(nudge({ x: 0, y: 1 }, 'ArrowDown', 0.1)).toEqual({ x: 0, y: 1 });
+    expect(nudge({ x: 0.2, y: 0.2 }, 'Enter', 0.1)).toEqual({ x: 0.2, y: 0.2 });
+  });
+
+  it('one dot is a plain colour and two or three are a gradient, both read back as the same dots', () => {
+    const base = { ...DEFAULT_THEME, gradient: { colors: ['#000000', '#111111'], angle: 45 } };
+    const one = dotsPatch(['#2b3a67'], base);
+    expect(one).toMatchObject({ colors: pairFromColor('#2b3a67'), gradient: undefined, backdrop: undefined, photo: undefined });
+    expect(dotsOf({ ...DEFAULT_THEME, ...one })).toEqual(['#2b3a67']);
+    const three = dotsPatch(['#2b3a67', '#a83a8a', '#f6c9b0'], base);
+    expect(three.gradient).toEqual({ colors: ['#2b3a67', '#a83a8a', '#f6c9b0'], angle: 45 });
+    expect(dotsOf({ ...DEFAULT_THEME, ...three })).toEqual(['#2b3a67', '#a83a8a', '#f6c9b0']);
+    expect(dotsPatch(['#2b3a67', '#a83a8a'], DEFAULT_THEME).gradient?.angle).toBe(160);
+    expect(MAX_DOTS).toBe(3);
+  });
+
+  it('a dot added after the last is a turn round the hue at the same lightness', () => {
+    const [h1, , l1] = hexToHsl('#2b3a67');
+    const [h2, , l2] = hexToHsl(addedDot(['#2b3a67']));
+    expect(h2 - h1).toBeCloseTo(50, -1);
+    expect(l2).toBeCloseTo(l1, 1);
+  });
+
+  it('grain reads the old on/off switch until a level is set, and the switch follows the level', () => {
+    expect(grainOf({ grain: false })).toBe(0);
+    expect(grainOf({ grain: true })).toBe(0.5);
+    expect(grainOf({ grain: false, grainAmount: 0.8 })).toBe(0.8);
+    expect(grainPatch(0.8)).toEqual({ grainAmount: 0.8, grain: true });
+    expect(grainPatch(0)).toEqual({ grainAmount: 0, grain: false });
+    const s = fresh();
+    expect(themeVars({ ...DEFAULT_THEME, grain: true }, s.settings, false)['--grain-opacity']).toBe('0.16');
+    expect(themeVars({ ...DEFAULT_THEME, ...grainPatch(1) }, s.settings, false)['--grain-opacity']).toBe('0.32');
+    expect(themeVars({ ...DEFAULT_THEME, ...grainPatch(1), mode: 'dark' }, s.settings, false)['--grain-opacity']).toBe('0.2');
+    expect(sanitizeTheme({ ...DEFAULT_THEME, grainAmount: 7 }, DEFAULT_THEME).grainAmount).toBe(1);
+    expect(sanitizeTheme({ ...DEFAULT_THEME, grainAmount: 'lots' as never }, DEFAULT_THEME).grainAmount).toBeUndefined();
   });
 });
