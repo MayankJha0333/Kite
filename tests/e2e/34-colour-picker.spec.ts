@@ -54,10 +54,10 @@ test.describe('colour field', () => {
     expect(await cssVar(page, '--chrome-mid')).toBe(before);
     await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 3);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 3 + 40, { steps: 4 });
+    await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 3 + 20, { steps: 4 });
     const moved = (await dot.boundingBox())!;
     await page.mouse.up();
-    expect(Math.abs(moved.y - box.y - 40)).toBeLessThan(3);
+    expect(Math.abs(moved.y - box.y - 20)).toBeLessThan(3);
     expect(Math.abs(moved.x - box.x)).toBeLessThan(3);
   });
 
@@ -126,18 +126,40 @@ test.describe('colour field', () => {
     await expect(page.getByTestId('pattern-dots')).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('Done wears the Space\'s own colour, not the window accent, and its label reads', async ({ page }) => {
+  test('Done wears the window accent, the one every control uses, and its label reads', async ({ page }) => {
     await openApp(page);
     await openEditor(page);
     await dragDot(page, 0, 0.62, 0.72);
     const done = page.getByTestId('space-done');
     const [fill, label] = await done.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
-    expect(fill).not.toBe(rgb(await cssVar(page, '--accent')));
+    expect(fill).toBe(rgb(await cssVar(page, '--accent')));
+    expect(label).toBe(rgb(await cssVar(page, '--accent-ink')));
     const lum = (c: string) => {
       const [r, g, b] = c.match(/\d+/g)!.map(Number).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     const [a, b] = [lum(fill), lum(label)];
     expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5);
+  });
+  test('Vivid greys every dot without moving it, and bringing it back restores the colour; the buttons stay off the field', async ({ page }) => {
+    await openApp(page);
+    await openEditor(page);
+    await dragDot(page, 0, 0.62, 0.72);
+    const left = async () => (await page.getByTestId('colour-dot-0').boundingBox())!.x;
+    const colour = async () => (await savedState(page)).spaces[0].theme.colors[0];
+    const [x0, c0] = [await left(), await colour()];
+    await page.getByTestId('colour-vivid').fill('0');
+    const grey = (await colour()).slice(1).match(/../g)!.map((h) => parseInt(h, 16));
+    expect(Math.max(...grey) - Math.min(...grey)).toBeLessThan(14);
+    expect(Math.abs((await left()) - x0)).toBeLessThan(2);
+    await page.getByTestId('colour-vivid').fill('0.6');
+    expect(Math.abs((await left()) - x0)).toBeLessThan(2);
+    expect(await colour()).not.toBe(grey.map((v) => v.toString(16).padStart(2, '0')).join(''));
+    expect(c0).toMatch(/^#/);
+    const field = (await page.getByTestId('colour-field').boundingBox())!;
+    for (const id of ['colour-add', 'colour-remove']) {
+      const b = (await page.getByTestId(id).boundingBox())!;
+      expect(b.y).toBeGreaterThanOrEqual(field.y + field.height);
+    }
   });
 });

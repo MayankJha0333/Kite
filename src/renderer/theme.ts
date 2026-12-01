@@ -142,14 +142,6 @@ export function patternCss(pattern: PatternId | undefined, dark: boolean, streng
   }
 }
 
-/** The Space's own first colour as a button fill and the label on it, fitted so the label reads (the dialog that edits a Space uses it for its Done button). */
-export function tintAccent(theme: SpaceTheme, systemDark: boolean): { accent: string; ink: string } {
-  const dark = resolveDark(theme, systemDark);
-  const tone = dark ? TONE.dark : TONE.light;
-  const accent = fitAccent(theme.colors[0], dark, [tone.card, tone.top]);
-  return { accent, ink: inkOn(accent) };
-}
-
 /**
  * Everything the window's look needs, as CSS variables: the Space's colours and
  * light/dark mode, and the layout settings. The fixed scales (type, shape, fills, surfaces,

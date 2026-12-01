@@ -11,7 +11,7 @@ import { openMenu } from './ContextMenu';
 import { DropZone } from '../dnd';
 import { Sheet, Field, Toggle } from './Sheet';
 import { ThemeControls } from './ThemeEditor';
-import { themeVars, tintAccent } from '../theme';
+import { themeVars } from '../theme';
 import { useImageUrl } from '../images';
 import { useSystemDark } from '../systemDark';
 import { backdropById } from '@shared/backdrops';
@@ -272,7 +272,6 @@ export function SpaceEditor({ id }: { id: ID }) {
   const t = space.theme;
   // Painted by the same function as the window, so the card shows what the Space will look like.
   const look = themeVars(t, settings, systemDark, { photoUrl });
-  const done = tintAccent(t, systemDark);
   return (
     <Sheet
       title="Edit Space"
@@ -285,7 +284,7 @@ export function SpaceEditor({ id }: { id: ID }) {
             </button>
           )}
           <span className="spacer" />
-          <button className="btn primary" data-testid="space-done" style={{ backgroundColor: done.accent, color: done.ink }} onClick={() => setUi({ panel: null })}>
+          <button className="btn primary" data-testid="space-done" onClick={() => setUi({ panel: null })}>
             Done
           </button>
         </>
