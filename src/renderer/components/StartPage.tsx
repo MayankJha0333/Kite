@@ -3,7 +3,7 @@
 // One centered column, top to bottom: a quiet greeting, the search field (with the engine
 // you search with, switchable in place), your Favorites, the sites you visit most if you
 // ask for them, and the widgets you've placed. "Customize" in the corner (or a right-click
-// on the page) adds widgets and shortcuts and sets the picture behind it all.
+// on the page) opens the Customize panel beside it, where all of that is set.
 //
 // It is simply there the moment a new tab opens: nothing on it animates in.
 
@@ -15,15 +15,14 @@ import * as ops from '@shared/ops';
 import { displayUrl, hostOf, isNewTabUrl, normalizeInput } from '@shared/url';
 import { SEARCH_ENGINES } from '@shared/defaults';
 import { updateSettings } from '@shared/settings';
-import { BAR_HINT_USES, WIDGET_KINDS, addWidget, frequentSites } from '@shared/home';
-import { BACKDROPS, backdropById, backdropPatch } from '@shared/backdrops';
-import { setSpaceTheme } from '@shared/spaces';
+import { BAR_HINT_USES, frequentSites } from '@shared/home';
+import { backdropById } from '@shared/backdrops';
 import { activeSpace } from '@shared/tree';
 import { backdropUrl } from '../backdrops';
 import { useImageUrl } from '../images';
-import { gradientLuma, gradientPatch, starterGradient } from '@shared/spaceTheme';
-import { act, setUi, toast, useKite, type ContextMenuItem } from '../store';
-import { navigateTab, openUrl, preconnectSoon, selectItem, undoable } from '../commands';
+import { gradientLuma } from '@shared/spaceTheme';
+import { act, setUi, toast, useKite } from '../store';
+import { actions, navigateTab, openUrl, preconnectSoon, selectItem, undoable } from '../commands';
 import { isMac, now } from '../platform';
 import { SiteIcon } from './SiteIcon';
 import { openMenu } from './ContextMenu';
@@ -73,10 +72,16 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const home = useKite((st) => st.s.home);
   const theme = useKite((st) => activeSpace(st.s).theme);
   const backdrop = theme.backdrop;
-  const plain = !theme.backdrop && !theme.photo && !theme.gradient;
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(-1);
   const [editing, setEditing] = useState<ShortcutDraft | null>(null);
+  // Customize's "Add to Favorites…" asks for the popover through the UI state; it is taken once.
+  const addRequested = useKite((st) => st.ui.addingFavorite);
+  useEffect(() => {
+    if (!addRequested) return;
+    setEditing({ name: '', url: '' });
+    setUi({ addingFavorite: false });
+  }, [addRequested]);
   const grid = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [today] = useState(() => new Date());
@@ -143,7 +148,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
       { label: 'Open', onSelect: () => openFavorite(f.id) },
       { label: 'Open in New Tab', onSelect: () => openUrl(f.homeUrl ?? f.url, 'new') },
       { separator: true, label: '' },
-      { label: 'Edit Shortcut…', testId: 'shortcut-edit', onSelect: () => setEditing({ id: f.id, name: f.customTitle ?? siteName(f.url, f.title), url: f.homeUrl ?? f.url }) },
+      { label: 'Edit Favorite…', testId: 'shortcut-edit', onSelect: () => setEditing({ id: f.id, name: f.customTitle ?? siteName(f.url, f.title), url: f.homeUrl ?? f.url }) },
       { label: 'Remove from Favorites', danger: true, testId: 'shortcut-remove', onSelect: () => undoable(`Removed “${siteName(f.url, f.customTitle ?? f.title)}” from Favorites`, (d) => void ops.removeFavorite(d, f.id)) },
     ]);
   };
@@ -189,55 +194,15 @@ export function StartPage({ tabId }: { tabId?: ID }) {
       return editing.id;
     });
     setEditing(null);
-    toast(editing.id ? 'Shortcut updated' : 'Added to Favorites');
+    toast(editing.id ? 'Favorite updated' : 'Added to Favorites');
     requestAnimationFrame(() => tileFor(saved)?.focus());
   };
 
-  /** Customize: widgets, shortcuts, the picture behind the page, what the page shows. */
-  const customizeItems = (): ContextMenuItem[] => [
-    {
-      label: 'Add Widget',
-      testId: 'home-add-widget',
-      submenu: WIDGET_KINDS.map((k) => ({
-        label: k.name,
-        hint: k.blurb,
-        testId: `home-widget-${k.id}`,
-        onSelect: () => {
-          const id = act((d) => addWidget(d.home, k.id));
-          if (!id) toast('That’s plenty of widgets for one page. Remove one to add another.');
-        },
-      })),
-    },
-    { label: 'Add Shortcut…', testId: 'home-add-shortcut', onSelect: () => setEditing({ name: '', url: '' }) },
-    { separator: true, label: '' },
-    {
-      label: 'Background',
-      testId: 'home-background',
-      submenu: [
-        { label: 'Space Colors', hint: plain ? '✓' : undefined, testId: 'home-bg-none', onSelect: () => act((d) => setSpaceTheme(d, d.activeSpaceId, backdropPatch(null))) },
-        { label: 'Gradient', hint: theme.gradient ? '✓' : undefined, testId: 'home-bg-gradient', onSelect: () => act((d) => setSpaceTheme(d, d.activeSpaceId, gradientPatch(starterGradient(theme)))) },
-        { separator: true, label: '' },
-        ...BACKDROPS.map((b) => ({ label: b.name, hint: b.id === backdrop ? '✓' : undefined, testId: `home-bg-${b.id}`, onSelect: () => act((d) => setSpaceTheme(d, d.activeSpaceId, backdropPatch(b.id))) })),
-        { separator: true, label: '' },
-        { label: 'Edit Theme…', onSelect: () => setUi({ panel: 'settings', panelArg: 'spaces' }) },
-      ],
-    },
-    { label: home.showGreeting ? 'Hide Greeting' : 'Show Greeting', onSelect: () => act((d) => void (d.home.showGreeting = !d.home.showGreeting)) },
-    { label: home.showFrequent ? 'Hide Frequently Visited' : 'Show Frequently Visited', testId: 'home-toggle-frequent', onSelect: () => act((d) => void (d.home.showFrequent = !d.home.showFrequent)) },
-    { label: home.showHints ? 'Hide Shortcut Hints' : 'Show Shortcut Hints', onSelect: () => act((d) => void (d.home.showHints = !d.home.showHints)) },
-    { separator: true, label: '' },
-    { label: 'Remove All Widgets', danger: true, disabled: !home.widgets.length, onSelect: () => undoable('Widgets removed', (d) => void (d.home.widgets = [])) },
-  ];
-
-  const customize = (e: React.MouseEvent) => {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    openMenu({ clientX: r.left, clientY: r.bottom + 4 }, customizeItems());
-  };
-
-  /** A right-click on the page itself (not on a tile, a widget or a field) opens the same menu. */
+  /** A right-click on the page itself (not on a tile, a widget or a field) opens Customize. */
   const pageMenu = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('button, input, textarea, a, .widget, .start-suggest, .shortcut-pop')) return;
-    openMenu(e, customizeItems());
+    e.preventDefault();
+    actions.customize();
   };
 
   const pickEngine = (e: React.MouseEvent) => {
@@ -281,7 +246,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
       {bg ? <div className="start-bg" aria-hidden="true" data-testid="start-bg" style={{ backgroundImage: bg.image }} /> : <div className="contour-field" aria-hidden="true" />}
       <div className="start-scroll">
         <div className="start-top">
-          <button className="btn small ghost start-customize" aria-haspopup="menu" title="Add a widget or shortcut, change the background" data-testid="home-customize" onClick={customize}>
+          <button className="btn small ghost start-customize" title="Change the look, the page and the window" data-testid="home-customize" onClick={actions.customize}>
             Customize
           </button>
         </div>

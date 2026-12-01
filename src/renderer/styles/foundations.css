@@ -119,6 +119,7 @@ kbd {
   --r-md: 8px;
   --r-lg: 12px;
   --r-xl: 16px;
+  --r-full: 999px;
 
   /* control heights */
   --h-xs: 20px;

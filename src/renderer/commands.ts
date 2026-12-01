@@ -173,6 +173,14 @@ export function newTabPage() {
   setUi({ commandBar: null });
 }
 
+/** Open the home page's "add a Favorite" popover: on the page already showing, else on a new tab's. */
+export function addFavoriteCmd() {
+  const s = getS();
+  const tab = ops.activeTab(s);
+  if (tab ? !isNewTabUrl(tab.url) : ops.activeItemId(s)) newTabPage();
+  setUi({ addingFavorite: true });
+}
+
 export function selectItem(id: ID, opts?: { keepSettings?: boolean }) {
   // Picking a tab (even the one already selected) leaves the Settings page —
   // but switching Space does not, so you can style each Space from Settings.

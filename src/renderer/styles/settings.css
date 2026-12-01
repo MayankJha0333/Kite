@@ -910,9 +910,10 @@
 }
 
 /* ==== Customize ================================================================
-   The quick "make it mine" panel. It sits in the corner like a popover, so it takes the
-   popover's paper and depth rather than a sheet's. Names on the left, controls on the
-   right, all on one grid. */
+   The one "make it mine" panel. It sits in the corner like a popover, so it takes the
+   popover's paper and depth rather than a sheet's. Four sections set apart by space, not
+   rules; each has its name and a quiet chip saying how far it reaches. Inside a section,
+   names on the left and controls on the right, all on one grid. */
 .sheet:has(> .sheet-body > .cz) {
   border-radius: var(--r-lg);
   background: var(--surface-2);
@@ -922,7 +923,42 @@
 .cz {
   display: flex;
   flex-direction: column;
+  gap: 28px;
+}
+
+.cz-sec {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  min-width: 0;
+}
+
+.cz-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--h-sm);
+}
+
+.cz-sec-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-body);
+}
+
+.cz-reach {
+  min-width: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--fill-field);
+  color: var(--ink-3);
+  font-size: var(--fs-micro);
+  line-height: calc(var(--lh-micro) + 4px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cz-row {
@@ -943,14 +979,104 @@
   line-height: var(--lh-body);
 }
 
-.cz .theme-controls {
-  gap: 12px;
-}
-
 .cz .tile-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.cz .divider {
-  margin: 4px 0;
+/* Intensity and Grain one under the other, on the same label column as every row here. */
+.cz .te-pair {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.cz .te-cell {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+}
+
+.cz-empty {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.cz-items,
+.cz-kinds {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cz-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--h-lg);
+}
+
+.cz-item > svg,
+.cz-kind > svg {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.cz-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cz-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--h-md);
+}
+
+/* The kinds of widget: a name and what it is, one pick each. */
+.cz-kinds {
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--fill-field);
+}
+
+.cz-kind {
+  display: grid;
+  grid-template-columns: 16px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--h-lg);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  transition: background-color var(--t-fast) var(--ease-out);
+}
+
+.cz-kind:hover {
+  background: var(--fill-hover);
+}
+
+.cz-kind:active {
+  background: var(--fill-press);
+}
+
+.cz-kind-blurb {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

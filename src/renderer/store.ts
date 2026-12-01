@@ -74,6 +74,8 @@ export interface UiState {
   loadError: Record<ID, { code: number; desc: string; url: string } | undefined>;
   /** The "about this site" popover under the address bar. */
   siteInfo: boolean;
+  /** Asks the home page on screen to open its "add a Favorite" popover (set by Customize, read once). */
+  addingFavorite: boolean;
   fullscreen: boolean;
 }
 
@@ -117,6 +119,7 @@ export const useKite = create<Store>((set, get) => ({
     blocked: {},
     loadError: {},
     siteInfo: false,
+    addingFavorite: false,
     fullscreen: false,
   },
   act(fn) {
