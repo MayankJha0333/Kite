@@ -172,7 +172,7 @@
   flex: none;
   height: var(--h-lg);
   margin: 0 2px;
-  padding: 0 6px 0 8px;
+  padding: 0 6px 0 var(--sb-inset);
   border: 0;
   border-radius: var(--r-md);
   background-color: var(--fill-field);
@@ -284,7 +284,7 @@
 .sb-section {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--row-gap);
 }
 
 .sb-section[aria-label='Today'] {
@@ -305,6 +305,8 @@
 .favorites {
   display: grid;
   gap: 6px;
+  /* Columns come from the Favorites setting, so a tile is one cell wide however few there are. */
+  grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr));
 }
 
 /* A tile is a row's taller cousin: the same fills, the same radius, the icon centered. */
@@ -329,7 +331,8 @@
 }
 
 .fav[data-active] {
-  background-color: var(--fill-selected);
+  background-color: var(--fill-chosen);
+  box-shadow: var(--shadow-chosen);
 }
 
 .fav[data-dragging] {
@@ -410,9 +413,9 @@ body.dragging .pin-slot {
   display: flex;
   align-items: center;
   flex: none;
-  gap: 6px;
+  gap: var(--sb-inset);
   height: var(--h-sm);
-  padding: 0 0 0 8px;
+  padding: 0 0 0 var(--sb-inset);
   color: var(--ink-3);
   font-size: var(--fs-micro);
   font-weight: var(--fw-semibold);
@@ -435,7 +438,10 @@ body.dragging .pin-slot {
 }
 
 .space-icon {
+  display: inline-grid;
+  place-items: center;
   flex: none;
+  width: var(--icon-md);
   font-size: var(--fs-small);
   line-height: 1;
 }
@@ -509,10 +515,10 @@ body.dragging .pin-slot {
   display: flex;
   align-items: center;
   flex: none;
-  gap: 8px;
+  gap: var(--sb-inset);
   width: 100%;
   height: var(--row-h);
-  padding: 0 8px;
+  padding: 0 var(--sb-inset);
   border: 0;
   border-radius: var(--r-md);
   background-color: transparent;
@@ -534,13 +540,15 @@ body.dragging .pin-slot {
 }
 
 .row[data-active] {
-  background-color: var(--fill-selected);
+  background-color: var(--fill-chosen);
+  box-shadow: var(--shadow-chosen);
   font-weight: var(--fw-medium);
 }
 
 /* While Settings is open, the sidebar's selected tab isn't what you're looking at. */
 .app[data-page] .row[data-active]:not(:hover) {
   background-color: transparent;
+  box-shadow: none;
   font-weight: var(--fw-regular);
 }
 
@@ -584,8 +592,8 @@ body.dragging .pin-slot {
 .row-spinner {
   display: grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
+  width: var(--icon-md);
+  height: var(--icon-md);
 }
 
 .row-pending {
@@ -694,8 +702,8 @@ body.dragging .pin-slot {
 .folder-children {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  margin-top: 1px;
+  gap: var(--row-gap);
+  margin-top: var(--row-gap);
 }
 
 .folder-empty {
@@ -709,6 +717,7 @@ body.dragging .pin-slot {
 /* "New Tab" is a row like any other; its shortcut is always in view, because the row is
    also where the shortcut is learned. */
 .row.new-tab {
+  margin-bottom: var(--row-gap);
   color: var(--ink-2);
 }
 

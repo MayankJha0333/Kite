@@ -3,6 +3,10 @@
 // All functions mutate the state they are given (used inside immer drafts).
 
 import type { AppState, FolderItem, ID, Item, ListName, Location, SplitItem } from './types';
+import { isNewTabUrl } from './url';
+
+/** A tab still showing the start page: it has no page of its own to keep, so it is never pinned or made a Favorite. */
+export const isBlankTab = (it: Item | undefined): boolean => it?.kind === 'tab' && isNewTabUrl(it.url);
 
 export function getSpace(s: AppState, spaceId: ID) {
   const sp = s.spaces.find((x) => x.id === spaceId);
@@ -86,6 +90,7 @@ export function descendants(s: AppState, id: ID): ID[] {
 export function canPlace(s: AppState, id: ID, to: Pick<Location, 'list' | 'parentId'>): boolean {
   const it = s.items[id];
   if (!it) return false;
+  if (to.list !== 'today' && isBlankTab(it)) return false;
   if (to.list === 'favorites') return it.kind === 'tab' && to.parentId === null;
   if (it.kind === 'folder' && to.list === 'today') return false; // folders live in Pinned
   if (to.parentId) {
