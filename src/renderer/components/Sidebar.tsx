@@ -108,7 +108,7 @@ export function Sidebar() {
     <aside className="sidebar" data-testid="sidebar" aria-label="Sidebar" style={{ width }}>
       <div className="sb-top drag" data-lights={needsLightsGap || undefined}>
         <div className="sb-top-btns no-drag">
-          <IconBtn label="Toggle sidebar" testId="btn-toggle-sidebar" onClick={actions.toggleSidebar}>
+          <IconBtn label="Toggle sidebar" testId="btn-toggle-sidebar" releaseFocus onClick={actions.toggleSidebar}>
             <PanelLeft size={16} />
           </IconBtn>
           <NavButtons />
@@ -284,11 +284,10 @@ function UrlText({ url }: { url: string | null }) {
   );
 }
 
-export function IconBtn({ label, onClick, children, testId, disabled, active }: { label: string; onClick?: () => void; children: React.ReactNode; testId?: string; disabled?: boolean; active?: boolean }) {
+export function IconBtn({ label, onClick, children, testId, disabled, active, releaseFocus }: { label: string; onClick?: () => void; children: React.ReactNode; testId?: string; disabled?: boolean; active?: boolean; /** For a button no dialog returns focus to: a mouse click leaves no focus behind, so a later key press cannot light a keyboard ring on it. */ releaseFocus?: boolean }) {
   return (
     <button className="icon-btn" aria-label={label} title={label} data-testid={testId} disabled={disabled} data-active={active || undefined} onClick={(e) => {
-        // A mouse click leaves no focus behind, so a later key press cannot light a keyboard ring on the button.
-        if (e.detail > 0) e.currentTarget.blur();
+        if (releaseFocus && e.detail > 0) e.currentTarget.blur();
         onClick?.();
       }}
     >
