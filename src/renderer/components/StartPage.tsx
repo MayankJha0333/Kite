@@ -28,6 +28,8 @@ import { isMac, now } from '../platform';
 import { SiteIcon } from './SiteIcon';
 import { openMenu } from './ContextMenu';
 import { WidgetLayer } from './home/WidgetLayer';
+import { ShortcutPopover, type ShortcutDraft } from './home/ShortcutPopover';
+import { DropZone } from '../dnd';
 
 const MAX_TILES = 8;
 const MAX_SUGGESTIONS = 6;
@@ -74,7 +76,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const plain = !theme.backdrop && !theme.photo && !theme.gradient;
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(-1);
-  const [editing, setEditing] = useState<null | { id?: ID; name: string; url: string }>(null);
+  const [editing, setEditing] = useState<ShortcutDraft | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [today] = useState(() => new Date());
   // The field is focused the moment the page appears, so the caret is all it shows then.
@@ -145,12 +148,28 @@ export function StartPage({ tabId }: { tabId?: ID }) {
     ]);
   };
 
+  const tileFor = (id?: ID) => grid.current?.querySelector<HTMLElement>(id ? `[data-fav-id="${id}"]` : '[data-testid="start-add-shortcut"]') ?? null;
+
+  const closeEditor = () => {
+    const id = editing?.id;
+    setEditing(null);
+    requestAnimationFrame(() => tileFor(id)?.focus());
+  };
+
+  const dismissEditor = () => setEditing(null);
+
+  const removeShortcut = (f: TabItem) => {
+    setEditing(null);
+    undoable(`Removed “${siteName(f.url, f.customTitle ?? f.title)}” from Favorites`, (d) => void ops.removeFavorite(d, f.id));
+    requestAnimationFrame(() => tileFor()?.focus());
+  };
+
   const saveShortcut = () => {
     if (!editing) return;
     const url = normalizeInput(editing.url, engine);
     if (!/^https?:\/\//i.test(url)) return toast('Type a web address, like example.com');
     const name = editing.name.trim();
-    act((d) => {
+    const saved = act((d) => {
       if (editing.id) {
         const t = d.items[editing.id];
         if (t?.kind === 'tab') {
@@ -165,10 +184,13 @@ export function StartPage({ tabId }: { tabId?: ID }) {
         const id = d.favorites[d.favorites.length - 1];
         const t = d.items[id];
         if (name && t?.kind === 'tab') t.customTitle = name;
+        return id;
       }
+      return editing.id;
     });
     setEditing(null);
     toast(editing.id ? 'Shortcut updated' : 'Added to Favorites');
+    requestAnimationFrame(() => tileFor(saved)?.focus());
   };
 
   /** Customize: widgets, shortcuts, the picture behind the page, what the page shows. */
@@ -214,7 +236,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 
   /** A right-click on the page itself (not on a tile, a widget or a field) opens the same menu. */
   const pageMenu = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('button, input, textarea, a, .widget, .start-suggest, .shortcut-editor')) return;
+    if ((e.target as HTMLElement).closest('button, input, textarea, a, .widget, .start-suggest, .shortcut-pop')) return;
     openMenu(e, customizeItems());
   };
 
@@ -336,34 +358,28 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 
           <section className="start-sec" aria-label="Favorites">
             <h2 className="section-label">Favorites</h2>
-            <div className="start-grid" data-testid="start-favorites">
-              {favorites.map((f) => (
-                <Tile key={f.id} url={f.url} title={f.customTitle ?? f.title} favicon={f.favicon} testId="start-favorite" onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
-              ))}
-              <button className="start-tile start-tile-add" data-testid="start-add-shortcut" title="Add a site to Favorites" onClick={() => setEditing({ name: '', url: '' })}>
-                <span className="start-tile-plate"><Plus size={16} /></span>
-                <span className="start-tile-name">Add</span>
-              </button>
-            </div>
+            <DropZone zone={{ type: 'end', list: 'favorites', spaceId: null, home: true }} className="start-drop" testId="start-favorites">
+              <div className="start-grid" ref={grid}>
+                {favorites.map((f) => (
+                  <Tile key={f.id} id={f.id} url={f.url} title={f.customTitle ?? f.title} favicon={f.favicon} testId="start-favorite" onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
+                ))}
+                <button className="start-tile start-tile-add" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
+                  <span className="start-tile-plate"><Plus size={18} /></span>
+                  <span className="start-tile-name">Add</span>
+                </button>
+              </div>
+            </DropZone>
+            {!favorites.length && !editing && <p className="start-hint" data-testid="start-empty-hint">Add the sites you open every day, or drag a tab here.</p>}
             {editing && (
-              <form
-                className="shortcut-editor"
-                data-testid="shortcut-editor"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  saveShortcut();
-                }}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Escape') return;
-                  e.stopPropagation();
-                  setEditing(null);
-                }}
-              >
-                <input className="input" placeholder="Address, like example.com" aria-label="Address" autoFocus value={editing.url} data-testid="shortcut-url" onChange={(e) => setEditing({ ...editing, url: e.target.value })} />
-                <input className="input" placeholder="Name (optional)" aria-label="Name" value={editing.name} data-testid="shortcut-name" onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-                <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>
-                <button className="btn primary" data-testid="shortcut-save" disabled={!editing.url.trim()}>{editing.id ? 'Save' : 'Add'}</button>
-              </form>
+              <ShortcutPopover
+                draft={editing}
+                anchor={tileFor(editing.id)}
+                onChange={setEditing}
+                onSave={saveShortcut}
+                onClose={closeEditor}
+                onDismiss={dismissEditor}
+                onRemove={editing.id ? () => removeShortcut(items[editing.id!] as TabItem) : undefined}
+              />
             )}
             {/* A new person is reminded of the one habit until they have used it a few times. */}
             {home.barUses < BAR_HINT_USES && barKeys && (
@@ -397,12 +413,12 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 }
 
 /** A site as a tile: its icon on a small plate, its name underneath. */
-function Tile({ url, title, favicon, testId, onOpen, onMenu }: { url: string; title?: string; favicon?: string; testId: string; onOpen: () => void; onMenu?: (e: React.MouseEvent) => void }) {
+function Tile({ id, url, title, favicon, testId, onOpen, onMenu }: { id?: ID; url: string; title?: string; favicon?: string; testId: string; onOpen: () => void; onMenu?: (e: React.MouseEvent) => void }) {
   const name = siteName(url, title);
   return (
-    <button className="start-tile" data-testid={testId} title={`${name}\n${displayUrl(url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(url)} onContextMenu={onMenu}>
+    <button className="start-tile" data-testid={testId} data-fav-id={id} title={`${name}\n${displayUrl(url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(url)} onContextMenu={onMenu}>
       <span className="start-tile-plate">
-        <SiteIcon url={url} favicon={favicon} title={title} size={28} />
+        <SiteIcon url={url} favicon={favicon} title={title} size={32} />
       </span>
       <span className="start-tile-name">{name}</span>
     </button>

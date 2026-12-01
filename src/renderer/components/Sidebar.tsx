@@ -2,9 +2,8 @@ import { ArrowLeft, ArrowRight, Info, RotateCw, PanelLeft, Plus, Search, ShieldC
 import { boostsFor } from '@shared/boosts';
 import * as ops from '@shared/ops';
 import { displayUrl, hostOf, isNewTabUrl } from '@shared/url';
-import { activeSpace } from '@shared/tree';
+import { activeSpace, isBlankTab } from '@shared/tree';
 import { ARCHIVE_CHOICES } from '@shared/defaults';
-import type { Item } from '@shared/types';
 import { act, setUi, useKite } from '../store';
 import { actions, focusStartPage, selectItem } from '../commands';
 import { desktopChrome, isMac } from '../platform';
@@ -18,9 +17,6 @@ import { openMenu } from './ContextMenu';
 import { DropZone } from '../dnd';
 import { SecurityIcon, SiteInfo, useSecurity } from './SiteInfo';
 import { DownloadsButton } from './Downloads';
-
-/** A tab still showing the start page: opened by "New Tab" and not used yet. */
-const isBlankTab = (it: Item | undefined) => it?.kind === 'tab' && isNewTabUrl(it.url);
 
 /**
  * The one-line hints in the empty Pinned and Today areas show until that area has been
@@ -112,7 +108,7 @@ export function Sidebar() {
     <aside className="sidebar" data-testid="sidebar" aria-label="Sidebar" style={{ width }}>
       <div className="sb-top drag" data-lights={needsLightsGap || undefined}>
         <div className="sb-top-btns no-drag">
-          <IconBtn label="Toggle sidebar" testId="btn-toggle-sidebar" onClick={actions.toggleSidebar}>
+          <IconBtn label="Toggle sidebar" testId="btn-toggle-sidebar" releaseFocus onClick={actions.toggleSidebar}>
             <PanelLeft size={16} />
           </IconBtn>
           <NavButtons />
@@ -288,9 +284,13 @@ function UrlText({ url }: { url: string | null }) {
   );
 }
 
-export function IconBtn({ label, onClick, children, testId, disabled, active }: { label: string; onClick?: () => void; children: React.ReactNode; testId?: string; disabled?: boolean; active?: boolean }) {
+export function IconBtn({ label, onClick, children, testId, disabled, active, releaseFocus }: { label: string; onClick?: () => void; children: React.ReactNode; testId?: string; disabled?: boolean; active?: boolean; /** For a button no dialog returns focus to: a mouse click leaves no focus behind, so a later key press cannot light a keyboard ring on it. */ releaseFocus?: boolean }) {
   return (
-    <button className="icon-btn" aria-label={label} title={label} data-testid={testId} disabled={disabled} data-active={active || undefined} onClick={onClick}>
+    <button className="icon-btn" aria-label={label} title={label} data-testid={testId} disabled={disabled} data-active={active || undefined} onClick={(e) => {
+        if (releaseFocus && e.detail > 0) e.currentTarget.blur();
+        onClick?.();
+      }}
+    >
       {children}
     </button>
   );

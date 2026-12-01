@@ -3,19 +3,12 @@
 // accent. Instead of the plain tint the frame can show one background: a built-in picture,
 // your own picture, or your own gradient (only one at a time).
 //
-// The swatches are the three rows Arc's colour picker offers (pastel, muted, grey; nine
-// each, measured from Arc's asset catalogue), and the wheel gives any other hue.
+// The colour field maps a point to a colour (across: hue, down: white to black, with Vivid); up to three
+// dots on it are the Space's colour (one) or gradient (two or three), see `dotsPatch`.
 
-import { SWATCHES, hexToHsl, hslToHex, wheelColors } from './designTokens';
+import { hexToHsl, hslToHex } from './designTokens';
 import type { SpaceTheme, ThemeMode } from './types';
 import { isBackdrop } from './backdrops';
-
-export type SwatchRowId = 'pastel' | 'muted' | 'grey';
-export const SWATCH_ROWS: { id: SwatchRowId; name: string; colors: readonly string[] }[] = [
-  { id: 'pastel', name: 'Pastel', colors: SWATCHES.pastel },
-  { id: 'muted', name: 'Muted', colors: SWATCHES.muted },
-  { id: 'grey', name: 'Grey', colors: SWATCHES.grey },
-];
 
 export const MODES: ThemeMode[] = ['light', 'dark', 'system'];
 
@@ -116,20 +109,6 @@ export function pairFromColor(hex: string): [string, string] {
   return [hex.toLowerCase(), second];
 }
 
-/** The pair for a hue on the wheel; vivid 0–1 is how saturated. */
-export function pairFromHue(hue: number, vivid = 0.7): [string, string] {
-  return wheelColors(hue, 32, vivid);
-}
-
-/** The swatch a Space's colours came from, if any. */
-export function swatchOf(theme: Pick<SpaceTheme, 'colors'>): { row: SwatchRowId; index: number } | null {
-  for (const row of SWATCH_ROWS) {
-    const i = row.colors.findIndex((c) => c.toLowerCase() === theme.colors[0].toLowerCase());
-    if (i >= 0) return { row: row.id, index: i };
-  }
-  return null;
-}
-
 const isPhotoId = (v: unknown): v is string => typeof v === 'string' && /^img-[a-z0-9-]{4,40}$/.test(v);
 
 /** A gradient with 2–4 valid colours and a whole-degree angle, or undefined. */
@@ -158,6 +137,7 @@ export function sanitizeTheme(t: Partial<SpaceTheme> | undefined, fallback: Spac
     mode: MODES.includes(t?.mode as ThemeMode) ? (t!.mode as ThemeMode) : fallback.mode,
     intensity: clamp01(t?.intensity, fallback.intensity),
     grain: typeof t?.grain === 'boolean' ? t.grain : fallback.grain,
+    ...(typeof t?.grainAmount === 'number' && Number.isFinite(t.grainAmount) ? { grainAmount: clamp01(t.grainAmount, 0) } : {}),
     ...(photo ? { photo } : {}),
     ...(backdrop ? { backdrop } : {}),
     ...(gradient ? { gradient } : {}),
@@ -180,6 +160,87 @@ export function gradientPatch(g: { colors: string[]; angle: number }): Partial<S
   const clean = sanitizeGradient(g);
   if (!clean) return PLAIN;
   return { ...PLAIN, gradient: clean, colors: [clean.colors[0], clean.colors[clean.colors.length - 1]] };
+}
+
+/** How strongly grain shows (0–1): the amount you set, else the old on/off switch (on is a half). */
+export const GRAIN_ON = 0.5;
+export const grainOf = (t: Pick<SpaceTheme, 'grain' | 'grainAmount'>): number => t.grainAmount ?? (t.grain ? GRAIN_ON : 0);
+
+/** The grain a slider value sets; `grain` follows it, so anything reading the switch still agrees. */
+export const grainPatch = (amount: number): Partial<SpaceTheme> => ({ grainAmount: clamp01(amount, 0), grain: amount > 0 });
+
+/**
+ * The colour field: across is the hue, down goes from near-white to near-black, so white and
+ * black Spaces are one drag away. Vivid sets the saturation of every dot and of the field's
+ * own backdrop. Saturation never quite reaches 0 (`satMin`): a grey dot keeps a trace of its
+ * hue in its hex, so it can be put back where it was and does not slide sideways when Vivid
+ * goes to 0 and up again. A point (with Vivid) and a colour are the same thing.
+ */
+export const FIELD = { satMin: 0.04, satMax: 1, lightest: 0.97, darkest: 0.04 } as const;
+/** The Vivid a colour from the field has when nothing else is known (the old fixed saturation, 0.6). */
+export const DEFAULT_VIVID = 0.58;
+export interface FieldPoint { x: number; y: number }
+export const clampUnit = (v: number) => Math.max(0, Math.min(1, v));
+/** The field's hues run 0–359, so its right edge is a colour of its own and not the left edge again. */
+export const HUE_SPAN = 359;
+const satAt = (vivid: number) => FIELD.satMin + clampUnit(vivid) * (FIELD.satMax - FIELD.satMin);
+
+/** The colour at a point of the field (both 0–1, from the top left) at a Vivid (0–1). */
+export function colourAt({ x, y }: FieldPoint, vivid = DEFAULT_VIVID): string {
+  return hslToHex(clampUnit(x) * HUE_SPAN, satAt(vivid), FIELD.lightest - clampUnit(y) * (FIELD.lightest - FIELD.darkest));
+}
+
+/** Where a colour sits on the field: its hue across, its lightness down (kept inside the field). */
+export function pointOf(hex: string): FieldPoint {
+  const [h, , l] = hexToHsl(hex);
+  return { x: clampUnit(h / HUE_SPAN), y: clampUnit((FIELD.lightest - l) / (FIELD.lightest - FIELD.darkest)) };
+}
+
+/** The Vivid a set of colours was drawn at, read from the one nearest mid-lightness (where saturation is least blurred by rounding). */
+export function vividOf(dots: string[]): number {
+  const [s] = dots.map((c) => hexToHsl(c)).sort((a, b) => Math.abs(a[2] - 0.5) - Math.abs(b[2] - 0.5)).map((c) => c[1]);
+  return clampUnit(((s ?? satAt(DEFAULT_VIVID)) - FIELD.satMin) / (FIELD.satMax - FIELD.satMin));
+}
+
+/** Dots as the field shows them: a Vivid and a point each. */
+export interface FieldState { vivid: number; points: FieldPoint[] }
+
+/**
+ * The field's view of some dots. A state the field remembers is kept while its colours are
+ * still exactly the dots (so a dot at white keeps its hue through any Vivid); otherwise it is
+ * read back from the colours alone.
+ */
+export function fieldOf(dots: string[], kept?: FieldState): FieldState {
+  if (kept && kept.points.length === dots.length && dots.every((c, i) => colourAt(kept.points[i], kept.vivid) === c)) return kept;
+  return { vivid: vividOf(dots), points: dots.map(pointOf) };
+}
+
+/** A point moved by a step of the arrow keys (`by` is a fraction of the field), kept on the field. */
+export function nudge(p: FieldPoint, key: string, by: number): FieldPoint {
+  const dx = key === 'ArrowRight' ? by : key === 'ArrowLeft' ? -by : 0;
+  const dy = key === 'ArrowDown' ? by : key === 'ArrowUp' ? -by : 0;
+  return { x: clampUnit(p.x + dx), y: clampUnit(p.y + dy) };
+}
+
+/** Most dots you can add; a gradient from elsewhere (four colours) keeps all of its own. */
+export const MAX_DOTS = 3;
+
+/** The dots a theme shows: its gradient's colours, or its one colour. */
+export const dotsOf = (t: Pick<SpaceTheme, 'colors' | 'gradient'>): string[] => (t.gradient ? [...t.gradient.colors] : [t.colors[0]]);
+
+/**
+ * What a row of dots sets on a theme. One dot is a plain colour (with its companion
+ * accent); two or more are a gradient, which keeps the angle it had.
+ */
+export function dotsPatch(dots: string[], theme: Pick<SpaceTheme, 'gradient'>): Partial<SpaceTheme> {
+  if (dots.length < 2) return { ...PLAIN, colors: pairFromColor(dots[0]) };
+  return gradientPatch({ colors: dots, angle: theme.gradient?.angle ?? 160 });
+}
+
+/** The colour of a dot added after the last: a turn round the hue, at the same lightness. */
+export function addedDot(dots: string[]): string {
+  const [h, s, l] = hexToHsl(dots[dots.length - 1]);
+  return hslToHex(h + 50, s, l);
 }
 
 /** A gradient to start from: the theme's colours with a midpoint between them. */

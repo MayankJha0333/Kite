@@ -17,18 +17,20 @@ test.describe('Theme presets and patterns', () => {
     await openApp(page);
     expect(await cssVar(page, '--pattern')).toBe('none');
     await openThemeEditor(page);
-    // Calm Air leads the row of colors; the six gradient looks are under "Gradient…", the patterns under "Patterns".
-    await page.getByTestId('backdrop-gradient').click();
-    await page.getByTestId('theme-more').click();
+    // Calm Air leads the seven looks on the Color tab; the patterns are on the Picture tab.
     await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(7);
     // The default look's preset keeps the id of the look it replaced.
     await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-label', 'Calm Air');
+    await page.getByTestId('theme-tab-picture').click();
     await expect(page.getByTestId('pattern-none')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('theme-tab-colour').click();
     await page.getByTestId('preset-tide').click();
     expect(await cssVar(page, '--pattern')).toContain('radial-gradient');
+    await page.getByTestId('theme-tab-picture').click();
     await expect(page.getByTestId('pattern-glow')).toHaveAttribute('aria-checked', 'true');
 
+    await page.getByTestId('theme-tab-colour').click();
     await page.getByTestId('preset-dawn').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
     await expect(page.getByTestId('preset-dawn')).toHaveAttribute('aria-checked', 'true');
@@ -38,6 +40,7 @@ test.describe('Theme presets and patterns', () => {
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
     expect(await cssVar(page, '--tint-2')).toBe('#ffb38a');
 
+    await page.getByTestId('theme-tab-picture').click();
     await page.getByTestId('pattern-grid').click();
     expect(await cssVar(page, '--pattern-size')).toBe('28px 28px, 28px 28px');
     await page.getByTestId('pattern-strength').fill('1');
@@ -48,9 +51,12 @@ test.describe('Theme presets and patterns', () => {
 
     const saved = await savedState(page);
     expect(saved.spaces[0].theme).toMatchObject({ mode: 'dark', pattern: 'dots', colors: ['#6a2b7a', '#ffb38a'] });
-    // Picking a colour by hand leaves the preset but keeps the pattern.
-    await page.getByTestId('swatch-muted-3').click();
+    // Moving a dot by hand leaves the look but keeps the pattern.
+    await page.getByTestId('theme-tab-colour').click();
+    await page.getByTestId('colour-dot-0').focus();
+    await page.keyboard.press('ArrowRight');
     await expect(page.locator('[data-testid^="preset-"][aria-checked="true"]')).toHaveCount(0);
+    await page.getByTestId('theme-tab-picture').click();
     await expect(page.getByTestId('pattern-dots')).toHaveAttribute('aria-checked', 'true');
   });
 });
@@ -132,7 +138,6 @@ test.describe('Welcome tour', () => {
     await page.getByTestId('welcome-next').click();
     await expect(page.getByTestId('welcome-sidebar')).toBeVisible();
     await page.getByTestId('welcome-next').click();
-    await page.getByTestId('welcome-theme').getByTestId('backdrop-gradient').click();
     await page.getByTestId('welcome-theme').getByTestId('preset-forest').click();
     expect(await cssVar(page, '--tint-2')).toBe('#8fe0a8');
     await page.getByTestId('welcome-back').click();

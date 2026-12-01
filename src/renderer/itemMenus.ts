@@ -1,7 +1,7 @@
 // Right-click menus for sidebar items.
 
 import * as ops from '@shared/ops';
-import { locate } from '@shared/tree';
+import { isBlankTab, locate } from '@shared/tree';
 import type { ID } from '@shared/types';
 import type { ContextMenuItem } from './store';
 import { act, getS, getUi, setUi } from './store';
@@ -45,6 +45,7 @@ export function itemMenu(id: ID): ContextMenuItem[] {
   const copy: ContextMenuItem[] = [];
   const more: ContextMenuItem[] = [];
   const last: ContextMenuItem[] = [];
+  const blank = isBlankTab(it);
   const rename: ContextMenuItem = { label: 'Rename', testId: 'menu-rename', onSelect: () => setUi({ renaming: id }) };
 
   if (it.kind === 'tab' && activeNow && activeNow !== id && ['tab', 'split'].includes(s.items[activeNow]?.kind)) {
@@ -75,16 +76,13 @@ export function itemMenu(id: ID): ContextMenuItem[] {
       { label: 'Move to Pinned', testId: 'menu-fav-to-pinned', onSelect: () => act((d) => ops.removeFavorite(d, id, 'pinned')) },
     );
   } else if (it.kind !== 'folder') {
-    organize.push(
-      loc?.list === 'today'
-        ? { label: 'Pin', hint: shortcutHint('togglePin'), testId: 'menu-pin', onSelect: () => act((d) => ops.pinItem(d, id)) }
-        : { label: 'Unpin', hint: shortcutHint('togglePin'), testId: 'menu-unpin', onSelect: () => act((d) => ops.unpinItem(d, id)) },
-    );
-    if (it.kind === 'tab') organize.push({ label: 'Add to Favorites', testId: 'menu-favorite', onSelect: () => act((d) => ops.addFavorite(d, id)) });
+    if (loc?.list !== 'today') organize.push({ label: 'Unpin', hint: shortcutHint('togglePin'), testId: 'menu-unpin', onSelect: () => act((d) => ops.unpinItem(d, id)) });
+    else if (!blank) organize.push({ label: 'Pin', hint: shortcutHint('togglePin'), testId: 'menu-pin', onSelect: () => act((d) => ops.pinItem(d, id)) });
+    if (it.kind === 'tab' && !blank) organize.push({ label: 'Add to Favorites', testId: 'menu-favorite', onSelect: () => act((d) => ops.addFavorite(d, id)) });
   }
   if (it.kind === 'folder') {
     organize.push(rename, { label: 'Duplicate Folder', testId: 'menu-duplicate-folder', onSelect: () => act((d) => duplicateItem(d, id, now())) });
-  } else if (loc?.list !== 'favorites') {
+  } else if (loc?.list !== 'favorites' && !blank) {
     const folders = foldersIn(loc?.spaceId ?? s.activeSpaceId).filter((f) => f.id !== loc?.parentId);
     organize.push({
       label: 'Move to Folder',

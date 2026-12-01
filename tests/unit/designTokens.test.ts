@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { HARMONIES, SPRINGS, SWATCHES, hexToHsl, hslToHex, springAt, springDuration, springEasing, wheelColors } from '../../src/shared/designTokens';
+import { SPRINGS, hexToHsl, hslToHex, springAt, springDuration, springEasing } from '../../src/shared/designTokens';
 import { createInitialState } from '../../src/shared/defaults';
 import { DEFAULT_THEME } from '../../src/shared/spaceTheme';
 import { themeVars } from '../../src/renderer/theme';
 
 describe('design tokens', () => {
-  it('swatches are three rows of nine', () => {
-    for (const row of Object.values(SWATCHES)) expect(row).toHaveLength(9);
-  });
-
   it('the window carries no neutral grey or indigo scales: every colour comes from the Space or a Calm Air token', () => {
     const s = createInitialState();
     for (const dark of [false, true]) {
@@ -54,15 +50,5 @@ describe('colour wheel', () => {
     const [h, s, l] = hexToHsl('#3138f9');
     expect(hslToHex(h, s, l)).toBe('#3138f9');
     expect(hexToHsl('#808080')).toEqual([0, 0, 128 / 255]);
-  });
-
-  it('gives a light first colour and a deeper second colour offset round the wheel', () => {
-    for (const hm of HARMONIES) {
-      const [a, b] = wheelColors(210, hm.offset);
-      expect(hexToHsl(a)[2]).toBeGreaterThan(hexToHsl(b)[2]);
-      const hueGap = (hexToHsl(b)[0] - hexToHsl(a)[0] + 360) % 360;
-      expect(Math.min(hueGap, 360 - hueGap)).toBeCloseTo(Math.min(hm.offset, 360 - hm.offset), -1);
-    }
-    expect(wheelColors(30, 0, 0)).toEqual([hslToHex(0, 0, 0.86), hslToHex(0, 0, 0.5)]);
   });
 });

@@ -3,7 +3,7 @@
 import type { Settings, SpaceTheme } from '@shared/types';
 import { hexToHsl, hslToHex, SPRINGS, springDuration, springEasing } from '@shared/designTokens';
 import { backdropUrl } from './backdrops';
-import { CALM_AIR, DEFAULT_PATTERN_STRENGTH, type PatternId } from '@shared/spaceTheme';
+import { CALM_AIR, DEFAULT_PATTERN_STRENGTH, grainOf, type PatternId } from '@shared/spaceTheme';
 
 type RGB = [number, number, number];
 
@@ -18,7 +18,7 @@ export function hexToRgb(hex: string): RGB {
 const toHex = (c: RGB) => `#${c.map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('')}`;
 
 /** Blend a toward b by t (0 = a, 1 = b). */
-export function mix(a: string, b: string, t: number): string {
+function mix(a: string, b: string, t: number): string {
   const x = hexToRgb(a);
   const y = hexToRgb(b);
   return toHex([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t]);
@@ -196,7 +196,7 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
     '--accent-soft': rgba(accent, dark ? 0.22 : 0.14),
     '--tint-1': theme.colors[0],
     '--tint-2': theme.colors[1],
-    '--grain-opacity': theme.grain ? (dark ? '.10' : '.16') : '0',
+    '--grain-opacity': String(Math.round(grainOf(theme) * (dark ? 0.2 : 0.32) * 1000) / 1000),
     '--pattern': pat.image,
     '--pattern-size': pat.size,
     '--font': FONT,

@@ -65,6 +65,8 @@ export interface SpaceTheme {
   /** 0–1, how strongly the colors tint the chrome. */
   intensity: number;
   grain: boolean;
+  /** 0–1, how strongly grain shows. When not set, `grain` decides: on is a half, off is none. */
+  grainAmount?: number;
   /** One of Kite's built-in pictures, painted behind the window and the home page (see backdrops.ts). */
   backdrop?: import('./backdrops').BackdropId;
   /** A picture you uploaded (stored on this computer), and whether it is light or dark. */

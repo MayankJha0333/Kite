@@ -11,13 +11,6 @@
 // follow what was measured from Arc 1.171 (see RESEARCH.md §8). Only numbers and structure
 // were taken, never Arc's code, art, fonts or sounds; the spring constants are our own.
 
-/** Space colour swatches, three rows of nine (pastel, muted, greyscale). */
-export const SWATCHES = {
-  pastel: ['#fdfbfa', '#fbeaf3', '#ecd2ea', '#f7cdd2', '#fae1d5', '#fef9e7', '#e4fcec', '#e0f2fb', '#c5c6e2'],
-  muted: ['#4b3b58', '#623856', '#854444', '#a77048', '#d1b46a', '#cdcca8', '#84a885', '#34604b', '#2d4468'],
-  grey: ['#ffffff', '#e6e6e6', '#cccccc', '#b2b2b2', '#808080', '#666666', '#333333', '#1a1a1a', '#000000'],
-} as const;
-
 // ---- Springs --------------------------------------------------------------------
 
 export interface Spring {
@@ -101,22 +94,3 @@ export function hexToHsl(hex: string): [number, number, number] {
   return [h * 60, s, l];
 }
 
-/** How the second colour relates to the first on the wheel. */
-export const HARMONIES = [
-  { id: 'same', label: 'Same', offset: 0 },
-  { id: 'near', label: 'Neighbour', offset: 32 },
-  { id: 'triad', label: 'Triad', offset: 120 },
-  { id: 'opposite', label: 'Opposite', offset: 180 },
-] as const;
-
-export type HarmonyId = (typeof HARMONIES)[number]['id'];
-
-/**
- * A Space's two colours from one point on the colour wheel: a light first
- * colour at `hue`, and a deeper second colour at `hue + offset`.
- * `vivid` (0–1) sets how saturated both are.
- */
-export function wheelColors(hue: number, offset: number, vivid = 0.7): [string, string] {
-  const s = Math.max(0, Math.min(1, vivid));
-  return [hslToHex(hue, s * 0.9, 0.86), hslToHex(hue + offset, Math.min(1, s * 1.05), 0.5)];
-}

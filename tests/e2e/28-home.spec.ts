@@ -163,6 +163,67 @@ test.describe('home page', () => {
     await expect(page.getByTestId('wg-timer')).toHaveAttribute('data-running', 'true');
   });
 
+  test('clicking away from the popover closes it and leaves focus where you clicked', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('start-add-shortcut').click();
+    await expect(page.getByTestId('shortcut-editor')).toBeVisible();
+    await page.getByTestId('start-input').click();
+    await expect(page.getByTestId('shortcut-editor')).toHaveCount(0);
+    await page.waitForTimeout(100);
+    await expect(page.getByTestId('start-input')).toBeFocused();
+  });
+
+  test('a site is added and edited in a popover anchored to its tile; Enter saves, Esc closes and focus returns', async ({ page }) => {
+    await openApp(page);
+    await expect(page.getByTestId('start-empty-hint')).toBeVisible();
+    await page.getByTestId('start-add-shortcut').click();
+    const pop = page.getByTestId('shortcut-editor');
+    await expect(pop).toBeVisible();
+    const add = (await page.getByTestId('start-add-shortcut').boundingBox())!;
+    const box = (await pop.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(add.y + add.height);
+    await page.keyboard.press('Escape');
+    await expect(pop).toHaveCount(0);
+    await expect(page.getByTestId('start-add-shortcut')).toBeFocused();
+    await page.getByTestId('start-add-shortcut').click();
+    await page.getByTestId('shortcut-url').fill('example.com');
+    await page.getByTestId('shortcut-name').fill('Example');
+    await page.keyboard.press('Enter');
+    await expect(pop).toHaveCount(0);
+    await expect(page.getByTestId('start-favorite')).toContainText('Example');
+    await expect(page.getByTestId('start-favorite')).toBeFocused();
+    await expect(page.getByTestId('start-empty-hint')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
+    await page.getByTestId('start-favorite').click({ button: 'right' });
+    await page.getByTestId('shortcut-edit').click();
+    await expect(page.getByTestId('shortcut-url')).toHaveValue(/example\.com/);
+    await page.getByTestId('shortcut-name').fill('Ex');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('start-favorite')).toContainText('Ex');
+    await page.getByTestId('start-favorite').click({ button: 'right' });
+    await page.getByTestId('shortcut-edit').click();
+    await page.getByTestId('shortcut-remove-btn').click();
+    await expect(page.getByTestId('start-favorite')).toHaveCount(0);
+  });
+
+  test('dragging a sidebar tab onto the favorites grid adds it to Favorites', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await page.getByTestId('btn-new-tab').click();
+    await expect(page.getByTestId('start-favorite')).toHaveCount(0);
+    const row = page.locator('[data-testid^="row-"]').filter({ hasText: /a\.com|A/ }).first();
+    const from = (await row.boundingBox())!;
+    const to = (await page.getByTestId('start-add-shortcut').boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 + 20, from.y + from.height / 2, { steps: 3 });
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await expect(page.getByTestId('start-favorites')).toHaveAttribute('data-over', 'true');
+    await page.mouse.up();
+    await expect(page.getByTestId('start-favorite')).toHaveCount(1);
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
+  });
+
   test('shortcuts can be added, edited and removed from the page; the search engine switches in place', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('start-add-shortcut').click();
@@ -224,15 +285,18 @@ test.describe('home page', () => {
     await openApp(page);
     await page.getByTestId('space-menu').click();
     await page.getByTestId('menu-edit-space').click();
-    // Colours, Gradient, Upload, and the 11 built-in pictures.
-    await page.getByTestId('backdrop-picture').click();
+    // The Picture tab: None, the 11 built-in pictures and the upload slot.
+    await page.getByTestId('theme-tab-picture').click();
     await expect(page.locator('[data-testid^="backdrop-"][data-tone]')).toHaveCount(11);
-    for (const id of ['backdrop-none', 'backdrop-gradient', 'backdrop-upload']) await expect(page.getByTestId(id)).toBeVisible();
+    for (const id of ['backdrop-none', 'backdrop-upload']) await expect(page.getByTestId(id)).toBeVisible();
     await page.getByTestId('backdrop-dunes').click();
     await expect(page.getByTestId('backdrop-dunes')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('app')).toHaveAttribute('data-backdrop', 'dunes');
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
-    await page.getByTestId('swatch-muted-9').click();
+    await page.getByTestId('theme-tab-colour').click();
+    await page.getByTestId('colour-dot-0').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.getByTestId('theme-tab-picture').click();
     await expect(page.getByTestId('backdrop-none')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('app')).not.toHaveAttribute('data-backdrop', /.+/);
     expect((await savedState(page)).spaces[0].theme.backdrop).toBeUndefined();

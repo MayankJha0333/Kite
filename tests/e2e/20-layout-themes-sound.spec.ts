@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { dragDot } from './colourField';
 import { test, expect, newTab, savedState, MOD } from './fixtures';
 
 const hooks = <T>(page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a]) => new Function('t', 'arg', `return ${f}`)((window as any).__kiteTest, a), [fn, arg] as const) as Promise<T>;
@@ -136,24 +137,23 @@ test.describe('themes', () => {
     await page.getByTestId('space-menu').click();
     await page.getByTestId('menu-edit-space').click();
     await expect(page.getByTestId('theme-controls')).toBeVisible();
-    // First: Mode, one row of colors (Calm Air's own, chosen, then nine hues) and three backgrounds.
+    // The Color tab: the field with one dot, the looks (Calm Air chosen), then Mode, Intensity and Grain.
     await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('[data-testid^="swatch-"]')).toHaveCount(9);
-    await expect(page.getByTestId('theme-backdrops').getByRole('radio')).toHaveCount(3);
+    await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(7);
+    for (const id of ['colour-field', 'colour-add', 'colour-remove', 'space-intensity', 'space-grain', 'space-mode-light', 'space-mode-dark', 'space-mode-system']) await expect(page.getByTestId(id)).toBeVisible();
+    // The Picture tab: no picture chosen, the pictures and the patterns.
+    await page.getByTestId('theme-tab-picture').click();
     await expect(page.getByTestId('backdrop-none')).toHaveAttribute('aria-checked', 'true');
-    // "Custom…" holds the rest of the color controls.
-    await page.getByTestId('theme-custom-toggle').click();
-    for (const id of ['space-hue', 'space-vivid', 'space-intensity', 'space-grain', 'space-mode-light', 'space-mode-dark', 'space-mode-system', 'color-a', 'color-b']) await expect(page.getByTestId(id)).toBeVisible();
-    await expect(page.locator('[data-testid^="swatch-"]')).toHaveCount(27);
+    await expect(page.getByTestId('pattern-none')).toBeVisible();
   });
 
-  test('every swatch paints the window, in light and dark, and the app stays readable', async ({ page }) => {
-    test.slow(); // 27 swatches × light and dark: more than 30s on slow CI runners
+  test('every colour of the field paints the window, in light and dark, and the app stays readable', async ({ page }) => {
+    test.slow(); // 35 colours × light and dark: more than 30s on slow CI runners
     await openDesktop(page);
     await newTab(page, 'https://a.com');
     await page.getByTestId('space-menu').click();
     await page.getByTestId('menu-edit-space').click();
-    await page.getByTestId('theme-custom-toggle').click(); // the pastel and gray rows are behind "Custom…"
     const contrast = () =>
       page.getByTestId('app').evaluate((el) => {
         const cs = getComputedStyle(el);
@@ -172,20 +172,18 @@ test.describe('themes', () => {
         const b = lum(rgb(sb.backgroundColor === 'rgba(0, 0, 0, 0)' ? cs.getPropertyValue('--chrome-mid').trim().startsWith('#') ? `rgb(${hex(cs.getPropertyValue('--chrome-mid').trim()).join(',')})` : sb.backgroundColor : sb.backgroundColor));
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       });
-    for (const row of ['pastel', 'muted', 'grey']) {
-      for (let i = 1; i <= 9; i++) {
-        await page.getByTestId(`swatch-${row}-${i}`).click();
-        await expect(page.getByTestId(`swatch-${row}-${i}`)).toHaveAttribute('aria-checked', 'true');
+    for (const fy of [0, 0.25, 0.5, 0.75, 1]) {
+      for (const fx of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
+        await dragDot(page, 0, fx, fy);
         for (const mode of ['light', 'dark']) {
           await page.getByTestId(`space-mode-${mode}`).click();
           await expect(page.getByTestId('app')).toHaveAttribute('data-theme', mode);
-          expect(await contrast(), `${row} ${i} ${mode}`).toBeGreaterThanOrEqual(4.5);
+          expect(await contrast(), `${fx},${fy} ${mode}`).toBeGreaterThanOrEqual(4.5);
           await expect(page.locator('.row[data-active]')).toBeVisible();
         }
       }
     }
-    // The wheel paints from one hue, and everything is saved on the Space.
-    await page.getByTestId('space-hue').fill('120');
+    // Everything is saved on the Space as a plain colour.
     const s = await savedState(page);
     expect(s.spaces[0].theme.colors[1]).toMatch(/^#[0-9a-f]{6}$/);
     expect(s.spaces[0].theme).not.toHaveProperty('gradient');

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts, setShortcut, shortcutConflict, updateSettings } from '@shared/settings';
 import { DEFAULT_SHORTCUTS } from '@shared/defaults';
 import { newTab } from '@shared/ops';
-import { themeVars, contrast, mix } from '../../src/renderer/theme';
+import { themeVars, contrast } from '../../src/renderer/theme';
 import { fresh, run, T0 } from './helpers';
 
 describe('settings', () => {
@@ -98,9 +98,6 @@ describe('theme colors', () => {
         expect(contrast(v['--accent'], v['--chrome-mid'])).toBeGreaterThanOrEqual(3);
       }
     }
-  });
-  it('mixes colors', () => {
-    expect(mix('#000000', '#ffffff', 0.5)).toBe('#808080');
   });
 });
 

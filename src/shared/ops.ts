@@ -3,7 +3,7 @@
 
 import { newId } from './ids';
 import type { AppState, ID, Item, ListName, TabItem } from './types';
-import { attach, detach, flatAll, flatVisible, listAt, locate, ownerSplit, purge } from './tree';
+import { attach, detach, flatAll, isBlankTab, flatVisible, listAt, locate, ownerSplit, purge } from './tree';
 import { hostOf, tidyTitle } from './url';
 
 const MAX_CLOSED = 30;
@@ -350,7 +350,7 @@ export function toggleFolder(s: AppState, id: ID, collapsed?: boolean): void {
 /** Pin an item: it moves to the bottom of Pinned and remembers its current page. */
 export function pinItem(s: AppState, id: ID, tidy = s.settings.tidyTitles): boolean {
   const it = s.items[id];
-  if (!it || it.kind === 'folder') return false;
+  if (!it || it.kind === 'folder' || isBlankTab(it)) return false;
   const loc = locate(s, id);
   if (!loc || loc.list === 'pinned') return false;
   const spaceId = loc.spaceId ?? s.activeSpaceId;
@@ -389,7 +389,7 @@ export function togglePin(s: AppState, id: ID): boolean {
 /** Favorites are tabs only and are shared by every Space. */
 export function addFavorite(s: AppState, id: ID, index?: number): boolean {
   const it = s.items[id];
-  if (!it || it.kind !== 'tab') return false;
+  if (!it || it.kind !== 'tab' || isBlankTab(it)) return false;
   const loc = locate(s, id);
   if (!loc || loc.list === 'favorites') return false;
   detach(s, id);

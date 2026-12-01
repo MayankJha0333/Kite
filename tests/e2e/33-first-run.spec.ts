@@ -130,7 +130,6 @@ test.describe('first run', () => {
     await page.getByTestId('welcome-mode-light').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
     const before = await page.getByTestId('app').evaluate((el) => getComputedStyle(el).getPropertyValue('--chrome-mid'));
-    await page.getByTestId('welcome-theme').getByTestId('backdrop-gradient').click();
     await page.getByTestId('welcome-theme').getByTestId('preset-forest').click();
     await expect.poll(() => page.getByTestId('app').evaluate((el) => getComputedStyle(el).getPropertyValue('--chrome-mid'))).not.toBe(before);
     await page.getByTestId('welcome-default').click();

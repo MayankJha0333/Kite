@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { activeItemId, addFavorite, closeItem, newTab, pinItem, removeFavorite, select, setHomeHere, togglePin, unpinItem, updateTab, displayTitle } from '@shared/ops';
-import { locate } from '@shared/tree';
+import { canPlace, locate, moveTo } from '@shared/tree';
+import { createFolder } from '@shared/folders';
 import { fresh, run, T0 } from './helpers';
 import type { AppState } from '@shared/types';
 
@@ -136,5 +137,44 @@ describe('favorites', () => {
     });
     const [, r] = run(s, (d) => addFavorite(d, 'n'));
     expect(r).toBe(false);
+  });
+});
+
+describe('a tab still on the start page', () => {
+  it('cannot be pinned or made a Favorite, so no pinned row ever reads "New Tab"', () => {
+    let s = fresh();
+    let id: string;
+    [s, id] = run(s, (d) => newTab(d, { url: 'kite://newtab', title: 'New Tab', now: T0 }));
+    expect(run(s, (d) => pinItem(d, id))[1]).toBe(false);
+    expect(run(s, (d) => togglePin(d, id))[1]).toBe(false);
+    expect(run(s, (d) => addFavorite(d, id))[1]).toBe(false);
+    expect(locate(s, id)?.list).toBe('today');
+  });
+
+  it('cannot be dragged into Pinned or Favorites from Today', () => {
+    let s = fresh();
+    let id: string;
+    [s, id] = run(s, (d) => newTab(d, { url: 'kite://newtab', title: 'New Tab', now: T0 }));
+    expect(canPlace(s, id, { list: 'pinned', parentId: null })).toBe(false);
+    expect(canPlace(s, id, { list: 'favorites', parentId: null })).toBe(false);
+    expect(canPlace(s, id, { list: 'today', parentId: null })).toBe(true);
+  });
+
+  it('one that is already pinned can still be moved around Pinned, into a folder there, and unpinned', () => {
+    let s = fresh();
+    let a: string, b: string, folder: string;
+    [s, a] = run(s, (d) => newTab(d, { url: 'https://a.com', title: 'A', now: T0 }));
+    [s, b] = run(s, (d) => newTab(d, { url: 'https://b.com', title: 'B', now: T0 }));
+    [s] = run(s, (d) => {
+      pinItem(d, a);
+      pinItem(d, b);
+      const t = d.items[b];
+      if (t.kind === 'tab') t.url = 'kite://newtab';
+    });
+    [s, folder] = run(s, (d) => createFolder(d, { title: 'F', now: T0 }));
+    expect(run(s, (d) => moveTo(d, b, { list: 'pinned', spaceId: d.activeSpaceId, parentId: null, index: 0 }))[1]).toBe(true);
+    expect(canPlace(s, b, { list: 'pinned', parentId: folder })).toBe(true);
+    expect(canPlace(s, b, { list: 'favorites', parentId: null })).toBe(false);
+    expect(run(s, (d) => unpinItem(d, b))[1]).toBe(true);
   });
 });
