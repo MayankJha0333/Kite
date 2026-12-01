@@ -312,8 +312,29 @@ function makeWebBridge(): KiteBridge {
       hooks.calls.push(`extOpen:${id}:${which}`);
       return true;
     },
+    // The plain-browser build has no vault.
+    passwordVaultState: async () => 'unavailable',
+    onPasswordVaultState: () => () => undefined,
+    unlockPasswords: noPasswords,
+    listPasswords: noPasswords,
+    updatePassword: noPasswords,
+    deletePassword: noPasswords,
+    revealPassword: noPasswords,
+    copyPassword: noPasswords,
+    importPasswords: noPasswords,
+    exportPasswords: noPasswords,
+    onPasswordOffer: () => () => undefined,
+    onPasswordOfferClosed: () => () => undefined,
+    answerPasswordOffer() {},
+    onFillPrompt: () => () => undefined,
+    onFillPromptClosed: () => () => undefined,
+    onFillPromptKey: () => () => undefined,
+    fillPassword() {},
+    fillGeneratedPassword() {},
   };
 }
+
+const noPasswords = async (): Promise<{ ok: false; code: 'unavailable' }> => ({ ok: false, code: 'unavailable' });
 
 export const isElectron = typeof window !== 'undefined' && !!window.kite;
 /** Tests in a plain browser can ask for the desktop app's layout with ?chrome=electron. */

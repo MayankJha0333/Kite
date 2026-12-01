@@ -35,6 +35,9 @@ import { createNetwork } from './network';
 import { createDownloads } from './downloads';
 import { createExtensions } from './extensions';
 import { createPermissions } from './permissions';
+import { setupPasswords } from './passwords';
+import { authenticate, keychainCipher } from './passwords/keychain';
+import { Vault } from './passwords/vault';
 import { checkForUpdate } from './updates';
 import { isUpdateUrl } from '../shared/updates';
 import { DEFAULT_PARTITION, isKitePartition, partitionForSpace } from '../shared/profiles';
@@ -851,14 +854,40 @@ function arcDefaultPath(): string {
   return join(homedir(), 'Library', 'Application Support', 'Arc', 'StorableSidebar.json');
 }
 
+/** Lets Kite's UI use the saved-password vault. Its messages are answered at once (as "unavailable" until the file is read). */
+function setupVault() {
+  const vault = new Vault({ storage: new Storage(app.getPath('userData'), 'passwords.json'), cipher: keychainCipher });
+  const parent = () => BrowserWindow.getFocusedWindow() ?? mainWindow;
+  setupPasswords({
+    vault,
+    authenticate,
+    clipboard,
+    dialog: {
+      showOpenDialog: (o) => (parent() ? dialog.showOpenDialog(parent()!, o) : dialog.showOpenDialog(o)),
+      showSaveDialog: (o) => (parent() ? dialog.showSaveDialog(parent()!, o) : dialog.showSaveDialog(o)),
+      showMessageBox: (o) => (parent() ? dialog.showMessageBox(parent()!, o) : dialog.showMessageBox(o)),
+    },
+    handle: handleFromKite,
+    send: toMain,
+    userDataDir: app.getPath('userData'),
+    downloadsDir: app.getPath('downloads'),
+    log: errorLog,
+  });
+  void vault.open();
+}
+
+/** An invoke handler that only answers Kite's own UI. */
+function handleFromKite(ch: string, fn: (e: IpcMainInvokeEvent, ...a: never[]) => unknown) {
+  ipcMain.handle(ch, (e, ...a) => {
+    if (!fromKite(e)) throw new Error('Not allowed');
+    return fn(e, ...(a as never[]));
+  });
+}
+
 function setupIpc() {
   // Every handler checks the sender is Kite's own UI.
   const on = (ch: string, fn: (e: IpcMainEvent, ...a: never[]) => void) => ipcMain.on(ch, (e, ...a) => fromKite(e) && fn(e, ...(a as never[])));
-  const handle = (ch: string, fn: (e: IpcMainInvokeEvent, ...a: never[]) => unknown) =>
-    ipcMain.handle(ch, (e, ...a) => {
-      if (!fromKite(e)) throw new Error('Not allowed');
-      return fn(e, ...(a as never[]));
-    });
+  const handle = handleFromKite;
 
   handle('state:load', () => storage.load());
   handle('state:save', (_e, json: string) => storage.saveAsync(json));
@@ -1509,6 +1538,7 @@ if (!gotLock) {
     ensureJar(PARTITION);
     network.prefsChanged();
     setupIpc();
+    setupVault();
     buildAppMenu();
     // macOS: floating videos become panels, so they show over other apps (even full-screen ones).
     if (isMac) installVideoPanelHooks(debugLog);

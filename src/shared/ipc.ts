@@ -227,4 +227,28 @@ export interface KiteBridge {
   extensionEnable(id: string, enabled: boolean): Promise<void>;
   extensionRemove(id: string): Promise<void>;
   extensionOpen(id: string, which: 'popup' | 'options'): Promise<boolean>;
+
+  // ---- Passwords ----
+  passwordVaultState(): Promise<import('./passwords').VaultState>;
+  onPasswordVaultState(cb: (v: import('./passwords').VaultState) => void): () => void;
+  /** Touch ID, then the Passwords page is unlocked until it has been idle for 5 minutes. */
+  unlockPasswords(): Promise<import('./passwords').PasswordResult>;
+  listPasswords(query?: string): Promise<import('./passwords').PasswordResult<import('./passwords').PasswordAccount[]>>;
+  updatePassword(id: string, patch: { username?: string; password?: string }): Promise<import('./passwords').PasswordResult>;
+  deletePassword(id: string): Promise<import('./passwords').PasswordResult>;
+  /** Touch ID every time. The only call that returns a saved password. */
+  revealPassword(id: string): Promise<import('./passwords').PasswordResult<string>>;
+  /** Touch ID, then the password goes on the clipboard (cleared after 60 seconds if still there). */
+  copyPassword(id: string): Promise<import('./passwords').PasswordResult>;
+  importPasswords(): Promise<import('./passwords').PasswordResult<import('./passwords').ImportSummary>>;
+  exportPasswords(): Promise<import('./passwords').PasswordResult<{ count: number }>>;
+  // Not handled by the main process yet: the sign-in offer and the fill suggestions.
+  onPasswordOffer(cb: (v: import('./passwords').PasswordOffer) => void): () => void;
+  onPasswordOfferClosed(cb: (offerId: string) => void): () => void;
+  answerPasswordOffer(offerId: string, answer: 'save' | 'never' | 'dismiss'): void;
+  onFillPrompt(cb: (v: import('./passwords').FillPrompt) => void): () => void;
+  onFillPromptClosed(cb: (tabId: string) => void): () => void;
+  onFillPromptKey(cb: (v: { tabId: string; key: import('./passwords').FillPromptKey }) => void): () => void;
+  fillPassword(tabId: string, frameId: number, accountId: string): void;
+  fillGeneratedPassword(tabId: string, frameId: number): void;
 }
