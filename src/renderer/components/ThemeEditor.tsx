@@ -1,43 +1,30 @@
-// The one theme editor for a Space, kept short. First: light or dark, one row of colors
-// (Calm Air's own, then nine muted hues) and three backgrounds (none, a picture, a gradient).
-// Everything else opens in place when asked for: "Custom…" holds the other swatches, the hue
-// strip, both colors, Intensity and Grain; "Picture…" holds Kite's pictures and your own;
-// "Gradient…" holds the ready-made gradients and the gradient editor; "Patterns" holds
-// the patterns. Every change shows on the window as you make it. Settings › Appearance and
-// the Space editor show all of it; Customize and the first-run look step show the first
-// level (PresetPicker).
+// The one theme editor for a Space, in the way of Arc's colour picker. "Colour" is a field
+// you drag up to three dots on (one dot is a colour, two or three are a gradient) and a row
+// of ready-made looks; "Picture" holds Kite's pictures, your own and the patterns. Below,
+// whichever tab is open: Mode, Intensity and Grain. Every change shows on the window as you
+// make it. Settings › Appearance and the Space editor show all of it; Customize and the
+// first-run look step show the tabs alone (PresetPicker).
 
-import { useState } from 'react';
-import { Blend, Image, ImagePlus, Plus, X } from 'lucide-react';
-import { hexToHsl } from '@shared/designTokens';
-import { DEFAULT_PATTERN_STRENGTH, DEFAULT_THEME, PATTERNS, PLAIN, SWATCH_ROWS, THEME_PRESETS, gradientPatch, pairFromColor, pairFromHue, photoPatch, presetOf, presetPatch, starterGradient, swatchOf, type SwatchRowId } from '@shared/spaceTheme';
-import { BACKDROPS, backdropById, backdropPatch } from '@shared/backdrops';
+import { useRef, useState } from 'react';
+import { ImagePlus, Minus, Plus } from 'lucide-react';
+import { DEFAULT_PATTERN_STRENGTH, MAX_DOTS, PATTERNS, THEME_PRESETS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, photoPatch, pointOf, presetOf, presetPatch, type FieldPoint } from '@shared/spaceTheme';
+import { BACKDROPS, backdropPatch } from '@shared/backdrops';
 import { backdropUrl } from '../backdrops';
 import { setSpaceTheme } from '@shared/spaces';
 import type { ID, SpaceTheme } from '@shared/types';
 import { act, toast, useKite } from '../store';
 import { addImage, ImageError, useImageUrl } from '../images';
-import { mix, patternCss, resolveDark } from '../theme';
+import { patternCss, resolveDark } from '../theme';
 import { useSystemDark } from '../systemDark';
-import { Segmented, Slider, Toggle } from './Sheet';
+import { Segmented, Slider } from './Sheet';
 
-type Gradient = { colors: string[]; angle: number };
-const gradientCss = (g: Gradient) => `linear-gradient(${g.angle}deg, ${g.colors.join(', ')})`;
 const useTheme = (spaceId: ID) => useKite((st) => st.s.spaces.find((x) => x.id === spaceId)?.theme);
 const setTheme = (spaceId: ID, patch: Partial<SpaceTheme>) => act((d) => setSpaceTheme(d, spaceId, patch));
-const isPlain = (t: SpaceTheme) => !t.backdrop && !t.photo && !t.gradient;
+const hasPicture = (t: SpaceTheme) => !!t.backdrop || !!t.photo;
 
-/** The row of swatches shown first, after Calm Air's own color. The other two rows are behind "Custom…". */
-const FIRST_ROW: SwatchRowId = 'muted';
-/** The ready-made looks that are gradients; they are offered under "Gradient…". */
-const GRADIENT_PRESETS = THEME_PRESETS.filter((p) => p.gradient);
-
-/** What each swatch is called, so it can be told apart without seeing it. Same order as the rows in spaceTheme.ts. */
-const SWATCH_NAMES: Record<SwatchRowId, { row: string; colors: readonly string[] }> = {
-  pastel: { row: 'Pastel', colors: ['Paper', 'Blush', 'Lilac', 'Rose', 'Peach', 'Butter', 'Mint', 'Sky', 'Lavender'] },
-  muted: { row: 'Muted', colors: ['Plum', 'Mulberry', 'Brick', 'Copper', 'Ochre', 'Khaki', 'Sage', 'Pine', 'Navy'] },
-  grey: { row: 'Gray', colors: ['White', 'Mist', 'Silver', 'Pewter', 'Gray', 'Slate', 'Charcoal', 'Ink', 'Black'] },
-};
+/** How far an arrow key moves a dot (a fraction of the field), and with Shift held. */
+const STEP = 0.02;
+const BIG_STEP = 0.1;
 
 /**
  * A group of choices is one stop for the Tab key; the arrow keys move between its choices
@@ -55,193 +42,206 @@ function rove(e: React.KeyboardEvent<HTMLElement>) {
 /** The Tab stop of a group: its chosen item, else its first. */
 const stop = (chosen: number, i: number) => (i === Math.max(chosen, 0) ? 0 : -1);
 
-/** A picture-sized choice with its name under it: a background, a pattern, a gradient. */
-function Tile({ name, short, on, expanded, tabIndex, testId, tone, style, icon, onPick }: { name: string; /** Shown under the tile when the full name would not fit. */ short?: string; on: boolean; /** For a tile that opens more choices under it. */ expanded?: boolean; tabIndex: number; testId: string; tone?: string; style?: React.CSSProperties; /** Drawn in the tile when it has no picture of its own yet. */ icon?: React.ReactNode; onPick: () => void }) {
+/** A picture-sized choice with its name under it: a picture or a pattern. */
+function Tile({ name, short, on, tabIndex, testId, tone, style, onPick }: { name: string; /** Shown under the tile when the full name would not fit. */ short?: string; on: boolean; tabIndex: number; testId: string; tone?: string; style?: React.CSSProperties; onPick: () => void }) {
   return (
-    <button type="button" role="radio" className="tile" aria-checked={on} aria-expanded={expanded} aria-label={name} title={name} tabIndex={tabIndex} data-on={on || undefined} data-open={expanded || undefined} data-tone={tone} data-testid={testId} onKeyDown={rove} onClick={(e) => { e.preventDefault(); onPick(); }}>
-      <span className={icon ? 'tile-img tile-add' : 'tile-img'} style={style}>{icon}</span>
+    <button type="button" role="radio" className="tile" aria-checked={on} aria-label={name} title={name} tabIndex={tabIndex} data-on={on || undefined} data-tone={tone} data-testid={testId} onKeyDown={rove} onClick={(e) => { e.preventDefault(); onPick(); }}>
+      <span className="tile-img" style={style} />
       <span className="tile-name" aria-hidden="true">{short ?? name}</span>
     </button>
   );
 }
 
-/** One row of swatches. Picking one goes back to plain color: no picture, no gradient. */
-function SwatchRow({ spaceId, theme: t, row, lead }: { spaceId: ID; theme: SpaceTheme; row: SwatchRowId; /** Calm Air's own color goes first in the row shown first. */ lead?: boolean }) {
-  const def = SWATCH_ROWS.find((r) => r.id === row)!;
-  const names = SWATCH_NAMES[row];
-  const on = isPlain(t) ? swatchOf(t) : null;
-  const calm = lead && presetOf(t) === 'quiet';
-  const at = on?.row === row ? on.index : -1;
-  // Where the Tab key lands: the chosen swatch, else the first.
-  const first = lead ? (calm ? 0 : at >= 0 ? at + 1 : 0) : Math.max(at, 0);
-  return (
-    <div className="swatches" role="radiogroup" aria-label={lead ? 'Color' : `${names.row} colors`}>
-      {lead && (
-        <button
-          type="button"
-          role="radio"
-          className="swatch"
-          aria-checked={!!calm}
-          aria-label="Calm Air"
-          title="Calm Air"
-          tabIndex={first === 0 ? 0 : -1}
-          data-testid="preset-quiet"
-          data-on={calm || undefined}
-          style={{ backgroundColor: DEFAULT_THEME.colors[0] }}
-          onKeyDown={rove}
-          onClick={(e) => {
-            e.preventDefault();
-            // Kite's own look again (its color, strength and no extras); light or dark stays as you set it.
-            setTheme(spaceId, { ...presetPatch('quiet'), mode: t.mode });
-          }}
-        />
-      )}
-      {def.colors.map((c, i) => {
-        const name = `${names.colors[i] ?? i + 1} (${names.row.toLowerCase()})`;
-        const picked = at === i;
-        return (
-          <button
-            key={c}
-            type="button"
-            role="radio"
-            className="swatch"
-            aria-checked={picked}
-            aria-label={name}
-            title={name}
-            tabIndex={(lead ? i + 1 : i) === first ? 0 : -1}
-            data-testid={`swatch-${row}-${i + 1}`}
-            data-on={picked || undefined}
-            style={{ backgroundColor: c }}
-            onKeyDown={rove}
-            onClick={(e) => {
-              e.preventDefault();
-              setTheme(spaceId, { ...PLAIN, colors: pairFromColor(c) });
-            }}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
-/** Color: one row to pick from and, in the full editor, "Custom…" for everything else about the color. */
-function Color({ spaceId, theme: t, custom }: { spaceId: ID; theme: SpaceTheme; custom?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const on = isPlain(t) ? swatchOf(t) : null;
-  // A color of your own (not in the first row) is shown on the button, so it is not lost from view.
-  const own = isPlain(t) && presetOf(t) !== 'quiet' && on?.row !== FIRST_ROW;
+/** A labelled row: its name on the left, its control beside it, the same on every row. */
+function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section className="te-sec" data-inline>
-      <h4 className="te-label">Color</h4>
-      <div className="te-colors" data-testid="theme-swatches">
-        <SwatchRow spaceId={spaceId} theme={t} row={FIRST_ROW} lead />
-        {custom && (
-          <button type="button" className="btn small" aria-expanded={open} data-testid="theme-custom-toggle" onClick={() => setOpen(!open)}>
-            {own && <span className="swatch-dot" style={{ backgroundColor: t.colors[0] }} aria-hidden="true" />}
-            Custom…
-          </button>
-        )}
-      </div>
-      {custom && open && <CustomColor spaceId={spaceId} theme={t} />}
+      <h4 className="te-label">{label}</h4>
+      <div className="te-ctl">{children}</div>
     </section>
   );
 }
 
-/** Behind "Custom…": the other swatches, any hue, the two colors themselves, how strongly they tint the window, and grain. */
-function CustomColor({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
-  const [hue, setHue] = useState(() => Math.round(hexToHsl(t.colors[1])[0]));
-  const [vivid, setVivid] = useState(0.7);
-  const set = (patch: Partial<SpaceTheme>) => setTheme(spaceId, patch);
-  // A color you pick replaces any picture or gradient: you are back on plain color.
-  const setColors = (colors: [string, string]) => set({ ...PLAIN, colors });
-  const wheel = (h: number, v: number) => {
-    setHue(h);
-    setVivid(v);
-    setColors(pairFromHue(h, v));
-  };
+/** A slider with its name before it and its value after it. */
+function SliderCell({ label, ...slider }: { label: string; min: number; max: number; step: number; value: number; testId: string; onChange: (v: number) => void }) {
   return (
-    <div className="te-custom" data-testid="theme-custom">
-      <div className="te-line">
-        <span className="te-sub">More</span>
-        <div className="swatch-rows">
-          {SWATCH_ROWS.filter((r) => r.id !== FIRST_ROW).map((r) => <SwatchRow key={r.id} spaceId={spaceId} theme={t} row={r.id} />)}
-        </div>
-      </div>
-      <div className="te-line">
-        <span className="te-sub">Hue</span>
-        <input type="range" className="hue" aria-label="Hue" min={0} max={359} value={hue} data-testid="space-hue" style={{ ['--hue-thumb' as string]: pairFromHue(hue, vivid)[0] }} onChange={(e) => wheel(Number(e.target.value), vivid)} />
-        <span className="te-value">{hue}°</span>
-      </div>
-      <div className="te-line">
-        <span className="te-sub">Vivid</span>
-        <Slider label="Vividness" min={0.15} max={1} step={0.05} value={vivid} testId="space-vivid" onChange={(v) => wheel(hue, v)} />
-        <span className="te-value">{Math.round(vivid * 100)}%</span>
-      </div>
-      <div className="te-line">
-        <span className="te-sub">Intensity</span>
-        <Slider label="Intensity" min={0} max={1} step={0.05} value={t.intensity} testId="space-intensity" onChange={(intensity) => set({ intensity })} />
-        <span className="te-value">{Math.round(t.intensity * 100)}%</span>
-      </div>
-      <div className="te-line te-wells">
-        <label className="te-well">
-          <input type="color" className="color-well" data-testid="color-a" value={t.colors[0]} onChange={(e) => setColors([e.target.value, t.colors[1]])} />
-          Window tint
-        </label>
-        <label className="te-well">
-          <input type="color" className="color-well" data-testid="color-b" value={t.colors[1]} onChange={(e) => setColors([t.colors[0], e.target.value])} />
-          Accent
-        </label>
-        <span className="spacer" />
-        <label className="te-well">
-          Grain
-          <Toggle checked={t.grain} onChange={(grain) => set({ grain })} testId="space-grain" label="Grain texture" />
-        </label>
-      </div>
+    <div className="te-cell">
+      <span className="te-label">{label}</span>
+      <Slider label={label} {...slider} />
+      <span className="te-value">{Math.round(slider.value * 100)}%</span>
     </div>
   );
 }
 
-/** Your own gradient: its colors (two to four) and its angle. */
-function GradientEditor({ g, onChange }: { g: Gradient; onChange: (g: Gradient) => void }) {
+/** A slider row. */
+function SliderLine({ label, ...slider }: { label: string; min: number; max: number; step: number; value: number; testId: string; onChange: (v: number) => void }) {
   return (
-    <div className="grad" data-testid="gradient-editor">
-      <div className="grad-stops">
-        {g.colors.map((c, i) => (
-          <span className="grad-stop" key={i}>
-            <input type="color" className="color-well" aria-label={`Gradient color ${i + 1}`} data-testid={`grad-color-${i}`} value={c} onChange={(e) => onChange({ ...g, colors: g.colors.map((x, j) => (j === i ? e.target.value : x)) })} />
-            {g.colors.length > 2 && (
-              <button type="button" className="grad-remove" aria-label={`Remove color ${i + 1}`} data-testid={`grad-remove-${i}`} onClick={() => onChange({ ...g, colors: g.colors.filter((_, j) => j !== i) })}>
-                <X size={10} />
-              </button>
-            )}
-          </span>
-        ))}
-        {g.colors.length < 4 && (
-          <button type="button" className="icon-btn" aria-label="Add a color" title="Add a color" data-testid="grad-add" onClick={() => onChange({ ...g, colors: [...g.colors.slice(0, -1), mix(g.colors[g.colors.length - 2], g.colors[g.colors.length - 1], 0.5), g.colors[g.colors.length - 1]] })}>
-            <Plus size={16} />
-          </button>
-        )}
-      </div>
-      <div className="te-line">
-        <span className="te-sub">Angle</span>
-        <Slider label="Gradient angle" min={0} max={359} value={g.angle} testId="grad-angle" onChange={(angle) => onChange({ ...g, angle })} />
-        <span className="te-value">{g.angle}°</span>
-      </div>
-    </div>
+    <Line label={label}>
+      <Slider label={label} {...slider} />
+      <span className="te-value">{Math.round(slider.value * 100)}%</span>
+    </Line>
   );
 }
+
+/** What a dot says about itself without being seen: its hue and how light it is. */
+const dotName = (i: number, n: number, p: FieldPoint) => `Color ${i + 1} of ${n}, hue ${Math.round(p.x * 360)}°, ${p.y < 0.34 ? 'light' : p.y < 0.67 ? 'medium' : 'dark'}`;
 
 /**
- * What the window frame shows. Three choices: the plain tint, a picture, a gradient. The
- * last two open their choices in place, and show what the Space has when it has one.
+ * The colour field. Drag a dot, or press where you want the chosen one; the arrow keys move
+ * a dot too (Shift for bigger steps). A dot is a colour on the Space: one is a plain colour,
+ * two or three are a gradient.
  */
-function Background({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
-  const [open, setOpen] = useState<'picture' | 'gradient' | null>(null);
+function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
+  const [chosen, setChosen] = useState(0);
+  const [drag, setDrag] = useState<{ i: number; p: FieldPoint } | null>(null);
+  const field = useRef<HTMLDivElement>(null);
+  const frame = useRef(0);
+  const pending = useRef<{ i: number; p: FieldPoint } | null>(null);
+  const latest = useRef(t);
+  latest.current = t;
+  const dots = dotsOf(t);
+  const at = Math.min(chosen, dots.length - 1);
+  const room = dots.length < MAX_DOTS;
+  const put = (i: number, p: FieldPoint) => {
+    const cur = latest.current;
+    setTheme(spaceId, dotsPatch(dotsOf(cur).map((c, j) => (j === i ? colourAt(p) : c)), cur));
+  };
+  const pointer = (e: React.PointerEvent): FieldPoint => {
+    const r = field.current!.getBoundingClientRect();
+    return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) };
+  };
+  const flush = () => {
+    frame.current = 0;
+    const q = pending.current;
+    if (!q) return;
+    setDrag(q);
+    put(q.i, q.p);
+  };
+  // At most one change per animation frame while a dot is dragged.
+  const follow = (i: number, p: FieldPoint) => {
+    pending.current = { i, p };
+    if (!frame.current) frame.current = requestAnimationFrame(flush);
+  };
+  const start = (e: React.PointerEvent, i: number) => {
+    e.preventDefault();
+    field.current!.setPointerCapture(e.pointerId);
+    field.current!.querySelector<HTMLElement>(`[data-dot="${i}"]`)?.focus();
+    setChosen(i);
+    follow(i, pointer(e));
+  };
+  const end = () => {
+    if (frame.current) {
+      cancelAnimationFrame(frame.current);
+      flush();
+    }
+    pending.current = null;
+    setDrag(null);
+  };
+  const change = (next: string[], pick: number) => {
+    setTheme(spaceId, dotsPatch(next, t));
+    setChosen(pick);
+  };
+  return (
+    <section className="te-sec">
+      <div
+        ref={field}
+        className="cf"
+        role="group"
+        aria-label="Color field"
+        data-testid="colour-field"
+        onPointerDown={(e) => start(e, at)}
+        onPointerMove={(e) => pending.current && follow(pending.current.i, pointer(e))}
+        onPointerUp={end}
+        onPointerCancel={end}
+      >
+        <span className="cf-tools" onPointerDown={(e) => e.stopPropagation()}>
+          <button type="button" className="icon-btn" aria-label="Remove the chosen color" title="Remove color" data-testid="colour-remove" disabled={dots.length < 2} onClick={() => change(dots.filter((_, j) => j !== at), Math.max(0, at - 1))}>
+            <Minus size={16} />
+          </button>
+          <button type="button" className="icon-btn" aria-label="Add a color" title="Add a color" data-testid="colour-add" disabled={!room} onClick={() => change([...dots, addedDot(dots)], dots.length)}>
+            <Plus size={16} />
+          </button>
+        </span>
+        {dots.map((c, i) => {
+          const p = drag?.i === i ? drag.p : pointOf(c);
+          return (
+            <button
+              key={i}
+              type="button"
+              role="slider"
+              aria-label={dotName(i, dots.length, p)}
+              aria-valuetext={`hue ${Math.round(p.x * 360)}°`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(p.x * 100)}
+              className="cf-dot"
+              data-dot={i}
+              data-on={at === i || undefined}
+              data-testid={`colour-dot-${i}`}
+              style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, backgroundColor: drag?.i === i ? colourAt(drag.p) : c }}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                start(e, i);
+              }}
+              onFocus={() => setChosen(i)}
+              onKeyDown={(e) => {
+                if (e.key.startsWith('Arrow')) {
+                  e.preventDefault();
+                  put(i, nudge(pointOf(c), e.key, e.shiftKey ? BIG_STEP : STEP));
+                } else if ((e.key === 'Delete' || e.key === 'Backspace') && dots.length > 1) {
+                  e.preventDefault();
+                  change(dots.filter((_, j) => j !== i), Math.max(0, i - 1));
+                }
+              }}
+            />
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Ready-made looks: one press sets the colours, strength, light or dark and pattern. */
+function Looks({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
+  const preset = presetOf(t);
+  const chosen = THEME_PRESETS.findIndex((p) => p.id === preset);
+  return (
+    <Line label="Looks">
+      <div className="swatches" role="radiogroup" aria-label="Looks">
+        {THEME_PRESETS.map((p, i) => {
+          const picked = preset === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              className="swatch"
+              aria-checked={picked}
+              aria-label={p.name}
+              title={p.name}
+              tabIndex={stop(chosen, i)}
+              data-testid={`preset-${p.id}`}
+              data-on={picked || undefined}
+              style={p.gradient ? { backgroundImage: `linear-gradient(${p.gradient.angle}deg, ${p.gradient.colors.join(', ')})` } : { backgroundColor: p.base }}
+              onKeyDown={rove}
+              onClick={(e) => {
+                e.preventDefault();
+                // Calm Air keeps the light or dark you set; the others bring their own.
+                setTheme(spaceId, p.id === 'quiet' ? { ...presetPatch(p.id), mode: t.mode } : presetPatch(p.id));
+              }}
+            />
+          );
+        })}
+      </div>
+    </Line>
+  );
+}
+
+/** Kite's pictures, your own, and none. Picking one replaces the colour; the next colour you drag brings it back. */
+function Pictures({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
   const [busy, setBusy] = useState(false);
   const photoUrl = useImageUrl(t.photo?.id);
   const set = (patch: Partial<SpaceTheme>) => setTheme(spaceId, patch);
-  const g = t.gradient;
-  const setGradient = (next: Gradient) => set(gradientPatch(next));
   const upload = async (file: File | undefined) => {
     if (!file) return;
     setBusy(true);
@@ -255,87 +255,40 @@ function Background({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
     }
   };
   const hasPhoto = !!(t.photo && photoUrl);
-  const picture = t.backdrop ? backdropById(t.backdrop) : undefined;
-  const pictured = !!picture || !!t.photo;
-  const pictureName = picture?.name ?? (t.photo ? 'Your picture' : null);
-  const pictureThumb = picture ? backdropUrl(picture.id, true) : hasPhoto ? photoUrl : null;
-  const preset = presetOf(t);
-  const chosen = isPlain(t) ? 0 : pictured ? 1 : 2;
-  const pictureAt = t.backdrop ? BACKDROPS.findIndex((b) => b.id === t.backdrop) : hasPhoto ? BACKDROPS.length : -1;
-  const gradientAt = g ? (GRADIENT_PRESETS.some((p) => p.id === preset) ? GRADIENT_PRESETS.findIndex((p) => p.id === preset) : GRADIENT_PRESETS.length) : -1;
+  const pictureAt = t.backdrop ? BACKDROPS.findIndex((b) => b.id === t.backdrop) + 1 : hasPhoto ? BACKDROPS.length + 1 : 0;
   return (
-    <section className="te-sec" data-inline>
-      <h4 className="te-label">Background</h4>
-      <div className="tile-row" role="radiogroup" aria-label="Background" data-testid="theme-backdrops">
-        <Tile name="None" on={chosen === 0} tabIndex={stop(chosen, 0)} testId="backdrop-none" style={{ backgroundColor: 'var(--chrome-mid)' }} onPick={() => { set(backdropPatch(null)); setOpen(null); }} />
-        <Tile
-          name={pictureName ? `Picture: ${pictureName}` : 'Picture…'}
-          short={pictureName ?? 'Picture…'}
-          on={chosen === 1}
-          expanded={open === 'picture'}
-          tabIndex={stop(chosen, 1)}
-          testId="backdrop-picture"
-          style={pictureThumb ? { backgroundImage: `url("${pictureThumb}")` } : undefined}
-          icon={pictureThumb ? undefined : <Image size={16} aria-hidden="true" />}
-          onPick={() => setOpen(open === 'picture' ? null : 'picture')}
-        />
-        <Tile
-          name={g ? 'Gradient' : 'Gradient…'}
-          on={chosen === 2}
-          expanded={open === 'gradient'}
-          tabIndex={stop(chosen, 2)}
-          testId="backdrop-gradient"
-          style={g ? { backgroundImage: gradientCss(g) } : undefined}
-          icon={g ? undefined : <Blend size={16} aria-hidden="true" />}
-          onPick={() => setOpen(open === 'gradient' ? null : 'gradient')}
-        />
+    <section className="te-sec" data-testid="theme-pictures">
+      <h4 className="te-label">Picture</h4>
+      <div className="tile-grid" role="radiogroup" aria-label="Pictures" data-testid="theme-backdrops">
+        <Tile name="None" on={!hasPicture(t)} tabIndex={stop(pictureAt, 0)} testId="backdrop-none" style={{ backgroundColor: 'var(--chrome-mid)' }} onPick={() => set(backdropPatch(null))} />
+        {BACKDROPS.map((b, i) => (
+          <Tile key={b.id} name={b.name} on={t.backdrop === b.id} tabIndex={stop(pictureAt, i + 1)} testId={`backdrop-${b.id}`} tone={b.tone} style={{ backgroundImage: `url("${backdropUrl(b.id, true)}")` }} onPick={() => set(backdropPatch(b.id))} />
+        ))}
+        {hasPhoto && <Tile name="Your picture" short="Yours" on tabIndex={stop(pictureAt, BACKDROPS.length + 1)} testId="backdrop-photo" style={{ backgroundImage: `url("${photoUrl}")` }} onPick={() => undefined} />}
+        <label className="tile" title={hasPhoto ? 'Replace your picture…' : 'Use a picture of your own…'} data-testid="backdrop-upload" data-busy={busy || undefined}>
+          <span className="tile-img tile-add">
+            <ImagePlus size={16} aria-hidden="true" />
+          </span>
+          <span className="tile-name">{busy ? 'Adding…' : hasPhoto ? 'Replace…' : 'Your own…'}</span>
+          <input
+            type="file"
+            accept="image/*"
+            className="visually-hidden"
+            aria-label="Choose a picture for this Space"
+            data-testid="backdrop-upload-input"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              void upload(f);
+            }}
+          />
+        </label>
       </div>
-
-      {open === 'picture' && (
-        <div className="te-custom" data-testid="theme-pictures">
-          <div className="tile-grid" role="radiogroup" aria-label="Pictures">
-            {BACKDROPS.map((b, i) => (
-              <Tile key={b.id} name={b.name} on={t.backdrop === b.id} tabIndex={stop(pictureAt, i)} testId={`backdrop-${b.id}`} tone={b.tone} style={{ backgroundImage: `url("${backdropUrl(b.id, true)}")` }} onPick={() => set(backdropPatch(b.id))} />
-            ))}
-            {hasPhoto && <Tile name="Your picture" short="Yours" on tabIndex={stop(pictureAt, BACKDROPS.length)} testId="backdrop-photo" style={{ backgroundImage: `url("${photoUrl}")` }} onPick={() => undefined} />}
-            <label className="tile" title={hasPhoto ? 'Replace your picture…' : 'Use a picture of your own…'} data-testid="backdrop-upload" data-busy={busy || undefined}>
-              <span className="tile-img tile-add">
-                <ImagePlus size={16} aria-hidden="true" />
-              </span>
-              <span className="tile-name">{busy ? 'Adding…' : hasPhoto ? 'Replace…' : 'Your own…'}</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="visually-hidden"
-                aria-label="Choose a picture for this Space"
-                data-testid="backdrop-upload-input"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  void upload(f);
-                }}
-              />
-            </label>
-          </div>
-        </div>
-      )}
-
-      {open === 'gradient' && (
-        <div className="te-custom" data-testid="theme-gradients">
-          <div className="tile-grid" role="radiogroup" aria-label="Gradients">
-            {GRADIENT_PRESETS.map((p, i) => (
-              <Tile key={p.id} name={p.name} on={preset === p.id} tabIndex={stop(gradientAt, i)} testId={`preset-${p.id}`} style={{ backgroundImage: gradientCss(p.gradient!) }} onPick={() => set(presetPatch(p.id))} />
-            ))}
-            <Tile name={g && gradientAt === GRADIENT_PRESETS.length ? 'Your own' : 'Your own…'} on={gradientAt === GRADIENT_PRESETS.length} tabIndex={stop(gradientAt, GRADIENT_PRESETS.length)} testId="gradient-own" style={{ backgroundImage: gradientCss(starterGradient(t)) }} onPick={() => !g && setGradient(starterGradient(t))} />
-          </div>
-          {g && <GradientEditor g={g} onChange={setGradient} />}
-        </div>
-      )}
     </section>
   );
 }
 
-/** Patterns drawn softly over the Space's colors, behind "Patterns". */
+/** Patterns drawn softly over the Space's colours. */
 function Patterns({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
   const systemDark = useSystemDark();
   const set = (patch: Partial<SpaceTheme>) => setTheme(spaceId, patch);
@@ -357,40 +310,53 @@ function Patterns({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
         ))}
       </div>
       {t.pattern && (
-        <div className="te-line">
-          <span className="te-sub">Strength</span>
-          <Slider label="Pattern strength" min={0.1} max={1} step={0.05} value={strength} testId="pattern-strength" onChange={(v) => set({ patternStrength: v })} />
-          <span className="te-value">{Math.round(strength * 100)}%</span>
-        </div>
+        <SliderLine label="Strength" min={0.1} max={1} step={0.05} value={strength} testId="pattern-strength" onChange={(v) => set({ patternStrength: v })} />
       )}
     </section>
   );
 }
 
-/**
- * The short version: a color and a background. Used where there is little room or the
- * person has only just arrived (Customize, the first-run look step).
- */
-export function PresetPicker({ spaceId }: { spaceId: ID }) {
-  const t = useTheme(spaceId);
-  if (!t) return null;
+/** The two tabs: the colour field with the looks, or the pictures (and, in the full editor, the patterns). */
+function Panel({ spaceId, theme: t, full }: { spaceId: ID; theme: SpaceTheme; full?: boolean }) {
+  const [tab, setTab] = useState<'colour' | 'picture'>(hasPicture(t) ? 'picture' : 'colour');
   return (
     <>
-      <Color spaceId={spaceId} theme={t} />
-      <Background spaceId={spaceId} theme={t} />
+      <Segmented fill testId="theme-tab" label="Colour or picture" value={tab} onChange={setTab} options={[{ value: 'colour', label: 'Color' }, { value: 'picture', label: 'Picture' }]} />
+      {tab === 'colour' ? (
+        <>
+          <ColourField spaceId={spaceId} theme={t} />
+          <Looks spaceId={spaceId} theme={t} />
+        </>
+      ) : (
+        <>
+          <Pictures spaceId={spaceId} theme={t} />
+          {full && <Patterns spaceId={spaceId} theme={t} />}
+        </>
+      )}
     </>
   );
 }
 
-/** The editor: Mode, Color (with "Custom…"), Background, and the patterns behind "Patterns". */
+/**
+ * The short version: the two tabs. Used where there is little room or the person has only
+ * just arrived (Customize, the first-run look step), both of which have their own Mode.
+ */
+export function PresetPicker({ spaceId }: { spaceId: ID }) {
+  const t = useTheme(spaceId);
+  if (!t) return null;
+  return <Panel spaceId={spaceId} theme={t} />;
+}
+
+/** The editor: the two tabs, then Mode, Intensity and Grain for whichever is open. */
 export function ThemeControls({ spaceId }: { spaceId: ID }) {
   const t = useTheme(spaceId);
   if (!t) return null;
   return (
     <div className="theme-controls" data-testid="theme-controls">
-      <section className="te-sec" data-inline>
-        <h4 className="te-label">Mode</h4>
+      <Panel spaceId={spaceId} theme={t} full />
+      <Line label="Mode">
         <Segmented
+          fill
           testId="space-mode"
           label="Mode"
           value={t.mode}
@@ -401,13 +367,11 @@ export function ThemeControls({ spaceId }: { spaceId: ID }) {
             { value: 'dark', label: 'Dark' },
           ]}
         />
-      </section>
-      <Color spaceId={spaceId} theme={t} custom />
-      <Background spaceId={spaceId} theme={t} />
-      <details className="disclosure te-more">
-        <summary data-testid="theme-more">Patterns</summary>
-        <Patterns spaceId={spaceId} theme={t} />
-      </details>
+      </Line>
+      <div className="te-pair">
+        <SliderCell label="Intensity" min={0} max={1} step={0.05} value={t.intensity} testId="space-intensity" onChange={(intensity) => setTheme(spaceId, { intensity })} />
+        <SliderCell label="Grain" min={0} max={1} step={0.05} value={grainOf(t)} testId="space-grain" onChange={(v) => setTheme(spaceId, grainPatch(v))} />
+      </div>
     </div>
   );
 }

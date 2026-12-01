@@ -1,13 +1,12 @@
 import type { Page } from '@playwright/test';
+import { dragDot } from './colourField';
 import { test, expect, openApp, newTab, todayRows, pinnedRows, activeRowTitle, savedState, visibleFrame, MOD } from './fixtures';
 
-async function addSpace(page: Page, name: string, swatch?: string) {
+async function addSpace(page: Page, name: string, at?: [number, number]) {
   await page.getByTestId('btn-new-space').click();
   await expect(page.getByTestId('space-editor')).toBeVisible();
   await page.getByTestId('space-name-input').fill(name);
-  // The first row of colors is always there; the others are behind "Custom…".
-  if (swatch && !swatch.startsWith('muted-')) await page.getByTestId('theme-custom-toggle').click();
-  if (swatch) await page.getByTestId(`swatch-${swatch}`).click();
+  if (at) await dragDot(page, 0, at[0], at[1]);
   await page.getByTestId('space-done').click();
   await expect(page.getByTestId('space-editor')).toHaveCount(0);
 }
@@ -20,7 +19,7 @@ test.describe('spaces', () => {
   test('create a Space, name it, and switch between Spaces', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'home.com');
-    await addSpace(page, 'Work', 'pastel-7');
+    await addSpace(page, 'Work', [0.3, 0.1]);
     await expect(page.getByTestId('space-name')).toHaveText('Work');
     await expect(todayRows(page)).toHaveCount(0);
     await newTab(page, 'work.com');
@@ -68,9 +67,9 @@ test.describe('spaces', () => {
   test('each Space has its own colors on the window', async ({ page }) => {
     await openApp(page);
     const before = await page.getByTestId('app').evaluate((el) => getComputedStyle(el).getPropertyValue('--tint-1'));
-    await addSpace(page, 'Ocean', 'muted-9');
+    await addSpace(page, 'Ocean', [0.62, 0.72]);
     const after = await page.getByTestId('app').evaluate((el) => getComputedStyle(el).getPropertyValue('--tint-1'));
-    expect(after.trim()).toBe('#2d4468');
+    expect(after.trim()).toMatch(/^#[0-9a-f]{6}$/);
     expect(after).not.toBe(before);
   });
 
@@ -78,21 +77,20 @@ test.describe('spaces', () => {
     await openApp(page);
     await page.getByTestId('space-menu').click();
     await page.getByTestId('menu-edit-space').click();
-    await page.getByTestId('theme-custom-toggle').click();
-    await page.getByTestId('color-a').fill('#123456');
-    await expect(page.getByTestId('app')).toHaveCSS('--tint-1', '#123456');
+    await dragDot(page, 0, 0.62, 0.72);
+    await expect(page.getByTestId('app')).not.toHaveCSS('--tint-1', '#6c948b');
     await page.getByTestId('space-mode-dark').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
     await page.getByTestId('space-mode-light').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
-    // Grain is off on the default (Quiet) look: one click turns it on, another turns it off.
-    await page.getByTestId('space-grain').click();
-    await expect(page.getByTestId('app')).toHaveCSS('--grain-opacity', '.16');
-    await page.getByTestId('space-grain').click();
+    // Grain is off on the default (Calm Air) look: the slider turns it up (in light, full grain is 0.32), then off.
+    await page.getByTestId('space-grain').fill('1');
+    await expect(page.getByTestId('app')).toHaveCSS('--grain-opacity', '0.32');
+    await page.getByTestId('space-grain').fill('0');
     await expect(page.getByTestId('app')).toHaveCSS('--grain-opacity', '0');
     await page.getByTestId('space-intensity').fill('0');
     const s = await savedState(page);
-    expect(s.spaces[0].theme).toMatchObject({ colors: ['#123456', expect.any(String)], mode: 'light', grain: false, intensity: 0 });
+    expect(s.spaces[0].theme).toMatchObject({ colors: [expect.stringMatching(/^#[0-9a-f]{6}$/), expect.any(String)], mode: 'light', grain: false, grainAmount: 0, intensity: 0 });
   });
 
   test('icon from the picker or typed', async ({ page }) => {
@@ -193,7 +191,7 @@ test.describe('spaces', () => {
 
   test('Spaces survive restart, including which one was open', async ({ page }) => {
     await openApp(page);
-    await addSpace(page, 'Work', 'muted-7');
+    await addSpace(page, 'Work', [0.4, 0.6]);
     await savedState(page);
     await page.reload();
     await expect(page.getByTestId('space-name')).toHaveText('Work');

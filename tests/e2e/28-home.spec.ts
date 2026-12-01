@@ -275,15 +275,18 @@ test.describe('home page', () => {
     await openApp(page);
     await page.getByTestId('space-menu').click();
     await page.getByTestId('menu-edit-space').click();
-    // Colours, Gradient, Upload, and the 11 built-in pictures.
-    await page.getByTestId('backdrop-picture').click();
+    // The Picture tab: None, the 11 built-in pictures and the upload slot.
+    await page.getByTestId('theme-tab-picture').click();
     await expect(page.locator('[data-testid^="backdrop-"][data-tone]')).toHaveCount(11);
-    for (const id of ['backdrop-none', 'backdrop-gradient', 'backdrop-upload']) await expect(page.getByTestId(id)).toBeVisible();
+    for (const id of ['backdrop-none', 'backdrop-upload']) await expect(page.getByTestId(id)).toBeVisible();
     await page.getByTestId('backdrop-dunes').click();
     await expect(page.getByTestId('backdrop-dunes')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('app')).toHaveAttribute('data-backdrop', 'dunes');
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
-    await page.getByTestId('swatch-muted-9').click();
+    await page.getByTestId('theme-tab-colour').click();
+    await page.getByTestId('colour-dot-0').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.getByTestId('theme-tab-picture').click();
     await expect(page.getByTestId('backdrop-none')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('app')).not.toHaveAttribute('data-backdrop', /.+/);
     expect((await savedState(page)).spaces[0].theme.backdrop).toBeUndefined();
