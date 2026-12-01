@@ -163,6 +163,57 @@ test.describe('home page', () => {
     await expect(page.getByTestId('wg-timer')).toHaveAttribute('data-running', 'true');
   });
 
+  test('a site is added and edited in a popover anchored to its tile; Enter saves, Esc closes and focus returns', async ({ page }) => {
+    await openApp(page);
+    await expect(page.getByTestId('start-empty-hint')).toBeVisible();
+    await page.getByTestId('start-add-shortcut').click();
+    const pop = page.getByTestId('shortcut-editor');
+    await expect(pop).toBeVisible();
+    const add = (await page.getByTestId('start-add-shortcut').boundingBox())!;
+    const box = (await pop.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(add.y + add.height);
+    await page.keyboard.press('Escape');
+    await expect(pop).toHaveCount(0);
+    await expect(page.getByTestId('start-add-shortcut')).toBeFocused();
+    await page.getByTestId('start-add-shortcut').click();
+    await page.getByTestId('shortcut-url').fill('example.com');
+    await page.getByTestId('shortcut-name').fill('Example');
+    await page.keyboard.press('Enter');
+    await expect(pop).toHaveCount(0);
+    await expect(page.getByTestId('start-favorite')).toContainText('Example');
+    await expect(page.getByTestId('start-favorite')).toBeFocused();
+    await expect(page.getByTestId('start-empty-hint')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
+    await page.getByTestId('start-favorite').click({ button: 'right' });
+    await page.getByTestId('shortcut-edit').click();
+    await expect(page.getByTestId('shortcut-url')).toHaveValue(/example\.com/);
+    await page.getByTestId('shortcut-name').fill('Ex');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('start-favorite')).toContainText('Ex');
+    await page.getByTestId('start-favorite').click({ button: 'right' });
+    await page.getByTestId('shortcut-edit').click();
+    await page.getByTestId('shortcut-remove-btn').click();
+    await expect(page.getByTestId('start-favorite')).toHaveCount(0);
+  });
+
+  test('dragging a sidebar tab onto the favorites grid adds it to Favorites', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await page.getByTestId('btn-new-tab').click();
+    await expect(page.getByTestId('start-favorite')).toHaveCount(0);
+    const row = page.locator('[data-testid^="row-"]').filter({ hasText: /a\.com|A/ }).first();
+    const from = (await row.boundingBox())!;
+    const to = (await page.getByTestId('start-add-shortcut').boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 + 20, from.y + from.height / 2, { steps: 3 });
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await expect(page.getByTestId('start-favorites')).toHaveAttribute('data-over', 'true');
+    await page.mouse.up();
+    await expect(page.getByTestId('start-favorite')).toHaveCount(1);
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
+  });
+
   test('shortcuts can be added, edited and removed from the page; the search engine switches in place', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('start-add-shortcut').click();
