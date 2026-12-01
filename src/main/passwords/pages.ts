@@ -19,6 +19,7 @@ const MAX_PASSWORD = 10000;
 const MAX_ID = 200;
 const MAX_COORD = 1e6;
 const OFFER_TTL_MS = 5 * 60 * 1000;
+const NAME_STEP_MS = 10 * 60 * 1000;
 const KEYS: readonly string[] = ['ArrowUp', 'ArrowDown', 'Enter', 'Escape'];
 
 export interface TabInfo {
@@ -112,6 +113,12 @@ export function setupPagePasswords(d: PagePasswordsDeps): void {
   /** A generated password that is already saved, per tab: a later sign-up with it only fixes the username. */
   const generated = new Map<number, { origin: string; entryId: string; password: string }>();
   const watched = new Set<number>();
+  /** The account name from the first page of a two-page sign-in, per tab, for the password page. */
+  const named = new Map<number, { origin: string; username: string; at: number }>();
+  const nameFor = (wcId: number, origin: string): string => {
+    const n = named.get(wcId);
+    return n && n.origin === origin && Date.now() - n.at < NAME_STEP_MS ? n.username : '';
+  };
 
   const frameOf = (wc: WebContents, frameId: number): WebFrameMain | null => wc.mainFrame.framesInSubtree.find((f) => f.frameTreeNodeId === frameId) ?? null;
 
@@ -172,6 +179,7 @@ export function setupPagePasswords(d: PagePasswordsDeps): void {
       closePrompt(id, false);
       closeOffersOf(id);
       generated.delete(id);
+      named.delete(id);
       for (const [nonce, f] of fills) if (f.wcId === id) fills.delete(nonce);
     });
   };
@@ -201,7 +209,9 @@ export function setupPagePasswords(d: PagePasswordsDeps): void {
     if (!rect || (kind !== 'current' && kind !== 'new' && kind !== 'username')) return;
     const origin = usableOrigin(wc, frame);
     if (!origin) return closePrompt(wc.id, true);
-    const accounts = vault.accountsFor(origin);
+    const name = p.hasUsername === false ? nameFor(wc.id, origin) : '';
+    // A password page after the account-name page: that account first.
+    const accounts = vault.accountsFor(origin).sort((a, b) => Number(b.username === name) - Number(a.username === name));
     const canGenerate = kind === 'new' && wc.session.isPersistent();
     if (!accounts.length && !canGenerate) return closePrompt(wc.id, true);
     watch(wc);
@@ -219,6 +229,15 @@ export function setupPagePasswords(d: PagePasswordsDeps): void {
     if (open && e.senderFrame?.frameTreeNodeId === open.frameId) closePrompt(e.sender.id, false);
   });
 
+  d.fromPage('passwords:username', (e, username) => {
+    const frame = e.senderFrame;
+    if (!tabOf(e) || !frame || !isStr(username, MAX_USERNAME) || !username.trim()) return;
+    const origin = usableOrigin(e.sender, frame);
+    if (!origin) return;
+    watch(e.sender);
+    named.set(e.sender.id, { origin, username: username.trim(), at: Date.now() });
+  });
+
   d.fromPage('passwords:key', (e, key) => {
     const open = prompts.get(e.sender.id);
     if (!open || e.senderFrame?.frameTreeNodeId !== open.frameId || typeof key !== 'string' || !KEYS.includes(key)) return;
@@ -232,7 +251,14 @@ export function setupPagePasswords(d: PagePasswordsDeps): void {
     if (!fill || fill.wcId !== e.sender.id || fill.frameId !== e.senderFrame?.frameTreeNodeId) return;
     fills.delete(p.nonce);
     const { origin, password } = fill;
-    const username = p.username;
+    const username = p.username || nameFor(e.sender.id, origin);
+    // "Use a strong password" again on the same form: the newest one is what the site will get.
+    const gen = generated.get(fill.wcId);
+    if (gen && gen.origin === origin && vault.entry(gen.entryId)) {
+      generated.set(fill.wcId, { ...gen, password });
+      void vault.update(gen.entryId, username ? { username, password } : { password });
+      return;
+    }
     // A login already saved under this name (a change-password form): don't overwrite it before the
     // site has the new password; ask instead.
     if (vault.accountsFor(origin).some((a) => a.username === username)) {
@@ -257,7 +283,8 @@ export function setupPagePasswords(d: PagePasswordsDeps): void {
     if (p.kind !== 'current' && p.kind !== 'new') return;
     const origin = usableOrigin(wc, frame);
     if (!origin || !wc.session.isPersistent() || vault.isNeverSave(origin)) return;
-    const { username, password } = p;
+    const password = p.password;
+    const username = p.username || nameFor(wc.id, origin);
     watch(wc);
     const gen = generated.get(wc.id);
     if (gen && gen.origin === origin && gen.password === password) {
@@ -300,6 +327,7 @@ export function setupPagePasswords(d: PagePasswordsDeps): void {
     const entry = vault.entry(accountId);
     if (!entry || entry.origin !== t.origin) return;
     sendSafe(t.frame, 'passwords:fill', { origin: t.origin, username: entry.username, password: entry.password, nonce: randomUUID() });
+    if (entry.username) named.set(t.wc.id, { origin: t.origin, username: entry.username, at: Date.now() });
     void vault.markUsed(entry.id);
     closePrompt(t.wc.id, true);
   });

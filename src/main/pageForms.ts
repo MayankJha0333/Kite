@@ -75,7 +75,10 @@ export function analyzeField(input: Element, visible: (el: HTMLElement) => boole
   const scope = scopeOf(input);
   const all = [...scope.querySelectorAll('input')].filter((el) => !(el.form && el.form !== input.form));
   const passwords = all.filter(isPasswordInput).filter((el) => visible(el));
-  if (!passwords.length) return null;
+  if (!passwords.length) {
+    // The first step of a two-page sign-in (Google, Microsoft, Apple): only the account name, marked so.
+    return isTextInput(input) && tokens(input).includes('username') && visible(input) ? { kind: 'username', isNew: false, username: input, passwords: [], scope } : null;
+  }
   const isNew = passwords.some((p) => tokens(p).includes('new-password')) || passwords.length >= 2;
   const first = passwords[0]!;
   let username = all.find((el) => isTextInput(el) && tokens(el).some((t) => t === 'username' || t === 'email') && visible(el)) ?? null;
@@ -167,7 +170,7 @@ export function startPageForms(ipc: FormsIpc, win: Window & typeof globalThis = 
     const a = analyzeField(field);
     const rect = a && rectInTop(field);
     if (!a || !rect) return stop();
-    ipc.send('passwords:focus', { rect, kind: a.kind });
+    ipc.send('passwords:focus', { rect, kind: a.kind, hasUsername: !!a.username });
   };
   const stop = () => {
     if (!field) return;
@@ -224,7 +227,7 @@ export function startPageForms(ipc: FormsIpc, win: Window & typeof globalThis = 
     if (!field || win.location.origin !== p.origin || !field.isConnected) return;
     const a = analyzeField(field);
     if (!a || !isVisible(field)) return;
-    const targets = a.isNew ? newPasswordFields(a.passwords) : [a.passwords[0]!];
+    const targets = a.isNew ? newPasswordFields(a.passwords) : a.passwords.slice(0, 1);
     if (a.username && p.username && isVisible(a.username)) setValue(a.username, p.username);
     for (const t of targets) if (isVisible(t)) setValue(t, p.password);
     ipc.send('passwords:filled', { nonce: p.nonce, username: a.username?.value ?? '' });
@@ -233,9 +236,15 @@ export function startPageForms(ipc: FormsIpc, win: Window & typeof globalThis = 
 
   // A submission counts only when the user did something (a page can call requestSubmit()).
   const userDid = (e: Event) => e.isTrusted && (win.navigator.userActivation?.isActive ?? true);
+  /** The account name typed on the first page of a two-page sign-in, so the password page can be saved with it. */
+  const nameStep = (from: Element) => {
+    const inputs = from instanceof win.HTMLInputElement ? [from] : [...from.querySelectorAll('input')];
+    const name = inputs.find((el) => el.value && analyzeField(el)?.passwords.length === 0);
+    if (name) ipc.send('passwords:username', name.value);
+  };
   const submitted = (from: Element) => {
-    const input = from instanceof win.HTMLInputElement ? from : [...from.querySelectorAll('input')].find((el) => isPasswordInput(el) && el.value);
-    if (!input) return;
+    const input = from instanceof win.HTMLInputElement && isPasswordInput(from) ? from : [...from.querySelectorAll('input')].find((el) => isPasswordInput(el) && el.value);
+    if (!input) return nameStep(from);
     const a = analyzeField(input);
     const c = a && submittedCredentials(a);
     if (!c) return;
@@ -259,9 +268,11 @@ export function startPageForms(ipc: FormsIpc, win: Window & typeof globalThis = 
     for (let i = 0; node && i < MAX_GROUP_CLIMB; i++, node = node.parentElement) {
       const pw = [...node.querySelectorAll('input')].find((el) => isPasswordInput(el) && el.value);
       if (pw) return submitted(pw);
+      const name = [...node.querySelectorAll('input')].find((el) => el.value && analyzeField(el)?.passwords.length === 0);
+      if (name) return nameStep(name);
     }
   }, true);
   doc.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && userDid(e) && e.target instanceof win.HTMLInputElement && isPasswordInput(e.target) && !e.target.form) submitted(e.target);
+    if (e.key === 'Enter' && userDid(e) && e.target instanceof win.HTMLInputElement && !e.target.form) submitted(e.target);
   }, true);
 }

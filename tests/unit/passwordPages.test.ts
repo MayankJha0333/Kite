@@ -204,6 +204,22 @@ describe('filling an account the user picked', () => {
     expect(s.vault.all().map((e) => e.password)).toEqual([fill.password]);
   });
 
+  it('keeps the newest generated password when "Use a strong password" is pressed twice', async () => {
+    const s = await setup();
+    const generate = async () => {
+      s.page('passwords:focus', {}, { rect, kind: 'new' });
+      s.ui('passwords:fill-generated', 'tab1', 7);
+      const fill = s.frame.send.mock.calls.filter((c) => c[0] === 'passwords:fill').at(-1)![1] as { password: string; nonce: string };
+      s.page('passwords:filled', {}, { nonce: fill.nonce, username: 'newbie' });
+      await flush(s);
+      return fill.password;
+    };
+    await generate();
+    const second = await generate();
+    expect(s.vault.all().map((e) => [e.username, e.password])).toEqual([['newbie', second]]);
+    expect(s.sentTo('password-offer')).toHaveLength(0);
+  });
+
   it('refuses a generated password on a sign-in field', async () => {
     const { s } = await prompted();
     s.ui('passwords:fill-generated', 'tab1', 7);
@@ -212,6 +228,32 @@ describe('filling an account the user picked', () => {
 });
 
 describe('the offer to save a sign-in', () => {
+  it('saves a two-page sign-in under the account name typed on the first page', async () => {
+    const s = await setup();
+    s.page('passwords:username', {}, 'ann@a.com');
+    s.page('passwords:submitted', {}, { username: '', password: 'pw', kind: 'current' });
+    const [offer] = s.sentTo('password-offer')[0] as [{ username: string }];
+    expect(offer.username).toBe('ann@a.com');
+  });
+
+  it('ignores an account name from another site', async () => {
+    const s = await setup();
+    s.page('passwords:username', { frameOrigin: 'https://evil.com', topOrigin: 'https://evil.com' }, 'ann@a.com');
+    s.page('passwords:submitted', {}, { username: '', password: 'pw', kind: 'current' });
+    const [offer] = s.sentTo('password-offer')[0] as [{ username: string }];
+    expect(offer.username).toBe('');
+  });
+
+  it('puts the first page\'s account first on the password page', async () => {
+    const s = await setup();
+    await s.vault.save('https://a.com', 'ann', 'pw1');
+    await s.vault.save('https://a.com', 'bob', 'pw2');
+    s.page('passwords:username', {}, 'bob');
+    s.page('passwords:focus', {}, { rect, kind: 'current', hasUsername: false });
+    const [prompt] = s.sentTo('fill-prompt').at(-1) as [{ accounts: { username: string }[] }];
+    expect(prompt.accounts[0]!.username).toBe('bob');
+  });
+
   it('reaches the UI without the password, and saving writes it', async () => {
     const s = await setup();
     s.page('passwords:submitted', {}, submit);

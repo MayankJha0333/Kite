@@ -16,6 +16,11 @@ export function startSite(): Promise<{ server: Server; url: (path?: string) => s
       return res.end(page('Login', '<form method="post" action="/two"><input id="u" name="u" type="text" autocomplete="username"><input id="p" name="p" type="password"><button id="go" type="submit">Sign in</button></form>'));
     if (req.url?.startsWith('/signup'))
       return res.end(page('Signup', '<form method="post" action="/two"><input id="u" name="u" type="text"><input id="p" name="p" type="password" autocomplete="new-password"><input id="c" name="c" type="password"><button type="submit">Create</button></form>'));
+    // A two-page sign-in, like Google's: the account name first, then the password.
+    if (req.url?.startsWith('/step-name'))
+      return res.end(page('Step Name', '<form action="/step-password"><input id="e" name="e" type="email" autocomplete="username webauthn"><button type="submit">Next</button></form>'));
+    if (req.url?.startsWith('/step-password'))
+      return res.end(page('Step Password', '<form method="post" action="/two"><input id="p" name="p" type="password" autocomplete="current-password"><button type="submit">Sign in</button></form>'));
     if (req.url?.startsWith('/hidden'))
       return res.end(page('Hidden', '<form method="post" action="/two"><input id="u" type="text"><input id="p" type="password" style="opacity:0;position:absolute;left:0;top:0;width:100px;height:20px"></form>'));
     if (req.url?.startsWith('/framed'))

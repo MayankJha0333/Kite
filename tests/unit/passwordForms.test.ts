@@ -27,6 +27,12 @@ describe('which fields are a sign-in form', () => {
     expect(analyzeField($('p'), seen)).toMatchObject({ kind: 'new', isNew: true });
   });
 
+  it('treats a lone account-name field marked username as the first page of a two-page sign-in', () => {
+    const $ = page('<form><input id="e" type="email" autocomplete="username webauthn"><button>Next</button></form><input id="q" type="search">');
+    expect(analyzeField($('e'), seen)).toMatchObject({ kind: 'username', passwords: [], username: $('e') });
+    expect(analyzeField($('q'), seen)).toBeNull();
+  });
+
   it('prefers a username marked with autocomplete', () => {
     const $ = page('<form><input id="a" type="text"><input id="u" autocomplete="email"><input id="m" type="text"><input id="p" type="password"></form>');
     expect(analyzeField($('p'), seen)!.username).toBe($('u'));

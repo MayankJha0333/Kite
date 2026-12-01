@@ -109,6 +109,35 @@ test('a sign-in is offered for saving, saved, and offered again as a choice that
   await app.close();
 });
 
+test('a two-page sign-in is saved under the account name from the first page, and the name page fills next time', async () => {
+  const { app, win } = await launch();
+  await listen(win);
+  let id = await openPage(app, win, '/step-name', 'Step Name');
+  await focusField(app, id, 'e');
+  await type(app, id, 'ann@a.com');
+  await press(app, id, 'Enter');
+  await expect.poll(() => guest(app, 'Step Password'), { timeout: 15000 }).toBeGreaterThan(0);
+  id = await guest(app, 'Step Password');
+  await app.evaluate(({ webContents }, wcId) => webContents.fromId(wcId)!.focus(), id);
+  await focusField(app, id, 'p');
+  await type(app, id, 'hunter2');
+  await press(app, id, 'Enter');
+  await expect.poll(async () => (await events(win, 'offer')).length, { timeout: 15000 }).toBe(1);
+  const offer = (await events(win, 'offer'))[0] as { offerId: string; username: string };
+  expect(offer.username).toBe('ann@a.com');
+  await win.evaluate((o) => (window as unknown as { kite: { answerPasswordOffer(i: string, a: string): void } }).kite.answerPasswordOffer(o, 'save'), offer.offerId);
+  await expect.poll(async () => (await vaultAll(app)).map((e) => [e.username, e.password])).toEqual([['ann@a.com', 'hunter2']]);
+
+  // Next time: the name page offers the account and fills just the name.
+  id = await openPage(app, win, '/step-name?again', 'Step Name');
+  await focusField(app, id, 'e');
+  await expect.poll(async () => (await events(win, 'prompt')).length, { timeout: 15000 }).toBeGreaterThan(0);
+  const prompt = ((await events(win, 'prompt')) as { tabId: string; frameId: number; accounts: { id: string }[] }[]).pop()!;
+  await win.evaluate(([t, f, a]) => (window as unknown as { kite: { fillPassword(t: string, f: number, a: string): void } }).kite.fillPassword(t as string, f as number, a as string), [prompt.tabId, prompt.frameId, prompt.accounts[0]!.id] as const);
+  await expect.poll(() => run(app, id, `document.getElementById('e').value`)).toBe('ann@a.com');
+  await app.close();
+});
+
 test('a sign-up offers a generated password, saved at once and not offered again on submit', async () => {
   const { app, win } = await launch();
   await listen(win);
