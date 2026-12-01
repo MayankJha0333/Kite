@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CALM_AIR, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, defaultTheme, gradientPatch, pairFromColor, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, PLAIN, FIELD, MAX_DOTS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, pointOf, PATTERNS, THEME_PRESETS, presetOf, presetPatch } from '@shared/spaceTheme';
+import { CALM_AIR, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, defaultTheme, gradientPatch, pairFromColor, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, PLAIN, FIELD, MAX_DOTS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, pointOf, PATTERNS, THEME_PRESETS, presetOf, presetPatch, DEFAULT_VIVID, fieldOf, vividOf } from '@shared/spaceTheme';
 import { hexToHsl, hslToHex } from '@shared/designTokens';
 import { createInitialState } from '@shared/defaults';
 import { loadState } from '@shared/persistence';
@@ -390,6 +390,51 @@ describe('the colour field and its dots', () => {
     expect(colourAt({ x: 3, y: -2 })).toBe(colourAt({ x: 1, y: 0 }));
     expect(pointOf('#ffffff').y).toBe(0);
     expect(pointOf('#000000').y).toBe(1);
+  });
+
+  it('a point goes back to where it was at every Vivid, grey included, away from the extremes', () => {
+    for (const vivid of [0, 0.25, DEFAULT_VIVID, 1]) {
+      for (const x of [0.05, 0.3, 0.62, 0.95]) {
+        for (const y of [0.15, 0.5, 0.85]) {
+          const p = pointOf(colourAt({ x, y }, vivid));
+          expect(Math.abs(p.x - x), `vivid ${vivid} at ${x},${y}`).toBeLessThan(vivid === 0 ? 0.04 : 0.02);
+          expect(p.y).toBeCloseTo(y, 1);
+        }
+      }
+    }
+  });
+
+  it('Vivid reads back from the colours alone, and a colour from the old field (saturation 0.6) reads as the default', () => {
+    for (const vivid of [0, 0.3, 0.6, 1]) {
+      expect(vividOf([colourAt({ x: 0.4, y: 0.5 }, vivid), colourAt({ x: 0.8, y: 0.3 }, vivid)])).toBeCloseTo(vivid, 1);
+    }
+    expect(vividOf([hslToHex(200, 0.6, 0.5)])).toBeCloseTo(DEFAULT_VIVID, 1);
+  });
+
+  it('at Vivid 0 the whole field is grey, and white and black are reachable at the top and bottom', () => {
+    for (const x of [0, 0.4, 1]) {
+      const [h, s] = [0, hexToHsl(colourAt({ x, y: 0.5 }, 0))[1]];
+      expect(h).toBe(0);
+      expect(s).toBeLessThan(0.1);
+    }
+    const [tr, tg, tb] = [1, 3, 5].map((i) => parseInt(colourAt({ x: 0.3, y: 0 }, 0).slice(i, i + 2), 16));
+    expect(Math.min(tr, tg, tb)).toBeGreaterThanOrEqual(0xf0);
+    const [br, bg, bb] = [1, 3, 5].map((i) => parseInt(colourAt({ x: 0.3, y: 1 }, 0).slice(i, i + 2), 16));
+    expect(Math.max(br, bg, bb)).toBeLessThanOrEqual(0x0f);
+    expect(hexToHsl(colourAt({ x: 0.3, y: 0 }, 1))[2]).toBeCloseTo(FIELD.lightest, 1);
+  });
+
+  it('dots keep their hue when Vivid goes to 0 and back up, at any lightness, including white and black', () => {
+    for (const y of [0, 0.5, 1]) {
+      const points = [{ x: 0.2, y }, { x: 0.75, y }];
+      const grey = fieldOf(points.map((p) => colourAt(p, 0)), { vivid: 0, points });
+      expect(grey.points).toEqual(points);
+      const again = points.map((p) => colourAt(p, 0.6));
+      expect(again).toEqual(fieldOf(again, { vivid: 0.6, points }).points.map((p) => colourAt(p, 0.6)));
+    }
+    const unknown = fieldOf([colourAt({ x: 0.5, y: 0.5 }, 0.8)]);
+    expect(unknown.vivid).toBeCloseTo(0.8, 1);
+    expect(unknown.points[0].x).toBeCloseTo(0.5, 1);
   });
 
   it('arrow keys move a point by a step and stop at the edge', () => {

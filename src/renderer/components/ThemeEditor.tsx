@@ -7,7 +7,7 @@
 
 import { useRef, useState } from 'react';
 import { ImagePlus, Minus, Plus } from 'lucide-react';
-import { DEFAULT_PATTERN_STRENGTH, HUE_SPAN, MAX_DOTS, PATTERNS, THEME_PRESETS, addedDot, clampUnit, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, photoPatch, pointOf, presetOf, presetPatch, type FieldPoint } from '@shared/spaceTheme';
+import { DEFAULT_PATTERN_STRENGTH, FIELD, HUE_SPAN, MAX_DOTS, PATTERNS, THEME_PRESETS, addedDot, clampUnit, colourAt, dotsOf, dotsPatch, fieldOf, grainOf, grainPatch, nudge, photoPatch, presetOf, presetPatch, type FieldPoint, type FieldState } from '@shared/spaceTheme';
 import { BACKDROPS, backdropPatch } from '@shared/backdrops';
 import { backdropUrl } from '../backdrops';
 import { setSpaceTheme } from '@shared/spaces';
@@ -102,12 +102,21 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
   const grab = useRef<{ i: number; dx: number; dy: number } | null>(null);
   const latest = useRef(t);
   latest.current = t;
+  /** The points and Vivid the dots were last set from, so a dot keeps its hue through grey and white. */
+  const kept = useRef<FieldState>();
   const dots = dotsOf(t);
+  const fs = fieldOf(dots, kept.current);
   const at = Math.min(chosen, dots.length - 1);
   const room = dots.length < MAX_DOTS;
   const put = (i: number, p: FieldPoint) => {
     const cur = latest.current;
-    setTheme(spaceId, dotsPatch(dotsOf(cur).map((c, j) => (j === i ? colourAt(p) : c)), cur));
+    const f = fieldOf(dotsOf(cur), kept.current);
+    kept.current = { vivid: f.vivid, points: f.points.map((q, j) => (j === i ? p : q)) };
+    setTheme(spaceId, dotsPatch(dotsOf(cur).map((c, j) => (j === i ? colourAt(p, f.vivid) : c)), cur));
+  };
+  const setVivid = (vivid: number) => {
+    kept.current = { vivid, points: fs.points };
+    setTheme(spaceId, dotsPatch(fs.points.map((p) => colourAt(p, vivid)), t));
   };
   const pointer = (e: React.PointerEvent): FieldPoint => {
     const r = field.current!.getBoundingClientRect();
@@ -162,13 +171,14 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
         role="group"
         aria-label="Color field"
         data-testid="colour-field"
+        style={{ '--cf-sat': `${(FIELD.satMin + fs.vivid * (FIELD.satMax - FIELD.satMin)) * 100}%` } as React.CSSProperties}
         onPointerDown={(e) => start(e, at)}
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={end}
       >
         {dots.map((c, i) => {
-          const p = drag?.i === i ? drag.p : pointOf(c);
+          const p = drag?.i === i ? drag.p : fs.points[i];
           return (
             <button
               key={i}
@@ -183,7 +193,7 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
               data-dot={i}
               data-on={at === i || undefined}
               data-testid={`colour-dot-${i}`}
-              style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, backgroundColor: drag?.i === i ? colourAt(drag.p) : c }}
+              style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, backgroundColor: drag?.i === i ? colourAt(drag.p, fs.vivid) : c }}
               onPointerDown={(e) => {
                 e.stopPropagation();
                 start(e, i, p);
@@ -192,7 +202,7 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
               onKeyDown={(e) => {
                 if (e.key.startsWith('Arrow')) {
                   e.preventDefault();
-                  put(i, nudge(pointOf(c), e.key, e.shiftKey ? BIG_STEP : STEP));
+                  put(i, nudge(fs.points[i], e.key, e.shiftKey ? BIG_STEP : STEP));
                 } else if ((e.key === 'Delete' || e.key === 'Backspace') && dots.length > 1) {
                   e.preventDefault();
                   change(dots.filter((_, j) => j !== i), Math.max(0, i - 1));
@@ -201,15 +211,19 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
             />
           );
         })}
-        <span className="cf-tools" onPointerDown={(e) => e.stopPropagation()}>
+      </div>
+      <Line label="Vivid">
+        <Slider label="Vivid" min={0} max={1} step={0.05} value={fs.vivid} testId="colour-vivid" onChange={setVivid} />
+        <span className="te-value">{Math.round(fs.vivid * 100)}%</span>
+        <div className="cf-tools">
           <button type="button" className="icon-btn" aria-label="Remove the chosen color" title="Remove color" data-testid="colour-remove" disabled={dots.length < 2} onClick={() => change(dots.filter((_, j) => j !== at), Math.max(0, at - 1))}>
             <Minus size={16} />
           </button>
           <button type="button" className="icon-btn" aria-label="Add a color" title="Add a color" data-testid="colour-add" disabled={!room} onClick={() => change([...dots, addedDot(dots)], dots.length)}>
             <Plus size={16} />
           </button>
-        </span>
-      </div>
+        </div>
+      </Line>
     </section>
   );
 }
