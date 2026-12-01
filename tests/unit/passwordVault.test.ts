@@ -96,6 +96,26 @@ describe('saving and finding logins', () => {
 });
 
 describe('editing and removing', () => {
+  it('lists never-save sites and can undo one', async () => {
+    const v = await make();
+    await v.neverSaveFor('https://b.com');
+    await v.neverSaveFor('https://a.com');
+    expect(v.neverSaveSites()).toEqual(['https://a.com', 'https://b.com']);
+    expect(await v.allowSaving('https://a.com')).toEqual({ ok: true, value: undefined });
+    expect(v.isNeverSave('https://a.com')).toBe(false);
+    expect(await v.allowSaving('https://a.com')).toEqual({ ok: false, code: 'not_found' });
+  });
+
+  it('tells listeners after a change is saved, not after a refused one', async () => {
+    const v = await make();
+    let changes = 0;
+    v.onChange(() => changes++);
+    await v.save('https://a.com', 'ann', 'pw');
+    await v.save('http://a.com', 'ann', 'pw');
+    await v.remove('nope');
+    expect(changes).toBe(1);
+  });
+
   it('updates the username and password', async () => {
     const v = await make();
     await v.save('https://a.com', 'ann', 'pw');

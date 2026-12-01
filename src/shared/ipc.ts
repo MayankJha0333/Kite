@@ -240,6 +240,10 @@ export interface KiteBridge {
   revealPassword(id: string): Promise<import('./passwords').PasswordResult<string>>;
   /** Touch ID, then the password goes on the clipboard (cleared after 60 seconds if still there). */
   copyPassword(id: string): Promise<import('./passwords').PasswordResult>;
+  /** Fires after any saved login changes (a site saved one, an edit, an import…). */
+  onPasswordsChanged(cb: () => void): () => void;
+  listNeverSaveSites(): Promise<import('./passwords').PasswordResult<string[]>>;
+  removeNeverSaveSite(origin: string): Promise<import('./passwords').PasswordResult>;
   importPasswords(): Promise<import('./passwords').PasswordResult<import('./passwords').ImportSummary>>;
   exportPasswords(): Promise<import('./passwords').PasswordResult<{ count: number }>>;
   // Not handled by the main process yet: the sign-in offer and the fill suggestions.

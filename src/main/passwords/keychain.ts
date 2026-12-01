@@ -1,9 +1,8 @@
-// The OS-backed pieces of the password vault: the key (Electron's safeStorage, which
-// keeps it in the macOS Keychain / Windows DPAPI / Linux secret service) and Touch ID.
+// The password vault's key: Electron's safeStorage, which keeps it in the macOS
+// Keychain, Windows DPAPI or the Linux secret service.
 
-import { safeStorage, systemPreferences } from 'electron';
+import { safeStorage } from 'electron';
 import type { Cipher } from './vault';
-import type { PasswordErrorCode } from '../../shared/passwords';
 
 export const keychainCipher: Cipher = {
   async available() {
@@ -14,14 +13,3 @@ export const keychainCipher: Cipher = {
   encrypt: (plain) => safeStorage.encryptStringAsync(plain),
   decrypt: (buf) => safeStorage.decryptStringAsync(buf).then((r) => r.result),
 };
-
-/** Asks for Touch ID (macOS only). Other systems have no prompt to show, so they report that. */
-export async function authenticate(reason: string): Promise<'ok' | Extract<PasswordErrorCode, 'auth_cancelled' | 'auth_unavailable'>> {
-  if (process.platform !== 'darwin' || !systemPreferences.canPromptTouchID()) return 'auth_unavailable';
-  try {
-    await systemPreferences.promptTouchID(reason);
-    return 'ok';
-  } catch {
-    return 'auth_cancelled';
-  }
-}

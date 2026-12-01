@@ -36,7 +36,8 @@ import { createDownloads } from './downloads';
 import { createExtensions } from './extensions';
 import { createPermissions } from './permissions';
 import { setupPasswords } from './passwords';
-import { authenticate, keychainCipher } from './passwords/keychain';
+import { keychainCipher } from './passwords/keychain';
+import { askMacOwner, cancelMacOwnerPrompt } from './passwords/macAuth';
 import { Vault } from './passwords/vault';
 import { checkForUpdate } from './updates';
 import { isUpdateUrl } from '../shared/updates';
@@ -860,7 +861,7 @@ function setupVault() {
   const parent = () => BrowserWindow.getFocusedWindow() ?? mainWindow;
   setupPasswords({
     vault,
-    authenticate,
+    authenticate: askMacOwner,
     clipboard,
     dialog: {
       showOpenDialog: (o) => (parent() ? dialog.showOpenDialog(parent()!, o) : dialog.showOpenDialog(o)),
@@ -1559,7 +1560,10 @@ if (!gotLock) {
   app.on('window-all-closed', () => {
     if (!isMac) app.quit();
   });
-  app.on('will-quit', () => globalShortcut.unregisterAll());
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    cancelMacOwnerPrompt();
+  });
   // A helper process (GPU, network, a page's renderer) died: note it; Chromium restarts most of them.
   app.on('child-process-gone', (_e, d) => errorLog(`${d.type} process gone: ${d.reason}${d.name ? ` (${d.name})` : ''} exit ${d.exitCode}`));
   app.on('render-process-gone', (_e, wc, d) => {

@@ -12,6 +12,7 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 const CLIPBOARD_CLEAR_MS = 60 * 1000;
 const MAX_ID = 100;
 const MAX_QUERY = 200;
+const MAX_ORIGIN = 2048;
 const MAX_USERNAME = 1000;
 const MAX_PASSWORD = 10000;
 
@@ -43,6 +44,7 @@ export function setupPasswords(d: PasswordsDeps): void {
   let clipboardTimer: ReturnType<typeof setTimeout> | null = null;
 
   vault.onState((s) => d.send('passwords-vault-state', s));
+  vault.onChange(() => d.send('passwords-changed', null));
 
   // Every request returns a code instead of throwing, and a failure logs only which request it was.
   const route = <A extends unknown[], T>(channel: string, fn: (...a: A) => Promise<PasswordResult<T>> | PasswordResult<T>) =>
@@ -87,6 +89,13 @@ export function setupPasswords(d: PasswordsDeps): void {
     return locked() ?? vault.remove(id);
   });
 
+  route('passwords:never-list', (): PasswordResult<string[]> => locked() ?? { ok: true, value: vault.neverSaveSites() });
+
+  route('passwords:never-remove', (origin: unknown): Promise<PasswordResult> | PasswordResult => {
+    if (!text(origin, MAX_ORIGIN)) return bad;
+    return locked() ?? vault.allowSaving(origin);
+  });
+
   route('passwords:reveal', async (id: unknown): Promise<PasswordResult<string>> => {
     if (!text(id, MAX_ID)) return bad;
     const blocked = locked();
@@ -120,7 +129,8 @@ export function setupPasswords(d: PasswordsDeps): void {
   });
 
   route('passwords:import', async (): Promise<PasswordResult<ImportSummary>> => {
-    if (vault.state() === 'unavailable') return { ok: false, code: 'unavailable' };
+    const blocked = locked();
+    if (blocked) return blocked;
     const picked = await d.dialog.showOpenDialog({ title: 'Import passwords', properties: ['openFile'], filters: [{ name: 'CSV', extensions: ['csv'] }] });
     const file = picked.filePaths[0];
     if (picked.canceled || !file) return { ok: false, code: 'cancelled' };

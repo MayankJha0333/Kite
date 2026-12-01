@@ -56,6 +56,7 @@ export class Vault {
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private listeners = new Set<(s: VaultState) => void>();
+  private changeListeners = new Set<() => void>();
   private readonly now: () => number;
   private readonly newId: () => string;
 
@@ -159,6 +160,11 @@ export class Vault {
     return this.data.entries.map((e) => ({ ...e }));
   }
 
+  /** Sites the user said never to offer saving on, alphabetically. */
+  neverSaveSites(): string[] {
+    return [...this.data.neverSave].sort((a, b) => hostOf(a).localeCompare(hostOf(b)));
+  }
+
   isNeverSave(origin: string): boolean {
     return this.data.neverSave.includes(origin);
   }
@@ -215,6 +221,22 @@ export class Vault {
     });
   }
 
+  /** Undoes "never save" for a site. */
+  allowSaving(origin: string): Promise<PasswordResult> {
+    return this.write((d) => {
+      const i = d.neverSave.indexOf(origin);
+      if (i < 0) return fail('not_found');
+      d.neverSave.splice(i, 1);
+      return ok(undefined);
+    });
+  }
+
+  /** Called after every saved change, so an open Passwords page can refresh. */
+  onChange(cb: () => void): () => void {
+    this.changeListeners.add(cb);
+    return () => this.changeListeners.delete(cb);
+  }
+
   /** Adds or updates every row with one save at the end; rows that change nothing or can't be used count as skipped. */
   importRows(rows: readonly PasswordRow[]): Promise<PasswordResult<ImportSummary>> {
     return this.write((d) => {
@@ -262,6 +284,7 @@ export class Vault {
         return fail('unavailable');
       }
       this.data = draft;
+      for (const cb of this.changeListeners) cb();
       return res;
     };
     const next = this.queue.then(run, run) as Promise<PasswordResult<T>>;
