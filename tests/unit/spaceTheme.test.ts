@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { CALM_AIR, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, defaultTheme, gradientPatch, pairFromColor, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, PLAIN, FIELD, MAX_DOTS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, pointOf, PATTERNS, THEME_PRESETS, presetOf, presetPatch } from '@shared/spaceTheme';
-import { SWATCHES, hexToHsl, wheelColors } from '@shared/designTokens';
+import { hexToHsl, hslToHex } from '@shared/designTokens';
 import { createInitialState } from '@shared/defaults';
 import { loadState } from '@shared/persistence';
 import { setSpaceTheme } from '@shared/spaces';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { themeVars, readability, contrast, mix, patternCss } from '../../src/renderer/theme';
+import { themeVars, readability, contrast, hexToRgb, patternCss } from '../../src/renderer/theme';
 import { fresh, run } from './helpers';
 
 const hex = /^#[0-9a-f]{6}$/;
+/** Swatch colours spread from pastel to near black, to check that any colour gives readable text. */
+const SWATCHES = {
+  pastel: ['#fdfbfa', '#fbeaf3', '#ecd2ea', '#f7cdd2', '#fae1d5', '#fef9e7', '#e4fcec', '#e0f2fb', '#c5c6e2'],
+  muted: ['#4b3b58', '#623856', '#854444', '#a77048', '#d1b46a', '#cdcca8', '#84a885', '#34604b', '#2d4468'],
+  grey: ['#ffffff', '#e6e6e6', '#cccccc', '#b2b2b2', '#808080', '#666666', '#333333', '#1a1a1a', '#000000'],
+};
+const wheelColors = (hue: number, offset: number, vivid: number): [string, string] => [hslToHex(hue, vivid * 0.9, 0.86), hslToHex(hue + offset, Math.min(1, vivid * 1.05), 0.5)];
+const mix = (a: string, b: string, t: number) => `#${hexToRgb(a).map((x, i) => Math.round(x + (hexToRgb(b)[i] - x) * t).toString(16).padStart(2, '0')).join('')}`;
 /** A see-through colour like rgba(20,33,31,0.66), as the solid colour it makes on a background. */
 const over = (rgba: string, bg: string) => {
   const [r, g, b, a] = rgba.match(/[\d.]+/g)!.map(Number);
