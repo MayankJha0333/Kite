@@ -117,7 +117,7 @@ test.describe('layout: no wasted space around the page', () => {
     await newTab(page, 'https://a.com');
     await page.setViewportSize({ width: 720, height: 480 });
     await expect.poll(async () => (await page.getByTestId('sidebar').boundingBox())!.width).toBeLessThanOrEqual(216);
-    expect((await page.getByTestId('page-card').boundingBox())!.width).toBeGreaterThan(490);
+    expect((await page.getByTestId('page-card').boundingBox())!.width).toBeGreaterThan(480);
     await page.getByTestId('btn-settings').focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');

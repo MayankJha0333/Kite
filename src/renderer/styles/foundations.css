@@ -147,7 +147,7 @@ kbd {
   /* sidebar rhythm: one inset every left edge hangs from, one icon size, one gap between rows */
   --sb-inset: 8px;
   --icon-md: 16px;
-  --row-gap: 2px;
+  --row-gap: 4px;
 
   /* state colors: one value each per mode, used only where they carry meaning */
   --danger: #c2302b;

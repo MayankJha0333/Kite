@@ -6,16 +6,17 @@
 /* ---- stage + page card ----------------------------------------------------- */
 
 .stage {
+  --stage-inner: max(var(--gap), 6px);
   position: relative;
   z-index: 1;
   flex: 1;
   min-width: 0;
   display: flex;
-  padding: var(--gap) var(--gap) var(--gap) 0;
+  padding: var(--gap) var(--gap) var(--gap) var(--stage-inner);
 }
 
 .app[data-side='right'] .stage {
-  padding: var(--gap) 0 var(--gap) var(--gap);
+  padding: var(--gap) var(--stage-inner) var(--gap) var(--gap);
 }
 
 .app[data-collapsed] .stage {
