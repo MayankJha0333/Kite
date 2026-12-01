@@ -146,7 +146,7 @@ test.describe('colour field', () => {
     await openEditor(page);
     await dragDot(page, 0, 0.62, 0.72);
     const left = async () => (await page.getByTestId('colour-dot-0').boundingBox())!.x;
-    const colour = async () => (await savedState(page)).spaces[0].theme.colors[0];
+    const colour = async (): Promise<string> => (await savedState(page)).spaces[0].theme.colors[0];
     const [x0, c0] = [await left(), await colour()];
     await page.getByTestId('colour-vivid').fill('0');
     const grey = (await colour()).slice(1).match(/../g)!.map((h) => parseInt(h, 16));
@@ -154,7 +154,7 @@ test.describe('colour field', () => {
     expect(Math.abs((await left()) - x0)).toBeLessThan(2);
     await page.getByTestId('colour-vivid').fill('0.6');
     expect(Math.abs((await left()) - x0)).toBeLessThan(2);
-    expect(await colour()).not.toBe(grey.map((v) => v.toString(16).padStart(2, '0')).join(''));
+    expect(await colour()).not.toBe(`#${grey.map((v) => v.toString(16).padStart(2, '0')).join('')}`);
     expect(c0).toMatch(/^#/);
     const field = (await page.getByTestId('colour-field').boundingBox())!;
     for (const id of ['colour-add', 'colour-remove']) {

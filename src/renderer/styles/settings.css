@@ -772,6 +772,10 @@
   touch-action: none;
 }
 
+.sheet .cf {
+  height: 112px;
+}
+
 /* Remove and add a dot: at the end of the Vivid row, so they never cover a dot dragged to the field's corner. */
 .cf-tools {
   display: flex;
