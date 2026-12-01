@@ -32,6 +32,8 @@ export interface FillPrompt {
   anchor: { x: number; y: number; w: number; h: number };
   zoom: number;
   accounts: PasswordAccount[];
+  /** A new-password field: the picker may offer a generated password. */
+  canGenerate: boolean;
 }
 
 export type FillPromptKey = 'ArrowUp' | 'ArrowDown' | 'Enter' | 'Escape';

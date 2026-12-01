@@ -11,6 +11,7 @@
 import { ipcRenderer, webFrame } from 'electron';
 import { farbleScript } from '../shared/fingerprint';
 import { scopedScriptlet } from '../shared/shields';
+import { startPageForms } from './pageForms';
 
 interface FrameFixes {
   css: string;
@@ -53,6 +54,7 @@ function warmLinks() {
 function start() {
   const url = location.href;
   if (!/^https?:/i.test(url)) return;
+  startPageForms(ipcRenderer);
   if (window.top === window) warmLinks();
   let fixes: FrameFixes | null = null;
   try {

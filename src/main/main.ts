@@ -36,6 +36,8 @@ import { createDownloads } from './downloads';
 import { createExtensions } from './extensions';
 import { createPermissions } from './permissions';
 import { setupPasswords } from './passwords';
+import { setupPagePasswords } from './passwords/pages';
+import { createTestCipher } from './passwords/testCipher';
 import { keychainCipher } from './passwords/keychain';
 import { askMacOwner, cancelMacOwnerPrompt } from './passwords/macAuth';
 import { Vault } from './passwords/vault';
@@ -64,6 +66,7 @@ const present = (win: BrowserWindow) => (quiet ? win.showInactive() : win.show()
 const isWebUrl = (u: string) => /^https?:\/\//i.test(u);
 
 let storage: Storage;
+let vault: Vault | null = null;
 let mainWindow: BrowserWindow | null = null;
 const littleWindows = new Set<BrowserWindow>();
 /** webContents id of a web page → the tab it belongs to + the window hosting it. */
@@ -539,6 +542,7 @@ const testHooks = process.env.KITE_TEST
       extensions: () => extensions,
       permissions: () => permissions,
       jars: () => [...jars.keys()],
+      vault: () => vault,
     }
   : null;
 if (testHooks) (globalThis as Record<string, unknown>).__kiteTest = testHooks;
@@ -857,7 +861,7 @@ function arcDefaultPath(): string {
 
 /** Lets Kite's UI use the saved-password vault. Its messages are answered at once (as "unavailable" until the file is read). */
 function setupVault() {
-  const vault = new Vault({ storage: new Storage(app.getPath('userData'), 'passwords.json'), cipher: keychainCipher });
+  vault = new Vault({ storage: new Storage(app.getPath('userData'), 'passwords.json'), cipher: process.env.KITE_TEST ? createTestCipher() : keychainCipher });
   const parent = () => BrowserWindow.getFocusedWindow() ?? mainWindow;
   setupPasswords({
     vault,
@@ -872,6 +876,15 @@ function setupVault() {
     send: toMain,
     userDataDir: app.getPath('userData'),
     downloadsDir: app.getPath('downloads'),
+    log: errorLog,
+  });
+  // Messages from web pages (never Kite's UI) and from Kite's UI about what a page showed.
+  setupPagePasswords({
+    vault,
+    tabs: pages,
+    wc: (id) => allWebContents.fromId(id),
+    fromPage: (ch, fn) => ipcMain.on(ch, (e, payload: unknown) => webPages.has(e.sender.id) && e.senderFrame && fn(e, payload)),
+    fromUi: (ch, fn) => ipcMain.on(ch, (e, ...a: unknown[]) => fromKite(e) && fn(e, ...a)),
     log: errorLog,
   });
   void vault.open();

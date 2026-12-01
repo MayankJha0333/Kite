@@ -10,6 +10,16 @@ export function startSite(): Promise<{ server: Server; url: (path?: string) => s
   const server = createServer((req, res) => {
     const host = req.headers.host ?? '';
     res.setHeader('content-type', 'text/html');
+    const port = (server.address() as { port: number }).port;
+    // Sign-in pages for the password tests.
+    if (req.url?.startsWith('/login'))
+      return res.end(page('Login', '<form method="post" action="/two"><input id="u" name="u" type="text" autocomplete="username"><input id="p" name="p" type="password"><button id="go" type="submit">Sign in</button></form>'));
+    if (req.url?.startsWith('/signup'))
+      return res.end(page('Signup', '<form method="post" action="/two"><input id="u" name="u" type="text"><input id="p" name="p" type="password" autocomplete="new-password"><input id="c" name="c" type="password"><button type="submit">Create</button></form>'));
+    if (req.url?.startsWith('/hidden'))
+      return res.end(page('Hidden', '<form method="post" action="/two"><input id="u" type="text"><input id="p" type="password" style="opacity:0;position:absolute;left:0;top:0;width:100px;height:20px"></form>'));
+    if (req.url?.startsWith('/framed'))
+      return res.end(page('Framed', `<iframe id="f" src="http://localhost:${port}/login" width="400" height="200"></iframe>`));
     if (req.url?.startsWith('/two')) return res.end(page('Page Two', '<h1 id="h">Two</h1>'));
     if (req.url?.startsWith('/video'))
       return res.end(

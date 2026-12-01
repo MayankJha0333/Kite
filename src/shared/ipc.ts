@@ -246,7 +246,7 @@ export interface KiteBridge {
   removeNeverSaveSite(origin: string): Promise<import('./passwords').PasswordResult>;
   importPasswords(): Promise<import('./passwords').PasswordResult<import('./passwords').ImportSummary>>;
   exportPasswords(): Promise<import('./passwords').PasswordResult<{ count: number }>>;
-  // Not handled by the main process yet: the sign-in offer and the fill suggestions.
+  // The sign-in offer and the fill suggestions (main/passwords/pages.ts).
   onPasswordOffer(cb: (v: import('./passwords').PasswordOffer) => void): () => void;
   onPasswordOfferClosed(cb: (offerId: string) => void): () => void;
   answerPasswordOffer(offerId: string, answer: 'save' | 'never' | 'dismiss'): void;
