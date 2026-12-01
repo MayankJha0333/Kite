@@ -138,3 +138,15 @@ describe('favorites', () => {
     expect(r).toBe(false);
   });
 });
+
+describe('a tab still on the start page', () => {
+  it('cannot be pinned or made a Favorite, so no pinned row ever reads "New Tab"', () => {
+    let s = fresh();
+    let id: string;
+    [s, id] = run(s, (d) => newTab(d, { url: 'kite://newtab', title: 'New Tab', now: T0 }));
+    expect(run(s, (d) => pinItem(d, id))[1]).toBe(false);
+    expect(run(s, (d) => togglePin(d, id))[1]).toBe(false);
+    expect(run(s, (d) => addFavorite(d, id))[1]).toBe(false);
+    expect(locate(s, id)?.list).toBe('today');
+  });
+});
