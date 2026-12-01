@@ -205,6 +205,7 @@ test.describe('rows: one anatomy, honest states', () => {
     await openApp(page);
     await newTab(page, 'a.com');
     await newTab(page, 'b.com');
+    await settledRows(page); // rows glide into place after a new tab; measure them at rest
     const rowH = (await page.getByTestId('app').evaluate((el) => getComputedStyle(el).getPropertyValue('--row-h'))).trim();
     const rows = await todayRows(page).evaluateAll((els) => els.map((el) => ({ h: `${el.getBoundingClientRect().height}px`, w: getComputedStyle(el).fontWeight, active: el.hasAttribute('data-active') })));
     expect(rows.map((r) => r.h)).toEqual([rowH, rowH]);
