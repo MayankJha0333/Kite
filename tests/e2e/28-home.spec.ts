@@ -1,15 +1,10 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab, savedState, MOD } from './fixtures';
-
-async function customize(page: Page) {
-  await page.getByTestId('home-customize').click();
-  await expect(page.getByTestId('context-menu')).toBeVisible();
-}
+import { test, expect, openApp, newTab, savedState, MOD, openCustomize, closeCustomize, addWidgetInPanel, openLook } from './fixtures';
 
 async function addWidget(page: Page, kind: string) {
-  await customize(page);
-  await page.getByTestId('home-add-widget').hover();
-  await page.getByTestId(`home-widget-${kind}`).click();
+  await openCustomize(page);
+  await addWidgetInPanel(page, kind);
+  await closeCustomize(page);
 }
 
 const widgets = (page: Page) => page.locator('[data-testid^="widget-"]:not([data-testid^="widget-menu"]):not([data-testid^="widget-size"])');
@@ -29,8 +24,9 @@ test.describe('home page', () => {
     await expect(sug.locator('.site-icon.letter')).toHaveCount(0);
     await page.getByTestId('start-input').fill('');
     // Turn Frequently visited on: its tile carries the same icon.
-    await customize(page);
-    await page.getByTestId('home-toggle-frequent').click();
+    await openCustomize(page);
+    await page.getByTestId('cz-frequent').click();
+    await closeCustomize(page);
     await expect(page.getByTestId('start-site').first().locator('img.site-icon')).toHaveCount(1);
     expect((await savedState(page)).history.find((h: { url: string }) => h.url.includes('github.com'))?.favicon).toMatch(/^data:image\/svg/);
     // A shortcut typed by hand (never opened): the site is asked for its icon once, and the tile shows it.
@@ -122,12 +118,12 @@ test.describe('home page', () => {
     expect(s.home.widgets.every((w: { x: number; y: number }) => w.x % 220 === 0 && w.y % 160 === 0)).toBe(true);
   });
 
-  test('a right-click on the page opens the same menu as Customize; the clock’s options live in its own menu', async ({ page }) => {
+  test('a right-click on the page opens the Customize panel; the clock’s options live in its own menu', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('empty-state').click({ button: 'right', position: { x: 40, y: 300 } });
-    await expect(page.getByTestId('home-add-widget')).toBeVisible();
-    await page.getByTestId('home-add-widget').hover();
-    await page.getByTestId('home-widget-clock').click();
+    await expect(page.getByTestId('customize')).toBeVisible();
+    await addWidgetInPanel(page, 'clock');
+    await closeCustomize(page);
     await expect(page.getByTestId('wg-clock-time')).not.toContainText(/:\d\d:\d\d/);
     await widgets(page).first().locator('[data-testid^="widget-menu-"]').click();
     await page.getByTestId('widget-clock-seconds').click();
@@ -251,11 +247,12 @@ test.describe('home page', () => {
     await expect(page.getByTestId('url-pill')).toContainText('kagi.com');
   });
 
-  test('a picture from the Customize menu becomes the Space theme: home page, window frame and new tabs all show it', async ({ page }) => {
+  test('a picture from the Customize panel becomes the Space theme: home page, window frame and new tabs all show it', async ({ page }) => {
     await openApp(page);
-    await customize(page);
-    await page.getByTestId('home-background').hover();
-    await page.getByTestId('home-bg-aurora').click();
+    await openCustomize(page);
+    await page.getByTestId('theme-tab-picture').click();
+    await page.getByTestId('backdrop-aurora').click();
+    await closeCustomize(page);
     await expect(page.getByTestId('empty-state')).toHaveAttribute('data-backdrop', 'aurora');
     await expect(page.getByTestId('empty-state')).toHaveAttribute('data-tone', 'dark');
     await expect(page.getByTestId('start-bg')).toHaveCSS('background-image', /aurora.*\.jpg/);
@@ -268,13 +265,14 @@ test.describe('home page', () => {
     await page.getByTestId('btn-new-tab').click();
     await expect(page.getByTestId('start-page')).toHaveAttribute('data-backdrop', 'aurora');
     await expect(widgets(page)).toHaveCount(1);
-    await customize(page);
-    await page.getByTestId('home-toggle-frequent').click();
+    await openCustomize(page);
+    await page.getByTestId('cz-frequent').click();
+    await closeCustomize(page);
     expect((await savedState(page)).home.showFrequent).toBe(true);
     // Back to plain colours.
-    await customize(page);
-    await page.getByTestId('home-background').hover();
-    await page.getByTestId('home-bg-none').click();
+    await openCustomize(page);
+    await page.getByTestId('backdrop-none').click();
+    await closeCustomize(page);
     await expect(page.getByTestId('start-page')).not.toHaveAttribute('data-backdrop', /.+/);
     await expect(page.getByTestId('app')).not.toHaveAttribute('data-backdrop', /.+/);
     await page.keyboard.press(`${MOD}+Comma`); // no crash with Settings over it
@@ -283,8 +281,7 @@ test.describe('home page', () => {
 
   test('the theme editor lists the pictures; picking a colour goes back to plain colours', async ({ page }) => {
     await openApp(page);
-    await page.getByTestId('space-menu').click();
-    await page.getByTestId('menu-edit-space').click();
+    await openLook(page);
     // The Picture tab: None, the 11 built-in pictures and the upload slot.
     await page.getByTestId('theme-tab-picture').click();
     await expect(page.locator('[data-testid^="backdrop-"][data-tone]')).toHaveCount(11);
