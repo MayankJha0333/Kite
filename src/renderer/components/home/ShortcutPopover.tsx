@@ -15,12 +15,14 @@ interface Props {
   onChange: (draft: ShortcutDraft) => void;
   onSave: () => void;
   onClose: () => void;
+  /** Closes without taking focus back, for a click that landed somewhere else. */
+  onDismiss: () => void;
   onRemove?: () => void;
 }
 
 const WIDTH = 296;
 
-export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onRemove }: Props) {
+export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onDismiss, onRemove }: Props) {
   const box = useRef<HTMLFormElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
 
@@ -37,11 +39,11 @@ export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onRe
   useEffect(() => {
     const outside = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (!box.current?.contains(t) && !anchor?.contains(t)) onClose();
+      if (!box.current?.contains(t) && !anchor?.contains(t)) onDismiss();
     };
     window.addEventListener('pointerdown', outside, true);
     return () => window.removeEventListener('pointerdown', outside, true);
-  }, [anchor, onClose]);
+  }, [anchor, onDismiss]);
 
   return (
     <form

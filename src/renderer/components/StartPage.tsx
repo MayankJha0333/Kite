@@ -156,6 +156,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
     requestAnimationFrame(() => tileFor(id)?.focus());
   };
 
+  const dismissEditor = () => setEditing(null);
+
   const removeShortcut = (f: TabItem) => {
     setEditing(null);
     undoable(`Removed “${siteName(f.url, f.customTitle ?? f.title)}” from Favorites`, (d) => void ops.removeFavorite(d, f.id));
@@ -356,7 +358,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 
           <section className="start-sec" aria-label="Favorites">
             <h2 className="section-label">Favorites</h2>
-            <DropZone zone={{ type: 'end', list: 'favorites', spaceId: null }} className="start-drop" testId="start-favorites">
+            <DropZone zone={{ type: 'end', list: 'favorites', spaceId: null, home: true }} className="start-drop" testId="start-favorites">
               <div className="start-grid" ref={grid}>
                 {favorites.map((f) => (
                   <Tile key={f.id} id={f.id} url={f.url} title={f.customTitle ?? f.title} favicon={f.favicon} testId="start-favorite" onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
@@ -375,6 +377,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                 onChange={setEditing}
                 onSave={saveShortcut}
                 onClose={closeEditor}
+                onDismiss={dismissEditor}
                 onRemove={editing.id ? () => removeShortcut(items[editing.id!] as TabItem) : undefined}
               />
             )}

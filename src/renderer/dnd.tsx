@@ -21,8 +21,9 @@ import { act, getS, getUi, setUi } from './store';
 import { switchSpace } from '@shared/spaces';
 import { visibleRows } from './selection';
 
-export type Zone = Extract<DropTarget, { type: 'end' } | { type: 'space' }> | { type: 'stage' };
-export type Target = DropTarget | { type: 'stage' };
+/** `home` only tells the home page's Favorites grid apart from the sidebar's list for highlighting; a drop ignores it. */
+export type Zone = (Extract<DropTarget, { type: 'end' } | { type: 'space' }> | { type: 'stage' }) & { home?: true };
+export type Target = DropTarget | Zone;
 
 interface DndState {
   dragging: ID | null;
@@ -58,7 +59,7 @@ let suppressClick = false;
 
 function zoneKey(t: Target | null): string | null {
   if (!t) return null;
-  if (t.type === 'end') return `end:${t.list}:${t.spaceId ?? ''}`;
+  if (t.type === 'end') return `end:${t.list}:${t.spaceId ?? ''}${'home' in t ? ':home' : ''}`;
   if (t.type === 'space') return `space:${t.spaceId}`;
   if (t.type === 'stage') return 'stage';
   return null;
