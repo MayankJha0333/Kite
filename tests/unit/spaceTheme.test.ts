@@ -367,6 +367,14 @@ describe('the colour field and its dots', () => {
     }
   });
 
+  it('the right edge is its own hue, not the left edge again, and the arrow keys never wrap', () => {
+    const right = pointOf(colourAt({ x: 1, y: 0.5 }));
+    expect(right.x).toBeCloseTo(1, 2);
+    expect(colourAt({ x: 1, y: 0.5 })).not.toBe(colourAt({ x: 0, y: 0.5 }));
+    expect(nudge(right, 'ArrowRight', 0.1).x).toBe(1);
+    expect(nudge({ x: 0, y: 0.5 }, 'ArrowLeft', 0.1).x).toBe(0);
+  });
+
   it('across is the hue, down goes from light to dark, and points outside the field are held at its edge', () => {
     expect(hexToHsl(colourAt({ x: 0.5, y: 0.5 }))[0]).toBeCloseTo(180, -1);
     expect(hexToHsl(colourAt({ x: 0.5, y: 0 }))[2]).toBeCloseTo(FIELD.lightest, 1);

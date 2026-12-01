@@ -7,7 +7,7 @@
 
 import { useRef, useState } from 'react';
 import { ImagePlus, Minus, Plus } from 'lucide-react';
-import { DEFAULT_PATTERN_STRENGTH, MAX_DOTS, PATTERNS, THEME_PRESETS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, photoPatch, pointOf, presetOf, presetPatch, type FieldPoint } from '@shared/spaceTheme';
+import { DEFAULT_PATTERN_STRENGTH, HUE_SPAN, MAX_DOTS, PATTERNS, THEME_PRESETS, addedDot, clampUnit, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, photoPatch, pointOf, presetOf, presetPatch, type FieldPoint } from '@shared/spaceTheme';
 import { BACKDROPS, backdropPatch } from '@shared/backdrops';
 import { backdropUrl } from '../backdrops';
 import { setSpaceTheme } from '@shared/spaces';
@@ -84,7 +84,8 @@ function SliderLine({ label, ...slider }: { label: string; min: number; max: num
 }
 
 /** What a dot says about itself without being seen: its hue and how light it is. */
-const dotName = (i: number, n: number, p: FieldPoint) => `Color ${i + 1} of ${n}, hue ${Math.round(p.x * 360)}°, ${p.y < 0.34 ? 'light' : p.y < 0.67 ? 'medium' : 'dark'}`;
+const lightName = (p: FieldPoint) => (p.y < 0.34 ? 'light' : p.y < 0.67 ? 'medium' : 'dark');
+const dotName = (i: number, n: number, p: FieldPoint) => `Color ${i + 1} of ${n}, hue ${Math.round(p.x * HUE_SPAN)}°, ${lightName(p)}`;
 
 /**
  * The colour field. Drag a dot, or press where you want the chosen one; the arrow keys move
@@ -97,6 +98,8 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
   const field = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
   const pending = useRef<{ i: number; p: FieldPoint } | null>(null);
+  /** The dot under the finger and how far the finger is from its centre, so a press alone moves nothing. */
+  const grab = useRef<{ i: number; dx: number; dy: number } | null>(null);
   const latest = useRef(t);
   latest.current = t;
   const dots = dotsOf(t);
@@ -122,12 +125,20 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
     pending.current = { i, p };
     if (!frame.current) frame.current = requestAnimationFrame(flush);
   };
-  const start = (e: React.PointerEvent, i: number) => {
+  const start = (e: React.PointerEvent, i: number, from?: FieldPoint) => {
     e.preventDefault();
     field.current!.setPointerCapture(e.pointerId);
     field.current!.querySelector<HTMLElement>(`[data-dot="${i}"]`)?.focus();
     setChosen(i);
-    follow(i, pointer(e));
+    const p = pointer(e);
+    grab.current = { i, dx: from ? p.x - from.x : 0, dy: from ? p.y - from.y : 0 };
+    if (!from) follow(i, p);
+  };
+  const move = (e: React.PointerEvent) => {
+    const g = grab.current;
+    if (!g) return;
+    const p = pointer(e);
+    follow(g.i, { x: clampUnit(p.x - g.dx), y: clampUnit(p.y - g.dy) });
   };
   const end = () => {
     if (frame.current) {
@@ -135,11 +146,13 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
       flush();
     }
     pending.current = null;
+    grab.current = null;
     setDrag(null);
   };
   const change = (next: string[], pick: number) => {
     setTheme(spaceId, dotsPatch(next, t));
     setChosen(pick);
+    requestAnimationFrame(() => field.current?.querySelector<HTMLElement>(`[data-dot="${pick}"]`)?.focus());
   };
   return (
     <section className="te-sec">
@@ -150,18 +163,10 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
         aria-label="Color field"
         data-testid="colour-field"
         onPointerDown={(e) => start(e, at)}
-        onPointerMove={(e) => pending.current && follow(pending.current.i, pointer(e))}
+        onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={end}
       >
-        <span className="cf-tools" onPointerDown={(e) => e.stopPropagation()}>
-          <button type="button" className="icon-btn" aria-label="Remove the chosen color" title="Remove color" data-testid="colour-remove" disabled={dots.length < 2} onClick={() => change(dots.filter((_, j) => j !== at), Math.max(0, at - 1))}>
-            <Minus size={16} />
-          </button>
-          <button type="button" className="icon-btn" aria-label="Add a color" title="Add a color" data-testid="colour-add" disabled={!room} onClick={() => change([...dots, addedDot(dots)], dots.length)}>
-            <Plus size={16} />
-          </button>
-        </span>
         {dots.map((c, i) => {
           const p = drag?.i === i ? drag.p : pointOf(c);
           return (
@@ -170,7 +175,7 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
               type="button"
               role="slider"
               aria-label={dotName(i, dots.length, p)}
-              aria-valuetext={`hue ${Math.round(p.x * 360)}°`}
+              aria-valuetext={`hue ${Math.round(p.x * HUE_SPAN)}°, ${lightName(p)}`}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(p.x * 100)}
@@ -181,7 +186,7 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
               style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, backgroundColor: drag?.i === i ? colourAt(drag.p) : c }}
               onPointerDown={(e) => {
                 e.stopPropagation();
-                start(e, i);
+                start(e, i, p);
               }}
               onFocus={() => setChosen(i)}
               onKeyDown={(e) => {
@@ -196,6 +201,14 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
             />
           );
         })}
+        <span className="cf-tools" onPointerDown={(e) => e.stopPropagation()}>
+          <button type="button" className="icon-btn" aria-label="Remove the chosen color" title="Remove color" data-testid="colour-remove" disabled={dots.length < 2} onClick={() => change(dots.filter((_, j) => j !== at), Math.max(0, at - 1))}>
+            <Minus size={16} />
+          </button>
+          <button type="button" className="icon-btn" aria-label="Add a color" title="Add a color" data-testid="colour-add" disabled={!room} onClick={() => change([...dots, addedDot(dots)], dots.length)}>
+            <Plus size={16} />
+          </button>
+        </span>
       </div>
     </section>
   );

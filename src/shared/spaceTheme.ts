@@ -176,17 +176,19 @@ export const grainPatch = (amount: number): Partial<SpaceTheme> => ({ grainAmoun
  */
 export const FIELD = { sat: 0.6, lightest: 0.86, darkest: 0.16 } as const;
 export interface FieldPoint { x: number; y: number }
-const clampUnit = (v: number) => Math.max(0, Math.min(1, v));
+export const clampUnit = (v: number) => Math.max(0, Math.min(1, v));
+/** The field's hues run 0–359, so its right edge is a colour of its own and not the left edge again. */
+export const HUE_SPAN = 359;
 
 /** The colour at a point of the field (both 0–1, from the top left). */
 export function colourAt({ x, y }: FieldPoint): string {
-  return hslToHex(clampUnit(x) * 360, FIELD.sat, FIELD.lightest - clampUnit(y) * (FIELD.lightest - FIELD.darkest));
+  return hslToHex(clampUnit(x) * HUE_SPAN, FIELD.sat, FIELD.lightest - clampUnit(y) * (FIELD.lightest - FIELD.darkest));
 }
 
 /** Where a colour sits on the field: its hue across, its lightness down (kept inside the field). */
 export function pointOf(hex: string): FieldPoint {
   const [h, , l] = hexToHsl(hex);
-  return { x: clampUnit(h / 360), y: clampUnit((FIELD.lightest - l) / (FIELD.lightest - FIELD.darkest)) };
+  return { x: clampUnit(h / HUE_SPAN), y: clampUnit((FIELD.lightest - l) / (FIELD.lightest - FIELD.darkest)) };
 }
 
 /** A point moved by a step of the arrow keys (`by` is a fraction of the field), kept on the field. */
