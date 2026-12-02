@@ -1,6 +1,6 @@
 // Automatic extension updates: reading Google's answer, comparing versions, and spotting new asks.
 import { describe, expect, it } from 'vitest';
-import { isNewerVersion, newAsks, parseUpdateCheck, webStoreUpdateCheckUrl, type ExtensionSummary } from '../../src/shared/extensions';
+import { iconMimeType, isNewerVersion, largestIconPath, newAsks, parseUpdateCheck, webStoreUpdateCheckUrl, type ExtensionSummary } from '../../src/shared/extensions';
 
 const ID = 'ddkjiahejlhfcafbddmgiahcphecmpfh';
 const HASH = 'a'.repeat(64);
@@ -67,5 +67,26 @@ describe('what an update newly asks for', () => {
   it('counts no site as new once it can already read every site', () => {
     expect(newAsks(summary([], ['All websites']), summary([], ['a.com']))).toEqual({ access: [], sites: [] });
     expect(newAsks(summary([], ['a.com']), summary([], ['All websites']))).toEqual({ access: [], sites: ['All websites'] });
+  });
+});
+
+describe("an extension's icon", () => {
+  it('picks the largest of its icons, else its toolbar icon', () => {
+    expect(largestIconPath({ icons: { '16': 'i16.png', '128': 'img/i128.png', '48': 'i48.png' } })).toBe('img/i128.png');
+    expect(largestIconPath({ action: { default_icon: { '32': '/icons/a.png' } } })).toBe('icons/a.png');
+    expect(largestIconPath({ browser_action: { default_icon: 'b.svg' } })).toBe('b.svg');
+    expect(largestIconPath({})).toBeNull();
+  });
+
+  it('never points outside the extension', () => {
+    expect(largestIconPath({ icons: { '128': '../../etc/passwd', '16': 'ok.png' } })).toBe('ok.png');
+    expect(largestIconPath({ icons: { '128': '../x.png' } })).toBeNull();
+  });
+
+  it('only treats pictures as icons', () => {
+    expect(iconMimeType('a/b.PNG')).toBe('image/png');
+    expect(iconMimeType('i.svg')).toBe('image/svg+xml');
+    expect(iconMimeType('evil.html')).toBeNull();
+    expect(iconMimeType('noext')).toBeNull();
   });
 });

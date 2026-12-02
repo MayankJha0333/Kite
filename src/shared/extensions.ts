@@ -15,6 +15,8 @@ export interface ExtensionSummary {
   limits: string[];
   hasPopup: boolean;
   hasOptions: boolean;
+  /** Its largest icon as a data URL, when it has one Kite can show. */
+  icon?: string;
 }
 
 export interface ExtensionInfo extends ExtensionSummary {
@@ -32,6 +34,32 @@ export interface ExtensionInfo extends ExtensionSummary {
   updatedAt?: number;
   /** A newer version that asks for more than this one, waiting for the user's yes. Only the new asks are listed. */
   pendingUpdate?: { version: string; access: string[]; sites: string[] };
+}
+
+/** The largest icon a manifest names (its own icons, else its toolbar button's), as a path inside the extension. */
+export function largestIconPath(manifest: Record<string, unknown>): string | null {
+  const action = (manifest.action ?? manifest.browser_action) as { default_icon?: unknown } | undefined;
+  for (const source of [manifest.icons, action?.default_icon]) {
+    // Chrome reads "/img/icon.png" from the extension's own root, so a leading slash is fine here.
+    const inside = (path: string) => safeArchivePath(path.replace(/^\/+/, ''));
+    if (typeof source === 'string') return inside(source) || null;
+    if (!source || typeof source !== 'object') continue;
+    const sized = Object.entries(source as Record<string, unknown>)
+      .filter((e): e is [string, string] => typeof e[1] === 'string' && /^\d+$/.test(e[0]))
+      .sort((a, b) => Number(b[0]) - Number(a[0]));
+    for (const [, path] of sized) {
+      const safe = inside(path);
+      if (safe) return safe;
+    }
+  }
+  return null;
+}
+
+const ICON_TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon', bmp: 'image/bmp' };
+
+/** The image type for an icon file, or null for anything that isn't a picture. */
+export function iconMimeType(path: string): string | null {
+  return ICON_TYPES[path.split('.').pop()?.toLowerCase() ?? ''] ?? null;
 }
 
 /** What one round of automatic updates did. */

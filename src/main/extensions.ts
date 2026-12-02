@@ -12,7 +12,9 @@ import { unzipSync } from 'fflate';
 import {
   crxZipOffset,
   extensionPages,
+  iconMimeType,
   isNewerVersion,
+  largestIconPath,
   newAsks,
   parseUpdateCheck,
   safeArchivePath,
@@ -38,6 +40,8 @@ interface Saved {
   updatedAt?: number;
 }
 
+/** Icons bigger than this aren't worth sending to the UI on every list. */
+const MAX_ICON = 256 * 1024;
 const UPDATE_CHECK_TIMEOUT = 15_000;
 const UPDATE_DOWNLOAD_TIMEOUT = 120_000;
 
@@ -100,7 +104,28 @@ export function createExtensions(deps: ExtensionDeps) {
         /* names stay as written */
       }
     }
-    return { manifest, summary: summarizeManifest(manifest, messages) };
+    return { manifest, summary: { ...summarizeManifest(manifest, messages), icon: iconOf(dir, manifest) } };
+  }
+
+  /** Icons by folder and version: lists are built often, and an icon only changes with an update. */
+  const icons = new Map<string, string | undefined>();
+  function iconOf(dir: string, manifest: Record<string, unknown>): string | undefined {
+    const key = `${dir}\0${String(manifest.version)}`;
+    if (!icons.has(key)) icons.set(key, readIcon(dir, manifest));
+    return icons.get(key);
+  }
+  function readIcon(dir: string, manifest: Record<string, unknown>): string | undefined {
+    const rel = largestIconPath(manifest);
+    const type = rel && iconMimeType(rel);
+    if (!rel || !type) return undefined;
+    const file = resolve(dir, rel);
+    if (!file.startsWith(resolve(dir) + sep)) return undefined;
+    try {
+      if (statSync(file).size > MAX_ICON) return undefined;
+      return `data:${type};base64,${readFileSync(file).toString('base64')}`;
+    } catch {
+      return undefined;
+    }
   }
 
   function list(): ExtensionInfo[] {
