@@ -146,7 +146,7 @@ export function SettingsPanel() {
       const hit = Array.from(root.querySelectorAll<HTMLElement>('.set-row-title, .set-group-title, .key-label, .te-label')).find((el) => el.textContent?.toLowerCase().includes(needle));
       const row = hit?.closest<HTMLElement>('.set-row, .set-group-head, .key-row, .te-sec') ?? hit;
       if (!row) return;
-      // A match behind a closed disclosure ("Patterns", "More layout options") opens what hides it.
+      // A match behind a closed disclosure ("More layout options") opens what hides it.
       for (let d = row.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
       root.querySelectorAll('[data-hit]').forEach((el) => el.removeAttribute('data-hit'));
       row.scrollIntoView({ block: 'center' });

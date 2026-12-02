@@ -255,8 +255,8 @@ string's ends. The page card's radius is the user's Corners setting.
 ### Choice controls
 - **Segmented:** 28px track, 6px radius; the chosen segment is a raised paper pill (night: ink at 17%).
 - **Switch:** 36×22, 18px knob, on = accent. **Slider:** 4px track, 16px knob, filled part accent.
-- **Disclosure:** a drawn chevron that turns when open; labels say what opens ("Patterns",
-  "More layout options").
+- **Disclosure:** a drawn chevron that turns when open; labels say what opens
+  ("More layout options").
 
 ### Sidebar rows
 - 32px regular, 8px radius, title at 400; the selected row is 500 on the selected fill; hover

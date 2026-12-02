@@ -1,22 +1,19 @@
 // The one theme editor for a Space, in the way of Arc's colour picker. "Colour" is a field
 // you drag up to three dots on (one dot is a colour, two or three are a gradient) and a row
-// of ready-made looks in pages of seven; "Picture" holds Kite's pictures and your own. The
-// patterns sit under either tab. Below,
+// of ready-made looks; "Picture" holds Kite's pictures and your own. Below,
 // whichever tab is open: Mode, Intensity and Grain. Every change shows on the window as you
 // make it. Settings › Appearance and the Space editor show all of it; Customize and the
 // first-run look step show the tabs alone (PresetPicker).
 
-import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ImagePlus, Minus, Plus } from 'lucide-react';
-import { DEFAULT_PATTERN_STRENGTH, FIELD, HUE_SPAN, MAX_DOTS, PATTERNS, PRESET_PAGES, addedDot, clampUnit, colourAt, dotsOf, dotsPatch, fieldOf, grainOf, grainPatch, nudge, photoPatch, presetOf, presetPatch, type FieldPoint, type FieldState } from '@shared/spaceTheme';
+import { useRef, useState } from 'react';
+import { ImagePlus, Minus, Plus } from 'lucide-react';
+import { FIELD, HUE_SPAN, MAX_DOTS, THEME_PRESETS, addedDot, clampUnit, colourAt, dotsOf, dotsPatch, fieldOf, grainOf, grainPatch, nudge, photoPatch, presetOf, presetPatch, type FieldPoint, type FieldState } from '@shared/spaceTheme';
 import { BACKDROPS, backdropPatch } from '@shared/backdrops';
 import { backdropUrl } from '../backdrops';
 import { setSpaceTheme } from '@shared/spaces';
 import type { ID, SpaceTheme } from '@shared/types';
 import { act, toast, useKite } from '../store';
 import { addImage, ImageError, useImageUrl } from '../images';
-import { patternCss, resolveDark } from '../theme';
-import { useSystemDark } from '../systemDark';
 import { Segmented, Slider } from './Sheet';
 
 const useTheme = (spaceId: ID) => useKite((st) => st.s.spaces.find((x) => x.id === spaceId)?.theme);
@@ -43,7 +40,7 @@ function rove(e: React.KeyboardEvent<HTMLElement>) {
 /** The Tab stop of a group: its chosen item, else its first. */
 const stop = (chosen: number, i: number) => (i === Math.max(chosen, 0) ? 0 : -1);
 
-/** A picture-sized choice with its name under it: a picture or a pattern. */
+/** A picture-sized choice with its name under it: a picture. */
 function Tile({ name, short, on, tabIndex, testId, tone, style, onPick }: { name: string; /** Shown under the tile when the full name would not fit. */ short?: string; on: boolean; tabIndex: number; testId: string; tone?: string; style?: React.CSSProperties; onPick: () => void }) {
   return (
     <button type="button" role="radio" className="tile" aria-checked={on} aria-label={name} title={name} tabIndex={tabIndex} data-on={on || undefined} data-tone={tone} data-testid={testId} onKeyDown={rove} onClick={(e) => { e.preventDefault(); onPick(); }}>
@@ -71,16 +68,6 @@ function SliderCell({ label, ...slider }: { label: string; min: number; max: num
       <Slider label={label} {...slider} />
       <span className="te-value">{Math.round(slider.value * 100)}%</span>
     </div>
-  );
-}
-
-/** A slider row. */
-function SliderLine({ label, ...slider }: { label: string; min: number; max: number; step: number; value: number; testId: string; onChange: (v: number) => void }) {
-  return (
-    <Line label={label}>
-      <Slider label={label} {...slider} />
-      <span className="te-value">{Math.round(slider.value * 100)}%</span>
-    </Line>
   );
 }
 
@@ -229,81 +216,40 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
   );
 }
 
-/** Ready-made looks, seven to a page: one press sets the colours, strength, light or dark and pattern. */
+/** Ready-made looks as one grid of gradient tiles: one press sets the colours, strength and light or dark. */
 function Looks({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
   const preset = presetOf(t);
-  const [page, setPage] = useState(() => Math.max(0, PRESET_PAGES.findIndex((pg) => pg.some((p) => p.id === preset))));
-  const [dir, setDir] = useState<'next' | 'prev'>('next');
-  const row = useRef<HTMLDivElement>(null);
-  /** Which swatch takes focus once the page it lies on has been drawn. */
-  const focusOn = useRef<'first' | 'last' | null>(null);
-  const looks = PRESET_PAGES[page];
-  const last = PRESET_PAGES.length - 1;
-  const flip = (by: 1 | -1) => {
-    setDir(by > 0 ? 'next' : 'prev');
-    setPage((n) => Math.max(0, Math.min(last, n + by)));
-  };
-  useEffect(() => {
-    const at = focusOn.current;
-    focusOn.current = null;
-    if (!at) return;
-    const all = row.current?.querySelectorAll<HTMLElement>('[role="radio"]');
-    all?.[at === 'first' ? 0 : all.length - 1]?.focus();
-  }, [page]);
-  // An arrow key past the end of a page turns it; elsewhere it moves between swatches.
-  const onKey = (e: React.KeyboardEvent<HTMLElement>, i: number) => {
-    const by = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (by && ((by > 0 && i === looks.length - 1 && page < last) || (by < 0 && i === 0 && page > 0))) {
-      e.preventDefault();
-      focusOn.current = by > 0 ? 'first' : 'last';
-      flip(by);
-    } else rove(e);
-  };
-  const chosen = looks.findIndex((p) => p.id === preset);
+  const chosen = THEME_PRESETS.findIndex((p) => p.id === preset);
   return (
-    <Line label="Looks">
-      <div className="looks">
-        <div ref={row} key={page} className="swatches" role="radiogroup" aria-label="Looks" data-dir={dir} data-testid="looks-page">
-          {looks.map((p, i) => {
-            const picked = preset === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                role="radio"
-                className="swatch"
-                aria-checked={picked}
-                aria-label={p.name}
-                title={p.name}
-                tabIndex={stop(chosen, i)}
-                data-testid={`preset-${p.id}`}
-                data-on={picked || undefined}
-                style={p.gradient ? { backgroundImage: `linear-gradient(${p.gradient.angle}deg, ${p.gradient.colors.join(', ')})` } : { backgroundColor: p.base }}
-                onKeyDown={(e) => onKey(e, i)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  // Calm Air keeps the light or dark you set; the others bring their own.
-                  setTheme(spaceId, p.id === 'quiet' ? { ...presetPatch(p.id), mode: t.mode } : presetPatch(p.id));
-                }}
-              />
-            );
-          })}
-        </div>
-        <div className="looks-pager">
-          <button type="button" className="icon-btn" aria-label="Previous looks" title="Previous looks" data-testid="looks-prev" disabled={page === 0} onClick={() => flip(-1)}>
-            <ChevronLeft size={16} />
-          </button>
-          <span className="looks-dots" role="img" aria-label={`Page ${page + 1} of ${PRESET_PAGES.length}`} data-testid="looks-dots">
-            {PRESET_PAGES.map((_, i) => (
-              <span key={i} className="looks-dot" data-on={i === page || undefined} />
-            ))}
-          </span>
-          <button type="button" className="icon-btn" aria-label="Next looks" title="Next looks" data-testid="looks-next" disabled={page === last} onClick={() => flip(1)}>
-            <ChevronRight size={16} />
-          </button>
-        </div>
+    <section className="te-sec">
+      <h4 className="section-label">Looks</h4>
+      <div className="looks-grid" role="radiogroup" aria-label="Looks" data-testid="looks-grid">
+        {THEME_PRESETS.map((p, i) => {
+          const picked = preset === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              className="look"
+              aria-checked={picked}
+              aria-label={p.name}
+              title={p.name}
+              tabIndex={stop(chosen, i)}
+              data-testid={`preset-${p.id}`}
+              data-on={picked || undefined}
+              style={p.gradient ? { backgroundImage: `linear-gradient(${p.gradient.angle}deg, ${p.gradient.colors.join(', ')})` } : { backgroundColor: p.base }}
+              onKeyDown={rove}
+              onClick={(e) => {
+                e.preventDefault();
+                // Calm Air keeps the light or dark you set; the others bring their own.
+                setTheme(spaceId, p.id === 'quiet' ? { ...presetPatch(p.id), mode: t.mode } : presetPatch(p.id));
+              }}
+            />
+          );
+        })}
       </div>
-    </Line>
+    </section>
   );
 }
 
@@ -358,36 +304,8 @@ function Pictures({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
   );
 }
 
-/** Patterns drawn softly over the Space's colours. */
-function Patterns({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
-  const systemDark = useSystemDark();
-  const set = (patch: Partial<SpaceTheme>) => setTheme(spaceId, patch);
-  const dark = resolveDark(t, systemDark);
-  const strength = t.patternStrength ?? DEFAULT_PATTERN_STRENGTH;
-  // A pattern tile: the pattern at full strength over the Space's own tint.
-  const patternTile = (id: (typeof PATTERNS)[number]['id'] | undefined): React.CSSProperties => {
-    const p = patternCss(id, dark, 1);
-    return id ? { backgroundColor: 'var(--chrome-mid)', backgroundImage: p.image, backgroundSize: p.size } : { backgroundColor: 'var(--chrome-mid)' };
-  };
-  const at = PATTERNS.findIndex((p) => p.id === t.pattern) + 1;
-  return (
-    <section className="te-sec">
-      <h4 className="te-label">Pattern</h4>
-      <div className="tile-grid" role="radiogroup" aria-label="Pattern" data-testid="theme-patterns">
-        <Tile name="None" on={!t.pattern} tabIndex={stop(at, 0)} testId="pattern-none" style={patternTile(undefined)} onPick={() => set({ pattern: undefined, patternStrength: undefined })} />
-        {PATTERNS.map((p, i) => (
-          <Tile key={p.id} name={p.name} on={t.pattern === p.id} tabIndex={stop(at, i + 1)} testId={`pattern-${p.id}`} style={patternTile(p.id)} onPick={() => set({ pattern: p.id })} />
-        ))}
-      </div>
-      {t.pattern && (
-        <SliderLine label="Strength" min={0.1} max={1} step={0.05} value={strength} testId="pattern-strength" onChange={(v) => set({ patternStrength: v })} />
-      )}
-    </section>
-  );
-}
-
-/** The two tabs: the colour field with the looks, or the pictures. The full editor shows the patterns under either. */
-function Panel({ spaceId, theme: t, full }: { spaceId: ID; theme: SpaceTheme; full?: boolean }) {
+/** The two tabs: the colour field with the looks, or the pictures. */
+function Panel({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
   const [tab, setTab] = useState<'colour' | 'picture'>(hasPicture(t) ? 'picture' : 'colour');
   return (
     <>
@@ -396,12 +314,10 @@ function Panel({ spaceId, theme: t, full }: { spaceId: ID; theme: SpaceTheme; fu
         <>
           <ColourField spaceId={spaceId} theme={t} />
           <Looks spaceId={spaceId} theme={t} />
-          {full && <Patterns spaceId={spaceId} theme={t} />}
         </>
       ) : (
         <>
           <Pictures spaceId={spaceId} theme={t} />
-          {full && <Patterns spaceId={spaceId} theme={t} />}
         </>
       )}
     </>
@@ -424,7 +340,7 @@ export function ThemeControls({ spaceId }: { spaceId: ID }) {
   if (!t) return null;
   return (
     <div className="theme-controls" data-testid="theme-controls">
-      <Panel spaceId={spaceId} theme={t} full />
+      <Panel spaceId={spaceId} theme={t} />
       <Line label="Mode">
         <Segmented
           fill
