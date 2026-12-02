@@ -21,6 +21,10 @@ export interface Prefs {
   askWhereToSave: boolean;
   /** Connections per download; 1 = no acceleration. */
   downloadConnections: number;
+  /** Settings → Search suggestions: the main process asks the engine only when this is on. */
+  searchSuggestions: boolean;
+  /** The search engine's address template (with %s). */
+  searchEngine: string;
 }
 
 export interface ListStatus {
@@ -192,6 +196,8 @@ export interface KiteBridge {
   weather(place: string): Promise<Result<import('./home').WeatherReport>>;
   /** The icon a site declares on its home page (or its /favicon.ico), for sites no page has reported yet. Only that site is contacted. */
   siteIcon(url: string): Promise<string | null>;
+  /** The search engine's suggestions for these words; [] when Search suggestions is off or the engine has none. */
+  searchSuggestions(query: string): Promise<string[]>;
   /** An icon as a small PNG (or SVG) data URL the UI may read pixels from; null when it can't be fetched. */
   iconPixels(url: string): Promise<string | null>;
   permissions(): Promise<SitePermission[]>;

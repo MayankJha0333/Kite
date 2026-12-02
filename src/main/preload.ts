@@ -92,6 +92,7 @@ const api: KiteBridge = {
   preconnect: (url, partition) => ipcRenderer.send('net:preconnect', url, partition),
   weather: (place) => ipcRenderer.invoke('home:weather', place),
   siteIcon: (url) => ipcRenderer.invoke('site:icon', url),
+  searchSuggestions: (query) => ipcRenderer.invoke('search:suggest', query),
   iconPixels: (url) => ipcRenderer.invoke('icon:pixels', url),
   permissions: () => ipcRenderer.invoke('permissions:list'),
   onPermissions: (cb) => listen('permissions-state', cb),

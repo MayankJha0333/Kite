@@ -22,6 +22,7 @@ import {
 import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { iconFromHtml } from '@shared/siteIcon';
+import { fetchSuggestions } from './searchSuggestions';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Storage } from './storage';
@@ -85,12 +86,21 @@ function rendererUrl(query = ''): string {
 
 // ---- Cookie jars, Shields, downloads, extensions, permissions --------------------
 
-let prefs: Prefs = { shields: defaultShields(), httpsOnly: true, sendGpc: true, askWhereToSave: false, downloadConnections: 8 };
+let prefs: Prefs = { shields: defaultShields(), httpsOnly: true, sendGpc: true, askWhereToSave: false, downloadConnections: 8, searchSuggestions: false, searchEngine: '' };
 function readPrefs(raw: unknown): Prefs {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const bool = (k: keyof Prefs, d: boolean) => (typeof o[k] === 'boolean' ? (o[k] as boolean) : d);
   const conns = Number(o.downloadConnections);
-  return { shields: sanitizeShields(o.shields), httpsOnly: bool('httpsOnly', true), sendGpc: bool('sendGpc', true), askWhereToSave: bool('askWhereToSave', false), downloadConnections: Number.isInteger(conns) ? Math.max(1, Math.min(16, conns)) : 8 };
+  const engine = typeof o.searchEngine === 'string' && o.searchEngine.length < 2048 ? o.searchEngine : '';
+  return {
+    shields: sanitizeShields(o.shields),
+    httpsOnly: bool('httpsOnly', true),
+    sendGpc: bool('sendGpc', true),
+    askWhereToSave: bool('askWhereToSave', false),
+    downloadConnections: Number.isInteger(conns) ? Math.max(1, Math.min(16, conns)) : 8,
+    searchSuggestions: bool('searchSuggestions', false),
+    searchEngine: engine,
+  };
 }
 
 /** Every web page Kite shows (webviews and the popups they open), by webContents id. */
@@ -1068,6 +1078,13 @@ function setupIpc() {
   // read the <link rel="icon"> from its home page, else its /favicon.ico if that is an image.
   // Only the site itself is contacted, through the app's own session (no site cookies there).
   const siteIconCache = new Map<string, Promise<string | null>>();
+  // Search suggestions: checked here too, not only in the UI. Asked from an in-memory session
+  // of their own, so no site's cookies (a Google sign-in) go with the typed words.
+  handle('search:suggest', (e, query: unknown): Promise<string[]> => {
+    if (!prefs.searchSuggestions || !e.sender.session.isPersistent()) return Promise.resolve([]);
+    const ses = session.fromPartition('kite-suggestions');
+    return fetchSuggestions(prefs.searchEngine, query, (url, signal) => ses.fetch(url, { signal, credentials: 'omit', headers: { accept: 'application/json' } }));
+  });
   handle('site:icon', (_e, url: string): Promise<string | null> => {
     if (typeof url !== 'string' || !isWebUrl(url) || url.length > 2048) return Promise.resolve(null);
     let origin: string;
