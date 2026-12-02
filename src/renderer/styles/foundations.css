@@ -336,7 +336,8 @@ kbd {
 .shortcut-pop,
 .note-link-form,
 .site-info,
-.site-info-catcher {
+.site-info-catcher,
+.ext-menu {
   /* Whatever floats over the strip that moves the window takes its own clicks: in the
      desktop app a drag region wins over anything drawn on top of it that does not opt out. */
   -webkit-app-region: no-drag;

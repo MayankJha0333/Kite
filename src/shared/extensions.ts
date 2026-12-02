@@ -282,3 +282,25 @@ export function safeArchivePath(p: string): string {
   if (parts[0] === '_metadata') return ''; // Chrome's own signatures; Electron refuses folders that start with "_"
   return parts.join('/');
 }
+
+export const SOURCE_LABEL: Record<ExtensionInfo['source'], string> = { store: 'Web Store', folder: 'Unpacked', file: 'File' };
+
+/** The extension's page in the Chrome Web Store. */
+export const storeListingUrl = (id: string) => `https://chromewebstore.google.com/detail/${id}`;
+
+/** "just now", "5 minutes ago", "2 days ago". */
+export function agoText(then: number, now: number): string {
+  const mins = Math.max(0, Math.floor((now - then) / 60_000));
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'} ago`;
+  if (mins < 1) return 'just now';
+  if (mins < 60) return unit(mins, 'minute');
+  if (mins < 1440) return unit(Math.floor(mins / 60), 'hour');
+  if (mins < 43_200) return unit(Math.floor(mins / 1440), 'day');
+  return unit(Math.floor(mins / 43_200), 'month');
+}
+
+/** What to tell the user after "Check for updates". */
+export function updateSummaryText(r: UpdateSummary): string {
+  if (r.updated + r.waiting > 0) return r.waiting > 0 ? `Updated ${r.updated} · ${r.waiting} waiting for your OK` : `Updated ${r.updated}`;
+  return r.failed > 0 ? `Couldn’t check ${r.failed} extension${r.failed === 1 ? '' : 's'}` : 'All up to date';
+}

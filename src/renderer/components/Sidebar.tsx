@@ -17,6 +17,7 @@ import { openMenu } from './ContextMenu';
 import { DropZone } from '../dnd';
 import { SecurityIcon, SiteInfo, useSecurity } from './SiteInfo';
 import { DownloadsButton } from './Downloads';
+import { ExtensionsButtons } from './ExtensionsMenu';
 
 /**
  * The one-line hints in the empty Pinned and Today areas show until that area has been
@@ -169,6 +170,7 @@ export function Sidebar() {
           <Archive size={16} />
         </IconBtn>
         <DownloadsButton onClick={actions.downloadsPanel} />
+        <ExtensionsButtons />
         <SpaceBar />
         <IconBtn label="Customize" testId="btn-settings" active={customizing || inSettings} onClick={() => (customizing ? setUi({ panel: null, panelArg: undefined }) : actions.customize())}>
           <SlidersHorizontal size={16} />

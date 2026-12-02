@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
-import { crxZipOffset, extensionPages, safeArchivePath, summarizeManifest, webStoreCrxUrl, webStoreId } from '../../src/shared/extensions';
+import { agoText, updateSummaryText, crxZipOffset, extensionPages, safeArchivePath, summarizeManifest, webStoreCrxUrl, webStoreId } from '../../src/shared/extensions';
 import { partitionForSpace, partitionForTab, isKitePartition, orphanPartitions, DEFAULT_PARTITION } from '../../src/shared/profiles';
 import { createInitialState } from '../../src/shared/defaults';
 import { createSpace, updateSpace } from '../../src/shared/spaces';
@@ -141,5 +141,24 @@ describe('Spaces with separate logins', () => {
     const raw = JSON.parse(JSON.stringify(s));
     raw.spaces[0].isolated = 'yes';
     expect(loadState(raw).spaces[0].isolated).toBeUndefined();
+  });
+});
+
+describe('extension page wording', () => {
+  it('says how long ago', () => {
+    const now = 1_000_000_000_000;
+    expect(agoText(now - 20_000, now)).toBe('just now');
+    expect(agoText(now - 60_000, now)).toBe('1 minute ago');
+    expect(agoText(now - 3 * 3_600_000, now)).toBe('3 hours ago');
+    expect(agoText(now - 2 * 86_400_000, now)).toBe('2 days ago');
+    expect(agoText(now - 90 * 86_400_000, now)).toBe('3 months ago');
+    expect(agoText(now + 5000, now)).toBe('just now');
+  });
+
+  it('summarises an update check', () => {
+    expect(updateSummaryText({ updated: 0, waiting: 0, failed: 0 })).toBe('All up to date');
+    expect(updateSummaryText({ updated: 2, waiting: 0, failed: 1 })).toBe('Updated 2');
+    expect(updateSummaryText({ updated: 2, waiting: 1, failed: 0 })).toBe('Updated 2 · 1 waiting for your OK');
+    expect(updateSummaryText({ updated: 0, waiting: 0, failed: 2 })).toBe('Couldn’t check 2 extensions');
   });
 });

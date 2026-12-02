@@ -8,6 +8,7 @@ import { now } from '../platform';
 import { PageThread, WebSurface } from './WebSurface';
 import { setupPage, usePolicySync } from '../pageSetup';
 import { FindBar } from './FindBar';
+import { StoreBar } from './StoreBar';
 import { SplitChrome, splitRects, paneStyle } from './SplitView';
 // Loaded on first use: the editor and Settings are large and most sessions never open them.
 const NoteEditor = lazy(() => import('./NoteEditor').then((m) => ({ default: m.NoteEditor })));
@@ -74,6 +75,7 @@ export function Stage() {
           </Suspense>
         )}
         {!active && <StartPage />}
+        <StoreBar />
         <FindBar />
         {settingsPage && (
           <PanelGuard key="settings">

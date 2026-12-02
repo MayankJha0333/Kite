@@ -5,6 +5,7 @@ import type { KiteBridge, OpenRequest } from '@shared/ipc';
 import { surface } from './surfaces';
 import { fakeFavicon } from './fakePage';
 import { listSources, ruleLines, sanitizeShields } from '@shared/shields';
+import { webStoreId } from '@shared/extensions';
 
 declare global {
   interface Window {
@@ -62,6 +63,10 @@ export interface TestHooks {
   hlsVariants: import('@shared/downloads').HlsVariant[];
   /** What "choose a folder/file" or the store returns next (an error text makes it fail). */
   extensionPreview: import('@shared/extensions').ExtensionPreview | string | null;
+  /** The installed extensions, replaced. */
+  setExtensions(list: import('@shared/extensions').ExtensionInfo[]): void;
+  /** What the next "Check for updates" reports. */
+  extensionUpdate: import('@shared/extensions').UpdateSummary;
   permissions: import('@shared/ipc').SitePermission[];
 }
 
@@ -87,7 +92,7 @@ function makeWebBridge(): KiteBridge {
   const permState = new Emitter<import('@shared/ipc').SitePermission[]>();
   let dl: import('@shared/downloads').DownloadEntry[] = [];
   let exts: import('@shared/extensions').ExtensionInfo[] = [];
-  const pendingExt = new Map<string, import('@shared/extensions').ExtensionPreview>();
+  const pendingExt = new Map<string, import('@shared/extensions').ExtensionPreview & { storeId?: string }>();
   // Mirrors the main process: on leaving the app, pop out the first target that has a playing video.
   let pipTargets: string[] = [];
   let pipLeft: string | null = null;
@@ -139,6 +144,11 @@ function makeWebBridge(): KiteBridge {
     media: [],
     hlsVariants: [],
     extensionPreview: null,
+    setExtensions: (list) => {
+      exts = list;
+      pushExt();
+    },
+    extensionUpdate: { updated: 0, waiting: 0, failed: 0 },
     permissions: [],
   };
   const preview = (): import('@shared/ipc').Result<import('@shared/extensions').ExtensionPreview> => {
@@ -293,9 +303,9 @@ function makeWebBridge(): KiteBridge {
       if (r.value) pendingExt.set(r.value.token, r.value);
       return hooks.extensionPreview === null ? { value: null } : r;
     },
-    extensionFromStore: async () => {
+    extensionFromStore: async (input) => {
       const r = preview();
-      if (r.value) pendingExt.set(r.value.token, r.value);
+      if (r.value) pendingExt.set(r.value.token, { ...r.value, storeId: webStoreId(input) || undefined });
       return r;
     },
     extensionConfirm: async (token) => {
@@ -320,9 +330,18 @@ function makeWebBridge(): KiteBridge {
       hooks.calls.push(`extOpen:${id}:${which}`);
       return true;
     },
-    extensionCheckUpdates: async () => ({ value: { updated: 0, waiting: 0, failed: 0 } }),
-    extensionAcceptUpdate: async () => ({ error: 'That update is no longer waiting.' }),
-    extensionDismissUpdate: () => undefined,
+    extensionCheckUpdates: async () => ({ value: hooks.extensionUpdate }),
+    extensionAcceptUpdate: async (id) => {
+      const p = exts.find((x) => x.id === id)?.pendingUpdate;
+      if (!p) return { error: 'That update is no longer waiting.' };
+      exts = exts.map((x) => (x.id === id ? { ...x, version: p.version, pendingUpdate: undefined, updatedAt: Date.now() } : x));
+      pushExt();
+      return { value: true };
+    },
+    extensionDismissUpdate: (id) => {
+      exts = exts.map((x) => (x.id === id ? { ...x, pendingUpdate: undefined } : x));
+      pushExt();
+    },
     // The plain-browser build has no vault.
     passwordVaultState: async () => 'unavailable',
     onPasswordVaultState: () => () => undefined,
