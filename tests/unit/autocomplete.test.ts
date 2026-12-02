@@ -38,11 +38,18 @@ describe('inlineCompletion', () => {
     expect(complete('http://loc', site('http://localhost:3000/app'))).toBe('http://localhost:3000');
   });
 
-  it('matches the address once the text has a path', () => {
+  it('once the text has a path, completes one folder at a time and never into the query', () => {
     const gh = site('https://github.com/anthropics/claude-code?tab=readme#top');
-    expect(complete('github.com/an', gh)).toBe('github.com/anthropics/claude-code?tab=readme#top');
+    expect(complete('github.com/an', gh)).toBe('github.com/anthropics/');
+    expect(complete('github.com/anthropics/cl', gh)).toBe('github.com/anthropics/claude-code');
+    expect(complete('github.com/anthropics/claude-code', gh)).toBeNull();
+    expect(complete('github.com/anthropics/claude-code?t', gh)).toBeNull();
     expect(complete('github.com/b', gh)).toBeNull();
-    expect(complete('www.github.com/an', gh)).toBe('www.github.com/anthropics/claude-code?tab=readme#top');
+    expect(complete('www.github.com/an', gh)).toBe('www.github.com/anthropics/');
+  });
+
+  it('an address typed in full opens as typed, not a longer one with a query', () => {
+    expect(complete('http://localhost:4000/cookie', site('http://localhost:4000/cookie?set'))).toBeNull();
   });
 
   it('skips pages that are not http(s) and addresses with a login in them', () => {

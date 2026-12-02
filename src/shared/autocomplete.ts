@@ -54,20 +54,28 @@ interface Hit {
  * A host is matched first ("git" → github.com, "www." ignored); once the text has a path
  * ("github.com/an") the address is matched instead. Ranked by visits, how recently, and boost.
  */
+/** An address is offered one folder at a time and never into its query: "github.com/an" → "github.com/anthropics/". */
+function nextSegment(display: string, from: number): string {
+  const end = display.slice(from).search(/[/?#]/);
+  if (end < 0) return display;
+  return display[from + end] === '/' ? display.slice(0, from + end + 1) : display.slice(0, from + end);
+}
+
 export function inlineCompletion(typed: string, sources: readonly (readonly CompletionCandidate[])[], now = Date.now()): string | null {
   if (!typed || /\s/.test(typed)) return null;
   const scheme = /^https?:\/\//i.exec(typed)?.[0] ?? '';
   let body = typed.slice(scheme.length).toLowerCase();
   if (body.startsWith('www.')) body = body.slice(4);
   if (!body) return null;
-  const byPath = /[/?#]/.test(body);
+  if (/[?#]/.test(body)) return null;
+  const byPath = body.includes('/');
 
   const hits = new Map<string, Hit>();
   for (const list of sources) {
     for (const c of list) {
       const site = siteOf(c.url);
       if (!site) continue;
-      const text = byPath ? site.display : site.host;
+      const text = byPath ? nextSegment(site.display, body.length) : site.host;
       if (text.length <= body.length || !text.toLowerCase().startsWith(body)) continue;
       const h = hits.get(text);
       const boost = c.boost ?? 0;
