@@ -4,12 +4,15 @@ import {
   Plus, Printer, Puzzle, RefreshCw, RotateCw, Save, Search, Settings, Shield, SlidersHorizontal, Star, StickyNote, Trash2, Undo2, Volume2, VolumeX, Waypoints, X, Zap, ZoomIn, ZoomOut,
   type LucideIcon,
 } from 'lucide-react';
-import { ACTION_CATALOG, matchRanges, suggest, type Suggestion } from '@shared/commandbar';
+import { ACTION_CATALOG, matchRanges, suggest, withInlineCompletion, wordRows, type Suggestion } from '@shared/commandbar';
+import { completeAddress } from '@shared/autocomplete';
 import { formatShortcut } from '@shared/shortcuts';
 import { displayUrl } from '@shared/url';
 import { getS, setUi, useKite } from '../store';
 import { actions, openUrl, preconnectSoon, selectItem, switchSpaceCmd } from '../commands';
 import { isMac } from '../platform';
+import { useInlineCompletion } from '../inlineCompletion';
+import { useSearchSuggestions } from '../searchSuggestions';
 import { SiteIcon } from './SiteIcon';
 
 export function CommandBar() {
@@ -56,11 +59,13 @@ function completion(r: Suggestion): string | null {
 }
 
 function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; initial: string; target?: 'split' }) {
-  const [q, setQ] = useState(initial);
   // The selection is remembered by what is selected, not by its position, so it stays on the
   // same row when the list changes underneath it (a tab's title arriving, a page loading).
   const [selKey, setSelKey] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement>(null);
+  const ic = useInlineCompletion(ref, initial, (text) => completeAddress(getS(), text));
+  // What was typed, and what the box shows with the completion after it.
+  const q = ic.typed;
   const listRef = useRef<HTMLDivElement>(null);
   const s = useKite((st) => st.s);
   const touched = useRef(false);
@@ -73,13 +78,22 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
   // A pane of a split view is filled with a page, never with an action.
   const available = useMemo(() => (target === 'split' ? [] : ACTION_CATALOG.filter((a) => a.id in actions)), [target]);
   // In edit mode, show suggestions only once the user starts typing.
-  const results = useMemo(() => (mode === 'edit' && !touched.current ? [] : suggest(s, q, { actions: available })), [s, q, mode, available]);
+  const asked = !(mode === 'edit' && !touched.current);
+  const words = useSearchSuggestions(ic.typed, asked && s.settings.searchSuggestions);
+  const results = useMemo(
+    () => {
+      if (!asked) return [];
+      const own = suggest(s, q, { actions: available });
+      return [...(ic.suffix ? withInlineCompletion(own, ic.shown, s.settings.searchEngine) : own), ...wordRows(s.settings.searchEngine, q, words)];
+    },
+    [s, q, asked, available, ic.suffix, ic.shown, words],
+  );
   const sel = Math.max(0, selKey ? results.findIndex((r) => r.key === selKey) : 0);
   const typed = q.trim() !== '';
 
   const type = (text: string) => {
     touched.current = true;
-    setQ(text);
+    ic.setTyped(text);
     setSelKey(null);
   };
   const move = (by: 1 | -1) => {
@@ -89,8 +103,8 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
   // Open the connection for what Enter would open, while the address is still being typed.
   useEffect(() => {
     const r = results[sel];
-    preconnectSoon(r && (r.kind === 'open' || r.kind === 'history') ? r.url : q.trim() || null);
-  }, [q, sel, results]);
+    preconnectSoon(r && (r.kind === 'open' || r.kind === 'history') ? r.url : ic.shown.trim() || null);
+  }, [ic.shown, sel, results]);
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -105,12 +119,13 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
     const where = target === 'split' ? 'split' : mode === 'edit' && !newTab ? 'current' : 'new';
     close();
     if (!r) {
-      if (q.trim()) openUrl(q, where);
+      if (q.trim()) openUrl(ic.shown, where);
       return;
     }
     switch (r.kind) {
       case 'open':
       case 'search':
+      case 'word':
       case 'history':
         openUrl(r.url, where);
         break;
@@ -134,6 +149,7 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
     // While an input method is composing (Japanese, Chinese, accents), Enter, Esc and the
     // arrows belong to it: they pick a candidate, not a result.
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (ic.onKeyDown(e)) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       // As in Spotlight: the first Esc takes back what you typed, the second closes.
@@ -167,7 +183,7 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
             ref={ref}
             className="cb-input"
             data-testid="cb-input"
-            value={q}
+            {...ic.props}
             spellCheck={false}
             autoComplete="off"
             placeholder={target === 'split' ? 'Open beside this page' : mode === 'edit' ? 'Enter an address' : 'Search, enter an address, or run a command'}
@@ -177,7 +193,11 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
             aria-expanded={results.length > 0}
             aria-controls="cb-list"
             aria-activedescendant={results[sel] ? `cb-${sel}` : undefined}
-            onChange={(e) => type(e.target.value)}
+            onChange={(e) => {
+              touched.current = true;
+              setSelKey(null);
+              ic.props.onChange(e);
+            }}
             onKeyDown={onKeyDown}
           />
           {target === 'split' && <span className="chip cb-badge">Split View</span>}
@@ -188,7 +208,7 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
               const on = i === sel;
               const isPage = r.kind === 'tab' || r.kind === 'note';
               // Nothing typed: the two halves of the list are named. Typed: the order speaks for itself.
-              const label = typed || (i > 0 && (results[i - 1].kind === 'action') === (r.kind === 'action')) ? null : r.kind === 'action' ? 'Actions' : 'Recent tabs';
+              const label = r.kind === 'word' ? (results[i - 1]?.kind === 'word' ? null : 'Search') : typed || (i > 0 && (results[i - 1].kind === 'action') === (r.kind === 'action')) ? null : r.kind === 'action' ? 'Actions' : 'Recent tabs';
               const elsewhere = isPage && r.spaceId && r.spaceId !== s.activeSpaceId ? r.spaceName : null;
               // Only the selected row says what Enter does, and only where it is not "open".
               const hint = on && isPage && target !== 'split' ? (r.kind === 'tab' ? 'Switch to tab' : 'Switch to note') : null;
@@ -221,7 +241,7 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
                         <SiteIcon url={r.url} title={r.title} favicon={r.kind === 'tab' ? (getS().items[r.itemId] as { favicon?: string })?.favicon : undefined} size={16} />
                       ) : r.kind === 'open' ? (
                         <Globe size={16} />
-                      ) : r.kind === 'search' ? (
+                      ) : r.kind === 'search' || r.kind === 'word' ? (
                         <Search size={16} />
                       ) : r.kind === 'note' ? (
                         <StickyNote size={16} />

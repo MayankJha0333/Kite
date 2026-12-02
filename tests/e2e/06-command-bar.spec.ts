@@ -122,7 +122,8 @@ test.describe('command bar', () => {
     await newTab(page, 'b.com');
     await page.keyboard.press(`${MOD}+t`);
     const input = page.getByTestId('cb-input');
-    await input.fill('git');
+    // Nothing starts with "kite", so nothing completes inline: Tab takes the selected row.
+    await input.fill('kite');
     await page.keyboard.press('Tab');
     await expect(input).toHaveValue('github.com/kite/kite');
     await expect(input).toBeFocused();

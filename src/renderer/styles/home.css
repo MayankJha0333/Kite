@@ -153,6 +153,11 @@
   background: var(--fill-hover);
 }
 
+.start-suggest li.start-sug-label {
+  height: auto;
+  padding: 8px 8px 4px;
+}
+
 .start-sug-title {
   flex: none;
   max-width: 50%;

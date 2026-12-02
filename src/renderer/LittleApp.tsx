@@ -2,10 +2,11 @@
 // It reads saved state (Spaces, theme, search engine) but never writes it —
 // the main window owns the saved state.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { findAction } from '@shared/shortcuts';
 import { ArrowLeft, ArrowRight, Ellipsis, Search } from 'lucide-react';
 import { loadState } from '@shared/persistence';
+import { completeAddress } from '@shared/autocomplete';
 import { normalizeInput, displayUrl, hostOf } from '@shared/url';
 import { activeSpace } from '@shared/tree';
 import type { AppState } from '@shared/types';
@@ -18,6 +19,7 @@ import { linkCatcherScript } from '@shared/links';
 import { NONCE } from './nonce';
 import { SiteIcon } from './components/SiteIcon';
 import { applyBoostsWith } from './boostRuntime';
+import { useInlineCompletion } from './inlineCompletion';
 
 const ID = 'little';
 
@@ -31,6 +33,15 @@ export function LittleApp() {
   const [loading, setLoading] = useState(false);
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(start === 'kite://new');
+  const field = useRef<HTMLInputElement>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const ic = useInlineCompletion(field, url, (text) => (stateRef.current ? completeAddress(stateRef.current, text) : null));
+  const { setTyped, dismiss } = ic;
+  // Editing starts from the page's address, whichever way it was opened.
+  useEffect(() => {
+    if (editing) setTyped(url);
+  }, [editing, setTyped]);
   const systemDark = useSystemDark();
 
   useEffect(() => {
@@ -51,6 +62,7 @@ export function LittleApp() {
       // Esc backs out one step at a time: the menu, then the address being edited, then the window.
       if (e.key === 'Escape' && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
+        if (dismiss()) return;
         if (menu) setMenu(false);
         else if (editing && url) setEditing(false);
         else window.close();
@@ -68,7 +80,7 @@ export function LittleApp() {
       off();
       window.removeEventListener('keydown', key, true);
     };
-  }, [state, menu, editing, url]);
+  }, [state, menu, editing, url, dismiss]);
 
   // Little windows archive themselves after sitting unused (Settings → Little window).
   useEffect(() => {
@@ -138,7 +150,7 @@ export function LittleApp() {
               }}
             >
               <Search size={14} aria-hidden="true" />
-              <input name="q" autoFocus defaultValue={url} placeholder="Search or enter address" aria-label="Search or enter address" data-testid="little-input" spellCheck={false} onFocus={(e) => e.currentTarget.select()} />
+              <input ref={field} name="q" autoFocus {...ic.props} onKeyDown={(e) => void (e.nativeEvent.isComposing || e.keyCode === 229 || ic.onKeyDown(e))} placeholder="Search or enter address" aria-label="Search or enter address" data-testid="little-input" spellCheck={false} onFocus={(e) => e.currentTarget.select()} />
             </form>
           ) : (
             <button className="little-url" data-testid="little-url" onClick={() => setEditing(true)} title={title ? `${title}\n${url}` : url}>

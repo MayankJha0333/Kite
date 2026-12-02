@@ -7,12 +7,14 @@
 //
 // It is simply there the moment a new tab opens: nothing on it animates in.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { CornerDownLeft, Plus, Search } from 'lucide-react';
 import { formatShortcut } from '@shared/shortcuts';
 import type { ID, Item } from '@shared/types';
 import * as ops from '@shared/ops';
-import { displayUrl, hostOf, isNewTabUrl, normalizeInput } from '@shared/url';
+import { displayUrl, hostOf, isNewTabUrl, normalizeInput, searchUrl } from '@shared/url';
+import { completeAddress } from '@shared/autocomplete';
+import { wordSuggestions } from '@shared/commandbar';
 import { SEARCH_ENGINES } from '@shared/defaults';
 import { updateSettings } from '@shared/settings';
 import { BAR_HINT_USES, frequentSites } from '@shared/home';
@@ -21,9 +23,11 @@ import { activeSpace } from '@shared/tree';
 import { backdropUrl } from '../backdrops';
 import { useImageUrl } from '../images';
 import { gradientLuma } from '@shared/spaceTheme';
-import { act, setUi, toast, useKite } from '../store';
+import { act, getS, setUi, toast, useKite } from '../store';
 import { actions, navigateTab, openUrl, preconnectSoon, selectItem, undoable } from '../commands';
 import { isMac, now } from '../platform';
+import { useInlineCompletion } from '../inlineCompletion';
+import { useSearchSuggestions } from '../searchSuggestions';
 import { SiteIcon } from './SiteIcon';
 import { openMenu } from './ContextMenu';
 import { WidgetLayer } from './home/WidgetLayer';
@@ -72,7 +76,6 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const home = useKite((st) => st.s.home);
   const theme = useKite((st) => activeSpace(st.s).theme);
   const backdrop = theme.backdrop;
-  const [q, setQ] = useState('');
   const [sel, setSel] = useState(-1);
   const [editing, setEditing] = useState<ShortcutDraft | null>(null);
   // Customize's "Add to Favorites…" asks for the popover through the UI state; it is taken once.
@@ -84,6 +87,9 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   }, [addRequested]);
   const grid = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const ic = useInlineCompletion(input, '', (text) => completeAddress(getS(), text));
+  const suggestWords = useKite((st) => st.s.settings.searchSuggestions);
+  const words = useSearchSuggestions(ic.typed, suggestWords);
   const [today] = useState(() => new Date());
   // The field is focused the moment the page appears, so the caret is all it shows then.
   // The focus ring is for someone who came to it with the Tab key.
@@ -115,10 +121,18 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const favorites = useMemo(() => favIds.map((id) => items[id]).filter((it): it is TabItem => it?.kind === 'tab').slice(0, MAX_TILES * 2), [favIds, items]);
   const frequent = useMemo(() => (home.showFrequent ? frequentSites(history, new Set(favorites.map((f) => hostOf(f.url))), MAX_TILES) : []), [history, favorites, home.showFrequent]);
   const matches = useMemo(() => {
-    const t = q.trim().toLowerCase();
+    const t = ic.typed.trim().toLowerCase();
     if (!t) return [];
     return history.filter((h) => /^https?:/i.test(h.url) && (h.url.toLowerCase().includes(t) || h.title.toLowerCase().includes(t))).slice(0, MAX_SUGGESTIONS);
-  }, [q, history]);
+  }, [ic.typed, history]);
+  // Your own matches first, then what the search engine suggests (when that is switched on).
+  const rows = useMemo(
+    () => [
+      ...matches.map((h) => ({ url: h.url, history: h, word: null as string | null })),
+      ...wordSuggestions(ic.typed, words).map((w) => ({ url: searchUrl(engine, w), history: null, word: w })),
+    ],
+    [matches, ic.typed, words, engine],
+  );
 
   /** Is this page a new tab that's still empty (vs. the window with nothing open)? */
   const emptyTab = () => {
@@ -133,7 +147,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
       const url = /^kite:/i.test(t) ? t : normalizeInput(t, useKite.getState().s.settings.searchEngine);
       if (url) navigateTab(tabId, url);
     } else openUrl(t, 'new');
-    setQ('');
+    ic.setTyped('');
     setSel(-1);
   };
 
@@ -269,36 +283,37 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                 aria-label="Search or enter address"
                 autoComplete="off"
                 spellCheck={false}
-                value={q}
+                {...ic.props}
                 role="combobox"
-                aria-expanded={matches.length > 0}
+                aria-expanded={rows.length > 0}
                 aria-controls="start-suggest"
                 aria-activedescendant={sel >= 0 ? `start-sug-${sel}` : undefined}
                 onFocus={() => setRing(tabbed.current)}
                 onBlur={() => setRing(false)}
                 onChange={(e) => {
-                  setQ(e.target.value);
+                  ic.props.onChange(e);
                   setSel(-1);
                   preconnectSoon(e.target.value);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === 'ArrowDown' && matches.length) {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229 || ic.onKeyDown(e)) return;
+                  if (e.key === 'ArrowDown' && rows.length) {
                     e.preventDefault();
-                    setSel((i) => (i + 1) % matches.length);
-                  } else if (e.key === 'ArrowUp' && matches.length) {
+                    setSel((i) => (i + 1) % rows.length);
+                  } else if (e.key === 'ArrowUp' && rows.length) {
                     e.preventDefault();
-                    setSel((i) => (i <= 0 ? matches.length - 1 : i - 1));
+                    setSel((i) => (i <= 0 ? rows.length - 1 : i - 1));
                   } else if (e.key === 'Enter') {
                     e.preventDefault();
-                    go(sel >= 0 ? matches[sel].url : q);
-                  } else if (e.key === 'Escape' && q) {
+                    go(sel >= 0 ? rows[sel].url : ic.shown);
+                  } else if (e.key === 'Escape' && ic.typed) {
                     e.stopPropagation();
-                    setQ('');
+                    ic.setTyped('');
                     setSel(-1);
                   }
                 }}
               />
-              {q && (
+              {ic.shown && (
                 <kbd className="kbd" aria-hidden="true">
                   <CornerDownLeft size={11} />
                 </kbd>
@@ -308,14 +323,26 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                 <span>{engineName(engine)}</span>
               </button>
             </label>
-            {matches.length > 0 && (
+            {rows.length > 0 && (
               <ul className="start-suggest" id="start-suggest" role="listbox" data-testid="start-suggest">
-                {matches.map((h, i) => (
-                  <li key={h.url} id={`start-sug-${i}`} role="option" aria-selected={i === sel} data-on={i === sel || undefined} onMouseDown={(e) => { e.preventDefault(); go(h.url); }} onMouseEnter={() => setSel(i)}>
-                    <SiteIcon url={h.url} title={h.title} size={16} />
-                    <span className="start-sug-title">{siteName(h.url, h.title)}</span>
-                    <span className="start-sug-url">{displayUrl(h.url)}</span>
-                  </li>
+                {rows.map((r, i) => (
+                  <Fragment key={r.url}>
+                    {r.word !== null && !rows[i - 1]?.word && <li className="section-label start-sug-label" role="presentation">Search</li>}
+                    <li id={`start-sug-${i}`} role="option" aria-selected={i === sel} data-on={i === sel || undefined} data-kind={r.word === null ? 'history' : 'word'} onMouseDown={(e) => { e.preventDefault(); go(r.url); }} onMouseEnter={() => setSel(i)}>
+                      {r.history ? (
+                        <>
+                          <SiteIcon url={r.history.url} title={r.history.title} size={16} />
+                          <span className="start-sug-title">{siteName(r.history.url, r.history.title)}</span>
+                          <span className="start-sug-url">{displayUrl(r.history.url)}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Search size={16} aria-hidden="true" />
+                          <span className="start-sug-title">{r.word}</span>
+                        </>
+                      )}
+                    </li>
+                  </Fragment>
                 ))}
               </ul>
             )}
