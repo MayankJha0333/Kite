@@ -72,12 +72,31 @@
   transition: background-color var(--t-move) var(--ease-out), border-radius var(--t-move) var(--ease-out);
 }
 
-/* No margin chosen (Customize → Page margin 0): the page is the window, so it has no
+/* Edge to edge (Customize → Page margin 0): the page is the window, so it has no
    corners to round and nothing to cast a shadow on. */
 @container style(--gap: 0px) {
+  .stage {
+    --stage-inner: 0px;
+  }
+
   .card {
     border-radius: 0;
     box-shadow: none;
+  }
+
+  /* Beside a pinned sidebar a hairline marks where the page begins. */
+  .app:not([data-collapsed]) .card {
+    border-left: 1px solid var(--line);
+  }
+
+  .app[data-side='right']:not([data-collapsed]) .card {
+    border-left: 0;
+    border-right: 1px solid var(--line);
+  }
+
+  /* Nothing lies over the site: the window moves by dragging the sidebar. */
+  .app[data-electron][data-collapsed]:not([data-fullscreen]) .stage::before {
+    display: none;
   }
 }
 
