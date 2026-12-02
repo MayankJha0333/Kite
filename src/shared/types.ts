@@ -195,6 +195,8 @@ export interface Settings {
   motionFeel: MotionFeel;
   /** Which default theme this copy of Kite has had applied (see THEME_VERSION). */
   themeVersion?: number;
+  /** Which default page layout this copy of Kite has had applied (see LAYOUT_VERSION). */
+  layoutVersion?: number;
   /** Ad and tracker blocking (see shared/shields.ts). */
   shields: import('./shields').Shields;
   /** Open sites over https whenever possible. */

@@ -208,6 +208,7 @@ test.describe('the page card', () => {
   test('is a lifted sheet with the chosen corners; with no margin it is the window, flat and square', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
+    await settings(page, { gap: 8 });
     const card = page.getByTestId('page-card');
     await expect(card).toHaveCSS('border-radius', '12px');
     expect(await card.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none');

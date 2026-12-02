@@ -65,6 +65,8 @@ export interface ThemePreset {
   accent: string;
   /** Left out for a look with no pattern. */
   pattern?: PatternId;
+  /** 0–1. Left out, the grain you set stays. */
+  grain?: number;
 }
 
 export const THEME_PRESETS: readonly ThemePreset[] = [
@@ -77,13 +79,43 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
   { id: 'rosewood', name: 'Rosewood', mode: 'dark', intensity: 0.65, gradient: { colors: ['#6a2a7a', '#a83a8a', '#c8446f'], angle: 160 }, accent: '#ff9ec4', pattern: 'glow' },
   { id: 'graphite', name: 'Graphite', mode: 'dark', intensity: 0.65, gradient: { colors: ['#4a4d57', '#5c606b', '#73788a'], angle: 160 }, accent: '#d5d8e0', pattern: 'dots' },
   { id: 'dawn', name: 'Dawn', mode: 'light', intensity: 0.65, gradient: { colors: ['#f6c9b0', '#e3c4ea', '#b9d4f5'], angle: 160 }, accent: '#4b3fd6', pattern: 'glow' },
+  ...(
+    [
+      // id, name, mode, angle, colours, accent, pattern, grain. Pages 2 to 4 of the picker: soft blends, light and dark.
+      ['sea-glass', 'Sea Glass', 'light', 150, ['#cfe8e1', '#b8d8ec', '#dcd6f0'], '#0b6a5e', undefined, 0.35],
+      ['midnight-ink', 'Midnight Ink', 'dark', 165, ['#1c2a5a', '#2c3e8c', '#173a5a'], '#a9bcff', 'glow', undefined],
+      ['peach-fizz', 'Peach Fizz', 'light', 165, ['#fbd6c4', '#f7c0cf', '#e3c4f0'], '#a2224f', 'glow', undefined],
+      ['aurora-veil', 'Aurora Veil', 'dark', 150, ['#12514a', '#2a6f8f', '#4a4fa3'], '#9fe6d2', 'glow', 0.4],
+      ['lemon-tonic', 'Lemon Tonic', 'light', 140, ['#f6efb4', '#d9ecb0', '#b4e0c8'], '#456a0a', undefined, undefined],
+      ['plum-static', 'Plum Static', 'dark', 160, ['#3a1f55', '#5b2b73', '#7a2e5e'], '#f0a8e0', 'dots', undefined],
+      ['lilac-mist', 'Lilac Mist', 'light', 160, ['#e1d4f7', '#c9d6f8', '#bfe3f2'], '#4a37b8', 'dots', 0.3],
+      ['ocean-floor', 'Ocean Floor', 'dark', 170, ['#0f3a52', '#145a6e', '#0f6b5f'], '#86e0e8', 'lines', undefined],
+      ['salt-flat', 'Salt Flat', 'light', 170, ['#efe8dc', '#e6d3c2'], '#8a4a12', 'lines', undefined],
+      ['cinder', 'Cinder', 'dark', 160, ['#2b2b33', '#4a3a3a', '#6b3d2e'], '#ffc29a', 'rings', 0.5],
+      ['cloud-nine', 'Cloud Nine', 'light', 155, ['#dbe9f9', '#e9e0f7'], '#2c55c9', 'glow', undefined],
+      ['moss-lamp', 'Moss Lamp', 'dark', 155, ['#1d3b2a', '#3a5a2a', '#6b6a2a'], '#d6e88a', 'glow', undefined],
+      ['clay-pot', 'Clay Pot', 'light', 160, ['#f1cdb4', '#e4a98e', '#cf8f86'], '#7a2e14', 'grid', 0.4],
+      ['nightshade', 'Nightshade', 'dark', 165, ['#241a45', '#3b2a73', '#16405a'], '#c4b5ff', 'grid', 0.35],
+      ['blueberry-fog', 'Blueberry Fog', 'dark', 160, ['#26335e', '#4a4a8a'], '#c7d0ff', undefined, 0.3],
+      ['rose-quartz', 'Rose Quartz', 'light', 160, ['#f7d0dc', '#ecc3e6', '#cfc8f5'], '#a0206a', 'glow', undefined],
+      ['desert-noon', 'Desert Noon', 'light', 165, ['#f7dfae', '#f1c49a', '#e8a88e'], '#8a3d0a', undefined, 0.4],
+      ['harbor-lights', 'Harbor Lights', 'dark', 160, ['#112a4a', '#1a4a6e', '#5a3a7a'], '#ffd08a', 'dots', undefined],
+      ['mint-frost', 'Mint Frost', 'light', 150, ['#d4f1e4', '#c4e4f0'], '#106a56', undefined, undefined],
+      ['copper-dusk', 'Copper Dusk', 'dark', 160, ['#3a2230', '#6a3a3a', '#8a5a2a'], '#ffbf8f', 'glow', 0.4],
+      ['slate-rain', 'Slate Rain', 'dark', 170, ['#2a3441', '#3d4f63', '#4f6a7a'], '#c9dbe8', 'lines', undefined],
+    ] as const
+  ).map(([id, name, mode, angle, colors, accent, pattern, grain]): ThemePreset => ({ id, name, mode, intensity: 0.65, gradient: { colors: [...colors], angle }, accent, pattern, grain })),
 ];
 
-/** What picking a preset changes on a Space theme: its colours, strength, light or dark, and pattern. Grain is left as it is. */
+export const PRESETS_PER_PAGE = 7;
+/** The looks in pages of seven, as the picker shows them. */
+export const PRESET_PAGES: readonly (readonly ThemePreset[])[] = Array.from({ length: Math.ceil(THEME_PRESETS.length / PRESETS_PER_PAGE) }, (_, i) => THEME_PRESETS.slice(i * PRESETS_PER_PAGE, (i + 1) * PRESETS_PER_PAGE));
+
+/** What picking a preset changes on a Space theme: its colours, strength, light or dark, and pattern. Grain is left as it is unless the look sets it. */
 export function presetPatch(id: string): Partial<SpaceTheme> {
   const p = THEME_PRESETS.find((x) => x.id === id);
   if (!p) return {};
-  const rest = { backdrop: undefined, photo: undefined, mode: p.mode, intensity: p.intensity, pattern: p.pattern, ...(p.pattern ? {} : { patternStrength: undefined }) };
+  const rest = { backdrop: undefined, photo: undefined, mode: p.mode, intensity: p.intensity, pattern: p.pattern, ...(p.pattern ? {} : { patternStrength: undefined }), ...(p.grain === undefined ? {} : grainPatch(p.grain)) };
   if (!p.gradient) return { ...rest, gradient: undefined, colors: [p.base ?? p.accent, p.accent] };
   return { ...rest, gradient: { colors: [...p.gradient.colors], angle: p.gradient.angle }, colors: [p.gradient.colors[0], p.accent] };
 }

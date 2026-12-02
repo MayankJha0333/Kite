@@ -7,6 +7,53 @@ const MB = 1024 * 1024;
 const entry = (over: Record<string, unknown>) => ({ id: 'dl-1', url: 'https://a.com/f.zip', name: 'f.zip', path: '/tmp/f.zip', kind: 'file', state: 'progressing', received: 5 * MB, total: 20 * MB, speed: MB, startedAt: 1, resumable: true, site: 'a.com', ...over });
 
 test.describe('Theme presets and patterns', () => {
+  test('looks come in pages: flip with the buttons or the arrow keys, apply one from page 3, and the chosen look’s page opens first', async ({ page }) => {
+    await openApp(page);
+    await openLook(page);
+    const swatches = page.locator('[data-testid^="preset-"]');
+    const dots = page.getByTestId('looks-dots');
+    await expect(swatches).toHaveCount(7);
+    await expect(dots).toHaveAttribute('aria-label', 'Page 1 of 4');
+    await expect(page.getByTestId('looks-prev')).toBeDisabled();
+    await page.getByTestId('looks-next').click();
+    await expect(dots).toHaveAttribute('aria-label', 'Page 2 of 4');
+    await expect(page.getByTestId('preset-sea-glass')).toBeVisible();
+    await expect(page.getByTestId('preset-quiet')).toHaveCount(0);
+    await page.getByTestId('looks-prev').click();
+    await expect(page.getByTestId('preset-quiet')).toBeVisible();
+    // An arrow key past the last swatch turns the page and lands on the first of the next.
+    await page.getByTestId('preset-dawn').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(dots).toHaveAttribute('aria-label', 'Page 2 of 4');
+    await expect(page.getByTestId('preset-sea-glass')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(dots).toHaveAttribute('aria-label', 'Page 1 of 4');
+    await expect(page.getByTestId('preset-dawn')).toBeFocused();
+    await page.getByTestId('looks-next').click();
+    await page.getByTestId('looks-next').click();
+    await expect(dots).toHaveAttribute('aria-label', 'Page 3 of 4');
+    await page.getByTestId('preset-cinder').click();
+    await expect(page.getByTestId('preset-cinder')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
+    expect(await cssVar(page, '--tint-2')).toBe('#ffc29a');
+    const saved = await savedState(page);
+    expect(saved.spaces[0].theme).toMatchObject({ pattern: 'rings', grainAmount: 0.5, colors: ['#2b2b33', '#ffc29a'] });
+    // Closed and opened again, the panel opens on the page of the look in use.
+    await page.getByTestId('customize').getByTestId('sheet-close').click();
+    await openLook(page);
+    await expect(dots).toHaveAttribute('aria-label', 'Page 3 of 4');
+    await expect(page.getByTestId('preset-cinder')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('the patterns are under the Color tab too, and the same choice shows under Picture', async ({ page }) => {
+    await openApp(page);
+    await openLook(page);
+    await page.getByTestId('pattern-dots').click();
+    await page.getByTestId('theme-tab-picture').click();
+    await expect(page.getByTestId('pattern-dots')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('pattern-strength')).toBeVisible();
+  });
+
   test('a new Kite starts on Calm Air (no pattern); presets and patterns change the window and are saved', async ({ page }) => {
     await openApp(page);
     expect(await cssVar(page, '--pattern')).toBe('none');

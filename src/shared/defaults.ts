@@ -6,6 +6,9 @@ import { defaultHome } from './home';
 
 export const STATE_VERSION = 1;
 
+/** Bumped when the default page layout changes for everyone (see loadState). 1: the page margin went from Floating (8) to Edge (0). */
+export const LAYOUT_VERSION = 1;
+
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
 
@@ -123,7 +126,7 @@ export function defaultSettings(): Settings {
     density: 'comfortable',
     fontScale: 1,
     radius: 12,
-    gap: 8,
+    gap: 0,
     showUrlBar: true,
     showTabCloseOnHover: true,
     favoritesColumns: 4,
@@ -147,6 +150,7 @@ export function defaultSettings(): Settings {
     motionSpeed: 1,
     motionFeel: 'style',
     themeVersion: THEME_VERSION,
+    layoutVersion: LAYOUT_VERSION,
     shields: defaultShields(),
     httpsOnly: true,
     sendGpc: true,

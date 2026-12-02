@@ -430,6 +430,13 @@ test('layout: hiding the sidebar leaves no empty band above the page, and the wi
   await expect(row(win, 'Plain /layout')).toHaveCount(1, { timeout: 15000 });
   const buttons = () => main<{ visible: boolean; x: number; y: number }>(app, 'return t.windowButtons[t.windowButtons.length - 1]');
   expect(await buttons()).toEqual({ visible: true, x: 16, y: 16 });
+  const pickMargin = async (id: 'set-margin-float' | 'set-margin-edge') => {
+    await win.keyboard.press(`${MOD}+Comma`);
+    await win.getByTestId('settings-appearance').click();
+    await win.getByTestId(id).click();
+    await win.getByTestId('sheet-close').click();
+  };
+  await pickMargin('set-margin-float'); // this test measures the 8px margin
   await win.keyboard.press(`${MOD}+s`);
   await expect.poll(async () => (await win.getByTestId('page-card').boundingBox())!.x).toBe(8);
   const card = (await win.getByTestId('page-card').boundingBox())!;
@@ -441,4 +448,5 @@ test('layout: hiding the sidebar leaves no empty band above the page, and the wi
   expect([Math.round(wv.y), Math.round(wv.height)]).toEqual([8, Math.round(card.height)]);
   await win.keyboard.press(`${MOD}+s`);
   await expect.poll(buttons).toEqual({ visible: true, x: 16, y: 16 });
+  await pickMargin('set-margin-edge');
 });

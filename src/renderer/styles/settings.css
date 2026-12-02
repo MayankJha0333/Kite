@@ -841,6 +841,47 @@
   outline-offset: 2px;
 }
 
+/* The looks come in pages: the new page arrives from the side you turned toward. */
+.looks {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.swatches[data-dir='next'] {
+  animation: slide-next var(--t-move) var(--ease-out);
+}
+
+.swatches[data-dir='prev'] {
+  animation: slide-prev var(--t-move) var(--ease-out);
+}
+
+.looks-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.looks-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.looks-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line-strong);
+  transition: background-color var(--t-pop) var(--ease-out);
+}
+
+.looks-dot[data-on] {
+  background: var(--ink);
+}
+
 /* Tiles: a picture or a pattern, each with its name under it. */
 .tile-grid {
   display: grid;

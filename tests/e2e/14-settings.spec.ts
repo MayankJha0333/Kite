@@ -30,6 +30,7 @@ test.describe('settings: appearance', () => {
     // Named steps, not raw numbers: Large text, Round corners, an Edge to edge page.
     await page.getByTestId('set-scale-large').click();
     expect(await cssVar(page, '--scale')).toBe('1.1');
+    await page.getByTestId('set-margin-float').click();
     await page.getByTestId('set-corners-round').click();
     await expect(page.getByTestId('page-card')).toHaveCSS('border-radius', '20px');
     await page.getByTestId('set-margin-edge').click();
@@ -79,14 +80,16 @@ test.describe('settings: appearance', () => {
     await expect(page.getByTestId('settings-scope-spaces')).toHaveText('This Space');
     await expect(page.getByTestId('settings-scope-layout')).toHaveText('All Spaces');
     await expect(page.getByTestId('theme-controls')).toBeVisible();
-    // The Color tab: Calm Air (chosen on a new Kite) among seven looks, one dot on the field, Mode, Intensity and Grain.
+    // The Color tab: Calm Air (chosen on a new Kite) among the seven looks of the first page, one dot on the field, Mode, Intensity and Grain.
     await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(7);
     await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(1);
     // The chosen look is marked for the eye and for screen readers; a dot has a name saying where it is.
     await expect(page.getByTestId('colour-dot-0')).toHaveAttribute('aria-label', /^Color 1 of 1, hue \d+°/);
     for (const id of ['colour-field', 'space-mode-system', 'space-intensity', 'space-grain', 'set-side-left', 'set-density-comfortable', 'set-corners-soft', 'set-margin-float', 'set-scale-regular', 'set-reset-appearance']) await expect(page.getByTestId(id)).toBeVisible();
-    for (const id of ['backdrop-dunes', 'backdrop-upload', 'pattern-dots']) await expect(page.getByTestId(id)).toHaveCount(0);
+    for (const id of ['backdrop-dunes', 'backdrop-upload']) await expect(page.getByTestId(id)).toHaveCount(0);
+    // The patterns sit under both tabs.
+    await expect(page.getByTestId('pattern-dots')).toBeVisible();
     // The Picture tab: Kite's 11 pictures and the slot for your own, then the patterns.
     await page.getByTestId('theme-tab-picture').click();
     await expect(page.locator('[data-testid^="backdrop-"][data-tone]')).toHaveCount(11);
@@ -108,7 +111,8 @@ test.describe('settings: appearance', () => {
   });
 
   test('one screen: Appearance shows mode, color, background and every layout choice without scrolling', async ({ page }) => {
-    await openApp(page); // 1280×800, smaller than the window Kite opens with
+    await page.setViewportSize({ width: 1280, height: 900 }); // the Color tab now holds the patterns too; Kite opens larger than this
+    await openApp(page);
     await openSettings(page, 'layout');
     const main = (await page.locator('.settings-main').boundingBox())!;
     for (const id of ['space-mode-system', 'colour-field', 'preset-quiet', 'set-side-left', 'set-scale-regular', 'set-reset-appearance', 'layout-more']) {

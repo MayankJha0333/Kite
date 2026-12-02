@@ -4,7 +4,7 @@ import { sanitizeShields } from './shields';
 import { sanitizeHome } from './home';
 // Loading saved state safely: fill in anything missing, drop anything broken.
 
-import { createInitialState, defaultSettings, DEFAULT_SHORTCUTS, defaultTheme, STATE_VERSION } from './defaults';
+import { createInitialState, defaultSettings, DEFAULT_SHORTCUTS, defaultTheme, LAYOUT_VERSION, STATE_VERSION } from './defaults';
 import type { AppState, ID, Item } from './types';
 
 function isObj(x: unknown): x is Record<string, unknown> {
@@ -59,6 +59,13 @@ export function loadState(raw: unknown): AppState {
   if (!(typeof hadVersion === 'number' && hadVersion >= THEME_VERSION)) {
     state.spaces.forEach((x, i) => (x.theme = migrateTheme(x.theme, typeof hadVersion === 'number' ? hadVersion : undefined, i)));
     state.settings.themeVersion = THEME_VERSION;
+  }
+  // The page margin default went from Floating (8) to Edge (0) once: a copy still on the old
+  // default moves to it, any other margin you chose is kept, and Floating can be picked again.
+  const hadLayout = isObj(s.settings) ? (s.settings as { layoutVersion?: unknown }).layoutVersion : undefined;
+  if (!(typeof hadLayout === 'number' && hadLayout >= LAYOUT_VERSION)) {
+    if (state.settings.gap === 8) state.settings.gap = 0;
+    state.settings.layoutVersion = LAYOUT_VERSION;
   }
   // Earlier versions had home page "scenes"; the same pictures are now Space themes.
   const oldScene = isObj(s.home) ? (s.home as { scene?: unknown }).scene : undefined;
