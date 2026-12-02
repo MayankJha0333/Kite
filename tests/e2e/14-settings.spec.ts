@@ -80,21 +80,18 @@ test.describe('settings: appearance', () => {
     await expect(page.getByTestId('settings-scope-spaces')).toHaveText('This Space');
     await expect(page.getByTestId('settings-scope-layout')).toHaveText('All Spaces');
     await expect(page.getByTestId('theme-controls')).toBeVisible();
-    // The Color tab: Calm Air (chosen on a new Kite) among the seven looks of the first page, one dot on the field, Mode, Intensity and Grain.
+    // The Color tab: Calm Air (chosen on a new Kite) among the 28 looks, one dot on the field, Mode, Intensity and Grain.
     await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(7);
+    await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(28);
     await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(1);
     // The chosen look is marked for the eye and for screen readers; a dot has a name saying where it is.
     await expect(page.getByTestId('colour-dot-0')).toHaveAttribute('aria-label', /^Color 1 of 1, hue \d+°/);
     for (const id of ['colour-field', 'space-mode-system', 'space-intensity', 'space-grain', 'set-side-left', 'set-density-comfortable', 'set-corners-soft', 'set-margin-float', 'set-scale-regular', 'set-reset-appearance']) await expect(page.getByTestId(id)).toBeVisible();
     for (const id of ['backdrop-dunes', 'backdrop-upload']) await expect(page.getByTestId(id)).toHaveCount(0);
-    // The patterns sit under both tabs.
-    await expect(page.getByTestId('pattern-dots')).toBeVisible();
-    // The Picture tab: Kite's 11 pictures and the slot for your own, then the patterns.
+    // The Picture tab: Kite's 11 pictures and the slot for your own.
     await page.getByTestId('theme-tab-picture').click();
     await expect(page.locator('[data-testid^="backdrop-"][data-tone]')).toHaveCount(11);
     await expect(page.getByTestId('backdrop-upload')).toBeVisible();
-    await expect(page.getByTestId('pattern-dots')).toBeVisible();
     await page.getByTestId('backdrop-dunes').click();
     await expect(page.getByTestId('backdrop-dunes')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('backdrop-none')).toHaveAttribute('aria-checked', 'false');
@@ -107,11 +104,10 @@ test.describe('settings: appearance', () => {
     await page.getByTestId('theme-tab-colour').click();
     await page.getByTestId('preset-quiet').click();
     expect(await cssVar(page, '--tint-2')).toBe('#c2187a');
-    expect(await cssVar(page, '--pattern')).toBe('none');
   });
 
   test('one screen: Appearance shows mode, color, background and every layout choice without scrolling', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 }); // the Color tab now holds the patterns too; Kite opens larger than this
+    await page.setViewportSize({ width: 1280, height: 900 });
     await openApp(page);
     await openSettings(page, 'layout');
     const main = (await page.locator('.settings-main').boundingBox())!;
@@ -423,7 +419,7 @@ test.describe('Customize', () => {
     const panel = page.getByTestId('customize');
     await expect(panel).toBeVisible();
     // Its Look is the full theme editor, the same as Edit Space's.
-    await expect(panel.locator('[data-testid^="preset-"]')).toHaveCount(7);
+    await expect(panel.locator('[data-testid^="preset-"]')).toHaveCount(28);
     await expect(panel.getByTestId('space-intensity')).toBeVisible();
     const tint = await cssVar(page, '--tint-1');
     await dragDot(page, 0, 0.62, 0.72);

@@ -817,6 +817,10 @@
   gap: 8px;
 }
 
+.set-card .looks-grid {
+  --look-min: 36px;
+}
+
 .look {
   aspect-ratio: 1;
   min-width: 0;

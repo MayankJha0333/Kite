@@ -882,6 +882,11 @@
   padding: clamp(24px, 9vh, 96px) 0 32px;
 }
 
+/* The looks as two short rows, so the step still fits one screen. */
+.first-run .looks-grid {
+  --look-min: 32px;
+}
+
 /* The first screen is a title page: it sits lower, with air above it. */
 .first-run[data-step='hello'] .first-run-col {
   padding-top: clamp(32px, 22vh, 220px);

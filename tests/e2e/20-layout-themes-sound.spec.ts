@@ -178,12 +178,11 @@ test.describe('themes', () => {
     // The Color tab: the field with one dot, the looks (Calm Air chosen), then Mode, Intensity and Grain.
     await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(1);
-    await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(7);
+    await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(28);
     for (const id of ['colour-field', 'colour-add', 'colour-remove', 'space-intensity', 'space-grain', 'space-mode-light', 'space-mode-dark', 'space-mode-system']) await expect(page.getByTestId(id)).toBeVisible();
-    // The Picture tab: no picture chosen, the pictures and the patterns.
+    // The Picture tab: no picture chosen.
     await page.getByTestId('theme-tab-picture').click();
     await expect(page.getByTestId('backdrop-none')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('pattern-none')).toBeVisible();
   });
 
   test('every colour of the field paints the window, in light and dark, and the app stays readable', async ({ page }) => {

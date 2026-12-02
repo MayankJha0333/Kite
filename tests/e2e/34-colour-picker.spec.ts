@@ -115,7 +115,7 @@ test.describe('colour field', () => {
     expect((await savedState(page)).spaces[0].theme).toMatchObject({ grain: true, grainAmount: 1 });
   });
 
-  test('a look applies at once, and the Picture tab holds pictures and patterns', async ({ page }) => {
+  test('a look applies at once, and the Picture tab holds pictures', async ({ page }) => {
     await openApp(page);
     await openLook(page);
     await page.getByTestId('preset-forest').click();
@@ -124,8 +124,6 @@ test.describe('colour field', () => {
     await page.getByTestId('theme-tab-picture').click();
     await page.getByTestId('backdrop-dunes').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-backdrop', 'dunes');
-    await page.getByTestId('pattern-dots').click();
-    await expect(page.getByTestId('pattern-dots')).toHaveAttribute('aria-checked', 'true');
   });
 
   test('Done wears the window accent, the one every control uses, and its label reads', async ({ page }) => {
