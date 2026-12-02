@@ -125,6 +125,7 @@ kbd {
   --h-xs: 20px;
   --h-sm: 24px;
   --h-md: 28px;
+  --look-min: 44px;
   --h-lg: 32px;
   --h-xl: 44px;
 
@@ -316,16 +317,6 @@ kbd {
   opacity: var(--grain-opacity);
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  z-index: 0;
-}
-
-/* A Space's pattern (Glow, Dots, Grid, Lines, Rings): soft marks over its colours. */
-.pattern {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: var(--pattern, none);
-  background-size: var(--pattern-size, auto);
   z-index: 0;
 }
 

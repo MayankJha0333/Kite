@@ -26,7 +26,7 @@ export const CALM_AIR = {
 /**
  * Kite's default theme: plain colours at a low strength, following the system's light or
  * dark. The first colour (sea-glass) tints the window frame; the second (chart magenta) is
- * the accent. No gradient, grain or pattern, so the page is what you look at.
+ * the accent. No gradient or grain, so the page is what you look at.
  */
 export const DEFAULT_THEME: SpaceTheme = { colors: ['#6c948b', CALM_AIR.light.accent], mode: 'system', intensity: 0.2, grain: false };
 
@@ -39,19 +39,7 @@ export const THEME_VERSION = 3;
 /** The built-in default of theme version 2 (“Quiet”: slate with a periwinkle accent, always dark). */
 const PREVIOUS_DEFAULT: SpaceTheme = { colors: ['#7b82a8', '#8f8cff'], mode: 'dark', intensity: 0.2, grain: false };
 
-/** Patterns drawn softly over the window's colours. Kite's own; made with CSS gradients, so they cost nothing to draw. */
-export type PatternId = 'glow' | 'dots' | 'grid' | 'lines' | 'rings';
-export const PATTERNS: readonly { id: PatternId; name: string }[] = [
-  { id: 'glow', name: 'Glow' },
-  { id: 'dots', name: 'Dots' },
-  { id: 'grid', name: 'Grid' },
-  { id: 'lines', name: 'Lines' },
-  { id: 'rings', name: 'Rings' },
-];
-export const isPattern = (v: unknown): v is PatternId => typeof v === 'string' && PATTERNS.some((p) => p.id === v);
-export const DEFAULT_PATTERN_STRENGTH = 0.5;
-
-/** A ready-made look: a gradient, an accent, light or dark, and a pattern. One click sets them all. */
+/** A ready-made look: a gradient, an accent, and light or dark. One click sets them all. */
 export interface ThemePreset {
   id: string;
   name: string;
@@ -63,8 +51,6 @@ export interface ThemePreset {
   /** How strongly the colours tint the window. */
   intensity: number;
   accent: string;
-  /** Left out for a look with no pattern. */
-  pattern?: PatternId;
   /** 0–1. Left out, the grain you set stays. */
   grain?: number;
 }
@@ -73,49 +59,45 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
   // Kite's default look. The id is from the look it replaced ("Quiet"); it stays because the
   // reset in Customize and saved test ids name it.
   { id: 'quiet', name: 'Calm Air', mode: DEFAULT_THEME.mode, base: DEFAULT_THEME.colors[0], intensity: DEFAULT_THEME.intensity, accent: DEFAULT_THEME.colors[1] },
-  { id: 'tide', name: 'Indigo Tide', mode: 'dark', intensity: 0.65, gradient: { colors: [...DEFAULT_GRADIENT.colors], angle: DEFAULT_GRADIENT.angle }, accent: '#8f8cff', pattern: 'glow' },
-  { id: 'ember', name: 'Ember', mode: 'dark', intensity: 0.65, gradient: { colors: ['#6a2b7a', '#b0456a', '#c8642f'], angle: 160 }, accent: '#ffb38a', pattern: 'glow' },
-  { id: 'forest', name: 'Forest', mode: 'dark', intensity: 0.65, gradient: { colors: ['#1f6b5c', '#2f8a5a', '#5a9a3a'], angle: 160 }, accent: '#8fe0a8', pattern: 'glow' },
-  { id: 'rosewood', name: 'Rosewood', mode: 'dark', intensity: 0.65, gradient: { colors: ['#6a2a7a', '#a83a8a', '#c8446f'], angle: 160 }, accent: '#ff9ec4', pattern: 'glow' },
-  { id: 'graphite', name: 'Graphite', mode: 'dark', intensity: 0.65, gradient: { colors: ['#4a4d57', '#5c606b', '#73788a'], angle: 160 }, accent: '#d5d8e0', pattern: 'dots' },
-  { id: 'dawn', name: 'Dawn', mode: 'light', intensity: 0.65, gradient: { colors: ['#f6c9b0', '#e3c4ea', '#b9d4f5'], angle: 160 }, accent: '#4b3fd6', pattern: 'glow' },
+  { id: 'tide', name: 'Indigo Tide', mode: 'dark', intensity: 0.65, gradient: { colors: [...DEFAULT_GRADIENT.colors], angle: DEFAULT_GRADIENT.angle }, accent: '#8f8cff' },
+  { id: 'ember', name: 'Ember', mode: 'dark', intensity: 0.65, gradient: { colors: ['#6a2b7a', '#b0456a', '#c8642f'], angle: 160 }, accent: '#ffb38a' },
+  { id: 'forest', name: 'Forest', mode: 'dark', intensity: 0.65, gradient: { colors: ['#1f6b5c', '#2f8a5a', '#5a9a3a'], angle: 160 }, accent: '#8fe0a8' },
+  { id: 'rosewood', name: 'Rosewood', mode: 'dark', intensity: 0.65, gradient: { colors: ['#6a2a7a', '#a83a8a', '#c8446f'], angle: 160 }, accent: '#ff9ec4' },
+  { id: 'graphite', name: 'Graphite', mode: 'dark', intensity: 0.65, gradient: { colors: ['#4a4d57', '#5c606b', '#73788a'], angle: 160 }, accent: '#d5d8e0' },
+  { id: 'dawn', name: 'Dawn', mode: 'light', intensity: 0.65, gradient: { colors: ['#f6c9b0', '#e3c4ea', '#b9d4f5'], angle: 160 }, accent: '#4b3fd6' },
   ...(
     [
-      // id, name, mode, angle, colours, accent, pattern, grain. Pages 2 to 4 of the picker: soft blends, light and dark.
-      ['sea-glass', 'Sea Glass', 'light', 150, ['#cfe8e1', '#b8d8ec', '#dcd6f0'], '#0b6a5e', undefined, 0.35],
-      ['midnight-ink', 'Midnight Ink', 'dark', 165, ['#1c2a5a', '#2c3e8c', '#173a5a'], '#a9bcff', 'glow', undefined],
-      ['peach-fizz', 'Peach Fizz', 'light', 165, ['#fbd6c4', '#f7c0cf', '#e3c4f0'], '#a2224f', 'glow', undefined],
-      ['aurora-veil', 'Aurora Veil', 'dark', 150, ['#12514a', '#2a6f8f', '#4a4fa3'], '#9fe6d2', 'glow', 0.4],
-      ['lemon-tonic', 'Lemon Tonic', 'light', 140, ['#f6efb4', '#d9ecb0', '#b4e0c8'], '#456a0a', undefined, undefined],
-      ['plum-static', 'Plum Static', 'dark', 160, ['#3a1f55', '#5b2b73', '#7a2e5e'], '#f0a8e0', 'dots', undefined],
-      ['lilac-mist', 'Lilac Mist', 'light', 160, ['#e1d4f7', '#c9d6f8', '#bfe3f2'], '#4a37b8', 'dots', 0.3],
-      ['ocean-floor', 'Ocean Floor', 'dark', 170, ['#0f3a52', '#145a6e', '#0f6b5f'], '#86e0e8', 'lines', undefined],
-      ['salt-flat', 'Salt Flat', 'light', 170, ['#efe8dc', '#e6d3c2'], '#8a4a12', 'lines', undefined],
-      ['cinder', 'Cinder', 'dark', 160, ['#2b2b33', '#4a3a3a', '#6b3d2e'], '#ffc29a', 'rings', 0.5],
-      ['cloud-nine', 'Cloud Nine', 'light', 155, ['#dbe9f9', '#e9e0f7'], '#2c55c9', 'glow', undefined],
-      ['moss-lamp', 'Moss Lamp', 'dark', 155, ['#1d3b2a', '#3a5a2a', '#6b6a2a'], '#d6e88a', 'glow', undefined],
-      ['clay-pot', 'Clay Pot', 'light', 160, ['#f1cdb4', '#e4a98e', '#cf8f86'], '#7a2e14', 'grid', 0.4],
-      ['nightshade', 'Nightshade', 'dark', 165, ['#241a45', '#3b2a73', '#16405a'], '#c4b5ff', 'grid', 0.35],
-      ['blueberry-fog', 'Blueberry Fog', 'dark', 160, ['#26335e', '#4a4a8a'], '#c7d0ff', undefined, 0.3],
-      ['rose-quartz', 'Rose Quartz', 'light', 160, ['#f7d0dc', '#ecc3e6', '#cfc8f5'], '#a0206a', 'glow', undefined],
-      ['desert-noon', 'Desert Noon', 'light', 165, ['#f7dfae', '#f1c49a', '#e8a88e'], '#8a3d0a', undefined, 0.4],
-      ['harbor-lights', 'Harbor Lights', 'dark', 160, ['#112a4a', '#1a4a6e', '#5a3a7a'], '#ffd08a', 'dots', undefined],
-      ['mint-frost', 'Mint Frost', 'light', 150, ['#d4f1e4', '#c4e4f0'], '#106a56', undefined, undefined],
-      ['copper-dusk', 'Copper Dusk', 'dark', 160, ['#3a2230', '#6a3a3a', '#8a5a2a'], '#ffbf8f', 'glow', 0.4],
-      ['slate-rain', 'Slate Rain', 'dark', 170, ['#2a3441', '#3d4f63', '#4f6a7a'], '#c9dbe8', 'lines', undefined],
+      // id, name, mode, angle, colours, accent, grain. Soft blends, light and dark.
+      ['sea-glass', 'Sea Glass', 'light', 150, ['#cfe8e1', '#b8d8ec', '#dcd6f0'], '#0b6a5e', 0.35],
+      ['midnight-ink', 'Midnight Ink', 'dark', 165, ['#1c2a5a', '#2c3e8c', '#173a5a'], '#a9bcff', undefined],
+      ['peach-fizz', 'Peach Fizz', 'light', 165, ['#fbd6c4', '#f7c0cf', '#e3c4f0'], '#a2224f', undefined],
+      ['aurora-veil', 'Aurora Veil', 'dark', 150, ['#12514a', '#2a6f8f', '#4a4fa3'], '#9fe6d2', 0.4],
+      ['lemon-tonic', 'Lemon Tonic', 'light', 140, ['#f6efb4', '#d9ecb0', '#b4e0c8'], '#456a0a', undefined],
+      ['plum-static', 'Plum Static', 'dark', 160, ['#3a1f55', '#5b2b73', '#7a2e5e'], '#f0a8e0', undefined],
+      ['lilac-mist', 'Lilac Mist', 'light', 160, ['#e1d4f7', '#c9d6f8', '#bfe3f2'], '#4a37b8', 0.3],
+      ['ocean-floor', 'Ocean Floor', 'dark', 170, ['#0f3a52', '#145a6e', '#0f6b5f'], '#86e0e8', undefined],
+      ['salt-flat', 'Salt Flat', 'light', 170, ['#efe8dc', '#e6d3c2'], '#8a4a12', undefined],
+      ['cinder', 'Cinder', 'dark', 160, ['#2b2b33', '#4a3a3a', '#6b3d2e'], '#ffc29a', 0.5],
+      ['cloud-nine', 'Cloud Nine', 'light', 155, ['#dbe9f9', '#e9e0f7'], '#2c55c9', undefined],
+      ['moss-lamp', 'Moss Lamp', 'dark', 155, ['#1d3b2a', '#3a5a2a', '#6b6a2a'], '#d6e88a', undefined],
+      ['clay-pot', 'Clay Pot', 'light', 160, ['#f1cdb4', '#e4a98e', '#cf8f86'], '#7a2e14', 0.4],
+      ['nightshade', 'Nightshade', 'dark', 165, ['#241a45', '#3b2a73', '#16405a'], '#c4b5ff', 0.35],
+      ['blueberry-fog', 'Blueberry Fog', 'dark', 160, ['#26335e', '#4a4a8a'], '#c7d0ff', 0.3],
+      ['rose-quartz', 'Rose Quartz', 'light', 160, ['#f7d0dc', '#ecc3e6', '#cfc8f5'], '#a0206a', undefined],
+      ['desert-noon', 'Desert Noon', 'light', 165, ['#f7dfae', '#f1c49a', '#e8a88e'], '#8a3d0a', 0.4],
+      ['harbor-lights', 'Harbor Lights', 'dark', 160, ['#112a4a', '#1a4a6e', '#5a3a7a'], '#ffd08a', undefined],
+      ['mint-frost', 'Mint Frost', 'light', 150, ['#d4f1e4', '#c4e4f0'], '#106a56', undefined],
+      ['copper-dusk', 'Copper Dusk', 'dark', 160, ['#3a2230', '#6a3a3a', '#8a5a2a'], '#ffbf8f', 0.4],
+      ['slate-rain', 'Slate Rain', 'dark', 170, ['#2a3441', '#3d4f63', '#4f6a7a'], '#c9dbe8', undefined],
     ] as const
-  ).map(([id, name, mode, angle, colors, accent, pattern, grain]): ThemePreset => ({ id, name, mode, intensity: 0.65, gradient: { colors: [...colors], angle }, accent, pattern, grain })),
+  ).map(([id, name, mode, angle, colors, accent, grain]): ThemePreset => ({ id, name, mode, intensity: 0.65, gradient: { colors: [...colors], angle }, accent, grain })),
 ];
 
-export const PRESETS_PER_PAGE = 7;
-/** The looks in pages of seven, as the picker shows them. */
-export const PRESET_PAGES: readonly (readonly ThemePreset[])[] = Array.from({ length: Math.ceil(THEME_PRESETS.length / PRESETS_PER_PAGE) }, (_, i) => THEME_PRESETS.slice(i * PRESETS_PER_PAGE, (i + 1) * PRESETS_PER_PAGE));
-
-/** What picking a preset changes on a Space theme: its colours, strength, light or dark, and pattern. Grain is left as it is unless the look sets it. */
+/** What picking a preset changes on a Space theme: its colours, strength and light or dark. Grain is left as it is unless the look sets it. */
 export function presetPatch(id: string): Partial<SpaceTheme> {
   const p = THEME_PRESETS.find((x) => x.id === id);
   if (!p) return {};
-  const rest = { backdrop: undefined, photo: undefined, mode: p.mode, intensity: p.intensity, pattern: p.pattern, ...(p.pattern ? {} : { patternStrength: undefined }), ...(p.grain === undefined ? {} : grainPatch(p.grain)) };
+  const rest = { backdrop: undefined, photo: undefined, mode: p.mode, intensity: p.intensity, ...(p.grain === undefined ? {} : grainPatch(p.grain)) };
   if (!p.gradient) return { ...rest, gradient: undefined, colors: [p.base ?? p.accent, p.accent] };
   return { ...rest, gradient: { colors: [...p.gradient.colors], angle: p.gradient.angle }, colors: [p.gradient.colors[0], p.accent] };
 }
@@ -173,8 +155,6 @@ export function sanitizeTheme(t: Partial<SpaceTheme> | undefined, fallback: Spac
     ...(photo ? { photo } : {}),
     ...(backdrop ? { backdrop } : {}),
     ...(gradient ? { gradient } : {}),
-    ...(isPattern(t?.pattern) ? { pattern: t!.pattern } : {}),
-    ...(isPattern(t?.pattern) && typeof t?.patternStrength === 'number' && Number.isFinite(t.patternStrength) ? { patternStrength: clamp01(t.patternStrength, DEFAULT_PATTERN_STRENGTH) } : {}),
   };
 }
 
@@ -332,7 +312,7 @@ export function migrateTheme(theme: SpaceTheme, fromVersion: number | undefined,
   if (typeof fromVersion !== 'number' || fromVersion < 2) return defaultTheme(index);
   const same = (a: SpaceTheme, b: SpaceTheme) =>
     a.colors[0].toLowerCase() === b.colors[0] && a.colors[1].toLowerCase() === b.colors[1] && a.mode === b.mode && a.intensity === b.intensity && a.grain === b.grain;
-  const plain = !theme.photo && !theme.backdrop && !theme.gradient && !theme.pattern;
+  const plain = !theme.photo && !theme.backdrop && !theme.gradient;
   const slot = plain ? PREVIOUS_HUES.findIndex((_, i) => same(theme, inSpaceHue(PREVIOUS_DEFAULT, i, PREVIOUS_HUES))) : -1;
   return slot >= 0 ? defaultTheme(slot) : theme;
 }

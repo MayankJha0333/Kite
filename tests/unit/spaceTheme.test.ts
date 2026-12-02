@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CALM_AIR, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, defaultTheme, gradientPatch, pairFromColor, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, PLAIN, FIELD, MAX_DOTS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, pointOf, PATTERNS, PRESET_PAGES, THEME_PRESETS, presetOf, presetPatch, DEFAULT_VIVID, fieldOf, vividOf } from '@shared/spaceTheme';
+import { CALM_AIR, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, defaultTheme, gradientPatch, pairFromColor, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, PLAIN, FIELD, MAX_DOTS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, pointOf, THEME_PRESETS, presetOf, presetPatch, DEFAULT_VIVID, fieldOf, vividOf } from '@shared/spaceTheme';
 import { hexToHsl, hslToHex } from '@shared/designTokens';
 import { createInitialState } from '@shared/defaults';
 import { loadState } from '@shared/persistence';
 import { setSpaceTheme } from '@shared/spaces';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { themeVars, readability, contrast, hexToRgb, patternCss } from '../../src/renderer/theme';
+import { themeVars, readability, contrast, hexToRgb } from '../../src/renderer/theme';
 import { fresh, run } from './helpers';
 
 const hex = /^#[0-9a-f]{6}$/;
@@ -265,7 +265,6 @@ describe('your own gradient and picture; the new default for everyone', () => {
       { ...quiet, intensity: 0.35 },
       { ...quiet, grain: true },
       { ...quiet, colors: ['#7b82a8', '#ff8a4c'] as [string, string] },
-      { ...quiet, pattern: 'dots' as const },
       { ...quiet, backdrop: 'dawn' as const },
       { ...quiet, gradient: { colors: ['#101020', '#5050a0'], angle: 90 } },
       { colors: ['#2d4468', '#1f3a7a'] as [string, string], mode: 'dark' as const, intensity: 0.6, grain: false },
@@ -296,21 +295,20 @@ describe('your own gradient and picture; the new default for everyone', () => {
   });
 });
 
-describe('Theme presets and patterns', () => {
-  it('offers the default (Calm Air) first, then the other looks; picking one sets its gradient, accent, mode and pattern in one go', () => {
+describe('Theme presets', () => {
+  it('offers the default (Calm Air) first, then the other looks; picking one sets its gradient, accent and mode in one go', () => {
     expect(THEME_PRESETS.slice(0, 7).map((p) => p.id)).toEqual(['quiet', 'tide', 'ember', 'forest', 'rosewood', 'graphite', 'dawn']);
     let s = fresh();
     const id = s.spaces[0].id;
-    // A new Kite is already on the first preset, Calm Air (its id is from the look it replaced): no pattern, no grain.
+    // A new Kite is already on the first preset, Calm Air (its id is from the look it replaced): no grain.
     expect(THEME_PRESETS[0].name).toBe('Calm Air');
     expect(presetOf(s.spaces[0].theme)).toBe('quiet');
-    expect(s.spaces[0].theme.pattern).toBeUndefined();
     for (const p of THEME_PRESETS) {
       [s] = run(s, (d) => setSpaceTheme(d, id, presetPatch(p.id)));
       const t = s.spaces[0].theme;
       expect(t).toMatchObject({ mode: p.mode, intensity: p.intensity, colors: [p.gradient ? p.gradient.colors[0] : p.base, p.accent] });
       expect(t.gradient).toEqual(p.gradient);
-      expect(t.pattern).toBe(p.pattern);
+      expect(t).not.toHaveProperty('pattern');
       if (p.grain !== undefined) expect(grainOf(t)).toBe(p.grain);
       expect(t.backdrop).toBeUndefined();
       expect(presetOf(t)).toBe(p.id);
@@ -323,9 +321,8 @@ describe('Theme presets and patterns', () => {
     expect(presetOf(s.spaces[0].theme)).toBeNull();
   });
 
-  it('the looks come in four pages of seven; every look is distinct, valid and readable in light and dark', () => {
-    expect(PRESET_PAGES.map((pg) => pg.length)).toEqual([7, 7, 7, 7]);
-    expect(PRESET_PAGES.flat()).toEqual(THEME_PRESETS);
+  it('every look is distinct, valid and readable in light and dark', () => {
+    expect(THEME_PRESETS).toHaveLength(28);
     expect(new Set(THEME_PRESETS.map((p) => p.id)).size).toBe(THEME_PRESETS.length);
     expect(new Set(THEME_PRESETS.map((p) => p.name)).size).toBe(THEME_PRESETS.length);
     const s = fresh();
@@ -340,46 +337,17 @@ describe('Theme presets and patterns', () => {
       expect(r.text, `${p.id} text`).toBeGreaterThanOrEqual(4.5);
     }
     expect(THEME_PRESETS.slice(7).some((p) => p.mode === 'light') && THEME_PRESETS.slice(7).some((p) => p.mode === 'dark')).toBe(true);
-    expect(THEME_PRESETS.slice(7).some((p) => p.grain) && THEME_PRESETS.slice(7).some((p) => p.pattern)).toBe(true);
+    expect(THEME_PRESETS.slice(7).some((p) => p.grain)).toBe(true);
   });
 
-  it('keeps a valid pattern and its strength, and drops anything else', () => {
+  it('a saved theme with the old pattern fields loads without them and is otherwise unchanged', () => {
     const fb = DEFAULT_THEME;
-    expect(PATTERNS.map((p) => p.id)).toEqual(['glow', 'dots', 'grid', 'lines', 'rings']);
-    expect(sanitizeTheme({ ...fb, pattern: 'dots', patternStrength: 4 }, fb)).toMatchObject({ pattern: 'dots', patternStrength: 1 });
-    const bad = sanitizeTheme({ ...fb, pattern: 'zebra' as never, patternStrength: 0.4 }, fb);
-    expect(bad.pattern).toBeUndefined();
-    expect(bad.patternStrength).toBeUndefined();
-    // A pattern stays when the background changes to a picture or plain colours.
-    let s = fresh();
-    const id = s.spaces[0].id;
-    [s] = run(s, (d) => setSpaceTheme(d, id, { pattern: 'grid', patternStrength: 0.8 }));
-    [s] = run(s, (d) => setSpaceTheme(d, id, { ...PLAIN, colors: ['#aabbcc', '#223344'] }));
-    expect(s.spaces[0].theme).toMatchObject({ pattern: 'grid', patternStrength: 0.8 });
-    // Turning it off removes both fields.
-    [s] = run(s, (d) => setSpaceTheme(d, id, { pattern: undefined, patternStrength: undefined }));
-    expect(s.spaces[0].theme.pattern).toBeUndefined();
-    expect(s.spaces[0].theme.patternStrength).toBeUndefined();
-  });
-
-  it('draws each pattern as CSS layers with one size per layer, light marks on dark and dark on light', () => {
-    expect(patternCss(undefined, true)).toEqual({ image: 'none', size: 'auto' });
-    for (const p of PATTERNS) {
-      const d = patternCss(p.id, true);
-      const l = patternCss(p.id, false);
-      expect(d.image).toContain('255,255,255');
-      expect(l.image).toContain('20,33,31'); // the ink, never a warm brown
-      const layers = d.image.split(/,\s*(?=(?:repeating-)?(?:linear|radial)-gradient)/).length;
-      expect(d.size.split(',').length, p.id).toBe(layers);
-      // Stronger means more visible, never past the cap.
-      const a = (css: string) => Math.max(...[...css.matchAll(/,([\d.]+)\)/g)].map((m) => Number(m[1])));
-      expect(a(patternCss(p.id, true, 1).image)).toBeGreaterThan(a(patternCss(p.id, true, 0.2).image));
-      expect(a(patternCss(p.id, true, 1).image)).toBeLessThanOrEqual(0.6);
-    }
-    const v = themeVars({ ...DEFAULT_THEME, pattern: 'dots' }, fresh().settings, false);
-    expect(v['--pattern']).toContain('radial-gradient');
-    expect(v['--pattern-size']).toBe('18px 18px');
-    expect(themeVars(DEFAULT_THEME, fresh().settings, false)['--pattern']).toBe('none');
+    const saved = { colors: ['#112233', '#445566'] as [string, string], mode: 'dark' as const, intensity: 0.5, grain: true, gradient: { colors: ['#101020', '#5050a0'], angle: 90 } };
+    const loaded = sanitizeTheme({ ...saved, pattern: 'dots', patternStrength: 0.8 } as never, fb);
+    expect(loaded).toEqual(sanitizeTheme(saved, fb));
+    expect(loaded).toMatchObject(saved);
+    expect(loaded).not.toHaveProperty('pattern');
+    expect(loaded).not.toHaveProperty('patternStrength');
   });
 });
 

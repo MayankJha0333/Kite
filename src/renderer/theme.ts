@@ -3,7 +3,7 @@
 import type { Settings, SpaceTheme } from '@shared/types';
 import { hexToHsl, hslToHex, SPRINGS, springDuration, springEasing } from '@shared/designTokens';
 import { backdropUrl } from './backdrops';
-import { CALM_AIR, DEFAULT_PATTERN_STRENGTH, grainOf, type PatternId } from '@shared/spaceTheme';
+import { CALM_AIR, grainOf } from '@shared/spaceTheme';
 
 type RGB = [number, number, number];
 
@@ -121,28 +121,6 @@ function fitAccent(source: string, dark: boolean, surfaces: string[]): string {
 }
 
 /**
- * A Space's pattern as CSS background layers: light marks on dark themes, dark marks on
- * light ones. `size` has one entry per layer, so it can be joined with other layers.
- */
-export function patternCss(pattern: PatternId | undefined, dark: boolean, strength = DEFAULT_PATTERN_STRENGTH): { image: string; size: string } {
-  if (!pattern) return { image: 'none', size: 'auto' };
-  const k = Math.max(0, Math.min(1, strength)) * 2;
-  const c = (a: number) => `rgba(${dark ? '255,255,255' : hexToRgb(CALM_AIR.light.ink).join(',')},${Math.round(Math.min(0.6, a * k) * 1000) / 1000})`;
-  switch (pattern) {
-    case 'glow':
-      return { image: `radial-gradient(60% 50% at 16% 0%, ${c(0.11)}, transparent 70%), radial-gradient(50% 45% at 100% 100%, ${c(0.08)}, transparent 70%)`, size: 'auto, auto' };
-    case 'dots':
-      return { image: `radial-gradient(${c(0.16)} 1px, transparent 1.5px)`, size: '18px 18px' };
-    case 'grid':
-      return { image: `linear-gradient(${c(0.07)} 1px, transparent 1px), linear-gradient(90deg, ${c(0.07)} 1px, transparent 1px)`, size: '28px 28px, 28px 28px' };
-    case 'lines':
-      return { image: `repeating-linear-gradient(135deg, ${c(0.06)} 0 1px, transparent 1px 12px)`, size: 'auto' };
-    case 'rings':
-      return { image: `repeating-radial-gradient(circle at 18% 0%, ${c(0.07)} 0 1px, transparent 1px 34px)`, size: 'auto' };
-  }
-}
-
-/**
  * Everything the window's look needs, as CSS variables: the Space's colours and
  * light/dark mode, and the layout settings. The fixed scales (type, shape, fills, surfaces,
  * depth, motion) are in foundations.css.
@@ -171,7 +149,6 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
   const feel = FEEL[settings.motionFeel];
   const press = PRESS[settings.motionFeel];
   const speed = settings.motionSpeed || 1;
-  const pat = patternCss(theme.pattern, dark, theme.patternStrength);
   return {
     '--chrome-a': a,
     '--chrome-b': b,
@@ -197,8 +174,6 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
     '--tint-1': theme.colors[0],
     '--tint-2': theme.colors[1],
     '--grain-opacity': String(Math.round(grainOf(theme) * (dark ? 0.2 : 0.32) * 1000) / 1000),
-    '--pattern': pat.image,
-    '--pattern-size': pat.size,
     '--font': FONT,
     '--scale': String(settings.fontScale),
     '--radius': `${settings.radius}px`,

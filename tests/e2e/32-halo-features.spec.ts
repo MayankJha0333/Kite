@@ -6,99 +6,44 @@ const cssVar = (page: Page, name: string) => page.getByTestId('app').evaluate((e
 const MB = 1024 * 1024;
 const entry = (over: Record<string, unknown>) => ({ id: 'dl-1', url: 'https://a.com/f.zip', name: 'f.zip', path: '/tmp/f.zip', kind: 'file', state: 'progressing', received: 5 * MB, total: 20 * MB, speed: MB, startedAt: 1, resumable: true, site: 'a.com', ...over });
 
-test.describe('Theme presets and patterns', () => {
-  test('looks come in pages: flip with the buttons or the arrow keys, apply one from page 3, and the chosen look’s page opens first', async ({ page }) => {
+test.describe('Theme presets', () => {
+  test('all 28 looks are tiles on one grid: arrow keys move between them and one press applies it', async ({ page }) => {
     await openApp(page);
     await openLook(page);
-    const swatches = page.locator('[data-testid^="preset-"]');
-    const dots = page.getByTestId('looks-dots');
-    await expect(swatches).toHaveCount(7);
-    await expect(dots).toHaveAttribute('aria-label', 'Page 1 of 4');
-    await expect(page.getByTestId('looks-prev')).toBeDisabled();
-    await page.getByTestId('looks-next').click();
-    await expect(dots).toHaveAttribute('aria-label', 'Page 2 of 4');
-    await expect(page.getByTestId('preset-sea-glass')).toBeVisible();
-    await expect(page.getByTestId('preset-quiet')).toHaveCount(0);
-    await page.getByTestId('looks-prev').click();
-    await expect(page.getByTestId('preset-quiet')).toBeVisible();
-    // An arrow key past the last swatch turns the page and lands on the first of the next.
+    const looks = page.locator('[data-testid^="preset-"]');
+    await expect(looks).toHaveCount(28);
+    for (const tile of await looks.all()) await expect(tile).toBeVisible();
+    await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('preset-dawn').focus();
     await page.keyboard.press('ArrowRight');
-    await expect(dots).toHaveAttribute('aria-label', 'Page 2 of 4');
     await expect(page.getByTestId('preset-sea-glass')).toBeFocused();
     await page.keyboard.press('ArrowLeft');
-    await expect(dots).toHaveAttribute('aria-label', 'Page 1 of 4');
     await expect(page.getByTestId('preset-dawn')).toBeFocused();
-    await page.getByTestId('looks-next').click();
-    await page.getByTestId('looks-next').click();
-    await expect(dots).toHaveAttribute('aria-label', 'Page 3 of 4');
     await page.getByTestId('preset-cinder').click();
     await expect(page.getByTestId('preset-cinder')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
     expect(await cssVar(page, '--tint-2')).toBe('#ffc29a');
-    const saved = await savedState(page);
-    expect(saved.spaces[0].theme).toMatchObject({ pattern: 'rings', grainAmount: 0.5, colors: ['#2b2b33', '#ffc29a'] });
-    // Closed and opened again, the panel opens on the page of the look in use.
-    await page.getByTestId('customize').getByTestId('sheet-close').click();
-    await openLook(page);
-    await expect(dots).toHaveAttribute('aria-label', 'Page 3 of 4');
-    await expect(page.getByTestId('preset-cinder')).toHaveAttribute('aria-checked', 'true');
+    expect((await savedState(page)).spaces[0].theme).toMatchObject({ grainAmount: 0.5, colors: ['#2b2b33', '#ffc29a'] });
   });
 
-  test('the patterns are under the Color tab too, and the same choice shows under Picture', async ({ page }) => {
+  test('a new Kite starts on Calm Air; presets change the window and are saved, and a hand-moved dot leaves the look', async ({ page }) => {
     await openApp(page);
     await openLook(page);
-    await page.getByTestId('pattern-dots').click();
-    await page.getByTestId('theme-tab-picture').click();
-    await expect(page.getByTestId('pattern-dots')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('pattern-strength')).toBeVisible();
-  });
-
-  test('a new Kite starts on Calm Air (no pattern); presets and patterns change the window and are saved', async ({ page }) => {
-    await openApp(page);
-    expect(await cssVar(page, '--pattern')).toBe('none');
-    await openLook(page);
-    // Calm Air leads the seven looks on the Color tab; the patterns are on the Picture tab.
-    await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(7);
     // The default look's preset keeps the id of the look it replaced.
     await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-label', 'Calm Air');
-    await page.getByTestId('theme-tab-picture').click();
-    await expect(page.getByTestId('pattern-none')).toHaveAttribute('aria-checked', 'true');
-    await page.getByTestId('theme-tab-colour').click();
-    await page.getByTestId('preset-tide').click();
-    expect(await cssVar(page, '--pattern')).toContain('radial-gradient');
-    await page.getByTestId('theme-tab-picture').click();
-    await expect(page.getByTestId('pattern-glow')).toHaveAttribute('aria-checked', 'true');
-
-    await page.getByTestId('theme-tab-colour').click();
     await page.getByTestId('preset-dawn').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
     await expect(page.getByTestId('preset-dawn')).toHaveAttribute('aria-checked', 'true');
-    expect(await cssVar(page, '--pattern')).toContain('20,33,31'); // dark marks, in the ink, on a light theme
-
     await page.getByTestId('preset-ember').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
     expect(await cssVar(page, '--tint-2')).toBe('#ffb38a');
-
-    await page.getByTestId('theme-tab-picture').click();
-    await page.getByTestId('pattern-grid').click();
-    expect(await cssVar(page, '--pattern-size')).toBe('28px 28px, 28px 28px');
-    await page.getByTestId('pattern-strength').fill('1');
-    await page.getByTestId('pattern-none').click();
-    expect(await cssVar(page, '--pattern')).toBe('none');
-    await expect(page.getByTestId('pattern-strength')).toHaveCount(0);
-    await page.getByTestId('pattern-dots').click();
-
     const saved = await savedState(page);
-    expect(saved.spaces[0].theme).toMatchObject({ mode: 'dark', pattern: 'dots', colors: ['#6a2b7a', '#ffb38a'] });
-    // Moving a dot by hand leaves the look but keeps the pattern.
-    await page.getByTestId('theme-tab-colour').click();
+    expect(saved.spaces[0].theme).toMatchObject({ mode: 'dark', colors: ['#6a2b7a', '#ffb38a'] });
+    expect(saved.spaces[0].theme).not.toHaveProperty('pattern');
     await page.getByTestId('colour-dot-0').focus();
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('[data-testid^="preset-"][aria-checked="true"]')).toHaveCount(0);
-    await page.getByTestId('theme-tab-picture').click();
-    await expect(page.getByTestId('pattern-dots')).toHaveAttribute('aria-checked', 'true');
   });
 });
 
