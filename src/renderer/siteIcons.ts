@@ -2,7 +2,9 @@
 // site from an import). One lookup per site, a few at a time; the answer is stamped on the
 // state so every place that shows the site picks it up, and a miss is not asked again.
 
+import { knownFavicon } from '@shared/icons';
 import { rememberSiteIcon } from '@shared/ops';
+import type { AppState } from '@shared/types';
 import { hostOf } from '@shared/url';
 import { bridge } from './platform';
 import { useKite } from './store';
@@ -18,6 +20,19 @@ export function lookupSiteIcon(url: string): void {
   asked.add(host);
   queue.push(url);
   pump();
+}
+
+/** Most tabs asked about at start-up: enough for the sidebar and the home page, not a flood. */
+const PREFETCH_TABS = 60;
+
+/** Ask for the icons of Favorites, pinned and open tabs that have none yet, so they are there before they scroll into view. */
+export function prefetchSiteIcons(s: AppState): void {
+  let left = PREFETCH_TABS;
+  for (const it of [...s.favorites.map((id) => s.items[id]), ...Object.values(s.items)]) {
+    if (it?.kind !== 'tab' || it.favicon || knownFavicon(s, it.url)) continue;
+    lookupSiteIcon(it.url);
+    if (--left <= 0) break;
+  }
 }
 
 function pump() {

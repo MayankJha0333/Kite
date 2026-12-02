@@ -757,6 +757,21 @@ body.dragging .pin-slot {
   background-color: color-mix(in srgb, var(--ink) 92%, transparent);
 }
 
+/* An icon that arrives after the letter was drawn: it fades in over the letter, which fades out. */
+.site-icon-swap {
+  display: inline-grid;
+  flex: none;
+}
+.site-icon-swap > * {
+  grid-area: 1 / 1;
+}
+.site-icon-swap > .letter {
+  animation: fade-out var(--t-settle) var(--ease-out) forwards;
+}
+.site-icon[data-arriving] {
+  animation: fade-in var(--t-settle) var(--ease-out);
+}
+
 /* No icon at all: the site's first letter on one neutral tile. */
 .site-icon.letter {
   display: inline-grid;

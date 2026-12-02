@@ -1,5 +1,5 @@
 import { Code2, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { knownFavicon } from '@shared/icons';
 import { siteLetter, isNewTabUrl, sourceTarget } from '@shared/url';
 import { iconTone, lookupSiteIcon, measureIconTone, type IconTone } from '../siteIcons';
@@ -10,6 +10,7 @@ import { useKite } from '../store';
  * Without one of its own, it takes the icon any tab or history entry reported for the same
  * site; failing that it asks the site itself for its icon once, so a shortcut typed by hand
  * or a search result shows the real site as soon as it can.
+ * An icon that arrives after the letter was shown fades in over it; one known from the start just appears.
  * An icon that would vanish against the window (GitHub's dark mark on a dark sidebar) is
  * marked with its tone, and the stylesheet sits it on a small plate.
  */
@@ -19,6 +20,9 @@ export function SiteIcon({ url, favicon, title, size = 16 }: { url: string; favi
   const src = [favicon, known].find((c) => c && !broken.includes(c));
   const wantsLookup = !src && !isNewTabUrl(url) && !sourceTarget(url);
   const tone = useIconTone(src);
+  const letterShown = useRef(false);
+  const [crossed, setCrossed] = useState(false);
+  if (!src) letterShown.current = true;
   useEffect(() => {
     if (wantsLookup) lookupSiteIcon(url);
   }, [wantsLookup, url]);
@@ -37,14 +41,26 @@ export function SiteIcon({ url, favicon, title, size = 16 }: { url: string; favi
       </span>
     );
   }
-  if (src) {
-    return <img className="site-icon" data-tone={tone ?? undefined} src={src} width={size} height={size} alt="" draggable={false} onError={() => setBroken((b) => [...b, src])} />;
-  }
-  return (
+  const letter = (
     <span className="site-icon letter" style={{ width: size, height: size }} aria-hidden="true">
       {siteLetter(url, title)}
     </span>
   );
+  if (src) {
+    const arriving = letterShown.current && !crossed;
+    const img = (
+      <img className="site-icon" data-tone={tone ?? undefined} data-arriving={arriving || undefined} src={src} width={size} height={size} alt="" draggable={false} onError={() => setBroken((b) => [...b, src])} onAnimationEnd={() => setCrossed(true)} />
+    );
+    return letterShown.current ? (
+      <span className="site-icon-swap" style={{ width: size, height: size }}>
+        {!crossed && letter}
+        {img}
+      </span>
+    ) : (
+      img
+    );
+  }
+  return letter;
 }
 
 /** The icon's tone once it has been measured (see siteIcons.ts); null until then, and for icons that need no plate. */
