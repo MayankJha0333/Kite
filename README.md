@@ -6,7 +6,9 @@
 
 <p align="center">
   A calm, sidebar-first web browser for macOS.<br />
-  No account, no server, nothing leaves your computer.
+  No account, no tracking. Kite only contacts the sites you visit, plus the update check<br />
+  (GitHub releases) and the ad-blocker filter lists. The weather widget, site logos, extensions<br />
+  and search suggestions (off by default) connect only when you use them.
 </p>
 
 <p align="center">
@@ -17,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/kite-film.gif" width="820" alt="A short tour of Kite: sidebar tabs, the command bar, Split View and the Space editor" />
+  <img src="docs/images/hero.jpg" width="820" alt="Kite with sidebar tabs, Favorites and a Wikipedia page open" />
 </p>
 
 Kite is built with Electron, React and TypeScript from the behaviour notes in
@@ -42,8 +44,8 @@ All versions are on the [releases page](https://github.com/MayankJha0333/M-Arc/r
 
 | | |
 |---|---|
-| ![Sidebar tabs with a page open](docs/images/browsing.jpg) **Sidebar tabs.** Tabs, Favorites and folders in a list you can read. | ![The command bar listing open tabs](docs/images/command-bar.jpg) **Command bar.** ⌘T searches tabs, notes, history and actions. |
-| ![Two pages side by side](docs/images/split-view.jpg) **Split View.** Two to four pages side by side or stacked. | ![The Space editor](docs/images/space-editor.jpg) **Spaces.** Each Space has its own tabs, icon and look. |
+| ![Sidebar tabs with a page open](docs/images/browsing.jpg) **Sidebar tabs.** Tabs, Favorites and folders in a list you can read. | ![The command bar filling in github.com as you type](docs/images/command-bar.jpg) **Command bar.** ⌘T searches tabs, notes, history and actions, and fills in addresses as you type. |
+| ![Two pages side by side](docs/images/split-view.jpg) **Split View.** Two to four pages side by side or stacked. | ![The Customize panel with the Looks grid](docs/images/customize.jpg) **Customize.** One panel for a Space's Look, the home page, widgets and the window. |
 
 <p align="center">
   <img src="docs/images/home-favorites.jpg" width="820" alt="Kite's home page with a search box and Favorites" /><br />
@@ -90,8 +92,8 @@ cookies or history.
 | **Site icons** | Every place that names a site shows its real icon: pages report theirs, history remembers it, and a site you have not opened yet is asked once for the icon it declares on its home page before falling back to a letter |
 | **History** | ⌘⇧H: every page you visited, grouped by day; search, reopen (⌘-click for the background), forget one, clear the last hour / today / week / all (with Undo) |
 | **Pages** | Find in page with match counts (⌘F), zoom with a level badge in the address bar (⌘+ / ⌘− / ⌘0), print (⌘P), Save Page As… (⌘⇧S), View Page Source, Capture (⌘⇧2) and Capture Full Page (⌘⇧1) to Downloads and the clipboard, Clear Cookies / Cache and Refresh, developer tools for a page; a page whose process dies says so and offers Try again |
-| **Spaces** | Name, emoji and a theme edited the way Arc does it: 27 swatches or a colour wheel, intensity, grain, light/dark/auto, or a background: one of 11 built-in pictures, a picture of your own (uploaded, kept on this computer), or a gradient you make (2–4 colours and an angle). The background paints the window frame, frosts the sidebar and fills the home page; all live on the window. Kite starts on "Calm Air": a quiet sea-glass shell by day and night-chart slate after dark, following the system's light or dark, with one magenta accent; ⌃1…⌃9, ⌘⌥←/→, two-finger swipe; drop tabs on a Space icon to move them |
-| **Command bar** | ⌘T: fuzzy search over open tabs (switch instead of duplicating), notes, history, 40 actions and Spaces; Google search by default (DuckDuckGo, Bing, Brave, Kagi or your own in Settings); the connection to the address you're typing opens before you press Enter |
+| **Spaces** | Name, emoji and a Look. A Look is a colour field with up to 3 dots you drag, Vivid, light/dark/auto, Intensity and Grain, or one of 28 ready-made Looks in one grid, or a picture: one of 11 built-in ones, or one of your own (uploaded, kept on this computer). Edit it in Customize (Look section) or via Edit Space › Look…. The background paints the window frame, frosts the sidebar and fills the home page; all live on the window. Kite starts on "Calm Air": a quiet sea-glass shell by day and night-chart slate after dark, following the system's light or dark, with one magenta accent; ⌃1…⌃9, ⌘⌥←/→, two-finger swipe; drop tabs on a Space icon to move them |
+| **Command bar** | ⌘T: fuzzy search over open tabs (switch instead of duplicating), notes, history, 40 actions and Spaces; Address autocomplete fills in the rest of a site from your history, open tabs and Favorites as you type (Tab or → accepts it); Google search by default (DuckDuckGo, Bing, Brave, Kagi or your own in Settings); the connection to the address you're typing opens before you press Enter. **Search suggestions** (Settings → General → Search) are off by default: when on, what you type is sent to your search engine, without your sign-in |
 | **Split View** | 2–4 pages side by side or stacked, resizable; ⌘⇧=, drag a tab onto the page, or from a link's menu |
 | **Peek** | Links from pinned tabs to other sites (and shift-click) open in a floating preview; Open / Split / Esc |
 | **Little window** | Small quick window (⌘⌥N, works even when Kite is in the background); “Open in Kite” moves the page into a Space |
@@ -99,7 +101,7 @@ cookies or history.
 | **Link routing** | Rules for links from other apps: site → Space or little window; try-a-link preview |
 | **Video pop-out** | Switch tabs or apps while a video plays and it floats in a window you can drag and resize anywhere — on top of every app, even full-screen ones; come back and it returns to the page. Its controls: Close and Minimize top-left, Back to tab, play/pause, ±10 s and a seek slider you can drag back; drag the video to move it, drag an edge or corner to resize. Minimize turns it into a mini player (sound keeps playing) with its own slider. Speaker icon on playing tabs (click to mute); ⌘⇧P by hand; switches in Settings |
 | **Notes** | Rich text in the sidebar: headings, lists, to-dos, quotes, code, links; Markdown export |
-| **Customize** | The sliders button at the bottom of the sidebar: light/dark, colors, density, corners, page margin, sidebar side and motion as named steps; Settings has the rest (text size, sidebar width, favorites per row, reduce motion, every shortcut re-recordable) |
+| **Customize** | The sliders button at the bottom of the sidebar (or the home page's Customize button) opens one docked panel: **Look** (This Space), **Home page** (greeting, frequent sites, hints, Favorites), **Widgets** and **Window** (All Spaces: sidebar side, density, corners, page margin, motion feel). The page sits edge to edge by default; Margin: Edge / Floating / Airy. Settings has the rest (text size, sidebar width, favorites per row, reduce motion, every shortcut re-recordable) |
 | **Shields** | Ad and tracker blocking (EasyList, EasyPrivacy and more, downloaded and built off the main thread), cookie notices hidden by default, annoyance lists, your own rules and lists, per-site exceptions, tracking-parameter removal, referrer and search-query hiding, WebRTC leak protection, Brave-style fingerprinting protection, cross-site cookie blocking, tracking-redirect and AMP skipping, Global Privacy Control |
 | **Downloads** | Up to 16 connections per file (IDM-style, 8 by default) with per-part progress, pause/resume that survives quitting, Retry, Add link, cancel, open and reveal; images saved converted; videos (plain files and unprotected HLS streams) saved in the quality you pick; programs always ask first |
 | **Extensions** | Chrome extensions from the Web Store, a .crx/.zip or an unpacked folder; what each one can do is shown before it's added; on/off, remove, popup and options pages |
@@ -107,9 +109,9 @@ cookies or history.
 | **Your data** | One JSON file, saved safely (flushed, atomic, last-save backup + 7 daily copies); back up / restore; crashes and unexpected errors go to `kite-errors.log` in the data folder (Help → Show Error Log) |
 
 **Left out on purpose:** accounts and sync, AI features, Easels, Live Folders,
-passwords and autofill (use your system's password manager), private windows (use a
-Space with separate logins). The one request Kite makes about itself is the daily update
-check, and it can be switched off. See [LAUNCH.md](LAUNCH.md) for the full list of known limitations.
+passwords and autofill (not supported yet; use your system's password manager), private
+windows (use a Space with separate logins). Kite's own requests are the daily update check
+(GitHub releases, can be switched off) and the ad-blocker filter lists. See [LAUNCH.md](LAUNCH.md) for the full list of known limitations.
 
 ### Privacy and safety
 
@@ -164,9 +166,9 @@ What runs:
 
 | Check | Where |
 |---|---|
-| Type check, 388 logic tests | every system |
-| 336 UI tests (simulated pages), including a layout sweep that fails on overlapping or clipped text | every system |
-| 48 tests in the real app (Electron 45), incl. security attacks and a real playing video | every system |
+| Type check, 522 logic tests | every system |
+| 372 UI tests (simulated pages), including a layout sweep that fails on overlapping or clipped text | every system |
+| 53 tests in the real app (Electron 45), incl. security attacks and a real playing video | every system |
 | Floating video on the real desktop: switches to another app for real, checks the window is a panel over full-screen apps, ignores the mouse, Kite's controls cover it, play/pause, drag and resize (no crash), mini player, show video, back, close, crash reports | **macOS only** — don't touch the mouse for about a minute |
 
 On macOS, allow **Screen Recording** for your terminal (System Settings → Privacy & Security) to get screenshots of the floating video in the report.
