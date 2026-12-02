@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CALM_AIR, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, defaultTheme, gradientPatch, pairFromColor, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, PLAIN, FIELD, MAX_DOTS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, pointOf, PATTERNS, THEME_PRESETS, presetOf, presetPatch, DEFAULT_VIVID, fieldOf, vividOf } from '@shared/spaceTheme';
+import { CALM_AIR, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, defaultTheme, gradientPatch, pairFromColor, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, PLAIN, FIELD, MAX_DOTS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, pointOf, PATTERNS, PRESET_PAGES, THEME_PRESETS, presetOf, presetPatch, DEFAULT_VIVID, fieldOf, vividOf } from '@shared/spaceTheme';
 import { hexToHsl, hslToHex } from '@shared/designTokens';
 import { createInitialState } from '@shared/defaults';
 import { loadState } from '@shared/persistence';
@@ -297,8 +297,8 @@ describe('your own gradient and picture; the new default for everyone', () => {
 });
 
 describe('Theme presets and patterns', () => {
-  it('offers seven presets, the default (Calm Air) first; picking one sets its gradient, accent, mode and pattern in one go', () => {
-    expect(THEME_PRESETS.map((p) => p.id)).toEqual(['quiet', 'tide', 'ember', 'forest', 'rosewood', 'graphite', 'dawn']);
+  it('offers the default (Calm Air) first, then the other looks; picking one sets its gradient, accent, mode and pattern in one go', () => {
+    expect(THEME_PRESETS.slice(0, 7).map((p) => p.id)).toEqual(['quiet', 'tide', 'ember', 'forest', 'rosewood', 'graphite', 'dawn']);
     let s = fresh();
     const id = s.spaces[0].id;
     // A new Kite is already on the first preset, Calm Air (its id is from the look it replaced): no pattern, no grain.
@@ -311,6 +311,7 @@ describe('Theme presets and patterns', () => {
       expect(t).toMatchObject({ mode: p.mode, intensity: p.intensity, colors: [p.gradient ? p.gradient.colors[0] : p.base, p.accent] });
       expect(t.gradient).toEqual(p.gradient);
       expect(t.pattern).toBe(p.pattern);
+      if (p.grain !== undefined) expect(grainOf(t)).toBe(p.grain);
       expect(t.backdrop).toBeUndefined();
       expect(presetOf(t)).toBe(p.id);
       // Every preset stays readable at the default intensity.
@@ -320,6 +321,26 @@ describe('Theme presets and patterns', () => {
     // Changing a colour by hand leaves the preset.
     [s] = run(s, (d) => setSpaceTheme(d, id, { ...PLAIN, colors: ['#112233', '#445566'] }));
     expect(presetOf(s.spaces[0].theme)).toBeNull();
+  });
+
+  it('the looks come in four pages of seven; every look is distinct, valid and readable in light and dark', () => {
+    expect(PRESET_PAGES.map((pg) => pg.length)).toEqual([7, 7, 7, 7]);
+    expect(PRESET_PAGES.flat()).toEqual(THEME_PRESETS);
+    expect(new Set(THEME_PRESETS.map((p) => p.id)).size).toBe(THEME_PRESETS.length);
+    expect(new Set(THEME_PRESETS.map((p) => p.name)).size).toBe(THEME_PRESETS.length);
+    const s = fresh();
+    for (const p of THEME_PRESETS) {
+      for (const c of [...(p.gradient?.colors ?? [p.base ?? p.accent]), p.accent]) expect(c, p.id).toMatch(hex);
+      expect(p.gradient ? p.gradient.colors.length : 2, p.id).toBeGreaterThanOrEqual(2);
+      expect(p.gradient?.colors.length ?? 2, p.id).toBeLessThanOrEqual(3);
+      const t = { ...s.spaces[0].theme, ...presetPatch(p.id) };
+      // The page it is on follows the look's own mode; the accent is readable on the sidebar either way.
+      const r = readability(t, s.settings, p.mode === 'dark');
+      expect(r.accent, `${p.id} accent`).toBeGreaterThanOrEqual(4.5);
+      expect(r.text, `${p.id} text`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(THEME_PRESETS.slice(7).some((p) => p.mode === 'light') && THEME_PRESETS.slice(7).some((p) => p.mode === 'dark')).toBe(true);
+    expect(THEME_PRESETS.slice(7).some((p) => p.grain) && THEME_PRESETS.slice(7).some((p) => p.pattern)).toBe(true);
   });
 
   it('keeps a valid pattern and its strength, and drops anything else', () => {
