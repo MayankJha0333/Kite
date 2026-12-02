@@ -39,7 +39,7 @@ export function ExtensionsButtons() {
       </button>
       {buttons.map((x) => (
         <button key={x.id} className="icon-btn ext-pinned" aria-label={x.name} title={x.name} data-testid={`ext-pinned-${x.id}`} onClick={() => activate(x)}>
-          <ExtIcon name={x.name} size="sm" />
+          <ExtIcon name={x.name} icon={x.icon} size="sm" />
         </button>
       ))}
       {open && <ExtensionsMenu list={list.filter((x) => x.enabled)} pinned={pinned} anchor={trigger.current} close={() => setOpen(false)} />}
@@ -81,7 +81,7 @@ function ExtensionsMenu({ list, pinned, anchor, close }: { list: ExtensionInfo[]
           return (
             <div className="ext-menu-row" role="none" key={x.id} data-testid={`ext-menu-${x.id}`}>
               <button className="ext-menu-main" role="menuitem" data-testid="ext-menu-open" onClick={() => { close(); activate(x); }}>
-                <ExtIcon name={x.name} size="sm" />
+                <ExtIcon name={x.name} icon={x.icon} size="sm" />
                 <span className="ext-menu-name">{x.name}</span>
               </button>
               <button className="icon-btn small" role="menuitemcheckbox" aria-checked={on} aria-label={on ? `Unpin ${x.name}` : `Pin ${x.name}`} title={on ? 'Unpin' : 'Pin to the sidebar'} data-testid="ext-menu-pin" data-active={on || undefined} onClick={() => togglePin(x.id)}>

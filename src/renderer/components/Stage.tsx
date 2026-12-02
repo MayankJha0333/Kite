@@ -201,7 +201,7 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
   const style = rect
     ? inSplit
       ? paneStyle(rect)
-      : { left: `${rect.left}%`, top: `${rect.top}%`, width: `${rect.width}%`, height: `${rect.height}%` }
+      : { left: `${rect.left}%`, top: `calc(${rect.top}% + var(--page-top, 0px))`, width: `${rect.width}%`, height: `calc(${rect.height}% - var(--page-top, 0px))` }
     : undefined;
   return (
     <div className="surface-slot" data-visible={visible || undefined} data-focused={focusedInSplit || undefined} data-split={inSplit || undefined} style={style} data-testid={`slot-${id}`}>

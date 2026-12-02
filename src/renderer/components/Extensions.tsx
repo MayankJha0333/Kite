@@ -25,7 +25,7 @@ function Details({ x, onBack }: { x: ExtensionInfo; onBack: () => void }) {
     <div className="ext-details" data-testid="ext-details-view">
       <button className="btn small ghost" data-testid="ext-details-back" onClick={onBack}><ArrowLeft size={12} /> All extensions</button>
       <div className="ext-details-head">
-        <ExtIcon name={x.name} size="lg" />
+        <ExtIcon name={x.name} icon={x.icon} size="lg" />
         <div>
           <h3 className="ext-ask">{x.name} <span className="muted">{x.version}</span></h3>
           <p className="muted">{SOURCE_LABEL[x.source]}{x.updatedAt ? ` · Updated ${agoText(x.updatedAt, Date.now())}` : ` · Added ${agoText(x.installedAt, Date.now())}`}</p>

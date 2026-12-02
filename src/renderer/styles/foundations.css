@@ -155,6 +155,9 @@ kbd {
   --dock-w: 340px;
   --dock-inset: 12px;
 
+  /* the strip above a page that offers to add an extension */
+  --ext-bar-h: 44px;
+
   /* state colors: one value each per mode, used only where they carry meaning */
   --danger: #c2302b;
   --danger-soft: rgba(194, 48, 43, 0.1);

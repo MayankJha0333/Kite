@@ -1500,6 +1500,11 @@ select.input:disabled {
   line-height: 1;
 }
 
+.ext-icon[data-img] {
+  object-fit: contain;
+  background: none;
+}
+
 .ext-icon[data-size='md'] {
   width: 24px;
   height: 24px;
@@ -1631,27 +1636,30 @@ select.input:disabled {
 
 .ext-bar {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  left: 8px;
+  top: 0;
+  right: 0;
+  left: 0;
   z-index: var(--z-sticky);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 640px;
-  max-height: calc(100% - 16px);
-  margin: 0 auto;
-  padding: 6px 8px;
+  min-height: var(--ext-bar-h);
+  max-height: 100%;
+  padding: 6px 12px;
   overflow-y: auto;
-  border-radius: var(--r-lg);
   background: var(--surface-2);
-  box-shadow: var(--elev-2);
+  border-bottom: 1px solid var(--line);
   animation: arrive var(--t-pop) var(--ease-out);
   transform-origin: 50% 0;
 }
 
 .app[data-page] .ext-bar {
   display: none;
+}
+
+/* The page makes room for the bar instead of sitting under it. */
+.card:has(> .ext-bar) {
+  --page-top: var(--ext-bar-h);
 }
 
 .ext-bar-line {
