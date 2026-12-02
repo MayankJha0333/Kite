@@ -28,6 +28,18 @@ export interface ExtensionInfo extends ExtensionSummary {
   installedAt: number;
   /** Set when it failed to load. */
   error?: string;
+  /** When an automatic update last replaced it. */
+  updatedAt?: number;
+  /** A newer version that asks for more than this one, waiting for the user's yes. Only the new asks are listed. */
+  pendingUpdate?: { version: string; access: string[]; sites: string[] };
+}
+
+/** What one round of automatic updates did. */
+export interface UpdateSummary {
+  updated: number;
+  /** Newer versions that ask for more, waiting for the user's yes. */
+  waiting: number;
+  failed: number;
 }
 
 /** A pending install waiting for the user's yes. */
@@ -196,6 +208,57 @@ export function webStoreId(input: string): string {
 export function webStoreCrxUrl(id: string, chromeVersion: string): string {
   const x = encodeURIComponent(`id=${id}&installsource=ondemand&uc`);
   return `https://clients2.google.com/service/update2/crx?response=redirect&acceptformat=crx2,crx3&prodversion=${encodeURIComponent(chromeVersion)}&x=${x}`;
+}
+
+/** Google's address for asking whether a store extension has a newer version than `version`. */
+export function webStoreUpdateCheckUrl(id: string, version: string, chromeVersion: string): string {
+  const x = encodeURIComponent(`id=${id}&v=${version}&uc`);
+  return `https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx2,crx3&prodversion=${encodeURIComponent(chromeVersion)}&x=${x}`;
+}
+
+/** Hosts Google serves extension downloads from. An update from anywhere else is ignored. */
+const UPDATE_HOSTS = /^(clients2\.googleusercontent\.com|clients2\.google\.com|[a-z0-9-]+\.gvt1\.com)$/;
+
+export type UpdateCheck = { status: 'noupdate' } | { status: 'update'; version: string; codebase: string; sha256: string };
+
+/** Reads Google's answer for one extension. Null when it is an error, about another id, or points anywhere unsafe. */
+export function parseUpdateCheck(xml: string, id: string): UpdateCheck | null {
+  const app = xml.match(new RegExp(`<app\\b[^>]*\\bappid="${id}"[^>]*>([\\s\\S]*?)</app>`));
+  const check = app?.[1].match(/<updatecheck\b([^>]*)\/?>/);
+  if (!check) return null;
+  const attr = (name: string) => check[1].match(new RegExp(`\\b${name}="([^"]*)"`))?.[1] ?? '';
+  const status = attr('status');
+  if (status === 'noupdate') return { status: 'noupdate' };
+  if (status !== 'ok') return null;
+  const version = attr('version');
+  const codebase = attr('codebase').replace(/&amp;/g, '&');
+  const sha256 = attr('hash_sha256').toLowerCase();
+  if (!/^\d+(\.\d+){0,3}$/.test(version) || !/^[0-9a-f]{64}$/.test(sha256)) return null;
+  try {
+    const u = new URL(codebase);
+    if (u.protocol !== 'https:' || !UPDATE_HOSTS.test(u.hostname)) return null;
+  } catch {
+    return null;
+  }
+  return { status: 'update', version, codebase, sha256 };
+}
+
+/** Chrome-style versions: up to four dot-separated numbers. */
+export function isNewerVersion(next: string, current: string): boolean {
+  const parts = (v: string) => v.split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const a = parts(next);
+  const b = parts(current);
+  for (let i = 0; i < 4; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return false;
+}
+
+/** What a newer version asks for that this one doesn't: an update with any of these waits for the user. */
+export function newAsks(current: ExtensionSummary, next: ExtensionSummary): { access: string[]; sites: string[] } {
+  const allSites = current.sites.includes('All websites');
+  return {
+    access: next.access.filter((a) => !current.access.includes(a)),
+    sites: allSites ? [] : next.sites.filter((x) => !current.sites.includes(x)),
+  };
 }
 
 /**

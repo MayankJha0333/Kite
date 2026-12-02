@@ -159,6 +159,12 @@ function setupFeatures() {
     onChange: (list) => toMain('extensions-state', list),
     log: debugLog,
   });
+  // Store extensions update themselves: a minute after start (not while the window is still opening), then daily.
+  if (!process.env.KITE_TEST) {
+    const updateExtensions = () => void extensions.checkUpdates().catch((err) => debugLog(`extensions: update check failed: ${(err as Error).message}`));
+    setTimeout(updateExtensions, 60_000).unref();
+    setInterval(updateExtensions, 24 * 60 * 60 * 1000).unref();
+  }
   permissions = createPermissions({
     dir,
     windowFor: (wc) => BrowserWindow.fromWebContents(pages.get(wc.id)?.host ?? wc) ?? mainWindow ?? undefined,
@@ -1205,6 +1211,9 @@ function setupIpc() {
   handle('ext:enable', (_e, id: string, enabled: boolean) => extensions.setEnabled(String(id), !!enabled));
   handle('ext:remove', (_e, id: string) => extensions.remove(String(id)));
   handle('ext:open', (_e, id: string, which: string) => extensions.openPage(String(id), which === 'options' ? 'options' : 'popup'));
+  handle('ext:check-updates', () => attempt(() => extensions.checkUpdates()));
+  handle('ext:update-accept', (_e, id: string) => attempt(async () => (await extensions.acceptUpdate(String(id)), true as const)));
+  on('ext:update-dismiss', (_e, id: string) => extensions.dismissUpdate(String(id)));
   on('debug:log', (_e, msg: string) => typeof msg === 'string' && debugLog(msg.slice(0, 500)));
   // Buttons on Kite's frame around the floating video.
   // Play/pause, seek (drag the slider), skip 10 seconds.

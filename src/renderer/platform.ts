@@ -320,6 +320,9 @@ function makeWebBridge(): KiteBridge {
       hooks.calls.push(`extOpen:${id}:${which}`);
       return true;
     },
+    extensionCheckUpdates: async () => ({ value: { updated: 0, waiting: 0, failed: 0 } }),
+    extensionAcceptUpdate: async () => ({ error: 'That update is no longer waiting.' }),
+    extensionDismissUpdate: () => undefined,
     // The plain-browser build has no vault.
     passwordVaultState: async () => 'unavailable',
     onPasswordVaultState: () => () => undefined,

@@ -233,6 +233,12 @@ export interface KiteBridge {
   extensionEnable(id: string, enabled: boolean): Promise<void>;
   extensionRemove(id: string): Promise<void>;
   extensionOpen(id: string, which: 'popup' | 'options'): Promise<boolean>;
+  /** Checks the Chrome Web Store for newer versions now (Kite also does this a minute after starting, then daily). */
+  extensionCheckUpdates(): Promise<Result<import('./extensions').UpdateSummary>>;
+  /** Installs a waiting update that asks for more (its `pendingUpdate`). */
+  extensionAcceptUpdate(id: string): Promise<Result<true>>;
+  /** Keeps the installed version; the next check offers the update again. */
+  extensionDismissUpdate(id: string): void;
 
   // ---- Passwords ----
   passwordVaultState(): Promise<import('./passwords').VaultState>;

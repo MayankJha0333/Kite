@@ -5,11 +5,25 @@
 // see ENGINE_SUPPORT in shared/extensions.ts for the honest list.
 
 import { BrowserWindow, net, type Session } from 'electron';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { unzipSync } from 'fflate';
-import { crxZipOffset, extensionPages, safeArchivePath, summarizeManifest, webStoreCrxUrl, webStoreId, type ExtensionInfo, type ExtensionPreview } from '../shared/extensions';
+import {
+  crxZipOffset,
+  extensionPages,
+  isNewerVersion,
+  newAsks,
+  parseUpdateCheck,
+  safeArchivePath,
+  summarizeManifest,
+  webStoreCrxUrl,
+  webStoreId,
+  webStoreUpdateCheckUrl,
+  type ExtensionInfo,
+  type ExtensionPreview,
+  type UpdateSummary,
+} from '../shared/extensions';
 
 const MAX_PACKED = 80 * 1024 * 1024;
 const MAX_UNPACKED = 300 * 1024 * 1024;
@@ -21,7 +35,11 @@ interface Saved {
   source: ExtensionInfo['source'];
   storeId?: string;
   installedAt: number;
+  updatedAt?: number;
 }
+
+const UPDATE_CHECK_TIMEOUT = 15_000;
+const UPDATE_DOWNLOAD_TIMEOUT = 120_000;
 
 export interface ExtensionDeps {
   dir: string;
@@ -41,6 +59,16 @@ export function createExtensions(deps: ExtensionDeps) {
   const stateFile = join(root, 'extensions.json');
   mkdirSync(root, { recursive: true });
   rmSync(staging, { recursive: true, force: true }); // installs abandoned last time
+  // An update interrupted between moving the old copy aside and putting the new one in: put the old one back.
+  for (const name of readdirSync(root)) {
+    const id = name.match(/^\.old-([a-z0-9-]{4,64})$/)?.[1];
+    if (!id) continue;
+    if (existsSync(join(root, id, 'manifest.json'))) rmSync(join(root, name), { recursive: true, force: true });
+    else {
+      rmSync(join(root, id), { recursive: true, force: true });
+      renameSync(join(root, name), join(root, id));
+    }
+  }
 
   let saved: Saved[] = [];
   try {
@@ -53,6 +81,10 @@ export function createExtensions(deps: ExtensionDeps) {
   /** Kite id → Electron's id for it (the same in every session, since it comes from the folder). */
   const engineIds = new Map<string, string>();
   const pending = new Map<string, { dir: string; source: ExtensionInfo['source']; storeId?: string }>();
+  /** Downloaded updates that ask for more than the installed version, by Kite id. */
+  const waiting = new Map<string, { dir: string; update: NonNullable<ExtensionInfo['pendingUpdate']> }>();
+  /** Extensions being replaced right now, so an install and an update never swap the same folder at once. */
+  const busy = new Set<string>();
 
   const pathOf = (id: string) => join(root, id);
   const save = () => writeFileSync(stateFile, JSON.stringify(saved));
@@ -74,7 +106,7 @@ export function createExtensions(deps: ExtensionDeps) {
   function list(): ExtensionInfo[] {
     return saved.map((s) => {
       try {
-        return { ...readManifest(pathOf(s.id)).summary, ...s, error: errors.get(s.id) };
+        return { ...readManifest(pathOf(s.id)).summary, ...s, error: errors.get(s.id), pendingUpdate: waiting.get(s.id)?.update };
       } catch (err) {
         return { ...s, name: s.id, version: '', description: '', manifestVersion: 0, access: [], sites: [], limits: [], hasPopup: false, hasOptions: false, error: (err as Error).message };
       }
@@ -182,12 +214,143 @@ export function createExtensions(deps: ExtensionDeps) {
     if (!p) throw new Error('That install is no longer waiting.');
     pending.delete(token);
     const id = p.storeId ?? `x-${randomBytes(8).toString('hex')}`;
-    // Installing over an older copy replaces it (this is also how you update).
-    if (saved.some((s) => s.id === id)) await remove(id);
-    renameSync(p.dir, pathOf(id));
-    saved.push({ id, enabled: true, source: p.source, storeId: p.storeId, installedAt: Date.now() });
+    const existing = saved.find((s) => s.id === id);
+    if (existing) {
+      // Installing over an older copy replaces its files and keeps its saved settings.
+      dropWaiting(id);
+      await replaceFiles(id, p.dir);
+      existing.updatedAt = Date.now();
+    } else {
+      renameSync(p.dir, pathOf(id));
+      saved.push({ id, enabled: true, source: p.source, storeId: p.storeId, installedAt: Date.now() });
+      for (const ses of deps.sessions()) await loadInto(ses, id);
+    }
     save();
-    for (const ses of deps.sessions()) await loadInto(ses, id);
+    changed();
+  }
+
+  // ---- updating -----------------------------------------------------------------
+
+  const loadedEverywhere = (id: string) => !errors.has(id);
+
+  /**
+   * Swaps an extension's files for a newer copy in `dir`, in the same folder, so Electron gives it
+   * the same id and it keeps its saved settings. If the new copy won't load, the old one comes back.
+   */
+  async function replaceFiles(id: string, dir: string) {
+    if (busy.has(id)) throw new Error('This extension is being updated right now.');
+    busy.add(id);
+    const s = saved.find((x) => x.id === id);
+    const old = join(root, `.old-${id}`);
+    try {
+      for (const ses of deps.sessions()) unloadFrom(ses, id);
+      rmSync(old, { recursive: true, force: true });
+      renameSync(pathOf(id), old);
+      renameSync(dir, pathOf(id));
+      if (s?.enabled) for (const ses of deps.sessions()) await loadInto(ses, id);
+      if (!loadedEverywhere(id)) {
+        const why = errors.get(id);
+        for (const ses of deps.sessions()) unloadFrom(ses, id);
+        rmSync(pathOf(id), { recursive: true, force: true });
+        renameSync(old, pathOf(id));
+        errors.delete(id);
+        if (s?.enabled) for (const ses of deps.sessions()) await loadInto(ses, id);
+        throw new Error(`The new version didn’t load (${why}), so the old one is back.`);
+      }
+      rmSync(old, { recursive: true, force: true });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      busy.delete(id);
+    }
+  }
+
+  function dropWaiting(id: string) {
+    const w = waiting.get(id);
+    if (!w) return;
+    waiting.delete(id);
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+
+  /** Downloads a whole answer, giving up after `ms` or past the size an extension may have. */
+  async function download(url: string, ms: number): Promise<Uint8Array> {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), ms);
+    try {
+      const res = await net.fetch(url, { cache: 'no-store', signal: stop.signal });
+      if (!res.ok) throw new Error(`the store answered ${res.status}`);
+      const buf = new Uint8Array(await res.arrayBuffer());
+      if (buf.length > MAX_PACKED) throw new Error('the download is too large');
+      return buf;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Checks one store extension and updates it, or leaves a newer version that asks for more waiting. */
+  async function updateOne(s: Saved): Promise<'updated' | 'waiting' | 'current'> {
+    if (!s.storeId || busy.has(s.id)) return 'current';
+    const current = readManifest(pathOf(s.id)).summary;
+    const answer = await download(webStoreUpdateCheckUrl(s.storeId, current.version, process.versions.chrome), UPDATE_CHECK_TIMEOUT);
+    const check = parseUpdateCheck(new TextDecoder().decode(answer), s.storeId);
+    if (!check) throw new Error('the store’s answer couldn’t be read');
+    if (check.status === 'noupdate' || !isNewerVersion(check.version, current.version)) return 'current';
+    if (waiting.get(s.id)?.update.version === check.version) return 'waiting';
+    const buf = await download(check.codebase, UPDATE_DOWNLOAD_TIMEOUT);
+    if (createHash('sha256').update(buf).digest('hex') !== check.sha256) throw new Error('the download doesn’t match the store’s checksum');
+    const preview = stage('store', (dir) => unpack(buf, dir), s.storeId);
+    const staged = pending.get(preview.token)!;
+    pending.delete(preview.token);
+    if (preview.version !== check.version) {
+      rmSync(staged.dir, { recursive: true, force: true });
+      throw new Error(`the download is version ${preview.version}, not ${check.version}`);
+    }
+    const asks = newAsks(current, preview);
+    if (asks.access.length || asks.sites.length) {
+      dropWaiting(s.id);
+      waiting.set(s.id, { dir: staged.dir, update: { version: preview.version, ...asks } });
+      return 'waiting';
+    }
+    await replaceFiles(s.id, staged.dir);
+    s.updatedAt = Date.now();
+    save();
+    return 'updated';
+  }
+
+  /** Looks for newer versions of every extension from the Chrome Web Store, one at a time. */
+  async function checkUpdates(): Promise<UpdateSummary> {
+    const summary: UpdateSummary = { updated: 0, waiting: 0, failed: 0 };
+    for (const s of [...saved]) {
+      if (!s.storeId) continue;
+      try {
+        const result = await updateOne(s);
+        if (result !== 'current') summary[result]++;
+      } catch (err) {
+        summary.failed++;
+        deps.log(`extensions: updating ${s.id} failed: ${(err as Error).message}`);
+      }
+    }
+    changed();
+    return summary;
+  }
+
+  /** The user said yes to a waiting update that asks for more. */
+  async function acceptUpdate(id: string) {
+    const w = waiting.get(id);
+    const s = saved.find((x) => x.id === id);
+    if (!w || !s) throw new Error('That update is no longer waiting.');
+    waiting.delete(id);
+    try {
+      await replaceFiles(id, w.dir);
+      s.updatedAt = Date.now();
+      save();
+    } finally {
+      changed();
+    }
+  }
+
+  /** The user said no: keep the installed version. The next check offers it again. */
+  function dismissUpdate(id: string) {
+    dropWaiting(id);
     changed();
   }
 
@@ -206,6 +369,7 @@ export function createExtensions(deps: ExtensionDeps) {
 
   async function remove(id: string) {
     if (!saved.some((x) => x.id === id)) return;
+    dropWaiting(id);
     for (const ses of deps.sessions()) unloadFrom(ses, id);
     const eid = engineIds.get(id);
     saved = saved.filter((x) => x.id !== id);
@@ -255,7 +419,7 @@ export function createExtensions(deps: ExtensionDeps) {
     rmSync(join(root, name), { recursive: true, force: true });
   }
 
-  return { attach, list, previewFile, previewFolder, previewStore, confirm, cancel, setEnabled, remove, openPage };
+  return { attach, list, previewFile, previewFolder, previewStore, confirm, cancel, setEnabled, remove, openPage, checkUpdates, acceptUpdate, dismissUpdate };
 }
 
 export type Extensions = ReturnType<typeof createExtensions>;
