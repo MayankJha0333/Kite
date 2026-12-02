@@ -166,9 +166,9 @@ What runs:
 
 | Check | Where |
 |---|---|
-| Type check, 388 logic tests | every system |
-| 336 UI tests (simulated pages), including a layout sweep that fails on overlapping or clipped text | every system |
-| 48 tests in the real app (Electron 45), incl. security attacks and a real playing video | every system |
+| Type check, 522 logic tests | every system |
+| 372 UI tests (simulated pages), including a layout sweep that fails on overlapping or clipped text | every system |
+| 53 tests in the real app (Electron 45), incl. security attacks and a real playing video | every system |
 | Floating video on the real desktop: switches to another app for real, checks the window is a panel over full-screen apps, ignores the mouse, Kite's controls cover it, play/pause, drag and resize (no crash), mini player, show video, back, close, crash reports | **macOS only** — don't touch the mouse for about a minute |
 
 On macOS, allow **Screen Recording** for your terminal (System Settings → Privacy & Security) to get screenshots of the floating video in the report.
