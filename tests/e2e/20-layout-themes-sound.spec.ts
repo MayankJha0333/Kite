@@ -7,7 +7,11 @@ const sounds = (page: Page) => page.evaluate(() => [...((window as any).__kiteSo
 const cssVar = (page: Page, name: string) => page.getByTestId('app').evaluate((el, n) => getComputedStyle(el).getPropertyValue(n).trim(), name);
 
 /** The desktop app's layout (macOS window buttons and all), in a plain browser. */
-async function openDesktop(page: Page) {
+/** A copy that chose the Floating margin (8px), which these layout tests measure. */
+const FLOATING = { settings: { gap: 8, layoutVersion: 1 } };
+
+async function openDesktop(page: Page, opts: { state?: unknown } = {}) {
+  if (opts.state) await page.addInitScript((st) => localStorage.setItem('kite-state', JSON.stringify(st)), opts.state);
   await page.goto('/?platform=darwin&chrome=electron');
   await expect(page.getByTestId('sidebar')).toBeVisible();
 }
@@ -15,7 +19,7 @@ const lastButtons = (page: Page) => hooks<{ visible: boolean; x: number; y: numb
 
 test.describe('layout: no wasted space around the page', () => {
   test('hiding the sidebar gives the page the whole window, with the same margin on every side', async ({ page }) => {
-    await openDesktop(page);
+    await openDesktop(page, { state: FLOATING });
     await newTab(page, 'https://youtube.com');
     await page.keyboard.press(`${MOD}+s`);
     await expect(page.getByTestId('app')).toHaveAttribute('data-collapsed', 'true');
@@ -34,6 +38,42 @@ test.describe('layout: no wasted space around the page', () => {
     expect(await lastButtons(page)).toEqual({ visible: true, x: 22, y: 22 });
     await page.keyboard.press(`${MOD}+s`);
     expect(await lastButtons(page)).toEqual({ visible: true, x: 16, y: 16 });
+  });
+
+  test('by default the page is edge to edge: no inner gap, and a hairline where it meets the pinned sidebar on either side', async ({ page }) => {
+    await openDesktop(page);
+    await newTab(page, 'https://a.com');
+    const edge = (side: 'left' | 'right') =>
+      page.getByTestId('page-card').evaluate((el, w) => {
+        const after = getComputedStyle(el, '::after');
+        return { width: after.width, side: w === 'left' ? after.left : after.right, content: after.content };
+      }, side);
+    expect(await cssVar(page, '--gap')).toBe('0px');
+    const sidebar = (await page.getByTestId('sidebar').boundingBox())!;
+    const card = (await page.getByTestId('page-card').boundingBox())!;
+    expect([card.x, card.y, card.height]).toEqual([sidebar.x + sidebar.width, 0, page.viewportSize()!.height]);
+    expect(await edge('left')).toMatchObject({ width: '1px', side: '0px' });
+    await page.keyboard.press(`${MOD}+Comma`);
+    await page.getByTestId('settings-appearance').click();
+    await page.getByTestId('set-side-right').click();
+    await page.getByTestId('sheet-close').click();
+    const right = (await page.getByTestId('page-card').boundingBox())!;
+    expect([right.x, right.x + right.width]).toEqual([0, (await page.getByTestId('sidebar').boundingBox())!.x]);
+    expect(await edge('right')).toMatchObject({ width: '1px', side: '0px' });
+  });
+
+  test('no strip over the site moves the window at no margin; with a margin there is one', async ({ page }) => {
+    await openDesktop(page);
+    await newTab(page, 'https://a.com');
+    await page.keyboard.press(`${MOD}+s`);
+    await expect(page.getByTestId('app')).toHaveAttribute('data-collapsed', 'true');
+    const strip = () => page.locator('.stage').evaluate((el) => getComputedStyle(el, '::before').display);
+    expect(await strip()).toBe('none');
+    await page.keyboard.press(`${MOD}+Comma`);
+    await page.getByTestId('settings-appearance').click();
+    await page.getByTestId('set-margin-float').click();
+    await page.getByTestId('sheet-close').click();
+    expect(await strip()).toBe('block');
   });
 
   test('a quick flick to the window edge brings the hidden sidebar back', async ({ page }) => {
@@ -79,7 +119,7 @@ test.describe('layout: no wasted space around the page', () => {
   });
 
   test('sidebar on the right: the window buttons move into it and follow the window and sidebar size', async ({ page }) => {
-    await openDesktop(page);
+    await openDesktop(page, { state: FLOATING });
     await newTab(page, 'https://a.com');
     await page.keyboard.press(`${MOD}+Comma`);
     await page.getByTestId('settings-appearance').click();
