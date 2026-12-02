@@ -4,7 +4,6 @@
 import type { KiteBridge, OpenRequest } from '@shared/ipc';
 import { surface } from './surfaces';
 import { fakeFavicon } from './fakePage';
-import type { SearchSuggestionsBridge } from './searchSuggestions';
 import { listSources, ruleLines, sanitizeShields } from '@shared/shields';
 
 declare global {
@@ -68,7 +67,7 @@ export interface TestHooks {
 
 const STORAGE_KEY = 'kite-state';
 
-function makeWebBridge(): KiteBridge & SearchSuggestionsBridge {
+function makeWebBridge(): KiteBridge {
   const shortcut = new Emitter<string>();
   const open = new Emitter<OpenRequest>();
   const external = new Emitter<string>();

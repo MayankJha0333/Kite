@@ -6,11 +6,6 @@ import { useEffect, useState } from 'react';
 import { looksLikeUrl } from '@shared/url';
 import { bridge } from './platform';
 
-/** The bridge call the main process provides; a build without it simply has no suggestions. */
-export interface SearchSuggestionsBridge {
-  searchSuggestions?(query: string): Promise<string[]>;
-}
-
 const WAIT_MS = 120;
 
 /** Words worth asking about: something typed that is a search, not an address. */
@@ -21,11 +16,10 @@ export function useSearchSuggestions(typed: string, on: boolean): string[] {
   const query = typed.trim();
   const asks = on && asksEngine(query);
   useEffect(() => {
-    const source = bridge as SearchSuggestionsBridge;
-    if (!asks || !source.searchSuggestions) return;
+    if (!asks) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      source.searchSuggestions!(query).then(
+      bridge.searchSuggestions(query).then(
         (words) => current && setAnswer({ for: query, words: Array.isArray(words) ? words : [] }),
         () => undefined,
       );
