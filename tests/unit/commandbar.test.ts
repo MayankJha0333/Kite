@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTION_CATALOG, matchRanges, matchScore, searchEngineName, STARTER_ACTIONS, suggest } from '@shared/commandbar';
+import { ACTION_CATALOG, matchRanges, matchScore, searchEngineName, STARTER_ACTIONS, suggest, wordRows, wordSuggestions } from '@shared/commandbar';
 import { newTab, pinItem, recordVisit, select } from '@shared/ops';
 import { createSpace } from '@shared/spaces';
 import { fresh, run, T0 } from './helpers';
@@ -184,5 +184,19 @@ describe('suggest', () => {
     const r = suggest(world(), 'e', { limit: 5 });
     expect(r.length).toBeLessThanOrEqual(5);
     expect(new Set(r.map((x) => x.key)).size).toBe(r.length);
+  });
+});
+
+describe('search engine phrases', () => {
+  it('drops the typed text, repeats and blanks, and keeps five', () => {
+    const words = ['React', 'react hooks', ' REACT HOOKS ', '', 'react native', 'react router', 'react query', 'react docs', 'react js'];
+    expect(wordSuggestions(' react ', words)).toEqual(['react hooks', 'react native', 'react router', 'react query', 'react docs']);
+    expect(wordSuggestions('x', [])).toEqual([]);
+    expect(wordSuggestions('x', [1 as unknown as string, 'x y'])).toEqual(['x y']);
+  });
+
+  it('become rows that search the phrase on the chosen engine, even when it looks like an address', () => {
+    const rows = wordRows('https://search.example/?q=%s', 'react', ['react.js']);
+    expect(rows).toEqual([{ kind: 'word', key: 'word:react.js', title: 'react.js', url: 'https://search.example/?q=react.js' }]);
   });
 });

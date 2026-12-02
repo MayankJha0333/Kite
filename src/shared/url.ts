@@ -14,6 +14,11 @@ export function looksLikeUrl(input: string): boolean {
   return LOCAL_RE.test(t) || IP_RE.test(t) || DOMAIN_RE.test(t);
 }
 
+/** The search page for some words, on the engine whose address template is given. */
+export function searchUrl(template: string, text: string): string {
+  return template.replace('%s', encodeURIComponent(text));
+}
+
 /** Turn typed text into a URL: an address gets https://, anything else becomes a search. */
 export function normalizeInput(input: string, searchTemplate: string): string {
   const t = input.trim();
@@ -24,7 +29,7 @@ export function normalizeInput(input: string, searchTemplate: string): string {
     const isLocal = LOCAL_RE.test(t) || IP_RE.test(t);
     return `${isLocal ? 'http' : 'https'}://${t}`;
   }
-  return searchTemplate.replace('%s', encodeURIComponent(t));
+  return searchUrl(searchTemplate, t);
 }
 
 /** "https://www.news.ycombinator.com/x" → "news.ycombinator.com" (www. dropped). */

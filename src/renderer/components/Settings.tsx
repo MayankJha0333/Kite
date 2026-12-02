@@ -290,6 +290,7 @@ function SearchEngine() {
           </form>
         </Row>
       )}
+      <SwitchRow title="Search suggestions" desc="Sends what you type in the address bar to your search engine." checked={st.searchSuggestions} onChange={(v) => set({ searchSuggestions: v })} testId="set-suggestions" />
     </Group>
   );
 }

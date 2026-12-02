@@ -131,6 +131,7 @@ export function defaultSettings(): Settings {
     archiveAfterMs: 12 * HOUR,
     littleArchiveAfterMs: 12 * HOUR,
     searchEngine: SEARCH_ENGINES[0].template,
+    searchSuggestions: false,
     peekOnExternalLinksFromPinned: true,
     peekOnShiftClick: true,
     externalLinksTarget: 'little',

@@ -4,6 +4,7 @@
 import type { KiteBridge, OpenRequest } from '@shared/ipc';
 import { surface } from './surfaces';
 import { fakeFavicon } from './fakePage';
+import type { SearchSuggestionsBridge } from './searchSuggestions';
 import { listSources, ruleLines, sanitizeShields } from '@shared/shields';
 
 declare global {
@@ -67,7 +68,7 @@ export interface TestHooks {
 
 const STORAGE_KEY = 'kite-state';
 
-function makeWebBridge(): KiteBridge {
+function makeWebBridge(): KiteBridge & SearchSuggestionsBridge {
   const shortcut = new Emitter<string>();
   const open = new Emitter<OpenRequest>();
   const external = new Emitter<string>();
@@ -248,7 +249,15 @@ function makeWebBridge(): KiteBridge {
       return { value: { place: q.replace(/\b\w/g, (c) => c.toUpperCase()), current: { temp: 12, code: 2, wind: 14 }, daily: [0, 1, 2, 3, 4].map(day), fetchedAt: Date.now() } };
     },
     // Browser test mode: every site has an icon, like real ones do.
-    siteIcon: async (url) => (/^https?:/.test(url) ? fakeFavicon(url) : null),
+    siteIcon: async (url) => {
+      hooks.calls.push(`siteIcon:${url}`);
+      return /^https?:/.test(url) ? fakeFavicon(url) : null;
+    },
+    // Browser test mode: the same six phrases for anything, the first being what was typed (which the list drops).
+    searchSuggestions: async (query) => {
+      hooks.calls.push(`suggest:${query}`);
+      return [query.toUpperCase(), ...['near me', 'meaning', 'today', 'news', 'app', 'online'].map((w) => `${query} ${w}`)];
+    },
     // Test mode has no network: icons are already inline or not there at all.
     iconPixels: async () => null,
     permissions: async () => hooks.permissions,

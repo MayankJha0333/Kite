@@ -4,7 +4,7 @@ import type { AppState, ID } from './types';
 import { SEARCH_ENGINES } from './defaults';
 import { activeItemId, displayTitle } from './ops';
 import { flatVisible, ownerSplit, locate } from './tree';
-import { hostOf, isNewTabUrl, looksLikeUrl, normalizeInput } from './url';
+import { displayUrl, hostOf, isNewTabUrl, looksLikeUrl, normalizeInput, searchUrl as searchPageUrl } from './url';
 
 export interface ActionDef {
   id: string;
@@ -95,6 +95,8 @@ export type Suggestion =
   | { kind: 'tab'; key: string; title: string; url: string; itemId: ID; spaceId: ID | null; spaceName: string }
   | { kind: 'note'; key: string; title: string; itemId: ID; spaceId: ID | null; spaceName: string }
   | { kind: 'history'; key: string; title: string; url: string }
+  /** A phrase the search engine itself suggests for what is typed. */
+  | { kind: 'word'; key: string; title: string; url: string }
   | { kind: 'action'; key: string; title: string; actionId: string }
   | { kind: 'space'; key: string; title: string; spaceId: ID; icon: string };
 
@@ -317,4 +319,40 @@ export function suggest(s: AppState, query: string, o: SuggestOptions = {}): Sug
   }
   if (isUrl && out.length < limit) out.push(search);
   return out.slice(0, limit);
+}
+
+/** Most phrases from the search engine shown under the matches of your own. */
+export const MAX_WORD_SUGGESTIONS = 5;
+
+/** The engine's phrases, without the typed text itself, repeats and blanks, at most five. */
+export function wordSuggestions(typed: string, words: readonly string[]): string[] {
+  const seen = new Set([typed.trim().toLowerCase()]);
+  const out: string[] = [];
+  for (const w of words) {
+    const word = typeof w === 'string' ? w.trim() : '';
+    const key = word.toLowerCase();
+    if (!word || seen.has(key)) continue;
+    seen.add(key);
+    out.push(word);
+    if (out.length >= MAX_WORD_SUGGESTIONS) break;
+  }
+  return out;
+}
+
+/** The search engine's phrases as rows that search the phrase when picked. */
+export function wordRows(searchEngine: string, typed: string, words: readonly string[]): Suggestion[] {
+  return wordSuggestions(typed, words).map((w): Suggestion => ({ kind: 'word', key: `word:${w}`, title: w, url: searchPageUrl(searchEngine, w) }));
+}
+
+/**
+ * The first row is what the box shows once a completion is inline: the open tab or the history
+ * page at exactly that address (so Enter switches there instead of making a duplicate), or else
+ * "Open" that address. The rest of the list is what was typed.
+ */
+export function withInlineCompletion(results: Suggestion[], shown: string, searchEngine: string): Suggestion[] {
+  const wanted = shown.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '').toLowerCase();
+  const sameAddress = (r: Suggestion) => (r.kind === 'tab' || r.kind === 'history') && displayUrl(r.url).toLowerCase() === wanted;
+  const there = results.find((r) => r.kind === 'tab' && sameAddress(r)) ?? results.find(sameAddress);
+  const first: Suggestion = there ?? { kind: 'open', key: 'open', title: shown, url: normalizeInput(shown, searchEngine) };
+  return [first, ...results.filter((r) => r !== there && r.kind !== 'open')];
 }

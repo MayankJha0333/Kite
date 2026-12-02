@@ -171,6 +171,8 @@ export interface Settings {
   searchEngine: string; // template with %s
   /** Set once the user picks an engine themselves (so a changed default never overrides it). */
   searchEngineChosen?: boolean;
+  /** Ask the search engine for phrases as you type in the address bar (sends what you type to it). Off unless turned on. */
+  searchSuggestions: boolean;
   peekOnExternalLinksFromPinned: boolean;
   peekOnShiftClick: boolean;
   externalLinksTarget: 'little' | 'active';

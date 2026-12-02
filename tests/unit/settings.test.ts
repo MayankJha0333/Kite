@@ -21,6 +21,17 @@ describe('settings', () => {
     expect(s.settings.searchEngine).toBe('https://search.example/?q=%s');
   });
 
+  it('search suggestions are off unless switched on, and only ever a boolean', () => {
+    let s = fresh();
+    expect(s.settings.searchSuggestions).toBe(false);
+    [s] = run(s, (d) => updateSettings(d, { searchSuggestions: true }));
+    expect(s.settings.searchSuggestions).toBe(true);
+    [s] = run(s, (d) => updateSettings(d, { searchSuggestions: 'yes' as unknown as boolean }));
+    expect(s.settings.searchSuggestions).toBe(true);
+    [s] = run(s, (d) => updateSettings(d, { searchSuggestions: undefined as unknown as boolean }));
+    expect(s.settings.searchSuggestions).toBe(false);
+  });
+
   it('reset appearance keeps other choices', () => {
     let s = fresh();
     [s] = run(s, (d) => updateSettings(d, { sidebarSide: 'right', radius: 2, archiveAfterMs: null }));
