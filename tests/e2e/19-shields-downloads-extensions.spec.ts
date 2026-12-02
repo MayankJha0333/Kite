@@ -194,7 +194,7 @@ test.describe('Downloads panel', () => {
 });
 
 test.describe('Extensions panel', () => {
-  const preview = { token: 'tok1', source: 'store', name: 'Dark Pages', version: '2.1.0', description: 'Dark mode everywhere', manifestVersion: 3, access: ['Read and change everything on every website you visit', 'Save its own settings'], sites: ['All websites'], limits: ['Its toolbar button isn’t shown; open its popup from Settings → Extensions'], hasPopup: true, hasOptions: true };
+  const preview = { token: 'tok1', source: 'store', name: 'Dark Pages', version: '2.1.0', description: 'Dark mode everywhere', manifestVersion: 3, access: ['Read and change everything on every website you visit', 'Save its own settings'], sites: ['All websites'], limits: ['Uses right-click menu items, which Kite can’t provide'], hasPopup: true, hasOptions: true };
 
   test('install is reviewed first: access and limits are shown, cancel installs nothing', async ({ page }) => {
     await openApp(page);
@@ -208,12 +208,12 @@ test.describe('Extensions panel', () => {
     await page.getByTestId('ext-store-add').click();
     await expect(page.getByTestId('ext-review')).toContainText('Add “Dark Pages”?');
     await expect(page.getByTestId('ext-access')).toContainText('every website');
-    await expect(page.getByTestId('ext-limits')).toContainText('toolbar button');
+    await expect(page.getByTestId('ext-limits')).toContainText('right-click');
     await page.getByTestId('ext-cancel').click();
     await expect(page.getByTestId('ext-empty')).toBeVisible();
   });
 
-  test('add, open popup and options, turn off and on, remove (asks first)', async ({ page }) => {
+  test('add, open options, turn off and on, remove (asks first)', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press(`${MOD}+Comma`);
     await page.getByTestId('settings-advanced').click();
@@ -223,13 +223,13 @@ test.describe('Extensions panel', () => {
     await page.getByTestId('ext-install').click();
     await expect(page.getByTestId('toast').last()).toContainText('“Dark Pages” installed');
     const rowEl = page.getByTestId('ext-x-1');
-    await expect(rowEl).toContainText('Dark Pages 2.1.0');
+    await expect(rowEl.getByTestId('ext-name')).toContainText('Dark Pages 2.1.0');
+    await expect(rowEl.getByTestId('ext-source')).toHaveText('Web Store');
     await expect(rowEl).toContainText('1 thing may not work in Kite');
-    await rowEl.getByTestId('ext-popup').click();
     await rowEl.getByTestId('ext-options').click();
-    expect(await hooks<string[]>(page, 't.calls')).toEqual(expect.arrayContaining(['extOpen:x-1:popup', 'extOpen:x-1:options']));
+    expect(await hooks<string[]>(page, 't.calls')).toEqual(expect.arrayContaining(['extOpen:x-1:options']));
     await rowEl.getByTestId('ext-toggle').click();
-    await expect(rowEl.getByTestId('ext-popup')).toHaveCount(0); // off: nothing to open
+    await expect(rowEl.getByTestId('ext-options')).toHaveCount(0); // off: nothing to open
     await rowEl.getByTestId('ext-toggle').click();
     await rowEl.getByTestId('ext-remove').click();
     await expect(rowEl).toBeVisible(); // not removed until confirmed

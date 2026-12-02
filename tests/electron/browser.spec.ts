@@ -332,14 +332,15 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   await win.getByTestId('cb-input').fill('Extensions');
   await win.getByTestId('cb-result-action').first().click();
   await expect(win.getByTestId(`ext-${ext.id}`)).toContainText('Marker');
+  await win.getByTestId('sheet-close').click();
   const popup = app.waitForEvent('window');
-  await win.getByTestId('ext-popup').click();
+  await win.getByTestId('btn-extensions').click();
+  await win.getByTestId(`ext-menu-${ext.id}`).getByTestId('ext-menu-open').click();
   const popupWin = await popup;
   await expect.poll(() => popupWin.title()).toBe('Marker popup');
   await popupWin.close();
 
   // It also runs in a Space with separate logins.
-  await win.getByTestId('sheet-close').click();
   await win.getByTestId('btn-new-space').click();
   await win.getByTestId('space-isolated').click();
   await win.getByTestId('space-done').click();
