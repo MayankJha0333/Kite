@@ -121,3 +121,25 @@ describe('foundations.css', () => {
   });
 });
 
+
+describe('floating surfaces in the desktop app', () => {
+  // Every surface stacked at or above the popover layer, except a docked sheet's see-through
+  // backdrop, must opt out of the window-drag strip, or the desktop app swallows its clicks.
+  const all = files.map((f) => strip(read(f))).join('\n');
+  const layered = [...all.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, , body]) => /z-index:\s*(calc\()?var\(--z-(popover|sheet|command|menu|toast)\)/.test(body))
+    .flatMap(([, sel]) => sel.split(',').map((x) => x.trim()));
+  const noDrag = [...strip(read('foundations.css')).matchAll(/([^{}]+)\{[^{}]*-webkit-app-region:\s*no-drag[^{}]*\}/g)].flatMap(([, sel]) => sel.split(',').map((x) => x.trim()));
+
+  it('finds the floating surfaces', () => {
+    expect(layered).toContain('.sheet-scrim');
+    expect(layered).toContain('.menu');
+  });
+
+  for (const sel of new Set(layered)) {
+    it(`${sel} takes its own clicks`, () => {
+      const covered = sel === '.sheet-scrim' ? noDrag.includes('.sheet-scrim:not([data-dock])') && noDrag.includes('.sheet') : sel === '.toasts' ? noDrag.includes('.toast') : noDrag.includes(sel);
+      expect(covered).toBe(true);
+    });
+  }
+});
