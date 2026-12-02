@@ -12,7 +12,7 @@ import { useKite } from './store';
 const asked = new Set<string>();
 const queue: string[] = [];
 let running = 0;
-const AT_ONCE = 4;
+const AT_ONCE = 8;
 
 export function lookupSiteIcon(url: string): void {
   const host = hostOf(url);
