@@ -33,6 +33,7 @@ export function updateSettings(s: AppState, patch: Partial<Settings>): void {
   for (const k of ['httpsOnly', 'sendGpc', 'askWhereToSave', 'sounds', 'searchSuggestions'] as const) next[k] = !!next[k];
   // On unless switched off: a browser that never hears about security fixes is the bigger risk.
   next.checkForUpdates = next.checkForUpdates !== false;
+  next.pinnedExtensions = Array.isArray(next.pinnedExtensions) ? [...new Set(next.pinnedExtensions.filter((x): x is string => typeof x === 'string'))] : [];
   if (typeof next.searchEngine !== 'string' || !next.searchEngine.includes('%s') || !/^https?:\/\//i.test(next.searchEngine)) next.searchEngine = s.settings.searchEngine;
   s.settings = next;
 }

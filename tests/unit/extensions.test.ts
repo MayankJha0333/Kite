@@ -29,7 +29,7 @@ describe('reading an extension', () => {
     expect(s.sites).toEqual(['All websites']);
     expect(s.access[0]).toContain('every website');
     expect(s.access).toContain('See the addresses and titles of your open pages');
-    expect(s.limits.some((l) => l.includes('toolbar button'))).toBe(true);
+    expect(s.limits.some((l) => l.includes('toolbar button'))).toBe(false);
     expect(s.limits.some((l) => l.includes('declarativeNetRequest'))).toBe(true);
     expect(s.limits.some((l) => l.includes('right-click'))).toBe(true);
     expect(s.hasPopup && s.hasOptions).toBe(true);

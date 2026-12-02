@@ -56,11 +56,11 @@ export const ENGINE_SUPPORT = {
     'chrome.runtime messaging, chrome.storage, chrome.i18n, chrome.extension',
     'chrome.webRequest (read and block requests)',
     'chrome.scripting and chrome.tabs basics (run scripts, send messages, reload)',
-    'Popup and options pages, opened from Settings → Extensions',
+    'Popup and options pages, opened from the Extensions button in the sidebar',
     'Developer-tools panels',
   ],
   missing: [
-    'Toolbar buttons and badges in Kite’s own interface (chrome.action / browserAction)',
+    'Badges and live icon changes on toolbar buttons (chrome.action / browserAction)',
     'chrome.tabs and chrome.windows for managing tabs and windows (create, move, group)',
     'chrome.contextMenus, chrome.notifications, chrome.downloads, chrome.bookmarks, chrome.history, chrome.cookies',
     'chrome.declarativeNetRequest (so most ad-blocking extensions don’t block; use Kite’s Shields instead)',
@@ -166,7 +166,6 @@ export function summarizeManifest(manifest: unknown, messages?: unknown): Extens
 
   const limits = [...new Set(apis.map((p) => UNSUPPORTED[p]).filter(Boolean))].map((t) => `Uses ${t}, which Kite can’t provide`);
   const action = (m.action ?? m.browser_action ?? m.page_action) as { default_popup?: unknown } | undefined;
-  if (action) limits.unshift('Its toolbar button isn’t shown; open its popup from Settings → Extensions');
   if (m.chrome_url_overrides) limits.push('Replacing the new-tab page isn’t supported');
   if (m.devtools_page === undefined && !scripts.length && !m.background && !action) limits.push('It has nothing Kite can run');
 

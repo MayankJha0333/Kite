@@ -157,6 +157,7 @@ export function defaultSettings(): Settings {
     askWhereToSave: false,
     downloadConnections: 8,
     checkForUpdates: true,
+    pinnedExtensions: [],
   };
 }
 

@@ -205,6 +205,8 @@ export interface Settings {
   downloadConnections: number;
   /** Ask GitHub once a day whether a newer Kite exists (see shared/updates.ts). */
   checkForUpdates: boolean;
+  /** Extensions with their own button in the sidebar (Kite's ids for them). */
+  pinnedExtensions: string[];
 }
 
 export interface AppState {

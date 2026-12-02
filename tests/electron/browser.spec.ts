@@ -311,7 +311,7 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   const preview = await main<{ token: string; name: string; access: string[]; limits: string[] }>(app, 'return t.extensions().previewFolder(arg)', src);
   expect(preview.name).toBe('Marker');
   expect(preview.access[0]).toContain('every website');
-  expect(preview.limits.join(' ')).toContain('toolbar button');
+  expect(preview.limits.join(' ')).toContain('right-click menu');
   // Nothing is installed until you say yes.
   expect(await main<unknown[]>(app, 'return t.extensions().list()')).toHaveLength(0);
   await main(app, 'await t.extensions().confirm(arg)', preview.token);
