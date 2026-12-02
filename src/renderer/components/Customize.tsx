@@ -118,8 +118,8 @@ export function Customize() {
   const spaceName = useKite((st) => st.s.spaces.find((x) => x.id === st.s.activeSpaceId)?.name ?? '');
   const home = useKite((st) => st.s.home);
   const set = (patch: Partial<Settings>) => act((d) => updateSettings(d, patch));
-  const reset = () => {
-    act((d) => {
+  const reset = () =>
+    undoable('Look and layout are back to how Kite starts', (d) => {
       updateSettings(d, customizeDefaults());
       setSpaceTheme(d, spaceId, presetPatch('quiet'));
       const h = defaultHome();
@@ -127,8 +127,6 @@ export function Customize() {
       d.home.showFrequent = h.showFrequent;
       d.home.showHints = h.showHints;
     });
-    toast('Look and layout are back to how Kite starts');
-  };
   return (
     <Sheet
       dock
@@ -136,7 +134,7 @@ export function Customize() {
       testId="customize"
       footer={
         <>
-          <button className="btn small ghost" data-testid="customize-reset" onClick={reset}>Reset</button>
+          <button className="btn small ghost" data-testid="customize-reset" onClick={reset}>Reset all</button>
           <span className="spacer" />
           <button className="btn small" data-testid="customize-all" onClick={() => setUi({ panel: 'settings', panelArg: 'appearance' })}>All settings…</button>
         </>

@@ -1217,7 +1217,7 @@ select.input:disabled {
    340 wide unless it asks for one of the sheet sizes. */
 .sheet-scrim[data-dock] {
   justify-items: end;
-  padding: 12px;
+  padding: var(--dock-inset);
   background: transparent;
   pointer-events: none;
   animation: none;
@@ -1233,7 +1233,7 @@ select.input:disabled {
 }
 
 .sheet-scrim[data-dock] > .sheet:not([data-size]) {
-  width: min(340px, 100%);
+  width: min(var(--dock-w), 100%);
 }
 
 /* Leaving is quicker than arriving, and travels no further. */

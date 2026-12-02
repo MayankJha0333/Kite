@@ -41,6 +41,7 @@ function Shell() {
   const collapsed = settings.sidebarCollapsed;
   const fullscreen = useKite((st) => st.ui.fullscreen);
   const onSettings = useKite((st) => st.ui.panel === 'settings' || st.ui.panel === 'shortcuts');
+  const customizing = useKite((st) => st.ui.panel === 'customize');
   useEffect(() => bridge.onWindowState((v) => setUi({ fullscreen: v.fullscreen })), []);
   // macOS: the window's close/minimise/zoom buttons live in the sidebar's top corner,
   // wherever the sidebar is, and hide with it. No empty band is kept above the page.
@@ -77,6 +78,7 @@ function Shell() {
       data-mac={isMac || undefined}
       data-space={spaceId}
       data-page={onSettings ? 'settings' : undefined}
+      data-customizing={customizing || undefined}
       data-backdrop={theme.photo && photoUrl ? 'photo' : theme.backdrop}
     >
       <div className="pattern" aria-hidden="true" />

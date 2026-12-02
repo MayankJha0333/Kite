@@ -150,6 +150,10 @@ kbd {
   --icon-md: 16px;
   --row-gap: 4px;
 
+  /* a docked sheet's width, and the room around it */
+  --dock-w: 340px;
+  --dock-inset: 12px;
+
   /* state colors: one value each per mode, used only where they carry meaning */
   --danger: #c2302b;
   --danger-soft: rgba(194, 48, 43, 0.1);

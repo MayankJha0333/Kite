@@ -817,6 +817,15 @@
   gap: 8px;
 }
 
+.cz .swatches {
+  gap: 6px;
+}
+
+.cz .swatch {
+  width: var(--h-sm);
+  height: var(--h-sm);
+}
+
 .swatch {
   flex: none;
   width: var(--h-md);
