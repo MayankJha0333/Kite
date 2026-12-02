@@ -3,20 +3,13 @@
 // menu item, a longer label, or a smaller window shows up here, not in a screenshot.
 
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab, todayRows, expectTidy, MOD } from './fixtures';
+import { test, expect, openApp, newTab, todayRows, expectTidy, MOD, openCustomize, closeCustomize, addWidgetInPanel } from './fixtures';
 
 const SETTINGS_TABS = ['general', 'appearance', 'privacy', 'shortcuts', 'advanced'];
 
 async function menuOpen(page: Page) {
   await expect(page.getByTestId('context-menu')).toBeVisible();
   await page.waitForTimeout(150); // menu-in animation
-}
-
-async function submenu(page: Page, parentTestId: string) {
-  await page.getByTestId(parentTestId).hover();
-  await expect(page.getByTestId('context-submenu')).toBeVisible();
-  await page.waitForTimeout(150);
-  await expectTidy(page, '[data-testid=context-submenu]', `${parentTestId} submenu`);
 }
 
 function sweep(name: string, viewport: { width: number; height: number }) {
@@ -28,17 +21,14 @@ function sweep(name: string, viewport: { width: number; height: number }) {
       await newTab(page, 'github.com');
       await page.getByTestId('btn-new-tab').click();
       await expectTidy(page, '[data-testid=start-page]', 'home page');
-      await page.getByTestId('home-customize').click();
-      await menuOpen(page);
-      await expectTidy(page, '[data-testid=context-menu]', 'home + menu');
-      await submenu(page, 'home-add-widget');
-      await submenu(page, 'home-background');
-      await page.keyboard.press('Escape');
-      for (const k of ['clock', 'weather', 'todo', 'calendar', 'note', 'timer']) {
-        await page.getByTestId('home-customize').click();
-        await page.getByTestId('home-add-widget').hover();
-        await page.getByTestId(`home-widget-${k}`).click();
-      }
+      await openCustomize(page);
+      await expectTidy(page, '[data-testid=customize]', 'customize panel');
+      await page.getByTestId('cz-widget-add').click();
+      await expectTidy(page, '[data-testid=customize]', 'customize panel, widget kinds');
+      await page.getByTestId('cz-widget-add').click();
+      for (const k of ['clock', 'weather', 'todo', 'calendar', 'note', 'timer']) await addWidgetInPanel(page, k);
+      await expectTidy(page, '[data-testid=customize]', 'customize panel with widgets');
+      await closeCustomize(page);
       await page.waitForTimeout(300);
       await expectTidy(page, '[data-testid=home-widgets]', 'widgets');
       await page.locator('[data-testid^="widget-menu-"]').first().click();
@@ -49,7 +39,7 @@ function sweep(name: string, viewport: { width: number; height: number }) {
       await expectTidy(page, '[data-testid=context-submenu]', 'widget size submenu');
       await page.keyboard.press('Escape');
       await page.getByTestId('start-add-shortcut').click();
-      await expectTidy(page, '[data-testid=shortcut-editor]', 'shortcut editor');
+      await expectTidy(page, '[data-testid=shortcut-editor]', 'favorite editor');
     });
 
     test('sidebar menus and the command bar', async ({ page }) => {

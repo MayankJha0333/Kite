@@ -1,4 +1,4 @@
-import { test, expect, openApp, newTab, todayRows, savedState } from './fixtures';
+import { test, expect, openApp, newTab, todayRows, savedState, openCustomize, closeCustomize } from './fixtures';
 
 test.describe('New Tab opens a new-tab page', () => {
   test('clicking New Tab adds a tab showing the start page, ready to type', async ({ page }) => {
@@ -66,8 +66,9 @@ test.describe('New Tab opens a new-tab page', () => {
     await page.getByTestId('btn-new-tab').click();
     // Frequently visited is off until asked for.
     await expect(page.getByTestId('start-site')).toHaveCount(0);
-    await page.getByTestId('home-customize').click();
-    await page.getByTestId('home-toggle-frequent').click();
+    await openCustomize(page);
+    await page.getByTestId('cz-frequent').click();
+    await closeCustomize(page);
     await expect(page.getByTestId('start-site')).toHaveCount(2);
     await page.getByTestId('start-input').fill('git');
     await expect(page.getByTestId('start-suggest').getByRole('option')).toHaveCount(1);

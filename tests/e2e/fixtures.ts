@@ -18,6 +18,30 @@ export async function newTab(page: Page, input: string) {
   await expect(page.getByTestId('command-bar')).toHaveCount(0);
 }
 
+/** Open the Customize panel from the home page's button. */
+export async function openCustomize(page: Page) {
+  await page.getByTestId('home-customize').click();
+  await expect(page.getByTestId('customize')).toBeVisible();
+}
+
+/** Close the Customize panel (it sits over the right of the page) once the change is made. */
+export async function closeCustomize(page: Page) {
+  await page.getByTestId('customize').getByTestId('sheet-close').click();
+  await expect(page.getByTestId('customize')).toHaveCount(0);
+}
+
+/** Open Customize from the sidebar's button, where the active Space's Look is edited. */
+export async function openLook(page: Page) {
+  await page.getByTestId('btn-settings').click();
+  await expect(page.getByTestId('customize').getByTestId('theme-controls')).toBeVisible();
+}
+
+/** Add a widget from the open Customize panel. */
+export async function addWidgetInPanel(page: Page, kind: string) {
+  await page.getByTestId('cz-widget-add').click();
+  await page.getByTestId(`cz-add-${kind}`).click();
+}
+
 export function todayRows(page: Page) {
   return page.getByTestId('today-list').locator('[data-testid^="row-"]');
 }

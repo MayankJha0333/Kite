@@ -23,6 +23,18 @@
   padding: var(--gap);
 }
 
+/* Customize previews on the page, so the page makes room for it instead of sitting under it. */
+@media (min-width: 900px) {
+  .app[data-customizing] .stage {
+    padding-right: calc(var(--dock-w) + 2 * var(--dock-inset));
+  }
+
+  .app[data-customizing][data-side='right'] .stage {
+    padding-right: var(--stage-inner);
+    padding-left: calc(var(--dock-w) + 2 * var(--dock-inset));
+  }
+}
+
 /* The strip around the page moves the window. (There used to be a 36px empty band
    here for the window buttons; they now live in the sidebar and hide with it.) */
 .app[data-electron] .stage {

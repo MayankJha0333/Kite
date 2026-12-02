@@ -1,4 +1,4 @@
-import { test, expect, openApp, newTab, todayRows, activeRowTitle, savedState, settledRows, visibleFrame, MOD } from './fixtures';
+import { test, expect, openApp, newTab, todayRows, activeRowTitle, savedState, settledRows, visibleFrame, MOD, openLook } from './fixtures';
 
 test.describe('sidebar tabs', () => {
   test('starts empty, opens a tab from the command bar', async ({ page }) => {
@@ -282,8 +282,7 @@ test.describe('rows: one anatomy, honest states', () => {
     // The other tab's colorful icon needs no plate.
     await expect(page.locator('.row[data-active] img.site-icon')).not.toHaveAttribute('data-tone', /./);
     // In a light window the same dark icon shows by itself.
-    await page.getByTestId('space-menu').click();
-    await page.getByTestId('menu-edit-space').click();
+    await openLook(page);
     await page.getByTestId('space-mode-light').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
     expect(await icon.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');

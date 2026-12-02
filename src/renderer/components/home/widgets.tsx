@@ -2,8 +2,8 @@
 // Each gets its saved data and a `set` that patches it (saved with everything else).
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSun, Pause, Play, Plus, RotateCcw, Snowflake, Sun, Wind, X } from 'lucide-react';
-import type { Widget, WeatherReport } from '@shared/home';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSun, ListChecks, Pause, Play, Plus, RotateCcw, Snowflake, StickyNote, Sun, Timer, Wind, X, type LucideIcon } from 'lucide-react';
+import type { Widget, WeatherReport, WidgetKind } from '@shared/home';
 import { toF, weatherText } from '@shared/home';
 import { bridge } from '../../platform';
 import { toast } from '../../store';
@@ -14,6 +14,9 @@ export interface WidgetProps {
   data: Record<string, unknown>;
   set(patch: Record<string, unknown>): void;
 }
+
+/** The small icon that stands for each kind of widget in Customize. */
+export const WIDGET_ICON: Record<WidgetKind, LucideIcon> = { clock: Clock, weather: CloudSun, note: StickyNote, todo: ListChecks, calendar: CalendarDays, timer: Timer };
 
 const str = (v: unknown, d = '') => (typeof v === 'string' ? v : d);
 const bool = (v: unknown, d = false) => (typeof v === 'boolean' ? v : d);

@@ -418,15 +418,15 @@ test.describe('Customize', () => {
     await page.getByTestId('cb-input').press('Enter');
     const panel = page.getByTestId('customize');
     await expect(panel).toBeVisible();
-    // The short editor: the two tabs, the field and the looks; Mode and the rest are its own rows.
+    // Its Look is the full theme editor, the same as Edit Space's.
     await expect(panel.locator('[data-testid^="preset-"]')).toHaveCount(7);
-    await expect(panel.getByTestId('space-intensity')).toHaveCount(0);
+    await expect(panel.getByTestId('space-intensity')).toBeVisible();
     const tint = await cssVar(page, '--tint-1');
     await dragDot(page, 0, 0.62, 0.72);
     expect(await cssVar(page, '--tint-1')).not.toBe(tint);
     await panel.getByTestId('preset-ember').click();
     expect(await cssVar(page, '--tint-2')).toBe('#ffb38a');
-    await page.getByTestId('cz-mode-light').click();
+    await page.getByTestId('space-mode-light').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
     await page.getByTestId('cz-side-right').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-side', 'right');

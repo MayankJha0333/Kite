@@ -1,22 +1,16 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab, savedState, MOD } from './fixtures';
+import { test, expect, openApp, newTab, savedState, MOD, openLook } from './fixtures';
 
 const hooks = <T>(page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a]) => new Function('t', 'arg', `return ${f}`)((window as any).__kiteTest, a), [fn, arg] as const) as Promise<T>;
 const cssVar = (page: Page, name: string) => page.getByTestId('app').evaluate((el, n) => getComputedStyle(el).getPropertyValue(n).trim(), name);
 const MB = 1024 * 1024;
 const entry = (over: Record<string, unknown>) => ({ id: 'dl-1', url: 'https://a.com/f.zip', name: 'f.zip', path: '/tmp/f.zip', kind: 'file', state: 'progressing', received: 5 * MB, total: 20 * MB, speed: MB, startedAt: 1, resumable: true, site: 'a.com', ...over });
 
-async function openThemeEditor(page: Page) {
-  await page.getByTestId('space-menu').click();
-  await page.getByTestId('menu-edit-space').click();
-  await expect(page.getByTestId('theme-controls')).toBeVisible();
-}
-
 test.describe('Theme presets and patterns', () => {
   test('a new Kite starts on Calm Air (no pattern); presets and patterns change the window and are saved', async ({ page }) => {
     await openApp(page);
     expect(await cssVar(page, '--pattern')).toBe('none');
-    await openThemeEditor(page);
+    await openLook(page);
     // Calm Air leads the seven looks on the Color tab; the patterns are on the Picture tab.
     await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(7);
     // The default look's preset keeps the id of the look it replaced.

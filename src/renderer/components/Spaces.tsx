@@ -10,7 +10,6 @@ import { togglePinnedSection } from '@shared/ops';
 import { openMenu } from './ContextMenu';
 import { DropZone } from '../dnd';
 import { Sheet, Field, Toggle } from './Sheet';
-import { ThemeControls } from './ThemeEditor';
 import { themeVars } from '../theme';
 import { useImageUrl } from '../images';
 import { useSystemDark } from '../systemDark';
@@ -269,6 +268,11 @@ export function SpaceEditor({ id }: { id: ID }) {
   const systemDark = useSystemDark();
   const photoUrl = useImageUrl(space?.theme.photo?.id);
   if (!space) return null;
+  // The Look is edited in Customize, which always edits the active Space: make this one active first.
+  const openLook = () => {
+    if (getS().activeSpaceId !== id) switchSpaceCmd(id);
+    setUi({ panel: 'customize', panelArg: undefined });
+  };
   const t = space.theme;
   // Painted by the same function as the window, so the card shows what the Space will look like.
   const look = themeVars(t, settings, systemDark, { photoUrl });
@@ -317,7 +321,9 @@ export function SpaceEditor({ id }: { id: ID }) {
         </div>
       </Field>
 
-      <ThemeControls spaceId={id} />
+      <Field label="Look" hint="Color, picture, mode, intensity and grain">
+        <button type="button" className="btn" data-testid="space-look" onClick={openLook}>Look…</button>
+      </Field>
 
       <label className="field-inline space-isolated">
         <Toggle

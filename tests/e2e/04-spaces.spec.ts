@@ -1,14 +1,20 @@
 import type { Page } from '@playwright/test';
 import { dragDot } from './colourField';
-import { test, expect, openApp, newTab, todayRows, pinnedRows, activeRowTitle, savedState, visibleFrame, MOD } from './fixtures';
+import { test, expect, openApp, newTab, todayRows, pinnedRows, activeRowTitle, savedState, visibleFrame, MOD, openLook } from './fixtures';
 
 async function addSpace(page: Page, name: string, at?: [number, number]) {
   await page.getByTestId('btn-new-space').click();
   await expect(page.getByTestId('space-editor')).toBeVisible();
   await page.getByTestId('space-name-input').fill(name);
-  if (at) await dragDot(page, 0, at[0], at[1]);
-  await page.getByTestId('space-done').click();
-  await expect(page.getByTestId('space-editor')).toHaveCount(0);
+  if (at) {
+    await page.getByTestId('space-look').click();
+    await dragDot(page, 0, at[0], at[1]);
+    await page.getByTestId('customize').getByTestId('sheet-close').click();
+    await expect(page.getByTestId('customize')).toHaveCount(0);
+  } else {
+    await page.getByTestId('space-done').click();
+    await expect(page.getByTestId('space-editor')).toHaveCount(0);
+  }
 }
 
 function spaceBtn(page: Page, name: string) {
@@ -75,8 +81,7 @@ test.describe('spaces', () => {
 
   test('custom colors, appearance and strength apply live', async ({ page }) => {
     await openApp(page);
-    await page.getByTestId('space-menu').click();
-    await page.getByTestId('menu-edit-space').click();
+    await openLook(page);
     await dragDot(page, 0, 0.62, 0.72);
     await expect(page.getByTestId('app')).not.toHaveCSS('--tint-1', '#6c948b');
     await page.getByTestId('space-mode-dark').click();

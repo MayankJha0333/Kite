@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { dragDot } from './colourField';
-import { test, expect, newTab, savedState, MOD } from './fixtures';
+import { test, expect, newTab, savedState, MOD, openLook } from './fixtures';
 
 const hooks = <T>(page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a]) => new Function('t', 'arg', `return ${f}`)((window as any).__kiteTest, a), [fn, arg] as const) as Promise<T>;
 const sounds = (page: Page) => page.evaluate(() => [...((window as any).__kiteSounds as string[])]);
@@ -126,7 +126,7 @@ test.describe('layout: no wasted space around the page', () => {
 });
 
 test.describe('themes', () => {
-  test('a new Kite starts on Calm Air (one flat tint, light or dark from the system), and the Space editor has every theme control', async ({ page }) => {
+  test('a new Kite starts on Calm Air (one flat tint, light or dark from the system), and Customize’s Look has every theme control', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await openDesktop(page);
     expect(await cssVar(page, '--tint-2')).toBe('#c2187a');
@@ -134,9 +134,7 @@ test.describe('themes', () => {
     expect(await cssVar(page, '--backdrop')).toBe('#e9f0ee');
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
-    await page.getByTestId('space-menu').click();
-    await page.getByTestId('menu-edit-space').click();
-    await expect(page.getByTestId('theme-controls')).toBeVisible();
+    await openLook(page);
     // The Color tab: the field with one dot, the looks (Calm Air chosen), then Mode, Intensity and Grain.
     await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(1);
@@ -152,8 +150,7 @@ test.describe('themes', () => {
     test.slow(); // 35 colours × light and dark: more than 30s on slow CI runners
     await openDesktop(page);
     await newTab(page, 'https://a.com');
-    await page.getByTestId('space-menu').click();
-    await page.getByTestId('menu-edit-space').click();
+    await openLook(page);
     const contrast = () =>
       page.getByTestId('app').evaluate((el) => {
         const cs = getComputedStyle(el);
