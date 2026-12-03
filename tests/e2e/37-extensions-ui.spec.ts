@@ -171,3 +171,103 @@ test.describe('Extensions button', () => {
     expect((await savedState(page)).settings.pinnedExtensions).toEqual([]);
   });
 });
+
+const works = { level: 'works', reason: 'Everything it needs is available in Kite' };
+const partial = { level: 'partial', reason: 'Works, but without right-click menu items' };
+const wont = { level: 'wont-work', reason: 'Blocks nothing in Kite — Kite’s Shields already block ads' };
+
+test.describe('Verdict', () => {
+  test('each card shows Works / Partly works / Won’t work with the reason on hover and in Details', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await hooks(page, 't.setExtensions(arg)', [
+      installed('x-1', 'Fine One', { verdict: works }),
+      installed('x-2', 'Half One', { verdict: partial }),
+      installed('x-3', 'Blocker', { verdict: wont }),
+    ]);
+    const chip = (id: string) => page.getByTestId(`ext-${id}`).getByTestId('ext-verdict');
+    await expect(chip('x-1')).toHaveText('Works');
+    await expect(chip('x-2')).toHaveText('Partly works');
+    await expect(chip('x-3')).toHaveText('Won’t work in Kite');
+    await expect(chip('x-3')).toHaveAttribute('title', /Shields already block ads/);
+    await page.getByTestId('ext-x-3').getByTestId('ext-details').click();
+    await expect(page.getByTestId('ext-verdict-callout')).toContainText('Shields already block ads');
+  });
+
+  test('the review leads with the verdict; for one that won’t work the button is a quiet “Add anyway”', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.extensionPreview = arg', { ...preview, verdict: wont });
+    await newTab(page, STORE);
+    await page.getByTestId('store-bar-add').click();
+    await expect(page.getByTestId('store-bar').getByTestId('ext-verdict')).toHaveText('Won’t work in Kite');
+    await expect(page.getByTestId('ext-verdict-callout')).toContainText('Blocks nothing in Kite');
+    await expect(page.getByTestId('ext-install')).toHaveText('Add anyway');
+    await expect(page.getByTestId('ext-install')).not.toHaveClass(/primary/);
+    await expect(page.getByTestId('ext-cancel')).toHaveClass(/primary/);
+    await page.getByTestId('ext-install').click();
+    await expect(page.getByTestId('toast').last()).toContainText('“Dark Pages” installed');
+  });
+
+  test('one that works keeps the primary “Add extension”', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.extensionPreview = arg', { ...preview, verdict: works });
+    await newTab(page, STORE);
+    await page.getByTestId('store-bar-add').click();
+    await expect(page.getByTestId('ext-install')).toHaveText('Add extension');
+    await expect(page.getByTestId('ext-install')).toHaveClass(/primary/);
+  });
+
+  test('a failed lookup offers Try again, which asks again', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.extensionPreview = arg', 'The Chrome Web Store didn’t answer.');
+    await newTab(page, STORE);
+    await page.getByTestId('store-bar-add').click();
+    await expect(page.getByTestId('ext-error')).toContainText('didn’t answer');
+    await hooks(page, 't.extensionPreview = arg', preview);
+    await page.getByTestId('ext-retry').click();
+    await expect(page.getByTestId('ext-review')).toBeVisible();
+  });
+});
+
+test.describe('Extension pages open as tabs', () => {
+  const urls = { popup: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop/popup.html', options: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop/options.html' };
+  const seedRunning = async (page: Page) => {
+    await hooks(page, 't.extensionPages = arg', { 'x-1': urls });
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Dark Pages')]);
+  };
+
+  test('the menu opens the popup as a tab right after the current one, named for the extension; again, it switches to it', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'https://a.example/');
+    await newTab(page, 'https://b.example/');
+    await seedRunning(page);
+    const titles = () => page.getByTestId('today-list').locator('[data-testid^="row-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-title')));
+    const before = await titles();
+    const current = await page.locator('.row[data-active]').getAttribute('data-title');
+    await page.getByTestId('btn-extensions').click();
+    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-open').click();
+    expect(await page.locator('.row[data-active]').getAttribute('data-title')).toBe('Dark Pages');
+    const after = await titles();
+    expect(after).toHaveLength(before.length + 1);
+    expect(after[after.indexOf('Dark Pages') - 1]).toBe(current);
+    expect(await hooks<string[]>(page, 't.calls')).not.toContain('extOpen:x-1:popup');
+
+    // Back on another tab: opening it again goes to the one that is open.
+    await page.getByTestId('today-list').locator('[data-testid^="row-"]').first().click();
+    expect(await page.locator('.row[data-active]').getAttribute('data-title')).not.toBe('Dark Pages');
+    await page.getByTestId('btn-extensions').click();
+    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-open').click();
+    expect(await page.locator('.row[data-active]').getAttribute('data-title')).toBe('Dark Pages');
+    expect(await titles()).toHaveLength(after.length);
+  });
+
+  test('Options from the card opens the options page as its own tab', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await seedRunning(page);
+    await page.getByTestId('ext-x-1').getByTestId('ext-options').click();
+    await expect(page.getByTestId('extensions')).toHaveCount(0);
+    await expect(page.locator('.row[data-active]')).toHaveAttribute('data-title', 'Dark Pages');
+    expect(JSON.stringify(await savedState(page))).toContain('chrome-extension://abcdefghijklmnopabcdefghijklmnop/options.html');
+  });
+});

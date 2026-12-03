@@ -218,14 +218,14 @@ test.describe('Extensions panel', () => {
     await page.keyboard.press(`${MOD}+Comma`);
     await page.getByTestId('settings-advanced').click();
     await page.getByTestId('settings-open-extensions').click();
-    await hooks(page, 't.extensionPreview = arg', preview);
+    await hooks(page, 't.extensionPreview = arg', { ...preview, verdict: { level: 'partial', reason: 'Works, but without right-click menu items' } });
     await page.getByTestId('ext-add-file').click();
     await page.getByTestId('ext-install').click();
     await expect(page.getByTestId('toast').last()).toContainText('“Dark Pages” installed');
     const rowEl = page.getByTestId('ext-x-1');
     await expect(rowEl.getByTestId('ext-name')).toContainText('Dark Pages 2.1.0');
     await expect(rowEl.getByTestId('ext-source')).toHaveText('Web Store');
-    await expect(rowEl).toContainText('1 thing may not work in Kite');
+    await expect(rowEl.getByTestId('ext-verdict')).toHaveText('Partly works');
     await rowEl.getByTestId('ext-options').click();
     expect(await hooks<string[]>(page, 't.calls')).toEqual(expect.arrayContaining(['extOpen:x-1:options']));
     await rowEl.getByTestId('ext-toggle').click();

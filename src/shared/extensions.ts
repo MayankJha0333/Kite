@@ -15,11 +15,20 @@ export interface ExtensionSummary {
   limits: string[];
   hasPopup: boolean;
   hasOptions: boolean;
+  /** Whether it is worth adding: what Kite can really run of it. Absent when its manifest couldn't be read. */
+  verdict?: ExtensionVerdict;
   /** Its largest icon as a data URL, when it has one Kite can show. */
   icon?: string;
-  /** Set when its main job can't work in Kite at all: say so before it is added. */
-  unsupported?: string;
 }
+
+export type VerdictLevel = 'works' | 'partial' | 'wont-work';
+export interface ExtensionVerdict {
+  level: VerdictLevel;
+  /** One line, plain words: why. */
+  reason: string;
+}
+
+export const VERDICT_LABEL: Record<VerdictLevel, string> = { works: 'Works', partial: 'Partly works', 'wont-work': 'Won’t work in Kite' };
 
 export interface ExtensionInfo extends ExtensionSummary {
   /** Kite's id for it (its folder name). */
@@ -89,7 +98,6 @@ export const ENGINE_SUPPORT = {
     'Popup and options pages, opened from the Extensions button in the sidebar',
     'chrome.alarms (while the extension is running)',
     'Automatic updates from the Chrome Web Store',
-    'Developer-tools panels',
   ],
   missing: [
     'Badges and live icon changes on toolbar buttons (chrome.action / browserAction)',
@@ -97,6 +105,7 @@ export const ENGINE_SUPPORT = {
     'chrome.contextMenus, chrome.notifications, chrome.downloads, chrome.bookmarks, chrome.history, chrome.cookies',
     'chrome.declarativeNetRequest (so most ad-blocking extensions don’t block; use Kite’s Shields instead)',
     'chrome.identity sign-in, chrome.sidePanel, native messaging',
+    'Developer-tools panels (Kite has no developer tools to show them in)',
   ],
 } as const;
 
@@ -161,6 +170,34 @@ const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.replace(/[\u00
 const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 /**
+ * Whether an extension is worth adding. Its core job decides: one whose whole point needs
+ * something Kite can't run won't work, however little else it asks for; one that merely
+ * uses a few missing extras works partly; the rest works.
+ */
+export function verdictFor(
+  m: Record<string, unknown>,
+  f: { limits: string[]; apis: string[]; hasPopup: boolean; hasOptions: boolean; scripts: number },
+): ExtensionVerdict {
+  const rules = (m.declarative_net_request as { rule_resources?: unknown } | undefined)?.rule_resources;
+  const blocksWithRules = Array.isArray(rules) && rules.length > 0 && !f.apis.includes('webRequestBlocking');
+  if (blocksWithRules) return { level: 'wont-work', reason: 'Blocks nothing in Kite — Kite’s Shields already block ads' };
+  const hasUi = f.hasPopup || f.hasOptions;
+  if ((m.side_panel || f.apis.includes('sidePanel')) && !hasUi && !f.scripts) return { level: 'wont-work', reason: 'Only works in a side panel, which Kite doesn’t have' };
+  if (m.devtools_page && !f.hasOptions) return { level: 'wont-work', reason: 'Only adds a panel to developer tools, which Kite can’t show' };
+  if (f.limits.includes(NOTHING_TO_RUN)) return { level: 'wont-work', reason: 'It has nothing Kite can run' };
+  const missing = [...new Set(f.apis.map((p) => UNSUPPORTED[p]).filter(Boolean))];
+  if (m.chrome_url_overrides) missing.push('a replacement new-tab page');
+  if (missing.length) {
+    const shown = missing.slice(0, 2);
+    const more = missing.length - shown.length;
+    return { level: 'partial', reason: `Works, but without ${shown.join(more ? ', ' : ' and ')}${more ? ` and ${more} more` : ''}` };
+  }
+  return { level: 'works', reason: 'Everything it needs is available in Kite' };
+}
+
+const NOTHING_TO_RUN = 'It has nothing Kite can run';
+
+/**
  * Read a manifest.json. Throws with a readable message if it isn't a usable
  * extension. `messages` is the default locale's messages.json (for "__MSG_name__").
  */
@@ -197,26 +234,18 @@ export function summarizeManifest(manifest: unknown, messages?: unknown): Extens
   const limits = [...new Set(apis.map((p) => UNSUPPORTED[p]).filter(Boolean))].map((t) => `Uses ${t}, which Kite can’t provide`);
   const action = (m.action ?? m.browser_action ?? m.page_action) as { default_popup?: unknown } | undefined;
   if (m.chrome_url_overrides) limits.push('Replacing the new-tab page isn’t supported');
-  if (m.devtools_page === undefined && !scripts.length && !m.background && !action) limits.push('It has nothing Kite can run');
+  if (m.devtools_page === undefined && !scripts.length && !m.background && !action) limits.push(NOTHING_TO_RUN);
 
-  const dnr = m.declarative_net_request as { rule_resources?: unknown } | undefined;
-  const blocksWithRules = (perms.includes('declarativeNetRequest') || perms.includes('declarativeNetRequestWithHostAccess')) && Array.isArray(dnr?.rule_resources) && dnr.rule_resources.length > 0;
-  const sidePanelOnly = !!str((m.side_panel as { default_path?: unknown } | undefined)?.default_path) && !str(action?.default_popup) && !scripts.length;
-  const unsupported = blocksWithRules && !perms.includes('webRequestBlocking')
-    ? 'Its blocking rules don’t run in Kite, so it won’t block anything. Kite’s Shields already blocks ads and trackers.'
-    : sidePanelOnly
-      ? 'It works in a side panel, which Kite can’t show.'
-      : undefined;
 
   return {
     name,
     version,
-    unsupported,
     description: msg(m.description, 300),
     manifestVersion: mv,
     access: [...new Set(access)],
     sites,
     limits,
+    verdict: verdictFor(m, { limits, apis, hasPopup: !!str(action?.default_popup), hasOptions: !!(str((m.options_ui as { page?: unknown } | undefined)?.page) || str(m.options_page)), scripts: scripts.length }),
     hasPopup: !!str(action?.default_popup),
     hasOptions: !!(str((m.options_ui as { page?: unknown } | undefined)?.page) || str(m.options_page)),
   };
@@ -228,6 +257,11 @@ export function extensionPages(manifest: unknown): { popup: string; options: str
   const action = (m.action ?? m.browser_action ?? m.page_action) as { default_popup?: unknown } | undefined;
   const clean = (p: string) => (p && !/^[a-z]+:/i.test(p) && !p.includes('..') ? p.replace(/^\/+/, '') : '');
   return { popup: clean(str(action?.default_popup)), options: clean(str((m.options_ui as { page?: unknown } | undefined)?.page) || str(m.options_page)) };
+}
+
+/** The engine's id for the extension a chrome-extension:// address belongs to, or '' for any other address. */
+export function extensionUrlOwner(url: string): string {
+  return /^chrome-extension:\/\/([a-p]{32})(?:[/?#]|$)/.exec(String(url ?? ''))?.[1] ?? '';
 }
 
 /** A Chrome Web Store id from an id or a store link ('' if neither). */

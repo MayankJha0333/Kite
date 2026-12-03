@@ -1,6 +1,7 @@
 import { Code2, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { knownFavicon } from '@shared/icons';
+import { extensionUrlOwner } from '@shared/extensions';
 import { siteLetter, isNewTabUrl, sourceTarget } from '@shared/url';
 import { iconTone, lookupSiteIcon, measureIconTone, type IconTone } from '../siteIcons';
 import { useKite } from '../store';
@@ -18,7 +19,7 @@ export function SiteIcon({ url, favicon, title, size = 16 }: { url: string; favi
   const [broken, setBroken] = useState<string[]>([]);
   const known = useKite((st) => (favicon ? undefined : knownFavicon(st.s, url)));
   const src = [favicon, known].find((c) => c && !broken.includes(c));
-  const wantsLookup = !src && !isNewTabUrl(url) && !sourceTarget(url);
+  const wantsLookup = !src && !isNewTabUrl(url) && !sourceTarget(url) && !extensionUrlOwner(url);
   const tone = useIconTone(src);
   const letterShown = useRef(false);
   const [crossed, setCrossed] = useState(false);

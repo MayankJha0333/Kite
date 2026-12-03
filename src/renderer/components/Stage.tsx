@@ -19,6 +19,7 @@ import { partitionForTab } from '@shared/profiles';
 import { LoadError } from './LoadError';
 import { StartPage } from './StartPage';
 import { isNewTabUrl, sourceTarget } from '@shared/url';
+import { extensionUrlOwner } from '@shared/extensions';
 import { SourceView } from './SourceView';
 import { PanelGuard } from './Panels';
 
@@ -221,8 +222,8 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
         visible={visible}
         onFail={(err) => setUi((u) => (u.loadError[id] === err || (!err && !u.loadError[id]) ? {} : { loadError: { ...u.loadError, [id]: err ?? undefined } }))}
         onNavigate={(url) => act((d) => ops.updateTab(d, id, { url }, now()))}
-        onTitle={(title) => act((d) => ops.updateTab(d, id, { title }, now()))}
-        onFavicon={(favicon) => act((d) => ops.updateTab(d, id, { favicon }, now()))}
+        onTitle={(title) => !extensionUrlOwner(item.url) && act((d) => ops.updateTab(d, id, { title }, now()))}
+        onFavicon={(favicon) => !extensionUrlOwner(item.url) && act((d) => ops.updateTab(d, id, { favicon }, now()))}
         onLoading={(l) => setUi((u) => ({ loading: { ...u.loading, [id]: l } }))}
         onNav={(back, forward) => setUi((u) => ({ nav: { ...u.nav, [id]: { back, forward } } }))}
         onLink={(decision, url) => openUrl(url, decision, { sourceTabId: id })}

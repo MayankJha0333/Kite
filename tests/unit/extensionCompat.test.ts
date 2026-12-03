@@ -136,14 +136,14 @@ describe('saying when an extension cannot do its job in Kite', () => {
   const base = { manifest_version: 3, name: 'X', version: '1' };
   it('flags blockers that only use declarativeNetRequest rules', () => {
     const blocker = { ...base, permissions: ['declarativeNetRequest'], declarative_net_request: { rule_resources: [{ id: 'r', enabled: true, path: 'r.json' }] } };
-    expect(summarizeManifest(blocker).unsupported).toMatch(/won’t block anything/);
-    expect(summarizeManifest({ ...base, permissions: ['declarativeNetRequest'] }).unsupported).toBeUndefined();
+    expect(summarizeManifest(blocker).verdict?.level).toBe('wont-work');
+    expect(summarizeManifest({ ...base, permissions: ['declarativeNetRequest'], background: { service_worker: 'sw.js' } }).verdict?.level).not.toBe('wont-work');
   });
 
   it('flags side-panel-only extensions, and leaves ordinary ones alone', () => {
-    expect(summarizeManifest({ ...base, side_panel: { default_path: 'p.html' } }).unsupported).toMatch(/side panel/);
-    expect(summarizeManifest({ ...base, side_panel: { default_path: 'p.html' }, action: { default_popup: 'pop.html' } }).unsupported).toBeUndefined();
-    expect(summarizeManifest({ ...base, action: { default_popup: 'pop.html' } }).unsupported).toBeUndefined();
+    expect(summarizeManifest({ ...base, side_panel: { default_path: 'p.html' } }).verdict).toMatchObject({ level: 'wont-work', reason: expect.stringMatching(/side panel/) });
+    expect(summarizeManifest({ ...base, side_panel: { default_path: 'p.html' }, action: { default_popup: 'pop.html' } }).verdict?.level).not.toBe('wont-work');
+    expect(summarizeManifest({ ...base, action: { default_popup: 'pop.html' } }).verdict?.level).not.toBe('wont-work');
   });
 });
 

@@ -26,6 +26,7 @@ import { findSiteIcon, type IconFetch } from './siteIcons';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Storage } from './storage';
+import { extensionUrlOwner } from '../shared/extensions';
 import { findAction, toAccelerator } from '../shared/shortcuts';
 import type { OpenRequest } from '../shared/ipc';
 import { findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
@@ -751,6 +752,7 @@ let popupTimes: number[] = [];
 function guardNavigation(contents: WebContents) {
   contents.on('will-navigate', (e, url) => {
     if (/^(https?|about|blob):/i.test(url)) return;
+    if (extensions.isOwnPage(url) && extensionUrlOwner(url) === extensionUrlOwner(contents.getURL())) return; // within one extension's own pages
     if (/^file:/i.test(url) && /^file:/i.test(contents.getURL())) return; // a local file linking to another
     e.preventDefault();
     if (!/^(file|data|javascript|kite|chrome|devtools):/i.test(url)) void openOutside(url, contents);

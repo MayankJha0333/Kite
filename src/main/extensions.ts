@@ -13,6 +13,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { unzipSync } from 'fflate';
 import {
   crxZipOffset,
+  extensionUrlOwner,
   extensionPages,
   iconMimeType,
   isNewerVersion,
@@ -471,7 +472,7 @@ export function createExtensions(deps: ExtensionDeps) {
 
   /** Whether an address is a page of an extension that is installed and turned on. */
   function isOwnPage(url: string): boolean {
-    const eid = /^chrome-extension:\/\/([a-p]{32})\//.exec(url)?.[1];
+    const eid = extensionUrlOwner(url);
     return !!eid && saved.some((s) => s.enabled && engineIds.get(s.id) === eid);
   }
 

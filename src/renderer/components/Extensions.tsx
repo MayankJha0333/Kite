@@ -1,15 +1,15 @@
 // The Extensions page: the Chrome extensions that run inside Kite, as cards, with what each may do.
 
 import { useState } from 'react';
-import { ArrowLeft, ExternalLink, FileArchive, FolderOpen, RefreshCw, Store } from 'lucide-react';
+import { ArrowLeft, ExternalLink, FileArchive, FolderOpen, RefreshCw, Settings2, Store } from 'lucide-react';
 import { ENGINE_SUPPORT, SOURCE_LABEL, agoText, storeListingUrl, updateSummaryText, type ExtensionInfo, type UpdateSummary } from '@shared/extensions';
 import type { Result } from '@shared/ipc';
 import { bridge } from '../platform';
 import { setUi, toast } from '../store';
 import { openUrl } from '../commands';
-import { useExtensionInstall, useExtensions } from '../extensions';
+import { openExtensionPage, useExtensionInstall, useExtensions } from '../extensions';
 import { Sheet } from './Sheet';
-import { ExtIcon, ExtensionAccess, ExtensionError, ExtensionReview } from './ExtensionParts';
+import { ExtIcon, ExtensionAccess, ExtensionError, ExtensionReview, ExtensionSkeleton, VerdictCallout } from './ExtensionParts';
 import { ExtensionCard } from './ExtensionCard';
 
 const STORE_HOME = 'https://chromewebstore.google.com/';
@@ -31,15 +31,21 @@ function Details({ x, onBack }: { x: ExtensionInfo; onBack: () => void }) {
           <p className="muted">{SOURCE_LABEL[x.source]}{x.updatedAt ? ` · Updated ${agoText(x.updatedAt, Date.now())}` : ` · Added ${agoText(x.installedAt, Date.now())}`}</p>
         </div>
       </div>
-      {x.description && <p>{x.description}</p>}
+      <VerdictCallout verdict={x.verdict} />
+      {x.description && <p className="ext-details-desc">{x.description}</p>}
       <ExtensionAccess info={x} />
-      {x.storeId && <button className="btn small" data-testid="ext-store-page" onClick={() => visit(storeListingUrl(x.storeId!))}><ExternalLink size={12} /> View in Chrome Web Store</button>}
+      <div className="ext-details-actions">
+        {x.enabled && x.hasPopup && <button className="btn small" data-testid="ext-details-open" onClick={() => openExtensionPage(x, 'popup')}><ExternalLink size={12} /> Open as a page</button>}
+        {x.enabled && x.hasOptions && <button className="btn small" data-testid="ext-details-options" onClick={() => openExtensionPage(x, 'options')}><Settings2 size={12} /> Options</button>}
+        {x.storeId && <button className="btn small" data-testid="ext-store-page" onClick={() => visit(storeListingUrl(x.storeId!))}><Store size={12} /> View in Chrome Web Store</button>}
+      </div>
     </div>
   );
 }
 
 export function ExtensionsPanel() {
-  const list = useExtensions() ?? [];
+  const loaded = useExtensions();
+  const list = loaded ?? [];
   const install = useExtensionInstall(() => setStore(''));
   const [store, setStore] = useState('');
   const [detail, setDetail] = useState<string | null>(null);
@@ -67,9 +73,11 @@ export function ExtensionsPanel() {
             <button className="btn" disabled={install.busy} data-testid="ext-add-folder" onClick={() => void install.offer(() => bridge.extensionPick('folder'))}><FolderOpen size={14} /> Load unpacked</button>
             <button className="btn" disabled={install.busy} data-testid="ext-add-file" onClick={() => void install.offer(() => bridge.extensionPick('file'))}><FileArchive size={14} /> Add from file</button>
           </div>
-          {install.error && <ExtensionError text={install.error} />}
+          {install.error && <ExtensionError text={install.error} onRetry={install.retry} />}
 
-          {list.length === 0 ? (
+          {!loaded ? (
+            <ExtensionSkeleton />
+          ) : list.length === 0 ? (
             <div className="empty" data-testid="ext-empty">
               <p>No extensions yet. Find one in the Chrome Web Store and press “Add to Kite”.</p>
               <button className="btn primary" data-testid="ext-open-store" onClick={() => visit(STORE_HOME)}><Store size={14} /> Open the Chrome Web Store</button>

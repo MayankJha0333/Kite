@@ -347,29 +347,35 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   // The page itself can't reach extension APIs.
   expect(await inPage(win, 'typeof chrome === "undefined" || typeof chrome.storage === "undefined"')).toBe(true);
 
-  // The panel lists it, with its limits; its popup opens in its own window.
+  // The panel lists it, with its limits; its popup opens as a tab, named for it, showing the real page.
   await win.keyboard.press(`${MOD}+t`);
   await win.getByTestId('cb-input').fill('Extensions');
   await win.getByTestId('cb-result-action').first().click();
   await expect(win.getByTestId(`ext-${ext.id}`)).toContainText('Marker');
+  await expect(win.getByTestId(`ext-${ext.id}`).getByTestId('ext-verdict')).toHaveText('Partly works');
   await win.getByTestId('sheet-close').click();
-  const popup = app.waitForEvent('window');
+  const tabsBefore = await win.locator('[data-testid^="row-"]').count();
   await win.getByTestId('btn-extensions').click();
   await win.getByTestId(`ext-menu-${ext.id}`).getByTestId('ext-menu-open').click();
-  const popupWin = await popup;
-  // It knows which tab it is for (the one on screen, even though nothing gave that page the focus).
-  await expect.poll(() => popupWin.title(), { timeout: 10000 }).toBe(`tab ${url('/ext')} bg ${url('/ext')}`);
-  await popupWin.close();
-  // Switching back to it from the sidebar (another page open meanwhile) moves "the tab on screen" too.
+  await expect(win.locator('.row[data-active]')).toHaveAttribute('data-title', 'Marker');
+  expect(await inPage(win, 'location.protocol')).toBe('chrome-extension:');
+  // It knows which site it is for: the one you were on, not its own tab (and that page never had the focus).
+  await expect.poll(() => inPage(win, 'document.title'), { timeout: 10000 }).toBe(`tab ${url('/ext')} bg ${url('/ext')}`);
+  // Switching to another site from the sidebar, then opening it again: the same tab, reloaded for that site.
   await open(win, url('/ext-other'));
   await expect(row(win, 'Plain /ext-other')).toHaveCount(1, { timeout: 15000 });
   await row(win, 'Plain /ext').first().click();
-  const again = app.waitForEvent('window', { predicate: (w) => w.url().startsWith('chrome-extension://') });
+  await row(win, 'Plain /ext-other').first().click();
   await win.getByTestId('btn-extensions').click();
   await win.getByTestId(`ext-menu-${ext.id}`).getByTestId('ext-menu-open').click();
-  const popupAgain = await again;
-  await expect.poll(() => popupAgain.title(), { timeout: 10000 }).toBe(`tab ${url('/ext')} bg ${url('/ext')}`);
-  await popupAgain.close();
+  await expect(win.locator('.row[data-active]')).toHaveAttribute('data-title', 'Marker');
+  expect(await win.locator('[data-testid^="row-"]').count()).toBe(tabsBefore + 2);
+  await expect.poll(() => inPage(win, 'document.title'), { timeout: 10000 }).toBe(`tab ${url('/ext-other')} bg ${url('/ext-other')}`);
+  // Only an installed, turned-on extension's own pages are allowed as tabs.
+  const eid = new URL((await main<string>(app, 'return t.extensions().pageUrl(t.extensions().list()[0].id, "popup")'))).host;
+  expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${eid}/popup.html`)).toBe(true);
+  expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${'a'.repeat(32)}/popup.html`)).toBe(false);
+  expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${eid}.evil.com/x`)).toBe(false);
 
   // It also runs in a Space with separate logins.
   await win.getByTestId('btn-new-space').click();
@@ -378,8 +384,9 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   await open(win, url('/ext2'));
   await expect.poll(() => inPage(win, 'document.documentElement.dataset.marker').catch(() => ''), { timeout: 15000 }).toBe('on');
 
-  // Off: pages are left alone after a reload.
+  // Off: pages are left alone after a reload, and its pages are no longer allowed.
   await main(app, 'await t.extensions().setEnabled(arg, false)', ext.id);
+  expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${eid}/popup.html`)).toBe(false);
   await win.keyboard.press(`${MOD}+r`);
   await win.waitForTimeout(1500);
   expect(await inPage(win, 'document.documentElement.dataset.marker || "none"')).toBe('none');

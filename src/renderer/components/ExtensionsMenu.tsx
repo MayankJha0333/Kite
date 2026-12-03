@@ -3,17 +3,16 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Pin, PinOff, Puzzle } from 'lucide-react';
-import type { ExtensionInfo } from '@shared/extensions';
+import { VERDICT_LABEL, type ExtensionInfo } from '@shared/extensions';
 import { updateSettings } from '@shared/settings';
-import { bridge } from '../platform';
 import { act, setUi, useKite } from '../store';
-import { useExtensions } from '../extensions';
+import { openExtensionPage, useExtensions } from '../extensions';
 import { ExtIcon } from './ExtensionParts';
 
-/** Its popup; failing that its options; failing that the Extensions page. */
+/** Its popup, as a tab; failing that its options; failing that the Extensions page. */
 function activate(x: ExtensionInfo) {
-  if (x.hasPopup) void bridge.extensionOpen(x.id, 'popup');
-  else if (x.hasOptions) void bridge.extensionOpen(x.id, 'options');
+  if (x.hasPopup) openExtensionPage(x, 'popup');
+  else if (x.hasOptions) openExtensionPage(x, 'options');
   else setUi({ panel: 'extensions' });
 }
 
@@ -83,6 +82,7 @@ function ExtensionsMenu({ list, pinned, anchor, close }: { list: ExtensionInfo[]
               <button className="ext-menu-main" role="menuitem" data-testid="ext-menu-open" onClick={() => { close(); activate(x); }}>
                 <ExtIcon name={x.name} icon={x.icon} size="sm" />
                 <span className="ext-menu-name">{x.name}</span>
+                {x.verdict && x.verdict.level !== 'works' && <span className="ext-dot" data-level={x.verdict.level} data-testid="ext-menu-verdict" title={`${VERDICT_LABEL[x.verdict.level]}: ${x.verdict.reason}`} />}
               </button>
               <button className="icon-btn small" role="menuitemcheckbox" aria-checked={on} aria-label={on ? `Unpin ${x.name}` : `Pin ${x.name}`} title={on ? 'Unpin' : 'Pin to the sidebar'} data-testid="ext-menu-pin" data-active={on || undefined} onClick={() => togglePin(x.id)}>
                 {on ? <PinOff size={14} /> : <Pin size={14} />}
