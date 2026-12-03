@@ -384,6 +384,14 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${'a'.repeat(32)}/popup.html`)).toBe(false);
   expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${eid}.evil.com/x`)).toBe(false);
 
+  // Turned off while its tab is open: the tab says so instead of going blank, and Turn on brings the page back.
+  await main(app, 'await t.extensions().setEnabled(arg, false)', ext.id);
+  await expect(win.getByTestId('ext-notice-title')).toHaveText('Marker is turned off');
+  await expect(win.getByTestId('url-pill')).toContainText('Marker');
+  await win.getByTestId('ext-notice-on').click();
+  await expect(win.getByTestId('ext-notice')).toHaveCount(0);
+  await expect.poll(() => inPage(win, 'location.protocol'), { timeout: 15000 }).toBe('chrome-extension:');
+
   // It also runs in a Space with separate logins.
   await win.getByTestId('btn-new-space').click();
   await win.getByTestId('space-isolated').click();
