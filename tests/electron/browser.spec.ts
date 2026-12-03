@@ -360,6 +360,16 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   // It knows which tab it is for (the one on screen, even though nothing gave that page the focus).
   await expect.poll(() => popupWin.title(), { timeout: 10000 }).toBe(`tab ${url('/ext')} bg ${url('/ext')}`);
   await popupWin.close();
+  // Switching back to it from the sidebar (another page open meanwhile) moves "the tab on screen" too.
+  await open(win, url('/ext-other'));
+  await expect(row(win, 'Plain /ext-other')).toHaveCount(1, { timeout: 15000 });
+  await row(win, 'Plain /ext').first().click();
+  const again = app.waitForEvent('window', { predicate: (w) => w.url().startsWith('chrome-extension://') });
+  await win.getByTestId('btn-extensions').click();
+  await win.getByTestId(`ext-menu-${ext.id}`).getByTestId('ext-menu-open').click();
+  const popupAgain = await again;
+  await expect.poll(() => popupAgain.title(), { timeout: 10000 }).toBe(`tab ${url('/ext')} bg ${url('/ext')}`);
+  await popupAgain.close();
 
   // It also runs in a Space with separate logins.
   await win.getByTestId('btn-new-space').click();

@@ -117,7 +117,7 @@ const activeTabId = () => {
   for (const [wcId, page] of pages) {
     if (page.tabId !== shownTab || page.host !== mainWindow?.webContents) continue;
     const wc = allWebContents.fromId(wcId);
-    if (!wc || wc.isDestroyed()) break;
+    if (!wc || wc.isDestroyed()) continue; // a tab's earlier page (a tab can get a new one)
     if (!wc.getURL().startsWith('chrome-extension:')) return (lastWebPage = wcId);
     break;
   }
@@ -1589,6 +1589,7 @@ if (!gotLock) {
       network.watchPage(contents);
       contents.once('destroyed', () => {
         webPages.delete(wcId);
+        pages.delete(wcId);
         network.forget(wcId);
       });
       // Remember when videos last played, so a video the system pauses as you
