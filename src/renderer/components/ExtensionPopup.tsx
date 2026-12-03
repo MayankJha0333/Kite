@@ -37,9 +37,21 @@ const MEASURE = `(() => {
   const br = b.getBoundingClientRect();
   if (br.width < innerWidth - 1) right = Math.max(right, br.right);
   if (d.scrollWidth > innerWidth) right = Math.max(right, d.scrollWidth);
-  if (d.scrollHeight > innerHeight) bottom = Math.max(bottom, d.scrollHeight);
+  if (d.scrollHeight >= innerHeight) bottom = Math.max(bottom, d.scrollHeight);
   return [Math.ceil(right), Math.ceil(bottom)];
 })()`;
+
+/**
+ * The page inside a webview can be left painted at the panel's old place after the panel moved
+ * and grew (Bitwarden showed its header shifted and cut off until something resized it again).
+ * A one-pixel resize for a frame, after each look at the page and when the size has settled, makes it draw itself afresh.
+ */
+function repaint(panel: HTMLElement | null) {
+  const page = panel?.querySelector<HTMLElement>('.surface');
+  if (!page) return;
+  page.style.height = 'calc(100% - 1px)';
+  requestAnimationFrame(() => requestAnimationFrame(() => (page.style.height = '')));
+}
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -51,6 +63,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  */
 export function ExtensionPopup({ id, loading, children }: { id: ID; loading: boolean; children: React.ReactNode }) {
   const room = useRef<HTMLDivElement | null>(null);
+  const panel = useRef<HTMLDivElement | null>(null);
   const [want, setWant] = useState(START);
   const [avail, setAvail] = useState({ w: MAX.w, h: MAX.h });
 
@@ -75,6 +88,7 @@ export function ExtensionPopup({ id, loading, children }: { id: ID; loading: boo
       if (gone || !Array.isArray(found)) return;
       const [w, h] = found as number[];
       if (!(w > 0 && h > 0)) return;
+      repaint(panel.current);
       setWant((was) => (was.w === w && was.h === h ? was : { w, h }));
     };
     const timers = REMEASURE_MS.map((ms) => setTimeout(() => void look(), ms));
@@ -88,7 +102,7 @@ export function ExtensionPopup({ id, loading, children }: { id: ID; loading: boo
   const height = clamp(want.h, MIN.h, Math.max(MIN.h, Math.min(MAX.h, avail.h)));
   return (
     <div className="ext-popup-room" ref={room} data-testid="ext-popup-room">
-      <div className="ext-popup-panel" data-testid="ext-popup-panel" style={{ width, height }}>
+      <div className="ext-popup-panel" data-testid="ext-popup-panel" style={{ width, height }} ref={panel} onTransitionEnd={(e) => e.target === e.currentTarget && repaint(panel.current)}>
         {children}
       </div>
     </div>
