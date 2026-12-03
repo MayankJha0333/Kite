@@ -105,6 +105,13 @@ function readPrefs(raw: unknown): Prefs {
 
 /** Every web page Kite shows (webviews and the popups they open), by webContents id. */
 const webPages = new Set<number>();
+/** The web page that last had the focus (not an extension's own page). */
+let lastFocusedPage = 0;
+/** The tab extensions are told is active: the page you were last on, while it is still open. */
+const activeTabId = () => {
+  const page = lastFocusedPage ? allWebContents.fromId(lastFocusedPage) : undefined;
+  return page && !page.isDestroyed() ? lastFocusedPage : 0;
+};
 /** Kite's cookie jars that are in use: partition name → session. */
 const jars = new Map<string, Electron.Session>();
 const toMain = (channel: string, payload: unknown) => {
@@ -181,6 +188,17 @@ function ensureJar(partition: string): Electron.Session {
   network.attach(ses);
   // Shields' page fixes, in every frame at document start (see pagePreload.ts).
   ses.registerPreloadScript({ type: 'frame', id: 'kite-shields', filePath: join(__dirname, 'pagePreload.cjs') });
+  // Extensions: the Chrome APIs Electron leaves out, in their pages and background workers.
+  for (const type of ['frame', 'service-worker'] as const)
+    ses.registerPreloadScript({ type, id: `kite-extensions-${type}`, filePath: join(__dirname, 'extensionPreload.cjs'), includeGlobs: ['chrome-extension://*'] });
+  // An extension's background worker asking which tab is active (see extensionPreload.ts).
+  const workers = new WeakSet<Electron.ServiceWorkerMain>();
+  ses.serviceWorkers.on('running-status-changed', ({ versionId }) => {
+    const worker = ses!.serviceWorkers.getWorkerFromVersionID(versionId);
+    if (!worker || workers.has(worker) || !extensions.isOwnPage(worker.scope)) return;
+    workers.add(worker);
+    worker.ipc.handle('ext:active-tab', () => activeTabId());
+  });
   downloads.attach(ses, partition);
   permissions.attach(ses);
   void extensions.attach(ses);
@@ -1214,6 +1232,11 @@ function setupIpc() {
   handle('ext:check-updates', () => attempt(() => extensions.checkUpdates()));
   handle('ext:update-accept', (_e, id: string) => attempt(async () => (await extensions.acceptUpdate(String(id)), true as const)));
   on('ext:update-dismiss', (_e, id: string) => extensions.dismissUpdate(String(id)));
+  handle('ext:page-url', (_e, id: string, which: string) => extensions.pageUrl(String(id), which === 'options' ? 'options' : 'popup'));
+  // From an extension's own page (never a web page): which tab it is for.
+  ipcMain.on('ext:active-tab', (e) => {
+    e.returnValue = extensions.isOwnPage(e.senderFrame?.url ?? '') ? activeTabId() : 0;
+  });
   on('debug:log', (_e, msg: string) => typeof msg === 'string' && debugLog(msg.slice(0, 500)));
   // Buttons on Kite's frame around the floating video.
   // Play/pause, seek (drag the slider), skip 10 seconds.
@@ -1546,6 +1569,10 @@ if (!gotLock) {
       const wcId = contents.id;
       webPages.add(wcId);
       network.watchPage(contents);
+      // The tab you were last on, for extensions asking which tab they're for.
+      contents.on('focus', () => {
+        if (!contents.getURL().startsWith('chrome-extension:')) lastFocusedPage = wcId;
+      });
       contents.once('destroyed', () => {
         webPages.delete(wcId);
         network.forget(wcId);
@@ -1567,7 +1594,7 @@ if (!gotLock) {
       // Pages may only use Kite's own cookie jars: the shared one, or an isolated Space's.
       params.partition = isKitePartition(params.partition) ? params.partition : PARTITION;
       ensureJar(params.partition);
-      if (!/^(https?|about|file):/i.test(params.src || 'about:blank')) params.src = 'about:blank';
+      if (!/^(https?|about|file):/i.test(params.src || 'about:blank') && !extensions.isOwnPage(params.src)) params.src = 'about:blank';
     });
   });
 

@@ -17,6 +17,8 @@ export interface ExtensionSummary {
   hasOptions: boolean;
   /** Its largest icon as a data URL, when it has one Kite can show. */
   icon?: string;
+  /** Set when its main job can't work in Kite at all: say so before it is added. */
+  unsupported?: string;
 }
 
 export interface ExtensionInfo extends ExtensionSummary {
@@ -197,9 +199,19 @@ export function summarizeManifest(manifest: unknown, messages?: unknown): Extens
   if (m.chrome_url_overrides) limits.push('Replacing the new-tab page isn’t supported');
   if (m.devtools_page === undefined && !scripts.length && !m.background && !action) limits.push('It has nothing Kite can run');
 
+  const dnr = m.declarative_net_request as { rule_resources?: unknown } | undefined;
+  const blocksWithRules = (perms.includes('declarativeNetRequest') || perms.includes('declarativeNetRequestWithHostAccess')) && Array.isArray(dnr?.rule_resources) && dnr.rule_resources.length > 0;
+  const sidePanelOnly = !!str((m.side_panel as { default_path?: unknown } | undefined)?.default_path) && !str(action?.default_popup) && !scripts.length;
+  const unsupported = blocksWithRules && !perms.includes('webRequestBlocking')
+    ? 'Its blocking rules don’t run in Kite, so it won’t block anything. Kite’s Shields already blocks ads and trackers.'
+    : sidePanelOnly
+      ? 'It works in a side panel, which Kite can’t show.'
+      : undefined;
+
   return {
     name,
     version,
+    unsupported,
     description: msg(m.description, 300),
     manifestVersion: mv,
     access: [...new Set(access)],

@@ -233,6 +233,8 @@ export interface KiteBridge {
   extensionEnable(id: string, enabled: boolean): Promise<void>;
   extensionRemove(id: string): Promise<void>;
   extensionOpen(id: string, which: 'popup' | 'options'): Promise<boolean>;
+  /** The address of an extension's popup or options page, to show it as a page inside Kite; null when it has none or is off. */
+  extensionPageUrl(id: string, which: 'popup' | 'options'): Promise<string | null>;
   /** Checks the Chrome Web Store for newer versions now (Kite also does this a minute after starting, then daily). */
   extensionCheckUpdates(): Promise<Result<import('./extensions').UpdateSummary>>;
   /** Installs a waiting update that asks for more (its `pendingUpdate`). */
