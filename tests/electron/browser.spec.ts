@@ -359,6 +359,11 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   await win.getByTestId(`ext-menu-${ext.id}`).getByTestId('ext-menu-open').click();
   await expect(win.locator('.row[data-active]')).toHaveAttribute('data-title', 'Marker');
   expect(await inPage(win, 'location.protocol')).toBe('chrome-extension:');
+  // A popup is a panel the size of a popup, not the whole card, and the address reads as the extension.
+  const panel = win.getByTestId('ext-popup-panel').last();
+  await expect(panel).toBeVisible();
+  expect((await panel.boundingBox())!.width).toBeLessThanOrEqual(800);
+  await expect(win.getByTestId('url-pill')).toContainText('Marker');
   // It knows which site it is for: the one you were on, not its own tab (and that page never had the focus).
   await expect.poll(() => inPage(win, 'document.title'), { timeout: 10000 }).toBe(`tab ${url('/ext')} bg ${url('/ext')}`);
   // Switching to another site from the sidebar, then opening it again: the same tab, reloaded for that site.
