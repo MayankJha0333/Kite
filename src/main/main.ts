@@ -969,6 +969,7 @@ function setupIpc() {
   });
   on('page:register', (e, id: number, tabId: string) => {
     pages.set(id, { tabId, host: e.sender });
+    if (tabId === shownTab) activeTabId(); // the tab on screen got its page: remember it if it is a website
     e.sender.send('shields-count', { tabId, count: network.count(id) });
   });
   on('page:unregister', (_e, id: number) => pages.delete(id));
