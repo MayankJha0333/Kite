@@ -1,3 +1,4 @@
+import type { TabItem } from '@shared/types';
 import { ArrowLeft, ArrowRight, Info, RotateCw, PanelLeft, Plus, Search, ShieldCheck, SlidersHorizontal, Archive, Wand2 } from 'lucide-react';
 import { boostsFor } from '@shared/boosts';
 import * as ops from '@shared/ops';
@@ -240,7 +241,7 @@ function UrlPill() {
     >
       {!tab && <Search size={14} className="url-lock" />}
       {tab && warn && siteButton}
-      <UrlText url={tab?.url ?? null} />
+      <UrlText url={tab?.url ?? null} remembered={tab?.extension} />
       {tab && blocked > 0 && (
         <span className="url-shield" role="button" aria-label={`${blocked} blocked on this page`} title={`${blocked} blocked on this page`} data-testid="url-blocked" onClick={(e) => { e.stopPropagation(); actions.siteInfo(); }}>
           <ShieldCheck size={12} />
@@ -273,11 +274,11 @@ function UrlPill() {
 }
 
 /** The site's domain reads first, as in Arc; the rest of the address trails off, quieter. */
-function UrlText({ url }: { url: string | null }) {
+function UrlText({ url, remembered }: { url: string | null; remembered?: TabItem['extension'] }) {
   const pages = useExtensionPages();
   if (!url) return <span className="url-text">Search or enter address</span>;
   // An extension's page reads as the extension, not its long id (the real address shows when editing).
-  const ext = extensionPageOf(pages, url);
+  const ext = extensionPageOf(pages, url, remembered);
   if (ext) return <span className="url-text" data-testid="url-ext-name"><span className="url-host">{ext.name ?? 'Extension'}</span></span>;
   const full = displayUrl(url);
   const host = hostOf(url);

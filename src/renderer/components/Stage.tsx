@@ -20,7 +20,8 @@ import { LoadError } from './LoadError';
 import { StartPage } from './StartPage';
 import { isNewTabUrl, sourceTarget } from '@shared/url';
 import { extensionUrlOwner } from '@shared/extensions';
-import { extensionPageOf, useExtensionPages } from '../extensions';
+import { extensionPageOf, stoppedExtensionOf, useExtensionPages } from '../extensions';
+import { ExtensionNotice } from './ExtensionNotice';
 import { ExtensionPopup } from './ExtensionPopup';
 import { SourceView } from './SourceView';
 import { PanelGuard } from './Panels';
@@ -202,10 +203,17 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
   const loading = useKite((st) => !!st.ui.loading[id]);
   const visible = !!rect;
   const pages = useExtensionPages();
-  const ext = extensionPageOf(pages, item.url);
-  // Just restarted: its extension is still loading, and a page opened now would be turned away. Wait for it.
-  const waiting = !!ext && !ext.known && !pages.settled;
+  const ext = extensionPageOf(pages, item.url, item.extension);
+  // Its extension is not running: still loading (a page opened now would be turned away), off, removed or failed. The page waits, never shown as a blank.
+  const stopped = stoppedExtensionOf(pages, item);
   const popup = !!ext?.known && ext.popup;
+  // Remember which extension a page belongs to, so the tab can still name it once it is off or gone.
+  const who = ext?.who;
+  const kept = item.extension;
+  useEffect(() => {
+    if (!who || (kept?.id === who.id && kept.name === who.name && kept.icon === who.icon && kept.storeId === who.storeId && kept.popup === popup)) return;
+    act((d) => ops.updateTab(d, id, { extension: { ...who, popup } }, now()));
+  }, [id, who, kept, popup]);
   const style = rect
     ? inSplit
       ? paneStyle(rect)
@@ -250,7 +258,7 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
         <>
           {/* Each page has its own string, so each pane of a Split View shows its own load. */}
           <PageThread loading={loading && visible} />
-          {waiting ? null : popup ? <ExtensionPopup id={id} loading={loading}>{surfaceEl}</ExtensionPopup> : surfaceEl}
+          {stopped ? stopped.state === 'starting' ? null : <ExtensionNotice id={id} stopped={stopped} /> : popup ? <ExtensionPopup id={id} loading={loading}>{surfaceEl}</ExtensionPopup> : surfaceEl}
         </>
       )}
       {error && visible && <LoadError id={id} error={error} />}

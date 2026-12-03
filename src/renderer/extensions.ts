@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import * as ops from '@shared/ops';
 import { locate } from '@shared/tree';
+import type { ID, TabItem } from '@shared/types';
 import { extensionUrlOwner, type ExtensionInfo, type ExtensionPreview } from '@shared/extensions';
 import type { Result } from '@shared/ipc';
 import { bridge, now } from './platform';
-import { act, getS, markLoaded, setUi, toast } from './store';
+import { act, getS, markLoaded, setUi, toast, unload } from './store';
+import { selectItem } from './commands';
 import { surface } from './surfaces';
 
 /** The installed extensions, kept current; null until the first answer. */
@@ -61,17 +63,16 @@ const pageKey = (url: string) => url.replace(/[?#].*$/, '');
 interface PageIndex {
   /** Popup pages (no query or hash) of the extensions that are on. */
   popups: ReadonlySet<string>;
-  /** Name and icon by the id the engine puts in the extension's addresses. */
-  byEngineId: ReadonlyMap<string, { name: string; icon?: string }>;
-  /** Every extension that is on has an address to show, or waiting any longer is pointless. */
-  settled: boolean;
+  /** Who owns an address, by the id the engine puts in the extension's addresses. */
+  byEngineId: ReadonlyMap<string, { id: string; name: string; icon?: string; storeId?: string }>;
+  /** Every installed extension, as last told; null until the first answer. */
+  installed: ExtensionInfo[] | null;
+  /** Start-up loading is over: an extension page without an owner now means its extension is off or gone. */
+  ready: boolean;
 }
 
-/** How long a restored extension tab waits for its extension to load before showing whatever it finds. */
-const SETTLE_MS = 8000;
-
-let index: PageIndex = { popups: new Set(), byEngineId: new Map(), settled: false };
-let timedOut = false;
+let index: PageIndex = { popups: new Set(), byEngineId: new Map(), installed: null, ready: false };
+let ready = false;
 let round = 0;
 let started = false;
 const watchers = new Set<() => void>();
@@ -79,25 +80,41 @@ const watchers = new Set<() => void>();
 async function refreshIndex(list: ExtensionInfo[]) {
   const mine = ++round;
   const popups = new Set<string>();
-  const byEngineId = new Map<string, { name: string; icon?: string }>();
-  let pending = false;
+  const byEngineId = new Map<string, { id: string; name: string; icon?: string; storeId?: string }>();
   await Promise.all(
     list
       .filter((x) => x.enabled && (x.hasPopup || x.hasOptions))
       .map(async (x) => {
         const [popup, options] = await Promise.all([x.hasPopup ? bridge.extensionPageUrl(x.id, 'popup') : null, x.hasOptions ? bridge.extensionPageUrl(x.id, 'options') : null]);
-        // Not running yet (still loading): no address to answer with.
-        if ((x.hasPopup && !popup) || (x.hasOptions && !options)) pending = true;
         if (popup) popups.add(pageKey(popup));
         for (const url of [popup, options]) {
           const eid = url && extensionUrlOwner(url);
-          if (eid) byEngineId.set(eid, { name: x.name, icon: x.icon });
+          if (eid) byEngineId.set(eid, { id: x.id, name: x.name, icon: x.icon, storeId: x.storeId });
         }
       }),
   );
   if (mine !== round) return;
-  index = { popups, byEngineId, settled: !pending || timedOut };
+  index = { popups, byEngineId, installed: list, ready };
   watchers.forEach((w) => w());
+}
+
+/** Popups are transient, as in Chrome: one restored from the last session has nothing to show, so it goes. Quietly: no undo, no reopening it. */
+function closeRestoredPopups(restored: ReadonlySet<ID>) {
+  const gone = [...restored].filter((id) => {
+    const it = getS().items[id];
+    return it?.kind === 'tab' && (index.popups.has(pageKey(it.url)) || (!!it.extension?.popup && !!extensionUrlOwner(it.url)));
+  });
+  if (!gone.length) return;
+  const was = ops.activeItemId(getS());
+  act((d) => {
+    for (const id of gone) {
+      ops.closeItem(d, id, now());
+      d.closed = d.closed.filter((c) => c.item.id !== id);
+    }
+  });
+  gone.forEach(unload);
+  const next = ops.activeItemId(getS());
+  if (next && was && gone.includes(was)) selectItem(next);
 }
 
 let latest: ExtensionInfo[] = [];
@@ -108,12 +125,17 @@ function startIndex() {
     latest = list;
     void refreshIndex(list);
   };
-  void bridge.extensions().then(take);
+  // Only what was restored: a popup you open yourself while this is still loading stays.
+  const restored = new Set(Object.values(getS().items).filter((it) => it.kind === 'tab' && extensionUrlOwner(it.url)).map((it) => it.id));
+  const first = bridge.extensions().then(take);
   bridge.onExtensions(take);
-  setTimeout(() => {
-    timedOut = true;
-    void refreshIndex(latest);
-  }, SETTLE_MS);
+  void first
+    .then(() => bridge.extensionsReady())
+    .then(async () => {
+      ready = true;
+      await refreshIndex(latest);
+      closeRestoredPopups(restored);
+    });
 }
 
 /** The extension pages the app knows about, kept current. */
@@ -129,11 +151,26 @@ export function useExtensionPages(): PageIndex {
 }
 
 /** For an extension page: which extension, and whether it is the popup (the rest are full pages). Null for anything else. */
-export function extensionPageOf(pages: PageIndex, url: string | undefined | null) {
+export function extensionPageOf(pages: PageIndex, url: string | undefined | null, remembered?: TabItem['extension']) {
   const eid = url ? extensionUrlOwner(url) : '';
   if (!eid || !url) return null;
   const who = pages.byEngineId.get(eid);
-  return { engineId: eid, known: !!who, name: who?.name, icon: who?.icon, popup: pages.popups.has(pageKey(url)) };
+  return { engineId: eid, known: !!who, who, name: who?.name ?? remembered?.name, icon: who?.icon ?? remembered?.icon, popup: pages.popups.has(pageKey(url)) };
+}
+
+/** The extension a tab shows a page of when it is not running: still starting, turned off, removed, or failed. Null while it runs, or for any other tab. */
+export function stoppedExtensionOf(pages: PageIndex, tab: TabItem) {
+  const ext = extensionPageOf(pages, tab.url, tab.extension);
+  if (!ext || ext.known) return null;
+  if (!pages.ready || !pages.installed) return { state: 'starting' as const, name: ext.name ?? tab.title };
+  const r = tab.extension;
+  // A tab saved before tabs remembered their extension: its title is the extension's name.
+  const found = pages.installed.find((x) => (r ? x.id === r.id : x.name === tab.title));
+  const name = found?.name ?? r?.name ?? tab.title;
+  if (!found) return { state: 'removed' as const, name, icon: r?.icon, storeId: r?.storeId };
+  const base = { name, icon: found.icon, id: found.id };
+  if (!found.enabled) return { ...base, state: 'off' as const };
+  return found.error ? { ...base, state: 'failed' as const, error: found.error } : { ...base, state: 'starting' as const };
 }
 
 /**
@@ -158,7 +195,7 @@ export async function openExtensionPage(x: ExtensionInfo, which: 'popup' | 'opti
   const beside = loc && loc.list === 'today' ? { list: 'today' as const, spaceId: loc.spaceId ?? undefined, parentId: loc.parentId, index: loc.index + 1 } : {};
   const id = act((d) => {
     const tab = ops.newTab(d, { url, title: x.name, now: now(), ...beside });
-    if (x.icon) ops.updateTab(d, tab, { favicon: x.icon }, now());
+    ops.updateTab(d, tab, { favicon: x.icon, extension: { id: x.id, name: x.name, icon: x.icon, storeId: x.storeId, popup: which === 'popup' } }, now());
     return tab;
   });
   markLoaded(id);

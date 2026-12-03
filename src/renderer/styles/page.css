@@ -996,6 +996,36 @@ body.resizing .split-chrome[data-orientation='column'] .split-divider::after {
   user-select: none;
 }
 
+/* An extension's tab while the extension is off or gone: the same calm layout, with its icon above. */
+.ext-notice-icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 8px;
+  border-radius: var(--r-md);
+  object-fit: contain;
+  opacity: 0.7;
+}
+
+.ext-notice-link {
+  margin-top: 4px;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: default;
+  transition: color var(--t-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ext-notice-link:hover {
+    color: var(--ink);
+  }
+}
+
 /* ---- Kite's own window failed -------------------------------------------------- */
 
 /* Drawn outside .app (the app itself is what failed), so the handful of tokens the
