@@ -7,6 +7,7 @@
 import { BrowserWindow, net, type Session } from 'electron';
 import { createHash, randomBytes } from 'node:crypto';
 import { crxPublicKey } from './crxKey';
+import { answerActiveTab, installChromeShims } from '../shared/extensionShims';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { unzipSync } from 'fflate';
@@ -29,6 +30,10 @@ import {
 } from '../shared/extensions';
 
 const MAX_PACKED = 80 * 1024 * 1024;
+/** Kite's own files inside an extension (Electron refuses folders that start with "_"). */
+const COMPAT_DIR = 'kite-compat';
+/** Kite's start-up file for an extension's background worker, placed beside the extension's own. */
+const WRAPPER = 'kite-background.js';
 const MAX_UNPACKED = 300 * 1024 * 1024;
 const MAX_FILES = 8000;
 
@@ -142,6 +147,7 @@ export function createExtensions(deps: ExtensionDeps) {
 
   async function loadInto(ses: Session, id: string) {
     try {
+      prepareBackground(pathOf(id)); // extensions added before Kite did this, and Kite's own files kept current
       const ext = await ses.extensions.loadExtension(pathOf(id), { allowFileAccess: false });
       engineIds.set(id, ext.id);
       errors.delete(id);
@@ -164,6 +170,39 @@ export function createExtensions(deps: ExtensionDeps) {
 
   // ---- installing ---------------------------------------------------------------
 
+  /**
+   * Makes an extension's background worker load Kite's stand-ins for missing Chrome APIs before its
+   * own code. Electron's worker preload can miss a worker's first start (right after the extension is
+   * loaded), and one missing API at start-up stops the whole background. Safe to run again: it only
+   * rewrites Kite's own two files.
+   */
+  function prepareBackground(dir: string) {
+    const file = join(dir, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(file, 'utf8')) as { background?: { service_worker?: unknown; type?: unknown } };
+    const bg = manifest.background;
+    if (!bg || typeof bg.service_worker !== 'string') return;
+    const compat = join(dir, COMPAT_DIR);
+    const originalFile = join(compat, 'original.txt');
+    const current = safeArchivePath(bg.service_worker.replace(/^\.?\/+/, ''));
+    const wrapped = current.split('/').pop() === WRAPPER;
+    const original = wrapped ? (existsSync(originalFile) ? readFileSync(originalFile, 'utf8').trim() : '') : current;
+    if (!original || !existsSync(join(dir, original))) return;
+    mkdirSync(compat, { recursive: true });
+    writeFileSync(originalFile, original);
+    writeFileSync(join(compat, 'shims.js'), `(${installChromeShims.toString()})();\n(${answerActiveTab.toString()})(null);\n`);
+    // Next to the original, so the worker's address (and every relative script it loads) stays the same folder.
+    const wrapper = [...original.split('/').slice(0, -1), WRAPPER].join('/');
+    const target = JSON.stringify(`/${original}`);
+    writeFileSync(
+      join(dir, wrapper),
+      bg.type === 'module' ? `import '/${COMPAT_DIR}/shims.js';\nimport ${target};\n` : `importScripts('/${COMPAT_DIR}/shims.js', ${target});\n`,
+    );
+    if (current !== wrapper) {
+      bg.service_worker = wrapper;
+      writeFileSync(file, JSON.stringify(manifest, null, 2));
+    }
+  }
+
   function stage(source: ExtensionInfo['source'], fill: (dir: string) => void, storeId?: string): ExtensionPreview {
     const token = randomBytes(12).toString('hex');
     const dir = join(staging, token);
@@ -171,6 +210,7 @@ export function createExtensions(deps: ExtensionDeps) {
     try {
       fill(dir);
       if (!existsSync(join(dir, 'manifest.json'))) throw new Error('This isn’t a Chrome extension (no manifest.json at the top).');
+      prepareBackground(dir);
       const { summary } = readManifest(dir);
       pending.set(token, { dir, source, storeId });
       return { ...summary, token, source };

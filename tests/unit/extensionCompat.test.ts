@@ -146,3 +146,12 @@ describe('saying when an extension cannot do its job in Kite', () => {
     expect(summarizeManifest({ ...base, action: { default_popup: 'pop.html' } }).unsupported).toBeUndefined();
   });
 });
+
+describe("Kite's own background wrapper", () => {
+  it('the stand-ins survive being copied as source text into an extension', () => {
+    const run = new Function(`(${installChromeShims.toString()})(); (${answerActiveTab.toString()})(null);`);
+    g.chrome = { tabs: { query: async () => [], get: async () => ({}) } };
+    run();
+    expect(typeof g.chrome!.commands.onCommand.addListener).toBe('function');
+  });
+});

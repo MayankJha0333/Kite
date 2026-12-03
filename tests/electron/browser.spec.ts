@@ -301,10 +301,30 @@ test('Spaces: a Space with separate logins has its own cookies; other Spaces sha
 
 test('extensions: install from a folder and a zip, run on pages in every Space, turn off, remove', async () => {
   const src = mkdtempSync(join(tmpdir(), 'kite-ext-'));
-  const manifest = { manifest_version: 3, name: 'Marker', version: '1.0.0', description: 'Marks pages', permissions: ['storage', 'contextMenus'], action: { default_popup: 'popup.html' }, content_scripts: [{ matches: ['<all_urls>'], js: ['mark.js'], run_at: 'document_end' }] };
+  const manifest = {
+    manifest_version: 3,
+    name: 'Marker',
+    version: '1.0.0',
+    description: 'Marks pages',
+    permissions: ['storage', 'contextMenus', 'tabs'],
+    action: { default_popup: 'popup.html' },
+    background: { service_worker: 'bg.js' },
+    content_scripts: [{ matches: ['<all_urls>'], js: ['mark.js'], run_at: 'document_end' }],
+  };
   writeFileSync(join(src, 'manifest.json'), JSON.stringify(manifest));
   writeFileSync(join(src, 'mark.js'), `document.documentElement.dataset.marker = 'on';`);
-  writeFileSync(join(src, 'popup.html'), '<!doctype html><title>Marker popup</title>hi');
+  // Like real extensions: the background touches APIs Electron lacks at start-up, and both the popup
+  // and the background ask which tab is active.
+  writeFileSync(
+    join(src, 'bg.js'),
+    `chrome.commands.onCommand.addListener(() => {});
+     chrome.runtime.onMessage.addListener((m, _s, reply) => { chrome.tabs.query({ active: true, currentWindow: true }).then((t) => reply(t[0] ? t[0].url : 'none')); return true; });`,
+  );
+  writeFileSync(join(src, 'popup.html'), '<!doctype html><title>Marker popup</title>hi<script src="popup.js"></script>');
+  writeFileSync(
+    join(src, 'popup.js'),
+    `chrome.tabs.query({ active: true, currentWindow: true }).then(async (t) => { const bg = await chrome.runtime.sendMessage('active'); document.title = 'tab ' + (t[0] ? t[0].url : 'none') + ' bg ' + bg; });`,
+  );
   mkdirSync(join(src, 'node_modules'));
   writeFileSync(join(src, 'node_modules', 'junk.js'), 'x');
 
@@ -337,7 +357,8 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   await win.getByTestId('btn-extensions').click();
   await win.getByTestId(`ext-menu-${ext.id}`).getByTestId('ext-menu-open').click();
   const popupWin = await popup;
-  await expect.poll(() => popupWin.title()).toBe('Marker popup');
+  // It knows which tab it is for (the one on screen, even though nothing gave that page the focus).
+  await expect.poll(() => popupWin.title(), { timeout: 10000 }).toBe(`tab ${url('/ext')} bg ${url('/ext')}`);
   await popupWin.close();
 
   // It also runs in a Space with separate logins.

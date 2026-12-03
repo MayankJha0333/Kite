@@ -184,6 +184,7 @@ function makeWebBridge(): KiteBridge {
     onFocusTab: (cb) => focusTab.on(cb),
     onTabMuted: (cb) => tabMuted.on(cb),
     onDownloadOnlyPage: () => () => undefined,
+    setActiveTab: () => undefined,
     setPipTargets: (ids) => {
       pipTargets = [...ids];
     },

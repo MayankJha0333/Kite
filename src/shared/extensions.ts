@@ -87,6 +87,8 @@ export const ENGINE_SUPPORT = {
     'chrome.webRequest (read and block requests)',
     'chrome.scripting and chrome.tabs basics (run scripts, send messages, reload)',
     'Popup and options pages, opened from the Extensions button in the sidebar',
+    'chrome.alarms (while the extension is running)',
+    'Automatic updates from the Chrome Web Store',
     'Developer-tools panels',
   ],
   missing: [
@@ -95,7 +97,6 @@ export const ENGINE_SUPPORT = {
     'chrome.contextMenus, chrome.notifications, chrome.downloads, chrome.bookmarks, chrome.history, chrome.cookies',
     'chrome.declarativeNetRequest (so most ad-blocking extensions don’t block; use Kite’s Shields instead)',
     'chrome.identity sign-in, chrome.sidePanel, native messaging',
-    'Automatic updates from the Chrome Web Store (reinstall to update)',
   ],
 } as const;
 
@@ -139,7 +140,6 @@ const UNSUPPORTED: Record<string, string> = {
   proxy: 'proxy settings',
   debugger: 'the debugger',
   offscreen: 'offscreen documents',
-  alarms: 'alarms (timers)',
   commands: 'keyboard shortcuts',
   omnibox: 'address-bar keywords',
   topSites: 'top sites',

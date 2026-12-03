@@ -129,6 +129,9 @@ export function installChromeShims(): string[] {
     getAllFrames: call(() => []),
   });
 
+  // A pop-up isn't a tab, so Chrome answers it with nothing here too.
+  fill('tabs', { getCurrent: call(() => undefined), onActivated: event(), onHighlighted: event(), onReplaced: event(), onZoomChange: event() });
+
   fill('extension', { isAllowedFileSchemeAccess: call(() => false), isAllowedIncognitoAccess: call(() => false), inIncognitoContext: false });
 
   fill('notifications', {
@@ -203,8 +206,27 @@ export function answerActiveTab(tabId: number | null): void {
   const g = globalThis as unknown as { chrome?: { tabs?: Record<string, unknown> }; __kiteActiveTab?: () => Promise<number> };
   const tabs = g.chrome?.tabs;
   if (!tabs || typeof tabs.query !== 'function' || typeof tabs.get !== 'function') return;
-  // A page asks for the tab it was opened from (fixed); a background worker asks Kite each time.
-  const current = async () => (tabId ?? (await g.__kiteActiveTab?.().catch(() => 0)) ?? 0);
+  // An extension's pages know their tab; its background asks Kite, or else asks an open page of its
+  // own (a pop-up that just opened) over a channel only the extension's own pages and worker share.
+  const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('kite-active-tab') : null;
+  if (tabId !== null && channel) channel.addEventListener('message', (e) => e.data === 'which' && channel.postMessage({ tab: tabId }));
+  const fromPage = () =>
+    new Promise<number>((resolve) => {
+      if (!channel) return resolve(0);
+      const done = (id: number) => {
+        clearTimeout(timer);
+        channel.removeEventListener('message', listen);
+        resolve(id);
+      };
+      const listen = (e: MessageEvent) => {
+        const id = (e.data as { tab?: unknown } | null)?.tab;
+        if (typeof id === 'number') done(id);
+      };
+      const timer = setTimeout(() => done(0), 400);
+      channel.addEventListener('message', listen);
+      channel.postMessage('which');
+    });
+  const current = async () => tabId ?? ((await g.__kiteActiveTab?.().catch(() => 0)) || (await fromPage()));
   const query = (tabs.query as (q: unknown) => Promise<unknown[]>).bind(tabs);
   const get = (tabs.get as (id: number) => Promise<Record<string, unknown>>).bind(tabs);
   tabs.query = (info?: Record<string, unknown>, cb?: (tabs: unknown[]) => void) => {

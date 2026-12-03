@@ -105,12 +105,24 @@ function readPrefs(raw: unknown): Prefs {
 
 /** Every web page Kite shows (webviews and the popups they open), by webContents id. */
 const webPages = new Set<number>();
-/** The web page that last had the focus (not an extension's own page). */
-let lastFocusedPage = 0;
-/** The tab extensions are told is active: the page you were last on, while it is still open. */
+/** The tab the main window shows (Kite's own tab id), as its UI reports it. */
+let shownTab: string | null = null;
+/** The last web page (not an extension's own page) that was the tab on screen. */
+let lastWebPage = 0;
+/**
+ * The tab extensions are told is active, as a webContents id: the one on screen, or, while an
+ * extension's own page is the tab on screen, the website you were on before it. 0 when there is none.
+ */
 const activeTabId = () => {
-  const page = lastFocusedPage ? allWebContents.fromId(lastFocusedPage) : undefined;
-  return page && !page.isDestroyed() ? lastFocusedPage : 0;
+  for (const [wcId, page] of pages) {
+    if (page.tabId !== shownTab || page.host !== mainWindow?.webContents) continue;
+    const wc = allWebContents.fromId(wcId);
+    if (!wc || wc.isDestroyed()) break;
+    if (!wc.getURL().startsWith('chrome-extension:')) return (lastWebPage = wcId);
+    break;
+  }
+  const last = lastWebPage ? allWebContents.fromId(lastWebPage) : undefined;
+  return last && !last.isDestroyed() ? lastWebPage : 0;
 };
 /** Kite's cookie jars that are in use: partition name → session. */
 const jars = new Map<string, Electron.Session>();
@@ -195,7 +207,8 @@ function ensureJar(partition: string): Electron.Session {
   const workers = new WeakSet<Electron.ServiceWorkerMain>();
   ses.serviceWorkers.on('running-status-changed', ({ versionId }) => {
     const worker = ses!.serviceWorkers.getWorkerFromVersionID(versionId);
-    if (!worker || workers.has(worker) || !extensions.isOwnPage(worker.scope)) return;
+    // Any extension's worker in Kite's own sessions: it can start before Kite has noted the extension's id.
+    if (!worker || workers.has(worker) || !worker.scope.startsWith('chrome-extension://')) return;
     workers.add(worker);
     worker.ipc.handle('ext:active-tab', () => activeTabId());
   });
@@ -1255,6 +1268,11 @@ function setupIpc() {
     if (!pipFrame.isFrameWindow(BrowserWindow.fromWebContents(e.sender)) || !PIP_FRAME_ACTIONS.includes(action)) return;
     void pipFrameAction(action);
   });
+  on('tab:active', (e, tabId: unknown) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents) return;
+    shownTab = typeof tabId === 'string' && tabId.length < 200 ? tabId : null;
+    activeTabId(); // remember it if it is a website
+  });
   // Which tabs to pop out if you switch apps — kept up to date by the main window.
   on('pip:targets', (e, tabIds: string[]) => {
     if (!mainWindow || e.sender !== mainWindow.webContents || !Array.isArray(tabIds)) return;
@@ -1569,10 +1587,6 @@ if (!gotLock) {
       const wcId = contents.id;
       webPages.add(wcId);
       network.watchPage(contents);
-      // The tab you were last on, for extensions asking which tab they're for.
-      contents.on('focus', () => {
-        if (!contents.getURL().startsWith('chrome-extension:')) lastFocusedPage = wcId;
-      });
       contents.once('destroyed', () => {
         webPages.delete(wcId);
         network.forget(wcId);

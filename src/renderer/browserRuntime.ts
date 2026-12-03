@@ -25,8 +25,18 @@ export function startBrowser() {
     bridge.setPrefs(p);
   };
   sync();
+  // The tab on screen, for extensions that ask which tab is active.
+  let shown: string | null | undefined;
+  const syncActive = () => {
+    const id = ops.activeTab(getS())?.id ?? null;
+    if (id === shown) return;
+    shown = id;
+    bridge.setActiveTab(id);
+  };
+  syncActive();
   useKite.subscribe((st, prev) => {
     if (st.s.settings !== prev.s.settings) sync();
+    if (st.s !== prev.s) syncActive();
   });
 
   void bridge.downloads().then((downloads) => setUi({ downloads }));
