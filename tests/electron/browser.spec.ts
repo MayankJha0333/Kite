@@ -328,6 +328,8 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   mkdirSync(join(src, 'node_modules'));
   writeFileSync(join(src, 'node_modules', 'junk.js'), 'x');
 
+  // Start-up loading is over, so the screens can trust what they are told about extension pages.
+  await expect(win.evaluate(() => (window as unknown as { kite: { extensionsReady(): Promise<void> } }).kite.extensionsReady())).resolves.toBeUndefined();
   const preview = await main<{ token: string; name: string; access: string[]; limits: string[] }>(app, 'return t.extensions().previewFolder(arg)', src);
   expect(preview.name).toBe('Marker');
   expect(preview.access[0]).toContain('every website');

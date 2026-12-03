@@ -215,9 +215,12 @@ function ensureJar(partition: string): Electron.Session {
   });
   downloads.attach(ses, partition);
   permissions.attach(ses);
-  void extensions.attach(ses);
+  const attached = extensions.attach(ses);
+  if (partition === PARTITION) extensionsLoaded = attached.catch(() => undefined);
   return ses;
 }
+/** Settles once the extensions that are on have loaded (or failed to) in the shared cookie jar, at start-up. */
+let extensionsLoaded: Promise<void> = Promise.resolve();
 const partitionOf = (ses: Electron.Session) => [...jars].find(([, s]) => s === ses)?.[0] ?? PARTITION;
 
 /** Erase the data of isolated Spaces that no longer exist (runs at startup, before any page loads). */
@@ -1248,6 +1251,7 @@ function setupIpc() {
   handle('ext:check-updates', () => attempt(() => extensions.checkUpdates()));
   handle('ext:update-accept', (_e, id: string) => attempt(async () => (await extensions.acceptUpdate(String(id)), true as const)));
   on('ext:update-dismiss', (_e, id: string) => extensions.dismissUpdate(String(id)));
+  handle('ext:ready', () => extensionsLoaded);
   handle('ext:page-url', (_e, id: string, which: string) => extensions.pageUrl(String(id), which === 'options' ? 'options' : 'popup'));
   // From an extension's own page (never a web page): which tab it is for.
   ipcMain.on('ext:active-tab', (e) => {

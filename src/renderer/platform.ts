@@ -334,6 +334,7 @@ function makeWebBridge(): KiteBridge {
       hooks.calls.push(`extOpen:${id}:${which}`);
       return true;
     },
+    extensionsReady: async () => undefined,
     extensionPageUrl: async (id, which) => (exts.find((x) => x.id === id)?.enabled ? hooks.extensionPages[id]?.[which] ?? null : null),
     extensionCheckUpdates: async () => ({ value: hooks.extensionUpdate }),
     extensionAcceptUpdate: async (id) => {

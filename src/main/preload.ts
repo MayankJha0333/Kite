@@ -118,6 +118,7 @@ const api: KiteBridge = {
   extensionRemove: (id) => ipcRenderer.invoke('ext:remove', id),
   extensionOpen: (id, which) => ipcRenderer.invoke('ext:open', id, which),
   extensionPageUrl: (id, which) => ipcRenderer.invoke('ext:page-url', id, which),
+  extensionsReady: () => ipcRenderer.invoke('ext:ready'),
   extensionCheckUpdates: () => ipcRenderer.invoke('ext:check-updates'),
   extensionAcceptUpdate: (id) => ipcRenderer.invoke('ext:update-accept', id),
   extensionDismissUpdate: (id) => ipcRenderer.send('ext:update-dismiss', id),
