@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Info, RotateCw, PanelLeft, Plus, Search, ShieldC
 import { boostsFor } from '@shared/boosts';
 import * as ops from '@shared/ops';
 import { displayUrl, hostOf, isNewTabUrl } from '@shared/url';
+import { extensionPageOf, useExtensionPages } from '../extensions';
 import { activeSpace, isBlankTab } from '@shared/tree';
 import { ARCHIVE_CHOICES } from '@shared/defaults';
 import { act, setUi, useKite } from '../store';
@@ -273,7 +274,11 @@ function UrlPill() {
 
 /** The site's domain reads first, as in Arc; the rest of the address trails off, quieter. */
 function UrlText({ url }: { url: string | null }) {
+  const pages = useExtensionPages();
   if (!url) return <span className="url-text">Search or enter address</span>;
+  // An extension's page reads as the extension, not its long id (the real address shows when editing).
+  const ext = extensionPageOf(pages, url);
+  if (ext) return <span className="url-text" data-testid="url-ext-name"><span className="url-host">{ext.name ?? 'Extension'}</span></span>;
   const full = displayUrl(url);
   const host = hostOf(url);
   const rest = host && full.startsWith(host) ? full.slice(host.length) : null;

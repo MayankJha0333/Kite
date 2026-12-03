@@ -270,4 +270,34 @@ test.describe('Extension pages open as tabs', () => {
     await expect(page.locator('.row[data-active]')).toHaveAttribute('data-title', 'Dark Pages');
     expect(JSON.stringify(await savedState(page))).toContain('chrome-extension://abcdefghijklmnopabcdefghijklmnop/options.html');
   });
+
+  test('the popup sits in a centred, popup-sized panel; the options page keeps the full width; the address reads as the extension', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'https://a.example/');
+    await seedRunning(page);
+    await page.getByTestId('btn-extensions').click();
+    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-open').click();
+    const panel = page.getByTestId('ext-popup-panel');
+    await expect(panel).toBeVisible();
+    const card = (await page.getByTestId('page-card').boundingBox())!;
+    // The popup page is 380px wide: the panel follows it, within Chrome's 320 to 800 and the card.
+    await expect.poll(async () => Math.round((await panel.boundingBox())!.width), { timeout: 8000 }).toBe(380);
+    const box = (await panel.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(200);
+    expect(box.height).toBeLessThanOrEqual(600);
+    expect(box.width).toBeLessThan(card.width);
+    expect(Math.abs(box.x + box.width / 2 - (card.x + card.width / 2))).toBeLessThan(2);
+    expect(box.y - card.y).toBeLessThan(60);
+    await expect(page.getByTestId('url-pill')).toContainText('Dark Pages');
+    await expect(page.getByTestId('url-pill')).not.toContainText('abcdefghijklmnop');
+
+    // Its options page is a normal tab: no panel, the whole card.
+    await openExtensions(page);
+    await page.getByTestId('ext-x-1').getByTestId('ext-options').click();
+    await expect(page.locator('.row[data-active]')).toHaveAttribute('data-title', 'Dark Pages');
+    await expect(page.locator('.surface-slot[data-visible] .ext-popup-panel')).toHaveCount(0);
+    const slot = (await page.locator('.surface-slot[data-visible]').boundingBox())!;
+    const full = (await page.locator('.surface-slot[data-visible] .surface').boundingBox())!;
+    expect(Math.round(full.width)).toBe(Math.round(slot.width));
+  });
 });

@@ -129,6 +129,30 @@
   background: var(--card);
 }
 
+/* An extension's popup page shown as a tab: a panel the size of Chrome's popup bubble, near the
+   top of the card, on a slightly deeper backdrop. The panel's size follows the page (ExtensionPopup.tsx);
+   Reduce Motion makes the change instant (motion.css drops width and height from its transitions). */
+.ext-popup-room {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 24px;
+  background: color-mix(in srgb, var(--ink-4) 8%, var(--card));
+}
+
+.ext-popup-panel {
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  box-shadow: var(--elev-2);
+  transition:
+    width var(--t-move) var(--ease-out),
+    height var(--t-move) var(--ease-out);
+}
+
 /* While dragging a row or a divider, pages must not swallow the pointer. */
 body.dragging .surface,
 body.resizing .surface {
