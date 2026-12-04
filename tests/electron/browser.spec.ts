@@ -308,11 +308,13 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
     description: 'Marks pages',
     permissions: ['storage', 'contextMenus', 'tabs'],
     action: { default_popup: 'popup.html' },
+    options_page: 'options.html',
     background: { service_worker: 'bg.js' },
     content_scripts: [{ matches: ['<all_urls>'], js: ['mark.js'], run_at: 'document_end' }],
   };
   writeFileSync(join(src, 'manifest.json'), JSON.stringify(manifest));
   writeFileSync(join(src, 'mark.js'), `document.documentElement.dataset.marker = 'on';`);
+  writeFileSync(join(src, 'options.html'), '<!doctype html><title>Marker options</title>options');
   // Like real extensions: the background touches APIs Electron lacks at start-up, and both the popup
   // and the background ask which tab is active.
   writeFileSync(
@@ -349,7 +351,7 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   // The page itself can't reach extension APIs.
   expect(await inPage(win, 'typeof chrome === "undefined" || typeof chrome.storage === "undefined"')).toBe(true);
 
-  // The panel lists it, with its limits; its popup opens as a tab, named for it, showing the real page.
+  // The panel lists it, with its limits; clicking it in the Extensions menu opens its pop-up as a bubble, not a tab.
   await win.keyboard.press(`${MOD}+t`);
   await win.getByTestId('cb-input').fill('Extensions');
   await win.getByTestId('cb-result-action').first().click();
@@ -357,27 +359,21 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   await expect(win.getByTestId(`ext-${ext.id}`).getByTestId('ext-verdict')).toHaveText('Partly works');
   await win.getByTestId('sheet-close').click();
   const tabsBefore = await win.locator('[data-testid^="row-"]').count();
+  const fromMenu = app.waitForEvent('window', { predicate: (w) => w.url().startsWith('chrome-extension://') });
   await win.getByTestId('btn-extensions').click();
   await win.getByTestId(`ext-menu-${ext.id}`).getByTestId('ext-menu-open').click();
-  await expect(win.locator('.row[data-active]')).toHaveAttribute('data-title', 'Marker');
-  expect(await inPage(win, 'location.protocol')).toBe('chrome-extension:');
-  // A popup is a panel the size of a popup, not the whole card, and the address reads as the extension.
-  const panel = win.getByTestId('ext-popup-panel').last();
-  await expect(panel).toBeVisible();
-  expect((await panel.boundingBox())!.width).toBeLessThanOrEqual(800);
-  await expect(win.getByTestId('url-pill')).toContainText('Marker');
-  // It knows which site it is for: the one you were on, not its own tab (and that page never had the focus).
-  await expect.poll(() => inPage(win, 'document.title'), { timeout: 10000 }).toBe(`tab ${url('/ext')} bg ${url('/ext')}`);
-  // Switching to another site from the sidebar, then opening it again: the same tab, reloaded for that site.
+  const menuBubble = await fromMenu;
+  // It knows which site it is for: the tab on screen, which never had the focus.
+  await expect.poll(() => menuBubble.title(), { timeout: 10000 }).toBe(`tab ${url('/ext')} bg ${url('/ext')}`);
+  expect(await win.locator('[data-testid^="row-"]').count()).toBe(tabsBefore);
+  await expect(win.locator('.row[data-active]')).toHaveAttribute('data-title', 'Plain /ext');
+  // Switching tabs closes it; another site, chosen from the sidebar, is the one the next bubble sees.
   await open(win, url('/ext-other'));
   await expect(row(win, 'Plain /ext-other')).toHaveCount(1, { timeout: 15000 });
   await row(win, 'Plain /ext').first().click();
   await row(win, 'Plain /ext-other').first().click();
-  await win.getByTestId('btn-extensions').click();
-  await win.getByTestId(`ext-menu-${ext.id}`).getByTestId('ext-menu-open').click();
-  await expect(win.locator('.row[data-active]')).toHaveAttribute('data-title', 'Marker');
-  expect(await win.locator('[data-testid^="row-"]').count()).toBe(tabsBefore + 2);
-  await expect.poll(() => inPage(win, 'document.title'), { timeout: 10000 }).toBe(`tab ${url('/ext-other')} bg ${url('/ext-other')}`);
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents.getURL().startsWith('chrome-extension://')).length), { timeout: 10000 }).toBe(0);
+  await expect.poll(() => inPage(win, 'location.href'), { timeout: 15000 }).toBe(url('/ext-other'));
   // Only an installed, turned-on extension's own pages are allowed as tabs.
   const eid = new URL((await main<string>(app, 'return t.extensions().pageUrl(t.extensions().list()[0].id, "popup")'))).host;
   expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${eid}/popup.html`)).toBe(true);
@@ -418,7 +414,16 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   await opened;
   await row(win, 'Plain /ext').first().click();
   await expect.poll(bubbles).toBe(0);
-  await row(win, 'Marker').first().click();
+
+  // Its options page opens as a tab, named for it.
+  const tabsNow = await win.locator('[data-testid^="row-"]').count();
+  await win.keyboard.press(`${MOD}+t`);
+  await win.getByTestId('cb-input').fill('Extensions');
+  await win.getByTestId('cb-result-action').first().click();
+  await win.getByTestId(`ext-${ext.id}`).getByTestId('ext-options').click();
+  await expect(win.locator('.row[data-active]')).toHaveAttribute('data-title', 'Marker');
+  expect(await win.locator('[data-testid^="row-"]').count()).toBe(tabsNow + 1);
+  await expect.poll(() => inPage(win, 'document.title'), { timeout: 15000 }).toBe('Marker options');
 
   // Turned off while its tab is open: the tab says so instead of going blank, and Turn on brings the page back.
   await main(app, 'await t.extensions().setEnabled(arg, false)', ext.id);
