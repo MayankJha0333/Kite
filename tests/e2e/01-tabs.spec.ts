@@ -211,8 +211,8 @@ test.describe('rows: one anatomy, honest states', () => {
     expect(rows.map((r) => r.h)).toEqual([rowH, rowH]);
     expect(rows.find((r) => r.active)!.w).toBe('500');
     expect(rows.find((r) => !r.active)!.w).toBe('400');
-    // The "New Tab" row is a row like the others.
-    expect(`${(await page.getByTestId('btn-new-tab').boundingBox())!.height}px`).toBe(rowH);
+    // The "New Tab" row is a 36px filled pill, like the address field.
+    expect((await page.getByTestId('btn-new-tab').boundingBox())!.height).toBe(36);
   });
 
   test('pressing a row does not shrink it, and hover and selection do not animate', async ({ page }) => {
@@ -385,7 +385,7 @@ test.describe('address field, toolbar and footer', () => {
     await openApp(page);
     await newTab(page, 'a.com/some/path');
     const withUrl = (await page.getByTestId('url-pill').boundingBox())!.height;
-    expect(withUrl).toBe(32);
+    expect(withUrl).toBe(36);
     await expect(page.locator('.url-host')).toHaveText('a.com');
     await expect(page.locator('.url-path')).toHaveText('/some/path');
     await page.getByTestId('btn-new-tab').click();

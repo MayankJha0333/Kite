@@ -170,11 +170,11 @@
   align-items: center;
   gap: 6px;
   flex: none;
-  height: var(--h-lg);
+  height: 36px;
   margin: 0 2px;
   padding: 0 6px 0 var(--sb-inset);
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: 10px;
   background-color: var(--fill-field);
   color: var(--ink-3);
   font-size: var(--fs-body);
@@ -405,9 +405,9 @@ body.dragging .pin-slot {
 
 /* ---- section labels ------------------------------------------------------ */
 
-/* The Space's name heads its list, and "Today" heads the tabs that tidy themselves: two
-   quiet labels, as in a Finder sidebar. What each can do waits at its right end until
-   the pointer or the keyboard is on it. */
+/* The Space's name heads its list, and a hairline divides the pinned items from the tabs that
+   tidy themselves (Today, which the section's aria-label names), as in Arc. What each can do
+   waits at its right end until the pointer or the keyboard is on it. */
 .space-header,
 .sb-head {
   display: flex;
@@ -433,8 +433,10 @@ body.dragging .pin-slot {
   margin: 12px 0 2px;
 }
 
-.sb-head .section-label {
+.sb-rule {
   flex: 1;
+  height: 1px;
+  background-color: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .space-icon {
@@ -714,16 +716,36 @@ body.dragging .pin-slot {
   font-size: var(--fs-small);
 }
 
-/* "New Tab" is a row like any other; its shortcut is always in view, because the row is
-   also where the shortcut is learned. */
+/* "New Tab" is a filled pill like the address field (Arc's). Its shortcut shows once the
+   pointer or the keyboard is on it. */
 .row.new-tab {
+  height: 36px;
   margin-bottom: var(--row-gap);
+  border-radius: 10px;
+  background-color: var(--fill-field);
   color: var(--ink-2);
+}
+
+.row.new-tab:hover {
+  background-color: color-mix(in srgb, var(--fill-field), var(--fill-hover));
 }
 
 .row.new-tab:hover,
 .row.new-tab[data-active] {
   color: var(--ink);
+}
+
+.row.new-tab[data-active] {
+  background-color: var(--fill-chosen);
+}
+
+.row.new-tab kbd {
+  opacity: 0;
+}
+
+.row.new-tab:hover kbd,
+.row.new-tab:focus-visible kbd {
+  opacity: 1;
 }
 
 .rename {

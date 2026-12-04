@@ -143,7 +143,7 @@ export function Sidebar() {
         </section>
 
         <div className="sb-head">
-          <span className="section-label">Today</span>
+          <span className="sb-rule" aria-hidden="true" />
           {today.length > 0 && (
             <button className="sb-clear" data-testid="btn-clear-today" onClick={() => actions.clearToday?.()} title="Archive all unpinned tabs">
               Clear
