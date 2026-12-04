@@ -404,6 +404,14 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   expect(geo.bubble.width).toBeLessThanOrEqual(800);
   expect(await toggleBubble()).toBe(false);
   await expect.poll(bubbles).toBe(0);
+  // In real use the second click first takes the focus away (which closes the bubble), then arrives:
+  // it still means "close", not "open again".
+  opened = nextBubble();
+  await toggleBubble();
+  await opened;
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith('chrome-extension://'))!.emit('blur'));
+  expect(await toggleBubble()).toBe(false);
+  await expect.poll(bubbles).toBe(0);
   opened = nextBubble();
   await toggleBubble();
   await opened;

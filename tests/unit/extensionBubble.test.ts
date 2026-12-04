@@ -35,3 +35,16 @@ describe('the pop-up bubble', () => {
     expect(b.y + b.height).toBeLessThanOrEqual(200);
   });
 });
+
+describe('the bubble beside a sidebar on the right', () => {
+  it("lines up with the icon's right edge, so it grows into the window", () => {
+    const b = placeBubble(icon(1300, 60), { width: 400, height: 300 }, screen, 'right');
+    expect(b.x + b.width).toBe(1328);
+    expect(b.y).toBe(94);
+  });
+
+  it('still stays on screen', () => {
+    const b = placeBubble(icon(20, 60), { width: 400, height: 300 }, screen, 'right');
+    expect(b.x).toBeGreaterThanOrEqual(6);
+  });
+});
