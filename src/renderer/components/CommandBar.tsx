@@ -261,6 +261,11 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
                     )}
                     <span className="cb-row-meta">
                       {(hint || elsewhere) && <span>{[hint, elsewhere].filter(Boolean).join(' · ')}</span>}
+                      {hint && (
+                        <span className="cb-go" aria-hidden="true">
+                          <ArrowRight size={14} />
+                        </span>
+                      )}
                       {r.kind === 'history' && <Clock size={14} aria-label="From history" />}
                       {shortcut && <kbd>{formatShortcut(shortcut, isMac)}</kbd>}
                     </span>

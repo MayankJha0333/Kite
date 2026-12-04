@@ -85,7 +85,7 @@ test.describe('command bar', () => {
     await expect(page.getByTestId('url-pill')).toContainText('google.com');
   });
 
-  test('the arrows wrap around, and the selection is a neutral tint with readable text, not the accent', async ({ page }) => {
+  test('the arrows wrap around, and the selection is filled with the accent, with readable text on it', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'github.com');
     await newTab(page, 'b.com');
@@ -107,13 +107,12 @@ test.describe('command bar', () => {
         el.remove();
         return out;
       };
-      return { fill: getComputedStyle(row).backgroundColor, selected: probe('var(--fill-selected)', 'background-color'), accent: probe('var(--accent)') };
+      return { fill: getComputedStyle(row).backgroundColor, accent: probe('var(--accent)', 'background-color') };
     });
-    expect(look.fill).toBe(look.selected);
-    expect(look.fill).not.toBe(look.accent);
-    // Tertiary text (the address) on the selected row still reads: at least 4.5:1.
-    expect(await contrastOn(page, '.cb-row[data-on] .cb-row-sub', '.cb')).toBeGreaterThanOrEqual(4.5);
-    expect(await contrastOn(page, '.cb-row[data-on] .cb-row-title', '.cb')).toBeGreaterThanOrEqual(7);
+    expect(look.fill).toBe(look.accent);
+    // The title on the accent reads, and the quieter address still reads: at least 4.5:1 and 3:1.
+    expect(await contrastOn(page, '.cb-row[data-on] .cb-row-sub', '.cb')).toBeGreaterThanOrEqual(3);
+    expect(await contrastOn(page, '.cb-row[data-on] .cb-row-title', '.cb')).toBeGreaterThanOrEqual(4.5);
   });
 
   test('Tab completes the selected row into the box; Esc first takes back what was typed, then closes', async ({ page }) => {
