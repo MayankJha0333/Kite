@@ -543,12 +543,17 @@ export function winners(exts: ExtensionRules[], req: MatchRequest): DnrDecision[
 
 const ACROSS: Record<DnrDecision['type'], number> = { block: 0, upgradeScheme: 1, redirect: 1, allow: 2, allowAllRequests: 2 };
 
-/** The one thing to do to a request, or null to leave it alone. */
-export function match(exts: ExtensionRules[], req: MatchRequest): DnrDecision | null {
+/** Pick the one thing to do from each extension's decision (given oldest extension first). */
+export function decide(ws: DnrDecision[]): DnrDecision | null {
   let best: DnrDecision | null = null;
   // Oldest first, so a later (more recently installed) extension wins a tie.
-  for (const d of winners(exts, req)) if (!best || ACROSS[d.type] <= ACROSS[best.type]) best = d;
+  for (const d of ws) if (!best || ACROSS[d.type] <= ACROSS[best.type]) best = d;
   return best;
+}
+
+/** The one thing to do to a request, or null to leave it alone. */
+export function match(exts: ExtensionRules[], req: MatchRequest): DnrDecision | null {
+  return decide(winners(exts, req));
 }
 
 // ---- Headers ----
