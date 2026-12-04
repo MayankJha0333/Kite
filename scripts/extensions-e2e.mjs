@@ -30,7 +30,8 @@ const ALL = [
 const EXTENSIONS = process.env.ONLY ? ALL.filter((e) => process.env.ONLY.split(',').includes(e.key)) : ALL;
 const userData = mkdtempSync(join(tmpdir(), 'kite-ext-e2e-'));
 const app = await electron.launch({
-  args: ['.', '--no-sandbox'],
+  // Sandboxed, as the released app runs: the extension engine's worker preload needs it.
+  args: ['.'],
   env: { ...process.env, KITE_USER_DATA: userData, KITE_TEST: '1', KITE_TEST_QUIET: '1' },
 });
 const win = await app.firstWindow();

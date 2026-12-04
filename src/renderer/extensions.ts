@@ -5,7 +5,7 @@ import * as ops from '@shared/ops';
 import { locate } from '@shared/tree';
 import type { ID, TabItem } from '@shared/types';
 import { extensionUrlOwner, type ExtensionInfo, type ExtensionPreview } from '@shared/extensions';
-import type { Result } from '@shared/ipc';
+import type { ExtensionAction, Result } from '@shared/ipc';
 import { bridge, now } from './platform';
 import { act, getS, markLoaded, setUi, toast, unload } from './store';
 import { selectItem } from './commands';
@@ -19,6 +19,31 @@ export function useExtensions(): ExtensionInfo[] | null {
     return bridge.onExtensions(setList);
   }, []);
   return list;
+}
+
+/** What each extension's toolbar button shows for the tab on screen (badge, title, icon, side panel), by extension id; kept current. */
+let actions: ReadonlyMap<string, ExtensionAction> = new Map();
+const actionWatchers = new Set<() => void>();
+let actionsStarted = false;
+function startActions() {
+  if (actionsStarted) return;
+  actionsStarted = true;
+  const take = (list: ExtensionAction[]) => {
+    actions = new Map(list.map((a) => [a.extensionId, a]));
+    actionWatchers.forEach((w) => w());
+  };
+  void bridge.extensionActions().then(take);
+  bridge.onExtensionActions(take);
+}
+export function useExtensionActions(): ReadonlyMap<string, ExtensionAction> {
+  return useSyncExternalStore(
+    (notify) => {
+      startActions();
+      actionWatchers.add(notify);
+      return () => void actionWatchers.delete(notify);
+    },
+    () => actions,
+  );
 }
 
 /** Nothing is installed until the review is agreed to: `offer` fetches one, `install` confirms it. */
@@ -206,4 +231,28 @@ export async function openExtensionPage(x: ExtensionInfo, which: 'options') {
 export function showExtensionPopup(x: ExtensionInfo, from: Element) {
   const r = from.getBoundingClientRect();
   void bridge.extensionPopup(x.id, { x: r.x, y: r.y, w: r.width, h: r.height });
+}
+
+/** An extension's side panel, docked beside the page; closes the one that was open. */
+export function openSidePanel(extensionId: string, url: string) {
+  setUi({ sidePanel: { extensionId, url } });
+}
+
+/** What an extension's toolbar button does: its pop-up, its side panel or chrome.action.onClicked (the engine decides); else its options page, else the Extensions page. */
+export async function clickExtension(x: ExtensionInfo, from: Element | null) {
+  if (from) {
+    const r = from.getBoundingClientRect();
+    const result = await bridge.extensionClick(x.id, { x: r.x, y: r.y, w: r.width, h: r.height });
+    if (result !== 'none') return;
+  }
+  if (x.hasPopup && from) showExtensionPopup(x, from);
+  else if (x.hasOptions) void openExtensionPage(x, 'options');
+  else setUi({ panel: 'extensions' });
+}
+
+/** An extension asked for its pop-up: show it under its pinned icon, or the puzzle button. */
+export async function showRequestedPopup(id: string) {
+  const x = (await bridge.extensions()).find((e) => e.id === id);
+  const from = document.querySelector(`[data-testid="ext-pinned-${id}"]`) ?? document.querySelector('[data-testid="btn-extensions"]');
+  if (x && from) showExtensionPopup(x, from);
 }

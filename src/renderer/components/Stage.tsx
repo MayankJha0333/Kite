@@ -24,6 +24,7 @@ import { extensionPageOf, stoppedExtensionOf, useExtensionPages } from '../exten
 import { ExtensionNotice } from './ExtensionNotice';
 import { SourceView } from './SourceView';
 import { PanelGuard } from './Panels';
+import { ExtensionSidePanel } from './ExtensionSidePanel';
 
 type Rect = { left: number; top: number; width: number; height: number };
 const FULL: Rect = { left: 0, top: 0, width: 100, height: 100 };
@@ -88,6 +89,7 @@ export function Stage() {
           </PanelGuard>
         )}
       </DropZone>
+      <ExtensionSidePanel />
       <Peek />
     </main>
   );

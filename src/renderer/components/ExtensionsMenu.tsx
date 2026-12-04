@@ -2,24 +2,33 @@
 // and the pinned ones as buttons of their own beside it.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Pin, PinOff, Puzzle } from 'lucide-react';
+import { PanelRight, Pin, PinOff, Puzzle } from 'lucide-react';
 import { VERDICT_LABEL, type ExtensionInfo } from '@shared/extensions';
 import { updateSettings } from '@shared/settings';
 import { act, setUi, useKite } from '../store';
-import { openExtensionPage, showExtensionPopup, useExtensions } from '../extensions';
+import { clickExtension, openSidePanel, useExtensionActions, useExtensions } from '../extensions';
 import { ExtIcon } from './ExtensionParts';
 
-/** Its popup, as a bubble under `from`; failing that its options, as a tab; failing that the Extensions page. */
+/** What its button does (see clickExtension): its popup as a bubble under `from`, its side panel, or chrome.action.onClicked; failing that its options as a tab; failing that the Extensions page. */
 export function activate(x: ExtensionInfo, from: Element | null) {
-  if (x.hasPopup && from) showExtensionPopup(x, from);
-  else if (x.hasOptions) openExtensionPage(x, 'options');
-  else setUi({ panel: 'extensions' });
+  void clickExtension(x, from);
+}
+
+/** The badge an extension puts on its button (chrome.action.setBadgeText), with the colour it chose. */
+function Badge({ text, color, id }: { text: string; color: string; id: string }) {
+  if (!text) return null;
+  return (
+    <span className="ext-badge" data-testid={`ext-badge-${id}`} style={{ background: color }} aria-hidden="true">
+      {text}
+    </span>
+  );
 }
 
 const setPinned = (ids: string[]) => act((d) => updateSettings(d, { pinnedExtensions: ids }));
 
 export function ExtensionsButtons() {
   const list = useExtensions();
+  const actions = useExtensionActions();
   const pinned = useKite((st) => st.s.settings.pinnedExtensions);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -41,11 +50,16 @@ export function ExtensionsButtons() {
         </button>
         {/* Out of the Tab order: one that wrapped out of sight must not take focus. The puzzle
             menu is the keyboard's way to every extension. */}
-        {buttons.map((x) => (
-          <button key={x.id} tabIndex={-1} className="icon-btn ext-pinned" aria-label={x.name} title={x.name} data-testid={`ext-pinned-${x.id}`} onClick={(e) => activate(x, e.currentTarget)}>
-            <ExtIcon name={x.name} icon={x.icon} size="sm" />
-          </button>
-        ))}
+        {buttons.map((x) => {
+          const a = actions.get(x.id);
+          const title = a?.title && a.title !== x.name ? `${x.name}: ${a.title}` : x.name;
+          return (
+            <button key={x.id} tabIndex={-1} className="icon-btn ext-pinned" aria-label={x.name} title={title} data-testid={`ext-pinned-${x.id}`} onClick={(e) => activate(x, e.currentTarget)}>
+              <ExtIcon name={x.name} icon={a?.icon ?? x.icon} size="sm" />
+              <Badge id={x.id} text={a?.badgeText ?? ''} color={a?.badgeColor ?? ''} />
+            </button>
+          );
+        })}
       </div>
       {open && <ExtensionsMenu list={list.filter((x) => x.enabled)} pinned={pinned} anchor={trigger.current} close={() => setOpen(false)} />}
     </>
@@ -76,6 +90,7 @@ function ExtensionsMenu({ list, pinned, anchor, close }: { list: ExtensionInfo[]
     return () => window.removeEventListener('keydown', key, true);
   }, [close, anchor]);
 
+  const actions = useExtensionActions();
   const togglePin = (id: string) => setPinned(pinned.includes(id) ? pinned.filter((p) => p !== id) : [...pinned, id]);
   return (
     <>
@@ -84,13 +99,20 @@ function ExtensionsMenu({ list, pinned, anchor, close }: { list: ExtensionInfo[]
         {list.length === 0 && <p className="muted ext-menu-empty">No extensions are turned on.</p>}
         {list.map((x) => {
           const on = pinned.includes(x.id);
+          const a = actions.get(x.id);
           return (
             <div className="ext-menu-row" role="none" key={x.id} data-testid={`ext-menu-${x.id}`}>
               <button className="ext-menu-main" role="menuitem" data-testid="ext-menu-open" onClick={() => { close(); activate(x, anchor); }}>
-                <ExtIcon name={x.name} icon={x.icon} size="sm" />
+                <ExtIcon name={x.name} icon={a?.icon ?? x.icon} size="sm" />
                 <span className="ext-menu-name">{x.name}</span>
+                <Badge id={`menu-${x.id}`} text={a?.badgeText ?? ''} color={a?.badgeColor ?? ''} />
                 {x.verdict && x.verdict.level !== 'works' && <span className="ext-dot" data-level={x.verdict.level} data-testid="ext-menu-verdict" title={`${VERDICT_LABEL[x.verdict.level]}: ${x.verdict.reason}`} />}
               </button>
+              {a?.sidePanel && (
+                <button className="icon-btn small" role="menuitem" aria-label={`Open side panel of ${x.name}`} title="Open side panel" data-testid="ext-menu-side-panel" onClick={() => { close(); openSidePanel(x.id, a.sidePanel!); }}>
+                  <PanelRight size={14} />
+                </button>
+              )}
               <button className="icon-btn small" role="menuitemcheckbox" aria-checked={on} aria-label={on ? `Unpin ${x.name}` : `Pin ${x.name}`} title={on ? 'Unpin' : 'Pin to the sidebar'} data-testid="ext-menu-pin" data-active={on || undefined} onClick={() => togglePin(x.id)}>
                 {on ? <PinOff size={14} /> : <Pin size={14} />}
               </button>

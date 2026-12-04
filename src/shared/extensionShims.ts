@@ -1,11 +1,12 @@
-// Chrome extension APIs that Electron leaves out, filled in so extensions don't crash.
+// Chrome extension APIs that Electron and electron-chrome-extensions leave out.
 //
-// Many extensions touch an API at start-up (chrome.commands.onCommand.addListener, …). In
-// Electron those namespaces are missing, the first touch throws, and the whole background
-// script stops: the pop-up then waits for an answer that never comes. These stand-ins keep
-// the shape of each API. Events accept listeners and never fire; calls answer with an empty
-// result, by callback or promise, so the extension carries on. Alarms really fire, while the
-// background is alive.
+// The engine (main/extensionEngine.ts) implements tabs, windows, cookies, contextMenus, action,
+// notifications and more. What is left here is only what is still missing in an extension's page or
+// worker, so the first touch does not throw and stop the whole background script. Real parts: alarms
+// (timers, while the background is alive), side panels and identity (their calls
+// go to Kite through `__kiteExt`), and `runtime.onInstalled` (Electron never fires it). Everything else
+// is a stand-in: events accept listeners and never fire; calls answer with an empty result, by
+// callback or promise, so the extension carries on.
 //
 // This one function is run in each extension page and service worker before its own code, by
 // itself (contextBridge.executeInMainWorld copies just this function), so it must not use
@@ -50,7 +51,15 @@ export function installChromeShims(): string[] {
         try {
           root[name] = ns;
         } catch {
-          continue;
+          /* a getter with no setter: try defining it below */
+        }
+        if (root[name] !== ns) {
+          // An API Chrome would offer but Electron leaves undefined can be a read-only property: replace it.
+          try {
+            Object.defineProperty(root, name, { value: ns, configurable: true, writable: true, enumerable: true });
+          } catch {
+            continue;
+          }
         }
       }
       for (const [key, value] of Object.entries(api)) {
@@ -112,70 +121,55 @@ export function installChromeShims(): string[] {
     }),
   });
 
-  const menus = { create: (..._a: unknown[]) => Math.random().toString(36).slice(2), update: call(), remove: call(), removeAll: call(), onClicked: event(), onShown: event(), onHidden: event() };
-  fill('contextMenus', menus);
+  // The rest of contextMenus (create, remove, removeAll and onClicked are the engine's).
+  fill('contextMenus', { update: call(), onShown: event(), onHidden: event() });
 
-  fill('webNavigation', {
-    onBeforeNavigate: event(),
-    onCommitted: event(),
-    onDOMContentLoaded: event(),
-    onCompleted: event(),
-    onErrorOccurred: event(),
-    onCreatedNavigationTarget: event(),
-    onReferenceFragmentUpdated: event(),
-    onHistoryStateUpdated: event(),
-    onTabReplaced: event(),
-    getFrame: call(() => null),
-    getAllFrames: call(() => []),
+  // webNavigation's other events are the engine's.
+  fill('webNavigation', { onErrorOccurred: event(), onReferenceFragmentUpdated: event(), onTabReplaced: event() });
+
+  // Tabs the engine does not move around.
+  fill('tabs', {
+    onHighlighted: event(),
+    onReplaced: event(),
+    onMoved: event(),
+    onDetached: event(),
+    onAttached: event(),
+    move: call(),
+    highlight: call(),
+    duplicate: call(),
+    discard: call(),
+    detectLanguage: call(() => 'und'),
   });
-
-  // A pop-up isn't a tab, so Chrome answers it with nothing here too.
-  fill('tabs', { getCurrent: call(() => undefined), onActivated: event(), onHighlighted: event(), onReplaced: event(), onZoomChange: event() });
 
   fill('extension', { isAllowedFileSchemeAccess: call(() => false), isAllowedIncognitoAccess: call(() => false), inIncognitoContext: false });
 
-  fill('notifications', {
-    create: call((idOrOptions?: unknown) => (typeof idOrOptions === 'string' ? idOrOptions : Math.random().toString(36).slice(2))),
-    update: call(() => false),
-    clear: call(() => false),
-    getAll: call(() => ({})),
-    getPermissionLevel: call(() => 'denied'),
-    onClicked: event(),
-    onButtonClicked: event(),
-    onClosed: event(),
-    onShowSettings: event(),
-    onPermissionLevelChanged: event(),
-  });
+  fill('notifications', { onButtonClicked: event(), onShowSettings: event(), onPermissionLevelChanged: event() });
 
-  // Toolbar button details Kite doesn't draw (badges, titles, per-tab icons).
+  // Toolbar button details the engine does not draw.
   const button = {
-    setBadgeText: call(),
-    getBadgeText: call(() => ''),
-    setBadgeBackgroundColor: call(),
-    getBadgeBackgroundColor: call(() => [0, 0, 0, 0]),
     setBadgeTextColor: call(),
-    setTitle: call(),
-    getTitle: call(() => ''),
-    setIcon: call(),
-    setPopup: call(),
-    getPopup: call(() => ''),
+    getBadgeTextColor: call(() => [255, 255, 255, 255]),
     enable: call(),
     disable: call(),
     isEnabled: call(() => true),
     getUserSettings: call(() => ({ isOnToolbar: true })),
     openPopup: call(),
     onClicked: event(),
+    setTitle: call(),
+    getTitle: call(() => ''),
+    setIcon: call(),
+    setPopup: call(),
+    getPopup: call(() => ''),
+    setBadgeText: call(),
+    getBadgeText: call(() => ''),
+    setBadgeBackgroundColor: call(),
+    getBadgeBackgroundColor: call(() => [0, 0, 0, 0]),
   };
   const manifest = (chrome.runtime as { getManifest?: () => Record<string, unknown> } | undefined)?.getManifest?.();
   if (manifest?.action) fill('action', button);
   if (manifest?.browser_action) fill('browserAction', button);
 
   fill('idle', { queryState: call(() => 'active'), setDetectionInterval: () => undefined, onStateChanged: event() });
-  fill('offscreen', {
-    createDocument: (..._a: unknown[]) => Promise.reject(new Error('Offscreen documents are not available in Kite.')),
-    closeDocument: call(),
-    hasDocument: call(() => false),
-  });
   fill('declarativeNetRequest', {
     updateDynamicRules: call(),
     updateSessionRules: call(),
@@ -191,61 +185,72 @@ export function installChromeShims(): string[] {
     testMatchOutcome: call(() => ({ matchedRules: [] })),
     onRuleMatchedDebug: event(),
   });
-  fill('sidePanel', { setOptions: call(), getOptions: call(() => ({})), setPanelBehavior: call(), getPanelBehavior: call(() => ({})), open: call() });
   fill('tabGroups', { query: call(() => []), get: call(() => undefined), update: call(), move: call(), onCreated: event(), onUpdated: event(), onRemoved: event(), onMoved: event() });
 
-  return added;
-}
-
-/**
- * In Electron no tab counts as "active" once an extension's pop-up has the focus, so a pop-up asking
- * "which tab am I for?" gets nothing ("not a website"). Kite knows the tab you were on: when a query
- * for the active tab comes back empty, that tab is the answer. Self-contained, like the shims above.
- */
-export function answerActiveTab(tabId: number | null): void {
-  const g = globalThis as unknown as { chrome?: { tabs?: Record<string, unknown> }; __kiteActiveTab?: () => Promise<number> };
-  const tabs = g.chrome?.tabs;
-  if (!tabs || typeof tabs.query !== 'function' || typeof tabs.get !== 'function') return;
-  // An extension's pages know their tab; its background asks Kite, or else asks an open page of its
-  // own (a pop-up that just opened) over a channel only the extension's own pages and worker share.
-  const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('kite-active-tab') : null;
-  if (tabId !== null && channel) channel.addEventListener('message', (e) => e.data === 'which' && channel.postMessage({ tab: tabId }));
-  const fromPage = () =>
-    new Promise<number>((resolve) => {
-      if (!channel) return resolve(0);
-      const done = (id: number) => {
-        clearTimeout(timer);
-        channel.removeEventListener('message', listen);
-        resolve(id);
-      };
-      const listen = (e: MessageEvent) => {
-        const id = (e.data as { tab?: unknown } | null)?.tab;
-        if (typeof id === 'number') done(id);
-      };
-      const timer = setTimeout(() => done(0), 400);
-      channel.addEventListener('message', listen);
-      channel.postMessage('which');
-    });
-  const current = async () => tabId ?? ((await g.__kiteActiveTab?.().catch(() => 0)) || (await fromPage()));
-  const query = (tabs.query as (q: unknown) => Promise<unknown[]>).bind(tabs);
-  const get = (tabs.get as (id: number) => Promise<Record<string, unknown>>).bind(tabs);
-  tabs.query = (info?: Record<string, unknown>, cb?: (tabs: unknown[]) => void) => {
-    const asksActive = !!info && (info.active === true || info.highlighted === true || info.lastFocusedWindow === true || info.currentWindow === true);
-    const answer = query(info ?? {}).then(async (found) => {
-      if (found.length || !asksActive) return found;
-      try {
-        const id = await current();
-        if (!id) return found;
-        const tab = await get(id);
-        return tab ? [{ ...tab, active: true, highlighted: true, selected: true }] : found;
-      } catch {
-        return found;
-      }
-    });
-    if (typeof cb === 'function') {
-      void answer.then(cb);
+  // Calls Kite answers (the preload exposes `__kiteExt`); without it, an empty answer.
+  const bridge = (g as { __kiteExt?: (name: string, args: unknown[]) => Promise<unknown> }).__kiteExt;
+  const clean = (err: unknown) => new Error(String((err as Error)?.message ?? err).replace(/^Error invoking remote method '[^']*': (?:Error: )?/, ''));
+  /** A call Kite answers, by callback (with lastError set while it runs) or promise. */
+  const remote =
+    (name: string, fallback: () => unknown = () => undefined) =>
+    (...args: unknown[]) => {
+      const cb = typeof args[args.length - 1] === 'function' ? (args.pop() as Listener) : null;
+      const answer = bridge ? bridge(name, args).catch((err) => Promise.reject(clean(err))) : Promise.resolve(fallback());
+      if (!cb) return answer;
+      answer.then(
+        (value) => cb(value),
+        (err: Error) => {
+          const rt = chrome.runtime as Record<string, unknown> | undefined;
+          try {
+            if (rt) Object.defineProperty(rt, 'lastError', { configurable: true, get: () => ({ message: err.message }) });
+            cb();
+          } finally {
+            if (rt) delete rt.lastError;
+          }
+        },
+      );
       return undefined;
+    };
+  fill('sidePanel', {
+    setOptions: remote('sidePanel.setOptions'),
+    getOptions: remote('sidePanel.getOptions', () => ({})),
+    setPanelBehavior: remote('sidePanel.setPanelBehavior'),
+    getPanelBehavior: remote('sidePanel.getPanelBehavior', () => ({ openPanelOnActionClick: false })),
+    open: remote('sidePanel.open'),
+  });
+  const noAuth = remote('identity.getAuthToken', () => {
+    throw new Error('chrome.identity.getAuthToken needs Google Chrome signed in to a Google account. Kite can’t provide that; use launchWebAuthFlow.');
+  });
+  fill('identity', {
+    getRedirectURL: (path = '') => `https://${(chrome.runtime as { id?: string }).id}.chromiumapp.org/${String(path).replace(/^\//, '')}`,
+    launchWebAuthFlow: remote('identity.launchWebAuthFlow'),
+    getAuthToken: noAuth,
+    removeCachedAuthToken: call(),
+    clearAllCachedAuthTokens: call(),
+    getProfileUserInfo: call(() => ({ email: '', id: '' })),
+    getAccounts: call(() => []),
+    onSignInChanged: event(),
+  });
+
+  // Electron never fires runtime.onInstalled. Kite says why the extension was loaded (installed,
+  // updated, or just started again), and its listeners are run once its own code has run.
+  const installed = chrome.runtime as { onInstalled?: { addListener(fn: Listener): void } } | undefined;
+  const onInstalled: Listener[] = [];
+  if (installed?.onInstalled && bridge) {
+    const add = installed.onInstalled.addListener.bind(installed.onInstalled);
+    try {
+      installed.onInstalled.addListener = (fn: Listener) => {
+        onInstalled.push(fn);
+        add(fn);
+      };
+    } catch {
+      /* read-only: leave it */
     }
-    return answer;
-  };
+    (g as { __kiteAfterStart?: () => void }).__kiteAfterStart = () =>
+      void bridge('runtime.takeLoadReason', []).then((why) => {
+        if (why) for (const fn of onInstalled) fn(why);
+      }, () => undefined);
+  }
+
+  return added;
 }
