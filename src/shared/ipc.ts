@@ -237,6 +237,8 @@ export interface KiteBridge {
   extensionOpen(id: string, which: 'popup' | 'options'): Promise<boolean>;
   /** The address of an extension's popup or options page, to show it as a page inside Kite; null when it has none or is off. */
   extensionPageUrl(id: string, which: 'popup' | 'options'): Promise<string | null>;
+  /** Opens an extension's pop-up as a bubble under the clicked icon (its box in the window's coordinates), or closes it when it is already open. True while one is showing. */
+  extensionPopup(id: string, anchor: { x: number; y: number; w: number; h: number }): Promise<boolean>;
   /** Resolves once the extensions that are on have finished loading at start-up (each one loaded, or failed to); from then on extensionPageUrl's answers are final. */
   extensionsReady(): Promise<void>;
   /** Checks the Chrome Web Store for newer versions now (Kite also does this a minute after starting, then daily). */

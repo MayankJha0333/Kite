@@ -335,6 +335,10 @@ function makeWebBridge(): KiteBridge {
       return true;
     },
     extensionsReady: async () => undefined,
+    extensionPopup: async (id) => {
+      hooks.calls.push(`extPopup:${id}`);
+      return true;
+    },
     extensionPageUrl: async (id, which) => (exts.find((x) => x.id === id)?.enabled ? hooks.extensionPages[id]?.[which] ?? null : null),
     extensionCheckUpdates: async () => ({ value: hooks.extensionUpdate }),
     extensionAcceptUpdate: async (id) => {

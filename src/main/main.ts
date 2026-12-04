@@ -36,6 +36,7 @@ import { isPipMediaCommand, isThumb, MEDIA_STATE_SCRIPT, pipMediaScript, PIP_REE
 import { createNetwork } from './network';
 import { createDownloads } from './downloads';
 import { createExtensions } from './extensions';
+import { createExtensionPopups, type ExtensionPopups } from './extensionPopup';
 import { createPermissions } from './permissions';
 import { setupPasswords } from './passwords';
 import { setupPagePasswords } from './passwords/pages';
@@ -133,6 +134,7 @@ const toMain = (channel: string, payload: unknown) => {
 let network: ReturnType<typeof createNetwork>;
 let downloads: ReturnType<typeof createDownloads>;
 let extensions: ReturnType<typeof createExtensions>;
+let extensionPopups: ExtensionPopups;
 let permissions: ReturnType<typeof createPermissions>;
 
 function setupFeatures() {
@@ -166,19 +168,24 @@ function setupFeatures() {
     },
     log: debugLog,
   });
+  const openFromExtension = (url: string) => {
+    const win = ensureMainWindow();
+    sendOpen(win.webContents, { url, disposition: 'new-tab', sourceTabId: null });
+    present(win);
+  };
   extensions = createExtensions({
     dir,
     sessions: () => [...jars.values()],
     defaultSession: () => ensureJar(PARTITION),
     quiet: () => quiet,
-    openUrl: (url) => {
-      const win = ensureMainWindow();
-      sendOpen(win.webContents, { url, disposition: 'new-tab', sourceTabId: null });
-      present(win);
+    openUrl: openFromExtension,
+    onChange: (list) => {
+      extensionPopups?.closeUnless((id) => list.some((x) => x.id === id && x.enabled));
+      toMain('extensions-state', list);
     },
-    onChange: (list) => toMain('extensions-state', list),
     log: debugLog,
   });
+  extensionPopups = createExtensionPopups({ parent: () => mainWindow, session: () => ensureJar(PARTITION), quiet: () => quiet, openUrl: openFromExtension });
   // Store extensions update themselves: a minute after start (not while the window is still opening), then daily.
   if (!process.env.KITE_TEST) {
     const updateExtensions = () => void extensions.checkUpdates().catch((err) => debugLog(`extensions: update check failed: ${(err as Error).message}`));
@@ -1252,6 +1259,17 @@ function setupIpc() {
   handle('ext:update-accept', (_e, id: string) => attempt(async () => (await extensions.acceptUpdate(String(id)), true as const)));
   on('ext:update-dismiss', (_e, id: string) => extensions.dismissUpdate(String(id)));
   handle('ext:ready', () => extensionsLoaded);
+  // An extension's pop-up, as a bubble under the icon that was clicked (a second click closes it).
+  handle('ext:popup', (e, id: unknown, anchor: unknown) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents || typeof id !== 'string' || !anchor || typeof anchor !== 'object') return false;
+    const a = anchor as Record<string, unknown>;
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 100000 ? v : null);
+    const [x, y, w, h] = [num(a.x), num(a.y), num(a.w), num(a.h)];
+    const url = extensions.pageUrl(id, 'popup');
+    const engineId = url && extensionUrlOwner(url);
+    if (x === null || y === null || w === null || h === null || !url || !engineId) return false;
+    return extensionPopups.toggle(id, url, engineId, { x, y, w, h });
+  });
   handle('ext:page-url', (_e, id: string, which: string) => extensions.pageUrl(String(id), which === 'options' ? 'options' : 'popup'));
   // From an extension's own page (never a web page): which tab it is for.
   ipcMain.on('ext:active-tab', (e) => {
@@ -1277,7 +1295,9 @@ function setupIpc() {
   });
   on('tab:active', (e, tabId: unknown) => {
     if (!mainWindow || e.sender !== mainWindow.webContents) return;
-    shownTab = typeof tabId === 'string' && tabId.length < 200 ? tabId : null;
+    const next = typeof tabId === 'string' && tabId.length < 200 ? tabId : null;
+    if (next !== shownTab) extensionPopups.close(); // a pop-up belongs to the tab it was opened on
+    shownTab = next;
     activeTabId(); // remember it if it is a website
   });
   // Which tabs to pop out if you switch apps — kept up to date by the main window.
