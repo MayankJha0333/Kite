@@ -1,6 +1,7 @@
 // Small pieces of the extension screens: the icon tile, the verdict, what an extension can do, and the review before one is added.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, Ban, CircleAlert, CircleCheck } from 'lucide-react';
 import { VERDICT_LABEL, type ExtensionPreview, type ExtensionSummary, type ExtensionVerdict } from '@shared/extensions';
 
@@ -17,18 +18,15 @@ export function VerdictChip({ verdict }: { verdict?: ExtensionVerdict }) {
   );
 }
 
-/** The verdict in full, with its reason: the first thing the review and Details say. */
+/** The verdict as one quiet line with its reason. Nothing when it works: that is the expected case. */
 export function VerdictCallout({ verdict }: { verdict?: ExtensionVerdict }) {
-  if (!verdict) return null;
+  if (!verdict || verdict.level === 'works') return null;
   const Icon = VERDICT_ICON[verdict.level];
   return (
-    <div className="verdict-callout" data-level={verdict.level} data-testid="ext-verdict-callout" role={verdict.level === 'wont-work' ? 'alert' : 'note'}>
-      <Icon size={16} aria-hidden="true" />
-      <div>
-        <b>{VERDICT_LABEL[verdict.level]}</b>
-        <p>{verdict.reason}</p>
-      </div>
-    </div>
+    <p className="verdict-line" data-level={verdict.level} data-testid="ext-verdict-callout" role="note">
+      <Icon size={14} aria-hidden="true" />
+      <span><b>{VERDICT_LABEL[verdict.level]}.</b> {verdict.reason}</span>
+    </p>
   );
 }
 
@@ -57,7 +55,7 @@ export function ExtensionAccess({ info, heading = 'It can' }: { info: Pick<Exten
       </div>
       {info.limits.length > 0 && (
         <div>
-          <h4 className="section-label">May not fully work in Kite</h4>
+          <h4 className="section-label">Not available in Kite</h4>
           <ul className="ext-limits" data-testid="ext-limits">{info.limits.map((a) => <li key={a}>{a}</li>)}</ul>
         </div>
       )}
@@ -65,23 +63,89 @@ export function ExtensionAccess({ info, heading = 'It can' }: { info: Pick<Exten
   );
 }
 
-/** The question asked before anything is installed: what it will be able to do, in full. */
+/** One line, plain words, for what an extension can reach: the first thing Chrome asks about. */
+export function accessSummary(info: Pick<ExtensionSummary, 'access' | 'sites'>): string {
+  const all = info.sites[0] === 'All websites';
+  if (all) return 'Read and change data on all websites';
+  if (info.sites.length === 1) return `Read and change data on ${info.sites[0]}`;
+  if (info.sites.length > 1) return `Read and change data on ${info.sites.length} websites`;
+  const own = info.access[0];
+  return own ?? 'Needs no access to your browsing';
+}
+
+const FOCUSABLE = 'button:not(:disabled), summary, a[href], input:not(:disabled)';
+
+/**
+ * The question asked before anything is installed, as a small dialog: what it is, what it can reach in
+ * one line, the full list under Details. Esc cancels, Enter adds, Tab stays inside.
+ */
 export function ExtensionReview({ preview, busy, onCancel, onInstall }: { preview: ExtensionPreview; busy: boolean; onCancel: () => void; onInstall: () => void }) {
-  const futile = preview.verdict?.level === 'wont-work';
-  return (
-    <div className="ext-review" data-testid="ext-review">
-      <h3 className="ext-ask"><ExtIcon name={preview.name} icon={preview.icon} size="md" /> Add “{preview.name}”?</h3>
-      <p className="muted">Version {preview.version} · Manifest V{preview.manifestVersion}{preview.description ? ` · ${preview.description}` : ''}</p>
-      <VerdictCallout verdict={preview.verdict} />
-      <ExtensionAccess info={preview} heading="It will be able to" />
-      <p className="notice">Only add extensions you trust. One that can read every website can see what you type there, passwords included.</p>
-      <div className="ext-review-actions">
-        {/* One primary button: for an extension that won't work, the primary one is the way out. */}
-        <button className={`btn${futile ? ' primary' : ''}`} data-testid="ext-cancel" onClick={onCancel}>Cancel</button>
-        <button className={`btn${futile ? '' : ' primary'}`} data-testid="ext-install" disabled={busy} onClick={onInstall}>{futile ? 'Add anyway' : busy ? 'Adding…' : 'Add extension'}</button>
-      </div>
+  const ref = useRef<HTMLElement>(null);
+  const keep = useRef({ busy, onCancel, onInstall });
+  keep.current = { busy, onCancel, onInstall };
+  const level = preview.verdict?.level;
+  const futile = level === 'wont-work';
+
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('[data-testid="ext-install"]')?.focus();
+    // Capture phase on the window: this dialog answers first, so Esc does not also close the sheet behind it.
+    const key = (e: KeyboardEvent) => {
+      const dialog = ref.current;
+      if (!dialog) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!keep.current.busy) keep.current.onCancel();
+      } else if (e.key === 'Enter' && !(e.target as HTMLElement).closest('button, summary, a')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!keep.current.busy) keep.current.onInstall();
+      } else if (e.key === 'Tab') {
+        const stops = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+        if (!stops.length) return e.preventDefault();
+        const at = document.activeElement;
+        const edge = e.shiftKey ? stops[0] : stops[stops.length - 1];
+        if (at === edge || !dialog.contains(at)) {
+          e.preventDefault();
+          (e.shiftKey ? stops[stops.length - 1] : stops[0]).focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', key, true);
+    return () => {
+      window.removeEventListener('keydown', key, true);
+      if (before?.isConnected && before !== document.body) before.focus({ preventScroll: true });
+    };
+  }, []);
+
+  const dialog = (
+    <div className="ext-dialog-scrim" onMouseDown={(e) => e.target === e.currentTarget && !busy && onCancel()}>
+      <section ref={ref} className="ext-dialog" role="dialog" aria-modal="true" aria-labelledby="ext-dialog-title" data-testid="ext-review">
+        <div className="ext-dialog-head">
+          <ExtIcon name={preview.name} icon={preview.icon} size="lg" />
+          <div className="ext-dialog-title">
+            <h3 id="ext-dialog-title">Add “{preview.name}”?</h3>
+            <p className="muted" data-testid="ext-summary">{accessSummary(preview)}</p>
+          </div>
+        </div>
+        <VerdictCallout verdict={preview.verdict} />
+        <details className="disclosure ext-dialog-details" data-testid="ext-dialog-details">
+          <summary>Details</summary>
+          <p className="muted ext-dialog-meta">Version {preview.version} · Manifest V{preview.manifestVersion}{preview.description ? ` · ${preview.description}` : ''}</p>
+          <ExtensionAccess info={preview} heading="It will be able to" />
+          <p className="muted ext-dialog-trust">Only add extensions you trust. One that can read every website can see what you type there, passwords included.</p>
+        </details>
+        <div className="ext-dialog-actions">
+          <button className={`btn${futile ? ' primary' : ''}`} data-testid="ext-cancel" onClick={onCancel}>Cancel</button>
+          <button className={`btn${futile ? '' : ' primary'}`} data-testid="ext-install" disabled={busy} onClick={onInstall}>{futile ? 'Add anyway' : busy ? 'Adding…' : 'Add extension'}</button>
+        </div>
+      </section>
     </div>
   );
+  // Over everything in the window, wherever it was asked from.
+  const root = document.querySelector('.app');
+  return root ? createPortal(dialog, root) : dialog;
 }
 
 /** A failed install or lookup, where it happened, with a way to try again. */

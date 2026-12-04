@@ -12,6 +12,8 @@ import { ipcRenderer, webFrame } from 'electron';
 import { farbleScript } from '../shared/fingerprint';
 import { scopedScriptlet } from '../shared/shields';
 import { startPageForms } from './pageForms';
+import { STORE_ASK, STORE_REPLY, webstoreStubScript } from '../shared/webstoreStub';
+import { storeDetailId } from '../shared/storeUrl';
 
 interface FrameFixes {
   css: string;
@@ -51,10 +53,37 @@ function warmLinks() {
   }, { capture: true, passive: true });
 }
 
+/**
+ * On the Chrome Web Store's own site only: let its "Add to Chrome" button work, the way Brave and Arc
+ * do. The store looks for chrome.webstorePrivate; the stand-in (shared/webstoreStub) hands each
+ * request to Kite's window (sendToHost), which shows its own review before anything is installed.
+ */
+const STORE_ORIGIN = 'https://chromewebstore.google.com';
+function startStore() {
+  if (window.top !== window || location.origin !== STORE_ORIGIN) return;
+  const version = /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? '0.0.0.0';
+  void webFrame.executeJavaScript(webstoreStubScript(version)).catch(() => undefined);
+  // Google's account bar offers "Choose Google Chrome" to every other browser; Kite is not asking.
+  webFrame.insertCSS('#gb div[style*="z-index: 991"]:has(> iframe:not([src])), #gb div[style*="z-index: 991"]:has(> iframe[src="about:blank"]) { display: none !important; }', { cssOrigin: 'user' });
+  const reply = (m: Record<string, unknown>) => window.postMessage({ kite: STORE_REPLY, ...m }, location.origin);
+  window.addEventListener('message', (e) => {
+    const m = e.data as { kite?: string; type?: string; id?: unknown; n?: unknown } | null;
+    if (e.source !== window || e.origin !== location.origin || !m || m.kite !== STORE_ASK) return;
+    // Only the id of an extension: whatever else the page sends is dropped.
+    const id = typeof m.id === 'string' && storeDetailId(`${STORE_ORIGIN}/detail/x/${m.id}`) ? m.id : '';
+    if (m.type === 'engaged') ipcRenderer.sendToHost('kite:store', { type: 'engaged' });
+    else if ((m.type === 'install' || m.type === 'remove') && id) ipcRenderer.sendToHost('kite:store', { type: m.type, id, n: Number(m.n) || 0 });
+    else if (m.type === 'install' || m.type === 'remove') reply({ type: 'result', n: m.n, error: 'Not an extension' });
+  });
+  ipcRenderer.on('kite:store', (_e, m: Record<string, unknown>) => reply(m));
+  ipcRenderer.sendToHost('kite:store', { type: 'hello' });
+}
+
 function start() {
   const url = location.href;
   if (!/^https?:/i.test(url)) return;
   startPageForms(ipcRenderer);
+  startStore();
   if (window.top === window) warmLinks();
   let fixes: FrameFixes | null = null;
   try {

@@ -156,7 +156,7 @@ kbd {
   --dock-inset: 12px;
 
   /* the strip above a page that offers to add an extension */
-  --ext-bar-h: 44px;
+  --ext-bar-h: 36px;
 
   /* state colors: one value each per mode, used only where they carry meaning */
   --danger: #c2302b;
@@ -330,6 +330,7 @@ kbd {
 .no-drag,
 .sheet,
 .sheet-scrim:not([data-dock]),
+.ext-dialog-scrim,
 .cb-scrim,
 .peek-scrim,
 .menu,
