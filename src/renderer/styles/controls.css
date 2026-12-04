@@ -1800,9 +1800,13 @@ select.input:disabled {
   flex-direction: row-reverse;
   flex-wrap: wrap;
   align-content: flex-start;
-  gap: 2px;
+  /* The row gap pushes a wrapped line out of sight; the padding leaves room for the focus ring. */
+  gap: 8px 2px;
   min-width: 0;
-  height: var(--h-sm);
+  box-sizing: border-box;
+  height: calc(var(--h-sm) + 6px);
+  margin: -3px 0;
+  padding: 3px;
   overflow: hidden;
 }
 
