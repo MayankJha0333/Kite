@@ -16,6 +16,7 @@ import { randomInt } from 'node:crypto';
 import { mediaKind, nameFromUrl, type MediaItem } from '../shared/downloads';
 import type { PageLog, Prefs, ShieldsStatus } from '../shared/ipc';
 import { createFilterLists } from './filterLists';
+import { createDnr, type DnrRequest } from './dnr';
 
 const TYPES: Record<string, string> = {
   mainFrame: 'main_frame', subFrame: 'sub_frame', stylesheet: 'stylesheet', script: 'script', image: 'image', font: 'font', object: 'object',
@@ -62,6 +63,8 @@ const hostOf = (url: string) => {
 
 export function createNetwork(deps: NetworkDeps) {
   mkdirSync(deps.dir, { recursive: true });
+  /** Extensions' declarativeNetRequest rules; they apply on top of Shields (see dnr.ts). */
+  const dnr = createDnr({ log: deps.log });
   const lists = createFilterLists({ dir: deps.dir, fetch: (u) => net.fetch(u, { cache: 'no-store' }), workerFile: deps.workerFile, log: deps.log, rewriteUrl: deps.rewriteListUrl });
 
   let engine = FiltersEngine.parse(BUILTIN_FILTERS, { loadCSPFilters: true });
@@ -222,10 +225,24 @@ export function createNetwork(deps: NetworkDeps) {
     }
   }
 
+  /** A request as extensions' rules see it, or null when none apply (not a tab's page, or no extension has rules here). */
+  function dnrRequest(ses: Session, details: { url: string; resourceType: string; method: string; webContentsId?: number; frame?: { url: string } | null; webContents?: { getURL(): string } }): DnrRequest | null {
+    const wcId = details.webContentsId;
+    if (wcId === undefined || !deps.isPage(wcId) || !dnr.active(ses)) return null;
+    const main = details.resourceType === 'mainFrame';
+    const top = topUrl.get(wcId) ?? '';
+    const initiator = main ? undefined : (safe(() => details.frame?.url, '') || top || undefined);
+    return { url: details.url, type: details.resourceType, method: details.method, tabId: wcId, initiator, thirdParty: !main && !!initiator && request(details.url, initiator, 'other').isThirdParty };
+  }
+
   function attach(ses: Session) {
     ses.webRequest.onBeforeRequest((details, cb) => {
       const { url, resourceType, webContentsId: wcId } = details;
       if (!/^(https?|wss?):/i.test(url)) return cb({});
+      // Extensions' declarativeNetRequest rules go first; what they let through still meets Shields.
+      const dr = dnrRequest(ses, details);
+      const acted = dr ? dnr.beforeRequest(ses, dr) : null;
+      if (acted) return cb(acted);
       const prefs = deps.prefs();
       if (resourceType === 'mainFrame') {
         // Brave's debouncing and De-AMP: go straight to the real page (the new request comes back through here).
@@ -313,18 +330,27 @@ export function createNetwork(deps: NetworkDeps) {
           }
         }
       }
+      const dr = dnrRequest(ses, details);
+      if (dr && dnr.requestHeaders(ses, dr, headers)) changed = true;
       cb(changed ? { requestHeaders: headers } : {});
     });
 
     ses.webRequest.onHeadersReceived((details, cb) => {
       const wcId = details.webContentsId;
       const sh = deps.prefs().shields;
-      if (wcId === undefined || !deps.isPage(wcId) || !sh.enabled || !/^https?:/i.test(details.url)) return cb({});
+      // Extensions' modifyHeaders rules (on a copy: the response's own lists are left as they are).
+      let byExtensions: Record<string, string[]> | null = null;
+      const dr = /^https?:/i.test(details.url) ? dnrRequest(ses, details) : null;
+      if (dr && details.responseHeaders) {
+        const copy = Object.fromEntries(Object.entries(details.responseHeaders).map(([k, v]) => [k, [...v]]));
+        if (dnr.responseHeaders(ses, dr, copy)) byExtensions = copy;
+      }
+      if (wcId === undefined || !deps.isPage(wcId) || !sh.enabled || !/^https?:/i.test(details.url)) return cb(byExtensions ? { responseHeaders: byExtensions } : {});
       const isDoc = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
       const top = details.resourceType === 'mainFrame' ? details.url : (topUrl.get(wcId) ?? '');
-      if (!active(top)) return cb({});
-      let headers = details.responseHeaders;
-      let changed = false;
+      if (!active(top)) return cb(byExtensions ? { responseHeaders: byExtensions } : {});
+      let headers = byExtensions ?? details.responseHeaders;
+      let changed = byExtensions !== null;
       // The lists' $csp rules (e.g. stop a site's pop-under scripts).
       if (isDoc) {
         try {
@@ -459,6 +485,7 @@ export function createNetwork(deps: NetworkDeps) {
 
   return {
     attach,
+    dnr,
     frameFixes,
     domFixes,
     watchPage,
