@@ -134,8 +134,11 @@ export interface KiteBridge {
   onDownloadOnlyPage(cb: (webContentsId: number) => void): () => void;
   /** Tabs to pop a video out of the moment you switch to another app (best first). */
   setPipTargets(tabIds: string[]): void;
-  /** The tab Kite is showing, so extensions asking for the active tab get this one. */
-  setActiveTab(tabId: string | null): void;
+  /**
+   * The tab Kite is showing, and the last website tab it showed, so extensions asking for the active
+   * tab get the site (while an extension's own page is the tab on screen, the site before it).
+   */
+  setActiveTab(tabId: string | null, siteTabId: string | null): void;
   /** The main process popped a video out (you left Kite) or put it back (you returned). */
   onPipState(cb: (v: { tabId: string; popped: boolean }) => void): () => void;
   setShortcuts(shortcuts: Record<string, string>, littleHotkey: string): void;

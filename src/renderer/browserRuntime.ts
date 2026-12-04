@@ -25,13 +25,18 @@ export function startBrowser() {
     bridge.setPrefs(p);
   };
   sync();
-  // The tab on screen, for extensions that ask which tab is active.
-  let shown: string | null | undefined;
+  // The tab on screen and the last website tab shown, for extensions that ask which tab is active.
+  let sent = '';
+  let site: string | null = null;
   const syncActive = () => {
-    const id = ops.activeTab(getS())?.id ?? null;
-    if (id === shown) return;
-    shown = id;
-    bridge.setActiveTab(id);
+    const tab = ops.activeTab(getS());
+    const id = tab?.id ?? null;
+    if (tab && !tab.url.startsWith('chrome-extension:')) site = tab.id;
+    if (site && !getS().items[site]) site = null; // closed
+    const key = `${id}|${site}`;
+    if (key === sent) return;
+    sent = key;
+    bridge.setActiveTab(id, site);
   };
   syncActive();
   useKite.subscribe((st, prev) => {

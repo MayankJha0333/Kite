@@ -107,25 +107,23 @@ function readPrefs(raw: unknown): Prefs {
 
 /** Every web page Kite shows (webviews and the popups they open), by webContents id. */
 const webPages = new Set<number>();
-/** The tab the main window shows (Kite's own tab id), as its UI reports it. */
+/** The tab the main window shows, and the last website tab shown (Kite's own tab ids), as its UI reports them. */
 let shownTab: string | null = null;
-/** The last web page (not an extension's own page) that was the tab on screen. */
-let lastWebPage = 0;
+let shownSite: string | null = null;
+/** The live web page of one of the main window's tabs (a tab's earlier pages are skipped), or 0. */
+const pageOfTab = (tabId: string | null) => {
+  for (const [wcId, page] of pages) {
+    if (!tabId || page.tabId !== tabId || page.host !== mainWindow?.webContents) continue;
+    const wc = allWebContents.fromId(wcId);
+    if (wc && !wc.isDestroyed()) return wc.getURL().startsWith('chrome-extension:') ? 0 : wcId;
+  }
+  return 0;
+};
 /**
  * The tab extensions are told is active, as a webContents id: the one on screen, or, while an
  * extension's own page is the tab on screen, the website you were on before it. 0 when there is none.
  */
-const activeTabId = () => {
-  for (const [wcId, page] of pages) {
-    if (page.tabId !== shownTab || page.host !== mainWindow?.webContents) continue;
-    const wc = allWebContents.fromId(wcId);
-    if (!wc || wc.isDestroyed()) continue; // a tab's earlier page (a tab can get a new one)
-    if (!wc.getURL().startsWith('chrome-extension:')) return (lastWebPage = wcId);
-    break;
-  }
-  const last = lastWebPage ? allWebContents.fromId(lastWebPage) : undefined;
-  return last && !last.isDestroyed() ? lastWebPage : 0;
-};
+const activeTabId = () => pageOfTab(shownTab) || pageOfTab(shownSite);
 /** Kite's cookie jars that are in use: partition name → session. */
 const jars = new Map<string, Electron.Session>();
 const toMain = (channel: string, payload: unknown) => {
@@ -979,7 +977,6 @@ function setupIpc() {
   });
   on('page:register', (e, id: number, tabId: string) => {
     pages.set(id, { tabId, host: e.sender });
-    if (tabId === shownTab) activeTabId(); // the tab on screen got its page: remember it if it is a website
     e.sender.send('shields-count', { tabId, count: network.count(id) });
   });
   on('page:unregister', (_e, id: number) => pages.delete(id));
@@ -1293,12 +1290,13 @@ function setupIpc() {
     if (!pipFrame.isFrameWindow(BrowserWindow.fromWebContents(e.sender)) || !PIP_FRAME_ACTIONS.includes(action)) return;
     void pipFrameAction(action);
   });
-  on('tab:active', (e, tabId: unknown) => {
+  on('tab:active', (e, tabId: unknown, siteTabId: unknown) => {
     if (!mainWindow || e.sender !== mainWindow.webContents) return;
-    const next = typeof tabId === 'string' && tabId.length < 200 ? tabId : null;
+    const id = (v: unknown) => (typeof v === 'string' && v.length < 200 ? v : null);
+    const next = id(tabId);
     if (next !== shownTab) extensionPopups.close(); // a pop-up belongs to the tab it was opened on
     shownTab = next;
-    activeTabId(); // remember it if it is a website
+    shownSite = id(siteTabId);
   });
   // Which tabs to pop out if you switch apps — kept up to date by the main window.
   on('pip:targets', (e, tabIds: string[]) => {
