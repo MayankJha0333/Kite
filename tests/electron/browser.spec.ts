@@ -384,6 +384,42 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${'a'.repeat(32)}/popup.html`)).toBe(false);
   expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${eid}.evil.com/x`)).toBe(false);
 
+  // As a bubble under the button, the way Chrome and Brave show a pop-up: sized to the pop-up, for the site
+  // you were on, closed by a second click, Esc, or switching tabs.
+  const button = (await win.getByTestId('btn-extensions').boundingBox())!;
+  const anchor = { x: button.x, y: button.y, w: button.width, h: button.height };
+  const toggleBubble = () => win.evaluate(([id, a]) => (window as unknown as { kite: { extensionPopup(i: string, a: unknown): Promise<boolean> } }).kite.extensionPopup(id as string, a), [ext.id, anchor] as const);
+  const bubbles = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents.getURL().startsWith('chrome-extension://')).length);
+  const nextBubble = () => app.waitForEvent('window', { predicate: (w) => w.url().startsWith('chrome-extension://') && !w.url().includes('?') });
+  let opened = nextBubble();
+  expect(await toggleBubble()).toBe(true);
+  const bubble = await opened;
+  await expect.poll(() => bubble.title(), { timeout: 10000 }).toBe(`tab ${url('/ext-other')} bg ${url('/ext-other')}`);
+  const geo = await app.evaluate(({ BrowserWindow }) => {
+    const b = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith('chrome-extension://') && !!w.getParentWindow())!;
+    return { bubble: b.getBounds(), content: b.getParentWindow()!.getContentBounds(), visible: b.isVisible() };
+  });
+  expect(geo.visible).toBe(true);
+  // Right next to the button: under it, or above it when the button is near the bottom (the sidebar's footer).
+  const top = Math.round(geo.content.y + anchor.y);
+  const bottom = Math.round(geo.content.y + anchor.y + anchor.h);
+  expect(geo.bubble.y >= bottom || geo.bubble.y + geo.bubble.height <= top).toBe(true);
+  expect(Math.min(Math.abs(geo.bubble.y - bottom), Math.abs(geo.bubble.y + geo.bubble.height - top))).toBeLessThanOrEqual(12);
+  expect(geo.bubble.width).toBeLessThanOrEqual(800);
+  expect(await toggleBubble()).toBe(false);
+  await expect.poll(bubbles).toBe(0);
+  opened = nextBubble();
+  await toggleBubble();
+  await opened;
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith('chrome-extension://'))!.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }));
+  await expect.poll(bubbles).toBe(0);
+  opened = nextBubble();
+  await toggleBubble();
+  await opened;
+  await row(win, 'Plain /ext').first().click();
+  await expect.poll(bubbles).toBe(0);
+  await row(win, 'Marker').first().click();
+
   // Turned off while its tab is open: the tab says so instead of going blank, and Turn on brings the page back.
   await main(app, 'await t.extensions().setEnabled(arg, false)', ext.id);
   await expect(win.getByTestId('ext-notice-title')).toHaveText('Marker is turned off');
