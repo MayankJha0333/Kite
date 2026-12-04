@@ -27,19 +27,32 @@ export function useExtensionInstall(onInstalled?: () => void) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const last = useRef<(() => Promise<Result<ExtensionPreview | null>>) | null>(null);
+  /** Told how the ask ended: '' installed, 'user_cancelled', or the error. For the store page's own button. */
+  const settle = useRef<((outcome: string) => void) | null>(null);
+  const finish = (outcome: string) => {
+    const f = settle.current;
+    settle.current = null;
+    f?.(outcome);
+  };
 
-  const offer = async (get: () => Promise<Result<ExtensionPreview | null>>) => {
+  const offer = async (get: () => Promise<Result<ExtensionPreview | null>>, onSettled?: (outcome: string) => void) => {
     last.current = get;
+    settle.current = onSettled ?? null;
     setBusy(true);
     setError('');
     const r = await get().catch((e: Error) => ({ error: e.message }) as Result<ExtensionPreview | null>);
     setBusy(false);
-    if (r.error) return setError(r.error);
+    if (r.error) {
+      setError(r.error);
+      return finish(r.error);
+    }
     if (r.value) setPreview(r.value);
+    else finish('user_cancelled');
   };
   const cancel = () => {
     if (preview) bridge.extensionCancel(preview.token);
     setPreview(null);
+    finish('user_cancelled');
   };
   const install = async () => {
     if (!preview) return;
@@ -47,9 +60,13 @@ export function useExtensionInstall(onInstalled?: () => void) {
     const r = await bridge.extensionConfirm(preview.token);
     setBusy(false);
     setPreview(null);
-    if (r.error) return setError(r.error);
+    if (r.error) {
+      setError(r.error);
+      return finish(r.error);
+    }
     onInstalled?.();
     toast(`“${preview.name}” installed`);
+    finish('');
   };
   /** Ask again the way the last ask was made (a failed install starts over from a fresh review). */
   const retry = () => last.current && void offer(last.current);
