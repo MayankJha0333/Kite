@@ -29,6 +29,8 @@ function escapeHtml(s: string) {
 }
 
 export function fakePageHtml(url: string): string {
+  // An extension's popup: a small fixed-width page, as popups are.
+  if (/^chrome-extension:\/\/[^/]+\/popup/.test(url)) return `<!doctype html><html><head><meta charset="utf-8"><title>Popup</title><style>body{margin:0;width:380px;font:14px system-ui}p{margin:0;padding:16px;height:420px;box-sizing:border-box}</style></head><body><p id="popup-body">An extension popup</p></body></html>`;
   const title = escapeHtml(fakeTitle(url));
   const host = escapeHtml(hostOf(url));
   return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>

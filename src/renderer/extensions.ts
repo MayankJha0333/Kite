@@ -1,10 +1,15 @@
 // What the screens that deal with extensions share: the installed list, and the install flow (ask, review, confirm).
 
-import { useEffect, useState } from 'react';
-import type { ExtensionInfo, ExtensionPreview } from '@shared/extensions';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import * as ops from '@shared/ops';
+import { locate } from '@shared/tree';
+import type { ID, TabItem } from '@shared/types';
+import { extensionUrlOwner, type ExtensionInfo, type ExtensionPreview } from '@shared/extensions';
 import type { Result } from '@shared/ipc';
-import { bridge } from './platform';
-import { toast } from './store';
+import { bridge, now } from './platform';
+import { act, getS, markLoaded, setUi, toast, unload } from './store';
+import { selectItem } from './commands';
+import { surface } from './surfaces';
 
 /** The installed extensions, kept current; null until the first answer. */
 export function useExtensions(): ExtensionInfo[] | null {
@@ -21,8 +26,10 @@ export function useExtensionInstall(onInstalled?: () => void) {
   const [preview, setPreview] = useState<ExtensionPreview | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const last = useRef<(() => Promise<Result<ExtensionPreview | null>>) | null>(null);
 
   const offer = async (get: () => Promise<Result<ExtensionPreview | null>>) => {
+    last.current = get;
     setBusy(true);
     setError('');
     const r = await get().catch((e: Error) => ({ error: e.message }) as Result<ExtensionPreview | null>);
@@ -44,5 +51,153 @@ export function useExtensionInstall(onInstalled?: () => void) {
     onInstalled?.();
     toast(`“${preview.name}” installed`);
   };
-  return { preview, error, busy, offer, cancel, install, clearError: () => setError('') };
+  /** Ask again the way the last ask was made (a failed install starts over from a fresh review). */
+  const retry = () => last.current && void offer(last.current);
+  return { preview, error, busy, offer, cancel, install, retry, clearError: () => setError('') };
 }
+
+/** The same page of the same extension, ignoring what follows ? or #. */
+const pageKey = (url: string) => url.replace(/[?#].*$/, '');
+
+/** What the app knows of the pages extensions show as tabs; one subscription feeds every screen. */
+interface PageIndex {
+  /** Popup pages (no query or hash) of the extensions that are on. */
+  popups: ReadonlySet<string>;
+  /** Who owns an address, by the id the engine puts in the extension's addresses. */
+  byEngineId: ReadonlyMap<string, { id: string; name: string; icon?: string; storeId?: string }>;
+  /** Every installed extension, as last told; null until the first answer. */
+  installed: ExtensionInfo[] | null;
+  /** Start-up loading is over: an extension page without an owner now means its extension is off or gone. */
+  ready: boolean;
+}
+
+let index: PageIndex = { popups: new Set(), byEngineId: new Map(), installed: null, ready: false };
+let ready = false;
+let round = 0;
+let started = false;
+const watchers = new Set<() => void>();
+
+async function refreshIndex(list: ExtensionInfo[]) {
+  const mine = ++round;
+  const popups = new Set<string>();
+  const byEngineId = new Map<string, { id: string; name: string; icon?: string; storeId?: string }>();
+  await Promise.all(
+    list
+      .filter((x) => x.enabled && (x.hasPopup || x.hasOptions))
+      .map(async (x) => {
+        const [popup, options] = await Promise.all([x.hasPopup ? bridge.extensionPageUrl(x.id, 'popup') : null, x.hasOptions ? bridge.extensionPageUrl(x.id, 'options') : null]);
+        if (popup) popups.add(pageKey(popup));
+        for (const url of [popup, options]) {
+          const eid = url && extensionUrlOwner(url);
+          if (eid) byEngineId.set(eid, { id: x.id, name: x.name, icon: x.icon, storeId: x.storeId });
+        }
+      }),
+  );
+  if (mine !== round) return;
+  index = { popups, byEngineId, installed: list, ready };
+  watchers.forEach((w) => w());
+}
+
+/** Popups are transient, as in Chrome: one restored from the last session has nothing to show, so it goes. Quietly: no undo, no reopening it. */
+function closeRestoredPopups(restored: ReadonlySet<ID>) {
+  const gone = [...restored].filter((id) => {
+    const it = getS().items[id];
+    return it?.kind === 'tab' && (index.popups.has(pageKey(it.url)) || (!!it.extension?.popup && !!extensionUrlOwner(it.url)));
+  });
+  if (!gone.length) return;
+  const was = ops.activeItemId(getS());
+  act((d) => {
+    for (const id of gone) {
+      ops.closeItem(d, id, now());
+      d.closed = d.closed.filter((c) => c.item.id !== id);
+    }
+  });
+  gone.forEach(unload);
+  const next = ops.activeItemId(getS());
+  if (next && was && gone.includes(was)) selectItem(next);
+}
+
+let latest: ExtensionInfo[] = [];
+function startIndex() {
+  if (started) return;
+  started = true;
+  const take = (list: ExtensionInfo[]) => {
+    latest = list;
+    void refreshIndex(list);
+  };
+  // Only what was restored: a popup you open yourself while this is still loading stays.
+  const restored = new Set(Object.values(getS().items).filter((it) => it.kind === 'tab' && extensionUrlOwner(it.url)).map((it) => it.id));
+  const first = bridge.extensions().then(take);
+  bridge.onExtensions(take);
+  void first
+    .then(() => bridge.extensionsReady())
+    .then(async () => {
+      ready = true;
+      await refreshIndex(latest);
+      closeRestoredPopups(restored);
+    });
+}
+
+/** The extension pages the app knows about, kept current. */
+export function useExtensionPages(): PageIndex {
+  return useSyncExternalStore(
+    (notify) => {
+      startIndex();
+      watchers.add(notify);
+      return () => void watchers.delete(notify);
+    },
+    () => index,
+  );
+}
+
+/** For an extension page: which extension, and whether it is the popup (the rest are full pages). Null for anything else. */
+export function extensionPageOf(pages: PageIndex, url: string | undefined | null, remembered?: TabItem['extension']) {
+  const eid = url ? extensionUrlOwner(url) : '';
+  if (!eid || !url) return null;
+  const who = pages.byEngineId.get(eid);
+  return { engineId: eid, known: !!who, who, name: who?.name ?? remembered?.name, icon: who?.icon ?? remembered?.icon, popup: pages.popups.has(pageKey(url)) };
+}
+
+/** The extension a tab shows a page of when it is not running: still starting, turned off, removed, or failed. Null while it runs, or for any other tab. */
+export function stoppedExtensionOf(pages: PageIndex, tab: TabItem) {
+  const ext = extensionPageOf(pages, tab.url, tab.extension);
+  if (!ext || ext.known) return null;
+  if (!pages.ready || !pages.installed) return { state: 'starting' as const, name: ext.name ?? tab.title };
+  const r = tab.extension;
+  // A tab saved before tabs remembered their extension: its title is the extension's name.
+  const found = pages.installed.find((x) => (r ? x.id === r.id : x.name === tab.title));
+  const name = found?.name ?? r?.name ?? tab.title;
+  if (!found) return { state: 'removed' as const, name, icon: r?.icon, storeId: r?.storeId };
+  const base = { name, icon: found.icon, id: found.id };
+  if (!found.enabled) return { ...base, state: 'off' as const };
+  return found.error ? { ...base, state: 'failed' as const, error: found.error } : { ...base, state: 'starting' as const };
+}
+
+/**
+ * An extension's popup or options page, as a tab: right after the current one, with the
+ * extension's name and icon. If that page is already open, that tab is shown and reloaded.
+ * Without an address for it (the extension isn't running) the old small window is used.
+ */
+export async function openExtensionPage(x: ExtensionInfo, which: 'popup' | 'options') {
+  const url = await bridge.extensionPageUrl(x.id, which);
+  if (!url) return void bridge.extensionOpen(x.id, which);
+  setUi({ panel: null, panelArg: undefined });
+  const s = getS();
+  const open = Object.values(s.items).find((it) => it.kind === 'tab' && pageKey(it.url) === pageKey(url));
+  if (open) {
+    act((d) => ops.select(d, open.id, now()));
+    markLoaded(open.id);
+    // Like a popup opened again: it starts fresh, for the site you are on now.
+    return surface(open.id)?.reload();
+  }
+  const at = ops.activeItemId(s);
+  const loc = at ? locate(s, at) : null;
+  const beside = loc && loc.list === 'today' ? { list: 'today' as const, spaceId: loc.spaceId ?? undefined, parentId: loc.parentId, index: loc.index + 1 } : {};
+  const id = act((d) => {
+    const tab = ops.newTab(d, { url, title: x.name, now: now(), ...beside });
+    ops.updateTab(d, tab, { favicon: x.icon, extension: { id: x.id, name: x.name, icon: x.icon, storeId: x.storeId, popup: which === 'popup' } }, now());
+    return tab;
+  });
+  markLoaded(id);
+}
+

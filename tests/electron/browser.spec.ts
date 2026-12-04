@@ -301,13 +301,35 @@ test('Spaces: a Space with separate logins has its own cookies; other Spaces sha
 
 test('extensions: install from a folder and a zip, run on pages in every Space, turn off, remove', async () => {
   const src = mkdtempSync(join(tmpdir(), 'kite-ext-'));
-  const manifest = { manifest_version: 3, name: 'Marker', version: '1.0.0', description: 'Marks pages', permissions: ['storage', 'contextMenus'], action: { default_popup: 'popup.html' }, content_scripts: [{ matches: ['<all_urls>'], js: ['mark.js'], run_at: 'document_end' }] };
+  const manifest = {
+    manifest_version: 3,
+    name: 'Marker',
+    version: '1.0.0',
+    description: 'Marks pages',
+    permissions: ['storage', 'contextMenus', 'tabs'],
+    action: { default_popup: 'popup.html' },
+    background: { service_worker: 'bg.js' },
+    content_scripts: [{ matches: ['<all_urls>'], js: ['mark.js'], run_at: 'document_end' }],
+  };
   writeFileSync(join(src, 'manifest.json'), JSON.stringify(manifest));
   writeFileSync(join(src, 'mark.js'), `document.documentElement.dataset.marker = 'on';`);
-  writeFileSync(join(src, 'popup.html'), '<!doctype html><title>Marker popup</title>hi');
+  // Like real extensions: the background touches APIs Electron lacks at start-up, and both the popup
+  // and the background ask which tab is active.
+  writeFileSync(
+    join(src, 'bg.js'),
+    `chrome.commands.onCommand.addListener(() => {});
+     chrome.runtime.onMessage.addListener((m, _s, reply) => { chrome.tabs.query({ active: true, currentWindow: true }).then((t) => reply(t[0] ? t[0].url : 'none')); return true; });`,
+  );
+  writeFileSync(join(src, 'popup.html'), '<!doctype html><title>Marker popup</title>hi<script src="popup.js"></script>');
+  writeFileSync(
+    join(src, 'popup.js'),
+    `chrome.tabs.query({ active: true, currentWindow: true }).then(async (t) => { const bg = await chrome.runtime.sendMessage('active'); document.title = 'tab ' + (t[0] ? t[0].url : 'none') + ' bg ' + bg; });`,
+  );
   mkdirSync(join(src, 'node_modules'));
   writeFileSync(join(src, 'node_modules', 'junk.js'), 'x');
 
+  // Start-up loading is over, so the screens can trust what they are told about extension pages.
+  await expect(win.evaluate(() => (window as unknown as { kite: { extensionsReady(): Promise<void> } }).kite.extensionsReady())).resolves.toBeUndefined();
   const preview = await main<{ token: string; name: string; access: string[]; limits: string[] }>(app, 'return t.extensions().previewFolder(arg)', src);
   expect(preview.name).toBe('Marker');
   expect(preview.access[0]).toContain('every website');
@@ -327,18 +349,48 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   // The page itself can't reach extension APIs.
   expect(await inPage(win, 'typeof chrome === "undefined" || typeof chrome.storage === "undefined"')).toBe(true);
 
-  // The panel lists it, with its limits; its popup opens in its own window.
+  // The panel lists it, with its limits; its popup opens as a tab, named for it, showing the real page.
   await win.keyboard.press(`${MOD}+t`);
   await win.getByTestId('cb-input').fill('Extensions');
   await win.getByTestId('cb-result-action').first().click();
   await expect(win.getByTestId(`ext-${ext.id}`)).toContainText('Marker');
+  await expect(win.getByTestId(`ext-${ext.id}`).getByTestId('ext-verdict')).toHaveText('Partly works');
   await win.getByTestId('sheet-close').click();
-  const popup = app.waitForEvent('window');
+  const tabsBefore = await win.locator('[data-testid^="row-"]').count();
   await win.getByTestId('btn-extensions').click();
   await win.getByTestId(`ext-menu-${ext.id}`).getByTestId('ext-menu-open').click();
-  const popupWin = await popup;
-  await expect.poll(() => popupWin.title()).toBe('Marker popup');
-  await popupWin.close();
+  await expect(win.locator('.row[data-active]')).toHaveAttribute('data-title', 'Marker');
+  expect(await inPage(win, 'location.protocol')).toBe('chrome-extension:');
+  // A popup is a panel the size of a popup, not the whole card, and the address reads as the extension.
+  const panel = win.getByTestId('ext-popup-panel').last();
+  await expect(panel).toBeVisible();
+  expect((await panel.boundingBox())!.width).toBeLessThanOrEqual(800);
+  await expect(win.getByTestId('url-pill')).toContainText('Marker');
+  // It knows which site it is for: the one you were on, not its own tab (and that page never had the focus).
+  await expect.poll(() => inPage(win, 'document.title'), { timeout: 10000 }).toBe(`tab ${url('/ext')} bg ${url('/ext')}`);
+  // Switching to another site from the sidebar, then opening it again: the same tab, reloaded for that site.
+  await open(win, url('/ext-other'));
+  await expect(row(win, 'Plain /ext-other')).toHaveCount(1, { timeout: 15000 });
+  await row(win, 'Plain /ext').first().click();
+  await row(win, 'Plain /ext-other').first().click();
+  await win.getByTestId('btn-extensions').click();
+  await win.getByTestId(`ext-menu-${ext.id}`).getByTestId('ext-menu-open').click();
+  await expect(win.locator('.row[data-active]')).toHaveAttribute('data-title', 'Marker');
+  expect(await win.locator('[data-testid^="row-"]').count()).toBe(tabsBefore + 2);
+  await expect.poll(() => inPage(win, 'document.title'), { timeout: 10000 }).toBe(`tab ${url('/ext-other')} bg ${url('/ext-other')}`);
+  // Only an installed, turned-on extension's own pages are allowed as tabs.
+  const eid = new URL((await main<string>(app, 'return t.extensions().pageUrl(t.extensions().list()[0].id, "popup")'))).host;
+  expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${eid}/popup.html`)).toBe(true);
+  expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${'a'.repeat(32)}/popup.html`)).toBe(false);
+  expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${eid}.evil.com/x`)).toBe(false);
+
+  // Turned off while its tab is open: the tab says so instead of going blank, and Turn on brings the page back.
+  await main(app, 'await t.extensions().setEnabled(arg, false)', ext.id);
+  await expect(win.getByTestId('ext-notice-title')).toHaveText('Marker is turned off');
+  await expect(win.getByTestId('url-pill')).toContainText('Marker');
+  await win.getByTestId('ext-notice-on').click();
+  await expect(win.getByTestId('ext-notice')).toHaveCount(0);
+  await expect.poll(() => inPage(win, 'location.protocol'), { timeout: 15000 }).toBe('chrome-extension:');
 
   // It also runs in a Space with separate logins.
   await win.getByTestId('btn-new-space').click();
@@ -347,8 +399,9 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   await open(win, url('/ext2'));
   await expect.poll(() => inPage(win, 'document.documentElement.dataset.marker').catch(() => ''), { timeout: 15000 }).toBe('on');
 
-  // Off: pages are left alone after a reload.
+  // Off: pages are left alone after a reload, and its pages are no longer allowed.
   await main(app, 'await t.extensions().setEnabled(arg, false)', ext.id);
+  expect(await main<boolean>(app, 'return t.extensions().isOwnPage(arg)', `chrome-extension://${eid}/popup.html`)).toBe(false);
   await win.keyboard.press(`${MOD}+r`);
   await win.waitForTimeout(1500);
   expect(await inPage(win, 'document.documentElement.dataset.marker || "none"')).toBe('none');

@@ -19,6 +19,10 @@ import { partitionForTab } from '@shared/profiles';
 import { LoadError } from './LoadError';
 import { StartPage } from './StartPage';
 import { isNewTabUrl, sourceTarget } from '@shared/url';
+import { extensionUrlOwner } from '@shared/extensions';
+import { extensionPageOf, stoppedExtensionOf, useExtensionPages } from '../extensions';
+import { ExtensionNotice } from './ExtensionNotice';
+import { ExtensionPopup } from './ExtensionPopup';
 import { SourceView } from './SourceView';
 import { PanelGuard } from './Panels';
 
@@ -198,21 +202,24 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
   const error = useKite((st) => st.ui.loadError[id]);
   const loading = useKite((st) => !!st.ui.loading[id]);
   const visible = !!rect;
+  const pages = useExtensionPages();
+  const ext = extensionPageOf(pages, item.url, item.extension);
+  // Its extension is not running: still loading (a page opened now would be turned away), off, removed or failed. The page waits, never shown as a blank.
+  const stopped = stoppedExtensionOf(pages, item);
+  const popup = !!ext?.known && ext.popup;
+  // Remember which extension a page belongs to, so the tab can still name it once it is off or gone.
+  const who = ext?.who;
+  const kept = item.extension;
+  useEffect(() => {
+    if (!who || (kept?.id === who.id && kept.name === who.name && kept.icon === who.icon && kept.storeId === who.storeId && kept.popup === popup)) return;
+    act((d) => ops.updateTab(d, id, { extension: { ...who, popup } }, now()));
+  }, [id, who, kept, popup]);
   const style = rect
     ? inSplit
       ? paneStyle(rect)
-      : { left: `${rect.left}%`, top: `${rect.top}%`, width: `${rect.width}%`, height: `${rect.height}%` }
+      : { left: `${rect.left}%`, top: `calc(${rect.top}% + var(--page-top, 0px))`, width: `${rect.width}%`, height: `calc(${rect.height}% - var(--page-top, 0px))` }
     : undefined;
-  return (
-    <div className="surface-slot" data-visible={visible || undefined} data-focused={focusedInSplit || undefined} data-split={inSplit || undefined} style={style} data-testid={`slot-${id}`}>
-      {isNewTabUrl(item.url) ? (
-        visible && <StartPage tabId={id} />
-      ) : sourceTarget(item.url) ? (
-        visible && <SourceView url={sourceTarget(item.url)!} partition={partition} />
-      ) : (
-        <>
-          {/* Each page has its own string, so each pane of a Split View shows its own load. */}
-          <PageThread loading={loading && visible} />
+  const surfaceEl = (
       <WebSurface
         key={partition}
         partition={partition}
@@ -221,8 +228,8 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
         visible={visible}
         onFail={(err) => setUi((u) => (u.loadError[id] === err || (!err && !u.loadError[id]) ? {} : { loadError: { ...u.loadError, [id]: err ?? undefined } }))}
         onNavigate={(url) => act((d) => ops.updateTab(d, id, { url }, now()))}
-        onTitle={(title) => act((d) => ops.updateTab(d, id, { title }, now()))}
-        onFavicon={(favicon) => act((d) => ops.updateTab(d, id, { favicon }, now()))}
+        onTitle={(title) => !extensionUrlOwner(item.url) && act((d) => ops.updateTab(d, id, { title }, now()))}
+        onFavicon={(favicon) => !extensionUrlOwner(item.url) && act((d) => ops.updateTab(d, id, { favicon }, now()))}
         onLoading={(l) => setUi((u) => ({ loading: { ...u.loading, [id]: l } }))}
         onNav={(back, forward) => setUi((u) => ({ nav: { ...u.nav, [id]: { back, forward } } }))}
         onLink={(decision, url) => openUrl(url, decision, { sourceTabId: id })}
@@ -240,6 +247,18 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
           if (it?.kind === 'split' && it.panes.includes(id) && it.panes[it.focused] !== id) act((d) => ops.select(d, id, now()));
         }}
       />
+  );
+  return (
+    <div className="surface-slot" data-visible={visible || undefined} data-focused={focusedInSplit || undefined} data-split={inSplit || undefined} style={style} data-testid={`slot-${id}`}>
+      {isNewTabUrl(item.url) ? (
+        visible && <StartPage tabId={id} />
+      ) : sourceTarget(item.url) ? (
+        visible && <SourceView url={sourceTarget(item.url)!} partition={partition} />
+      ) : (
+        <>
+          {/* Each page has its own string, so each pane of a Split View shows its own load. */}
+          <PageThread loading={loading && visible} />
+          {stopped ? stopped.state === 'starting' ? null : <ExtensionNotice id={id} stopped={stopped} /> : popup ? <ExtensionPopup id={id} loading={loading}>{surfaceEl}</ExtensionPopup> : surfaceEl}
         </>
       )}
       {error && visible && <LoadError id={id} error={error} />}

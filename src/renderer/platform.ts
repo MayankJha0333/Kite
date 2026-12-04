@@ -67,6 +67,8 @@ export interface TestHooks {
   setExtensions(list: import('@shared/extensions').ExtensionInfo[]): void;
   /** What the next "Check for updates" reports. */
   extensionUpdate: import('@shared/extensions').UpdateSummary;
+  /** Page addresses the fake bridge hands out, per extension id. */
+  extensionPages: Record<string, { popup?: string; options?: string }>;
   permissions: import('@shared/ipc').SitePermission[];
 }
 
@@ -149,6 +151,7 @@ function makeWebBridge(): KiteBridge {
       pushExt();
     },
     extensionUpdate: { updated: 0, waiting: 0, failed: 0 },
+    extensionPages: {},
     permissions: [],
   };
   const preview = (): import('@shared/ipc').Result<import('@shared/extensions').ExtensionPreview> => {
@@ -184,6 +187,7 @@ function makeWebBridge(): KiteBridge {
     onFocusTab: (cb) => focusTab.on(cb),
     onTabMuted: (cb) => tabMuted.on(cb),
     onDownloadOnlyPage: () => () => undefined,
+    setActiveTab: () => undefined,
     setPipTargets: (ids) => {
       pipTargets = [...ids];
     },
@@ -330,6 +334,8 @@ function makeWebBridge(): KiteBridge {
       hooks.calls.push(`extOpen:${id}:${which}`);
       return true;
     },
+    extensionsReady: async () => undefined,
+    extensionPageUrl: async (id, which) => (exts.find((x) => x.id === id)?.enabled ? hooks.extensionPages[id]?.[which] ?? null : null),
     extensionCheckUpdates: async () => ({ value: hooks.extensionUpdate }),
     extensionAcceptUpdate: async (id) => {
       const p = exts.find((x) => x.id === id)?.pendingUpdate;

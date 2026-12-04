@@ -96,7 +96,7 @@ export function activeTab(s: AppState): TabItem | null {
 }
 
 /** Page reported a new URL/title/icon. */
-export function updateTab(s: AppState, id: ID, patch: Partial<Pick<TabItem, 'url' | 'title' | 'favicon'>>, now: number): void {
+export function updateTab(s: AppState, id: ID, patch: Partial<Pick<TabItem, 'url' | 'title' | 'favicon' | 'extension'>>, now: number): void {
   const t = s.items[id];
   if (!t || t.kind !== 'tab') return;
   const urlChanged = patch.url !== undefined && patch.url !== t.url;
@@ -110,6 +110,7 @@ export function updateTab(s: AppState, id: ID, patch: Partial<Pick<TabItem, 'url
     if (h) h.title = patch.title;
   }
   if (patch.favicon !== undefined) t.favicon = patch.favicon || undefined;
+  if (patch.extension) t.extension = patch.extension;
   if (urlChanged) recordVisit(s, t.url, patch.title ?? t.title, now);
   if (patch.favicon) rememberFavicon(s, t.url, patch.favicon);
 }

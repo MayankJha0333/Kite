@@ -134,6 +134,8 @@ export interface KiteBridge {
   onDownloadOnlyPage(cb: (webContentsId: number) => void): () => void;
   /** Tabs to pop a video out of the moment you switch to another app (best first). */
   setPipTargets(tabIds: string[]): void;
+  /** The tab Kite is showing, so extensions asking for the active tab get this one. */
+  setActiveTab(tabId: string | null): void;
   /** The main process popped a video out (you left Kite) or put it back (you returned). */
   onPipState(cb: (v: { tabId: string; popped: boolean }) => void): () => void;
   setShortcuts(shortcuts: Record<string, string>, littleHotkey: string): void;
@@ -233,6 +235,10 @@ export interface KiteBridge {
   extensionEnable(id: string, enabled: boolean): Promise<void>;
   extensionRemove(id: string): Promise<void>;
   extensionOpen(id: string, which: 'popup' | 'options'): Promise<boolean>;
+  /** The address of an extension's popup or options page, to show it as a page inside Kite; null when it has none or is off. */
+  extensionPageUrl(id: string, which: 'popup' | 'options'): Promise<string | null>;
+  /** Resolves once the extensions that are on have finished loading at start-up (each one loaded, or failed to); from then on extensionPageUrl's answers are final. */
+  extensionsReady(): Promise<void>;
   /** Checks the Chrome Web Store for newer versions now (Kite also does this a minute after starting, then daily). */
   extensionCheckUpdates(): Promise<Result<import('./extensions').UpdateSummary>>;
   /** Installs a waiting update that asks for more (its `pendingUpdate`). */

@@ -6,11 +6,14 @@
 
 import { BrowserWindow, net, type Session } from 'electron';
 import { createHash, randomBytes } from 'node:crypto';
+import { crxPublicKey } from './crxKey';
+import { answerActiveTab, installChromeShims } from '../shared/extensionShims';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { unzipSync } from 'fflate';
 import {
   crxZipOffset,
+  extensionUrlOwner,
   extensionPages,
   iconMimeType,
   isNewerVersion,
@@ -28,6 +31,10 @@ import {
 } from '../shared/extensions';
 
 const MAX_PACKED = 80 * 1024 * 1024;
+/** Kite's own files inside an extension (Electron refuses folders that start with "_"). */
+const COMPAT_DIR = 'kite-compat';
+/** Kite's start-up file for an extension's background worker, placed beside the extension's own. */
+const WRAPPER = 'kite-background.js';
 const MAX_UNPACKED = 300 * 1024 * 1024;
 const MAX_FILES = 8000;
 
@@ -141,6 +148,7 @@ export function createExtensions(deps: ExtensionDeps) {
 
   async function loadInto(ses: Session, id: string) {
     try {
+      prepareBackground(pathOf(id)); // extensions added before Kite did this, and Kite's own files kept current
       const ext = await ses.extensions.loadExtension(pathOf(id), { allowFileAccess: false });
       engineIds.set(id, ext.id);
       errors.delete(id);
@@ -163,6 +171,39 @@ export function createExtensions(deps: ExtensionDeps) {
 
   // ---- installing ---------------------------------------------------------------
 
+  /**
+   * Makes an extension's background worker load Kite's stand-ins for missing Chrome APIs before its
+   * own code. Electron's worker preload can miss a worker's first start (right after the extension is
+   * loaded), and one missing API at start-up stops the whole background. Safe to run again: it only
+   * rewrites Kite's own two files.
+   */
+  function prepareBackground(dir: string) {
+    const file = join(dir, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(file, 'utf8')) as { background?: { service_worker?: unknown; type?: unknown } };
+    const bg = manifest.background;
+    if (!bg || typeof bg.service_worker !== 'string') return;
+    const compat = join(dir, COMPAT_DIR);
+    const originalFile = join(compat, 'original.txt');
+    const current = safeArchivePath(bg.service_worker.replace(/^\.?\/+/, ''));
+    const wrapped = current.split('/').pop() === WRAPPER;
+    const original = wrapped ? (existsSync(originalFile) ? readFileSync(originalFile, 'utf8').trim() : '') : current;
+    if (!original || !existsSync(join(dir, original))) return;
+    mkdirSync(compat, { recursive: true });
+    writeFileSync(originalFile, original);
+    writeFileSync(join(compat, 'shims.js'), `(${installChromeShims.toString()})();\n(${answerActiveTab.toString()})(null);\n`);
+    // Next to the original, so the worker's address (and every relative script it loads) stays the same folder.
+    const wrapper = [...original.split('/').slice(0, -1), WRAPPER].join('/');
+    const target = JSON.stringify(`/${original}`);
+    writeFileSync(
+      join(dir, wrapper),
+      bg.type === 'module' ? `import '/${COMPAT_DIR}/shims.js';\nimport ${target};\n` : `importScripts('/${COMPAT_DIR}/shims.js', ${target});\n`,
+    );
+    if (current !== wrapper) {
+      bg.service_worker = wrapper;
+      writeFileSync(file, JSON.stringify(manifest, null, 2));
+    }
+  }
+
   function stage(source: ExtensionInfo['source'], fill: (dir: string) => void, storeId?: string): ExtensionPreview {
     const token = randomBytes(12).toString('hex');
     const dir = join(staging, token);
@@ -170,6 +211,7 @@ export function createExtensions(deps: ExtensionDeps) {
     try {
       fill(dir);
       if (!existsSync(join(dir, 'manifest.json'))) throw new Error('This isn’t a Chrome extension (no manifest.json at the top).');
+      prepareBackground(dir);
       const { summary } = readManifest(dir);
       pending.set(token, { dir, source, storeId });
       return { ...summary, token, source };
@@ -200,6 +242,17 @@ export function createExtensions(deps: ExtensionDeps) {
 
   const previewFile = (path: string) => stage('file', (dir) => unpack(readFileSync(path), dir));
 
+  /** A store package: unpacked with its public key written in, so the extension gets the same id as in Chrome. */
+  function unpackFromStore(buf: Uint8Array, dir: string, storeId: string) {
+    unpack(buf, dir);
+    const key = crxPublicKey(buf, storeId);
+    if (!key) return;
+    const file = join(dir, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    manifest.key = Buffer.from(key).toString('base64');
+    writeFileSync(file, JSON.stringify(manifest, null, 2));
+  }
+
   function previewFolder(path: string) {
     if (!existsSync(join(path, 'manifest.json'))) throw new Error('That folder has no manifest.json, so it isn’t an unpacked extension.');
     let count = 0;
@@ -224,7 +277,7 @@ export function createExtensions(deps: ExtensionDeps) {
     if (res.status === 204 || res.status === 404) throw new Error('The Chrome Web Store has no extension with that id (or it isn’t offered for this browser version).');
     if (!res.ok) throw new Error(`The Chrome Web Store answered ${res.status}.`);
     const buf = new Uint8Array(await res.arrayBuffer());
-    return stage('store', (dir) => unpack(buf, dir), id);
+    return stage('store', (dir) => unpackFromStore(buf, dir, id), id);
   }
 
   function cancel(token: string) {
@@ -322,7 +375,8 @@ export function createExtensions(deps: ExtensionDeps) {
     if (waiting.get(s.id)?.update.version === check.version) return 'waiting';
     const buf = await download(check.codebase, UPDATE_DOWNLOAD_TIMEOUT);
     if (createHash('sha256').update(buf).digest('hex') !== check.sha256) throw new Error('the download doesn’t match the store’s checksum');
-    const preview = stage('store', (dir) => unpack(buf, dir), s.storeId);
+    const storeId = s.storeId;
+    const preview = stage('store', (dir) => unpackFromStore(buf, dir, storeId), storeId);
     const staged = pending.get(preview.token)!;
     pending.delete(preview.token);
     if (preview.version !== check.version) {
@@ -407,13 +461,26 @@ export function createExtensions(deps: ExtensionDeps) {
     changed();
   }
 
-  /** Open an extension's popup or options page in a small window of its own. */
-  function openPage(id: string, which: 'popup' | 'options') {
+  /** The address of an extension's popup or options page, for showing it inside Kite; null when it has none or is off. */
+  function pageUrl(id: string, which: 'popup' | 'options'): string | null {
     const s = saved.find((x) => x.id === id);
     const eid = engineIds.get(id);
-    if (!s?.enabled || !eid) return false;
+    if (!s?.enabled || !eid) return null;
     const page = extensionPages(readManifest(pathOf(id)).manifest)[which];
-    if (!page) return false;
+    return page ? `chrome-extension://${eid}/${page}` : null;
+  }
+
+  /** Whether an address is a page of an extension that is installed and turned on. */
+  function isOwnPage(url: string): boolean {
+    const eid = extensionUrlOwner(url);
+    return !!eid && saved.some((s) => s.enabled && engineIds.get(s.id) === eid);
+  }
+
+  /** Open an extension's popup or options page in a small window of its own. */
+  function openPage(id: string, which: 'popup' | 'options') {
+    const url = pageUrl(id, which);
+    const eid = engineIds.get(id);
+    if (!url || !eid) return false;
     const win = new BrowserWindow({
       width: which === 'popup' ? 420 : 760,
       height: which === 'popup' ? 600 : 640,
@@ -434,7 +501,7 @@ export function createExtensions(deps: ExtensionDeps) {
       return { action: 'deny' };
     });
     win.once('ready-to-show', () => (deps.quiet() ? win.showInactive() : win.show()));
-    void win.loadURL(`chrome-extension://${eid}/${page}`);
+    void win.loadURL(url);
     return true;
   }
 
@@ -444,7 +511,7 @@ export function createExtensions(deps: ExtensionDeps) {
     rmSync(join(root, name), { recursive: true, force: true });
   }
 
-  return { attach, list, previewFile, previewFolder, previewStore, confirm, cancel, setEnabled, remove, openPage, checkUpdates, acceptUpdate, dismissUpdate };
+  return { attach, list, previewFile, previewFolder, previewStore, confirm, cancel, setEnabled, remove, openPage, pageUrl, isOwnPage, checkUpdates, acceptUpdate, dismissUpdate };
 }
 
 export type Extensions = ReturnType<typeof createExtensions>;

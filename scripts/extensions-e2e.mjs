@@ -1,0 +1,204 @@
+// Real end-to-end run of the extensions, against the real Chrome Web Store. Not part of CI.
+//
+//   npm run build && node scripts/extensions-e2e.mjs [outDir] [v2ShotsDir]
+//
+// It drives the built app with Playwright's _electron on a throwaway profile. The window never
+// takes focus (KITE_TEST_QUIET shows it inactive) and nothing here calls focus() or moveTop.
+// For each extension: verdict in the review, install, card, its UI opened as a page (does it
+// render?), off/on, pin, remove. Writes results.json and screenshots to outDir, and
+// light/dark screenshots of the redesigned surfaces to v2ShotsDir.
+
+import { _electron as electron } from '@playwright/test';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const OUT = process.argv[2] ?? '/Users/apple/Personal/MArc-ui-shots/extensions-e2e';
+const V2 = process.argv[3] ?? '/Users/apple/Personal/MArc-ui-shots/extensions-v2';
+mkdirSync(OUT, { recursive: true });
+mkdirSync(V2, { recursive: true });
+const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+
+const ALL = [
+  { key: 'darkreader', name: 'Dark Reader', id: 'eimadpbcbfnmbkopoojfekhnkhdbieeh' },
+  { key: 'ubol', name: 'uBlock Origin Lite', id: 'ddkjiahejlhfcafbddmgiahcphecmpfh' },
+  { key: 'translate', name: 'Google Translate', id: 'aapbdbdomjkkjkaonfhkkikfgjllcleb' },
+  { key: 'reactdt', name: 'React Developer Tools', id: 'fmkadmapgofadopljbjfkapdkoienihi' },
+  { key: 'bitwarden', name: 'Bitwarden Password Manager', id: 'nngceckbapebfimnlniiiahkandclblb' },
+];
+
+const EXTENSIONS = process.env.ONLY ? ALL.filter((e) => process.env.ONLY.split(',').includes(e.key)) : ALL;
+const userData = mkdtempSync(join(tmpdir(), 'kite-ext-e2e-'));
+const app = await electron.launch({
+  args: ['.', '--no-sandbox'],
+  env: { ...process.env, KITE_USER_DATA: userData, KITE_TEST: '1', KITE_TEST_QUIET: '1' },
+});
+const win = await app.firstWindow();
+await win.waitForSelector('[data-testid=sidebar]');
+win.setDefaultTimeout(20_000);
+/** Text of an element that may not exist (a plain innerText() would wait for it). */
+const maybe = async (loc, attr) => ((await loc.count()) ? (attr ? loc.first().getAttribute(attr) : loc.first().innerText()) : '');
+await app.evaluate(({ app: a }) => { a.on('render-process-gone', (_e, wc, d) => console.error('render-process-gone', wc.getURL(), JSON.stringify(d))); a.on('child-process-gone', (_e, d) => console.error('child-process-gone', JSON.stringify(d))); });
+const results = { startedAt: new Date().toISOString(), extensions: {} };
+const save = () => writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 2));
+/** Let entrance animations finish before a picture is taken. */
+const settle = () => win.evaluate(() => Promise.race([Promise.all(document.getAnimations().map((a) => a.finished.catch(() => 0))), new Promise((r) => setTimeout(r, 1200))])).then(() => win.waitForTimeout(250));
+const shot = async (dir, name) => (await settle().catch(() => undefined), win.screenshot({ path: join(dir, `${name}.png`) }).catch(() => undefined));
+const step = async (rec, name, fn) => {
+  try {
+    rec[name] = (await fn()) ?? 'ok';
+  } catch (e) {
+    rec[name] = `FAIL: ${String(e.message).split('\n')[0]}`;
+  }
+};
+
+/** The extension page's own web contents: its address, text and a picture of it. */
+const pageProbe = (shotPath) =>
+  app.evaluate(async ({ webContents }, p) => {
+    const wc = webContents.getAllWebContents().find((w) => w.getURL().startsWith('chrome-extension://'));
+    if (!wc) return null;
+    await new Promise((r) => setTimeout(r, 2500));
+    const text = await wc.executeJavaScript('document.body ? document.body.innerText : ""').catch(() => '');
+    const html = await wc.executeJavaScript('document.body ? document.body.innerHTML.length : 0').catch(() => 0);
+    const img = await wc.capturePage().then((i) => i.toPNG().toString('base64')).catch(() => '');
+    return { url: wc.getURL(), textLength: text.trim().length, textSample: text.trim().slice(0, 160), htmlLength: html, img };
+  }, shotPath);
+
+async function openStoreTab(id) {
+  await win.keyboard.press(`${MOD}+t`);
+  await win.getByTestId('cb-input').fill(`https://chromewebstore.google.com/detail/${id}`);
+  await win.getByTestId('cb-input').press('Enter');
+  await win.getByTestId('store-bar-add').waitFor({ timeout: 60_000 });
+}
+async function openExtensionsPanel() {
+  if (await win.getByTestId('extensions').count()) return;
+  await win.keyboard.press(`${MOD}+t`);
+  await win.getByTestId('cb-input').fill('Extensions');
+  await win.getByTestId('cb-result-action').first().click();
+  await win.getByTestId('extensions').waitFor();
+}
+
+for (const ext of EXTENSIONS) {
+  const rec = (results.extensions[ext.key] = { name: ext.name, id: ext.id });
+  let localId = '';
+  await step(rec, 'review', async () => {
+    await openStoreTab(ext.id);
+    await win.getByTestId('store-bar-add').click();
+    await win.getByTestId('ext-review').waitFor({ timeout: 90_000 });
+    rec.verdictInReview = (await maybe(win.getByTestId('ext-verdict-callout'))) || '(none)';
+    rec.installButton = await win.getByTestId('ext-install').innerText();
+    rec.limitsInReview = await maybe(win.getByTestId('ext-limits'));
+    await shot(OUT, `${ext.key}-1-review`);
+  });
+  await step(rec, 'install', async () => {
+    await win.getByTestId('ext-install').click();
+    await win.getByTestId('store-bar-added').waitFor({ timeout: 60_000 });
+    rec.verdictInStoreBar = (await maybe(win.getByTestId('store-bar').getByTestId('ext-verdict'))) || '(none)';
+    await shot(OUT, `${ext.key}-2-storebar`);
+  });
+  await step(rec, 'card', async () => {
+    await openExtensionsPanel();
+    const card = win.locator('article.ext-card', { hasText: ext.name }).first();
+    await card.waitFor({ timeout: 15_000 });
+    localId = ((await card.getAttribute('data-testid')) ?? '').replace(/^ext-/, '');
+    rec.localId = localId;
+    rec.cardVerdict = (await maybe(card.getByTestId('ext-verdict'))) || '(none)';
+    rec.cardVerdictReason = await maybe(card.getByTestId('ext-verdict'), 'title');
+    rec.cardProblem = await maybe(card.getByTestId('ext-problem'));
+    rec.buttons = await card.locator('button').allInnerTexts();
+    await shot(OUT, `${ext.key}-3-card`);
+  });
+  await step(rec, 'openAsPage', async () => {
+    const card = win.locator(`[data-testid="ext-${localId}"]`);
+    const which = (await card.getByTestId('ext-open').count()) ? 'ext-open' : (await card.getByTestId('ext-options').count()) ? 'ext-options' : null;
+    rec.openedWith = which ?? 'nothing to open';
+    if (!which) return 'no popup or options page';
+    await card.getByTestId(which).click();
+    await win.getByTestId('extensions').waitFor({ state: 'detached', timeout: 5000 });
+    rec.tabTitle = await win.locator('.row[data-active]').getAttribute('data-title');
+    const probe = await pageProbe();
+    if (!probe) throw new Error('no chrome-extension:// page was loaded');
+    const { img, ...rest } = probe;
+    Object.assign(rec, { page: rest });
+    if (img) writeFileSync(join(OUT, `${ext.key}-4-page-contents.png`), Buffer.from(img, 'base64'));
+    await shot(OUT, `${ext.key}-4-page-in-kite`);
+    // A second click switches to the same tab instead of opening another.
+    const rows = await win.locator('[data-testid^="row-"]').count();
+    await win.getByTestId('btn-extensions').click();
+    await win.getByTestId(`ext-menu-${localId}`).getByTestId('ext-menu-open').click();
+    rec.reopenKeptTabCount = (await win.locator('[data-testid^="row-"]').count()) === rows;
+  });
+  await step(rec, 'toggleAndPin', async () => {
+    await win.keyboard.press('Escape').catch(() => undefined);
+    await openExtensionsPanel();
+    const card = win.locator(`[data-testid="ext-${localId}"]`);
+    await card.getByTestId('ext-toggle').click();
+    await win.waitForFunction((id) => !document.querySelector(`[data-testid="ext-${id}"]`)?.hasAttribute('data-enabled'), localId, { timeout: 15_000 });
+    rec.offOk = true;
+    await card.getByTestId('ext-toggle').click();
+    await win.waitForFunction((id) => document.querySelector(`[data-testid="ext-${id}"]`)?.hasAttribute('data-enabled'), localId, { timeout: 30_000 });
+    rec.onOk = true;
+    await win.getByTestId('sheet-close').click();
+    await win.getByTestId('btn-extensions').click();
+    await win.getByTestId(`ext-menu-${localId}`).getByTestId('ext-menu-pin').click();
+    await win.keyboard.press('Escape');
+    rec.pinned = (await win.getByTestId(`ext-pinned-${localId}`).count()) === 1;
+  });
+}
+
+// ---- redesigned surfaces, light and dark (the extensions are installed by now) ----
+await step(results, 'screenshotsV2', async () => {
+  // Over a plain page, not an extension that is still loading.
+  await win.keyboard.press(`${MOD}+t`);
+  await win.getByTestId('cb-input').fill('https://example.com/');
+  await win.getByTestId('cb-input').press('Enter');
+  await win.waitForTimeout(1500);
+  for (const scheme of ['light', 'dark']) {
+    await win.emulateMedia({ colorScheme: scheme });
+    await win.waitForTimeout(400);
+    await openExtensionsPanel();
+    await shot(V2, `extensions-page-${scheme}`);
+    await win.locator('article.ext-card').first().getByTestId('ext-details').click();
+    await shot(V2, `extension-details-${scheme}`);
+    await win.getByTestId('ext-details-back').click();
+    await win.getByTestId('sheet-close').click();
+    await win.getByTestId('btn-extensions').click();
+    await win.getByTestId('ext-menu').waitFor();
+    await shot(V2, `puzzle-menu-${scheme}`);
+    await win.keyboard.press('Escape');
+  }
+  await win.emulateMedia({ colorScheme: 'light' });
+  // The review, before Add (uBlock Origin Lite, which won't work): remove it and offer it again.
+  await openExtensionsPanel();
+  const ubol = win.locator('article.ext-card', { hasText: 'uBlock Origin Lite' });
+  await ubol.getByTestId('ext-remove').click();
+  await ubol.getByTestId('ext-remove-confirm').click();
+  await win.getByTestId('sheet-close').click();
+  for (const scheme of ['light', 'dark']) {
+    await win.emulateMedia({ colorScheme: scheme });
+    await openStoreTab(EXTENSIONS[1].id);
+    await win.getByTestId('store-bar-add').click();
+    await win.getByTestId('ext-review').waitFor({ timeout: 90_000 });
+    await shot(V2, `review-wont-work-${scheme}`);
+    await win.getByTestId('ext-cancel').click();
+  }
+});
+
+// ---- remove each, with its confirm ----
+await openExtensionsPanel().catch(() => undefined);
+for (const ext of EXTENSIONS) {
+  const rec = results.extensions[ext.key];
+  await step(rec, 'remove', async () => {
+    const card = win.locator('article.ext-card', { hasText: ext.name });
+    if (!(await card.count())) return 'already gone';
+    await card.getByTestId('ext-remove').click();
+    await shot(OUT, `${ext.key}-5-remove-confirm`);
+    await card.getByTestId('ext-remove-confirm').click();
+    await card.waitFor({ state: 'detached', timeout: 15_000 });
+  });
+}
+results.finishedAt = new Date().toISOString();
+save();
+await app.close();
+rmSync(userData, { recursive: true, force: true });
+console.log(JSON.stringify(results, null, 2));

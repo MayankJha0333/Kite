@@ -26,6 +26,7 @@ import { findSiteIcon, type IconFetch } from './siteIcons';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Storage } from './storage';
+import { extensionUrlOwner } from '../shared/extensions';
 import { findAction, toAccelerator } from '../shared/shortcuts';
 import type { OpenRequest } from '../shared/ipc';
 import { findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
@@ -105,6 +106,25 @@ function readPrefs(raw: unknown): Prefs {
 
 /** Every web page Kite shows (webviews and the popups they open), by webContents id. */
 const webPages = new Set<number>();
+/** The tab the main window shows (Kite's own tab id), as its UI reports it. */
+let shownTab: string | null = null;
+/** The last web page (not an extension's own page) that was the tab on screen. */
+let lastWebPage = 0;
+/**
+ * The tab extensions are told is active, as a webContents id: the one on screen, or, while an
+ * extension's own page is the tab on screen, the website you were on before it. 0 when there is none.
+ */
+const activeTabId = () => {
+  for (const [wcId, page] of pages) {
+    if (page.tabId !== shownTab || page.host !== mainWindow?.webContents) continue;
+    const wc = allWebContents.fromId(wcId);
+    if (!wc || wc.isDestroyed()) continue; // a tab's earlier page (a tab can get a new one)
+    if (!wc.getURL().startsWith('chrome-extension:')) return (lastWebPage = wcId);
+    break;
+  }
+  const last = lastWebPage ? allWebContents.fromId(lastWebPage) : undefined;
+  return last && !last.isDestroyed() ? lastWebPage : 0;
+};
 /** Kite's cookie jars that are in use: partition name → session. */
 const jars = new Map<string, Electron.Session>();
 const toMain = (channel: string, payload: unknown) => {
@@ -181,11 +201,26 @@ function ensureJar(partition: string): Electron.Session {
   network.attach(ses);
   // Shields' page fixes, in every frame at document start (see pagePreload.ts).
   ses.registerPreloadScript({ type: 'frame', id: 'kite-shields', filePath: join(__dirname, 'pagePreload.cjs') });
+  // Extensions: the Chrome APIs Electron leaves out, in their pages and background workers.
+  for (const type of ['frame', 'service-worker'] as const)
+    ses.registerPreloadScript({ type, id: `kite-extensions-${type}`, filePath: join(__dirname, 'extensionPreload.cjs'), includeGlobs: ['chrome-extension://*'] });
+  // An extension's background worker asking which tab is active (see extensionPreload.ts).
+  const workers = new WeakSet<Electron.ServiceWorkerMain>();
+  ses.serviceWorkers.on('running-status-changed', ({ versionId }) => {
+    const worker = ses!.serviceWorkers.getWorkerFromVersionID(versionId);
+    // Any extension's worker in Kite's own sessions: it can start before Kite has noted the extension's id.
+    if (!worker || workers.has(worker) || !worker.scope.startsWith('chrome-extension://')) return;
+    workers.add(worker);
+    worker.ipc.handle('ext:active-tab', () => activeTabId());
+  });
   downloads.attach(ses, partition);
   permissions.attach(ses);
-  void extensions.attach(ses);
+  const attached = extensions.attach(ses);
+  if (partition === PARTITION) extensionsLoaded = attached.catch(() => undefined);
   return ses;
 }
+/** Settles once the extensions that are on have loaded (or failed to) in the shared cookie jar, at start-up. */
+let extensionsLoaded: Promise<void> = Promise.resolve();
 const partitionOf = (ses: Electron.Session) => [...jars].find(([, s]) => s === ses)?.[0] ?? PARTITION;
 
 /** Erase the data of isolated Spaces that no longer exist (runs at startup, before any page loads). */
@@ -720,6 +755,7 @@ let popupTimes: number[] = [];
 function guardNavigation(contents: WebContents) {
   contents.on('will-navigate', (e, url) => {
     if (/^(https?|about|blob):/i.test(url)) return;
+    if (extensions.isOwnPage(url) && extensionUrlOwner(url) === extensionUrlOwner(contents.getURL())) return; // within one extension's own pages
     if (/^file:/i.test(url) && /^file:/i.test(contents.getURL())) return; // a local file linking to another
     e.preventDefault();
     if (!/^(file|data|javascript|kite|chrome|devtools):/i.test(url)) void openOutside(url, contents);
@@ -936,6 +972,7 @@ function setupIpc() {
   });
   on('page:register', (e, id: number, tabId: string) => {
     pages.set(id, { tabId, host: e.sender });
+    if (tabId === shownTab) activeTabId(); // the tab on screen got its page: remember it if it is a website
     e.sender.send('shields-count', { tabId, count: network.count(id) });
   });
   on('page:unregister', (_e, id: number) => pages.delete(id));
@@ -1214,6 +1251,12 @@ function setupIpc() {
   handle('ext:check-updates', () => attempt(() => extensions.checkUpdates()));
   handle('ext:update-accept', (_e, id: string) => attempt(async () => (await extensions.acceptUpdate(String(id)), true as const)));
   on('ext:update-dismiss', (_e, id: string) => extensions.dismissUpdate(String(id)));
+  handle('ext:ready', () => extensionsLoaded);
+  handle('ext:page-url', (_e, id: string, which: string) => extensions.pageUrl(String(id), which === 'options' ? 'options' : 'popup'));
+  // From an extension's own page (never a web page): which tab it is for.
+  ipcMain.on('ext:active-tab', (e) => {
+    e.returnValue = extensions.isOwnPage(e.senderFrame?.url ?? '') ? activeTabId() : 0;
+  });
   on('debug:log', (_e, msg: string) => typeof msg === 'string' && debugLog(msg.slice(0, 500)));
   // Buttons on Kite's frame around the floating video.
   // Play/pause, seek (drag the slider), skip 10 seconds.
@@ -1231,6 +1274,11 @@ function setupIpc() {
   on('pip-frame:action', (e, action: PipFrameAction) => {
     if (!pipFrame.isFrameWindow(BrowserWindow.fromWebContents(e.sender)) || !PIP_FRAME_ACTIONS.includes(action)) return;
     void pipFrameAction(action);
+  });
+  on('tab:active', (e, tabId: unknown) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents) return;
+    shownTab = typeof tabId === 'string' && tabId.length < 200 ? tabId : null;
+    activeTabId(); // remember it if it is a website
   });
   // Which tabs to pop out if you switch apps — kept up to date by the main window.
   on('pip:targets', (e, tabIds: string[]) => {
@@ -1548,6 +1596,7 @@ if (!gotLock) {
       network.watchPage(contents);
       contents.once('destroyed', () => {
         webPages.delete(wcId);
+        pages.delete(wcId);
         network.forget(wcId);
       });
       // Remember when videos last played, so a video the system pauses as you
@@ -1567,7 +1616,7 @@ if (!gotLock) {
       // Pages may only use Kite's own cookie jars: the shared one, or an isolated Space's.
       params.partition = isKitePartition(params.partition) ? params.partition : PARTITION;
       ensureJar(params.partition);
-      if (!/^(https?|about|file):/i.test(params.src || 'about:blank')) params.src = 'about:blank';
+      if (!/^(https?|about|file):/i.test(params.src || 'about:blank') && !extensions.isOwnPage(params.src)) params.src = 'about:blank';
     });
   });
 

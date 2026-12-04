@@ -13,6 +13,8 @@ export interface TabItem {
   homeUrl?: string;
   /** Custom name the user gave this tab (wins over the page title). */
   customTitle?: string;
+  /** For an extension's own page: which extension, remembered so the tab can still name it when it is off or removed. */
+  extension?: { id: string; name: string; icon?: string; storeId?: string; popup?: boolean };
   createdAt: number;
   lastActiveAt: number;
 }
