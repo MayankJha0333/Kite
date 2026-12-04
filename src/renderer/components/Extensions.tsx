@@ -7,7 +7,7 @@ import type { Result } from '@shared/ipc';
 import { bridge } from '../platform';
 import { setUi, toast } from '../store';
 import { openUrl } from '../commands';
-import { openExtensionPage, useExtensionInstall, useExtensions } from '../extensions';
+import { openExtensionPage, showExtensionPopup, useExtensionInstall, useExtensions } from '../extensions';
 import { Sheet } from './Sheet';
 import { ExtIcon, ExtensionAccess, ExtensionError, ExtensionReview, ExtensionSkeleton, VerdictCallout } from './ExtensionParts';
 import { ExtensionCard } from './ExtensionCard';
@@ -35,7 +35,7 @@ function Details({ x, onBack }: { x: ExtensionInfo; onBack: () => void }) {
       {x.description && <p className="ext-details-desc">{x.description}</p>}
       <ExtensionAccess info={x} />
       <div className="ext-details-actions">
-        {x.enabled && x.hasPopup && <button className="btn small" data-testid="ext-details-open" onClick={() => openExtensionPage(x, 'popup')}><ExternalLink size={12} /> Open as a page</button>}
+        {x.enabled && x.hasPopup && <button className="btn small" data-testid="ext-details-open" onClick={(e) => showExtensionPopup(x, e.currentTarget)}><ExternalLink size={12} /> Open</button>}
         {x.enabled && x.hasOptions && <button className="btn small" data-testid="ext-details-options" onClick={() => openExtensionPage(x, 'options')}><Settings2 size={12} /> Options</button>}
         {x.storeId && <button className="btn small" data-testid="ext-store-page" onClick={() => visit(storeListingUrl(x.storeId!))}><Store size={12} /> View in Chrome Web Store</button>}
       </div>

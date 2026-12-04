@@ -36,6 +36,7 @@ import { isPipMediaCommand, isThumb, MEDIA_STATE_SCRIPT, pipMediaScript, PIP_REE
 import { createNetwork } from './network';
 import { createDownloads } from './downloads';
 import { createExtensions } from './extensions';
+import { createExtensionPopups, type ExtensionPopups } from './extensionPopup';
 import { createPermissions } from './permissions';
 import { setupPasswords } from './passwords';
 import { setupPagePasswords } from './passwords/pages';
@@ -106,25 +107,23 @@ function readPrefs(raw: unknown): Prefs {
 
 /** Every web page Kite shows (webviews and the popups they open), by webContents id. */
 const webPages = new Set<number>();
-/** The tab the main window shows (Kite's own tab id), as its UI reports it. */
+/** The tab the main window shows, and the last website tab shown (Kite's own tab ids), as its UI reports them. */
 let shownTab: string | null = null;
-/** The last web page (not an extension's own page) that was the tab on screen. */
-let lastWebPage = 0;
+let shownSite: string | null = null;
+/** The live web page of one of the main window's tabs (a tab's earlier pages are skipped), or 0. */
+const pageOfTab = (tabId: string | null) => {
+  for (const [wcId, page] of pages) {
+    if (!tabId || page.tabId !== tabId || page.host !== mainWindow?.webContents) continue;
+    const wc = allWebContents.fromId(wcId);
+    if (wc && !wc.isDestroyed()) return wc.getURL().startsWith('chrome-extension:') ? 0 : wcId;
+  }
+  return 0;
+};
 /**
  * The tab extensions are told is active, as a webContents id: the one on screen, or, while an
  * extension's own page is the tab on screen, the website you were on before it. 0 when there is none.
  */
-const activeTabId = () => {
-  for (const [wcId, page] of pages) {
-    if (page.tabId !== shownTab || page.host !== mainWindow?.webContents) continue;
-    const wc = allWebContents.fromId(wcId);
-    if (!wc || wc.isDestroyed()) continue; // a tab's earlier page (a tab can get a new one)
-    if (!wc.getURL().startsWith('chrome-extension:')) return (lastWebPage = wcId);
-    break;
-  }
-  const last = lastWebPage ? allWebContents.fromId(lastWebPage) : undefined;
-  return last && !last.isDestroyed() ? lastWebPage : 0;
-};
+const activeTabId = () => pageOfTab(shownTab) || pageOfTab(shownSite);
 /** Kite's cookie jars that are in use: partition name → session. */
 const jars = new Map<string, Electron.Session>();
 const toMain = (channel: string, payload: unknown) => {
@@ -133,6 +132,7 @@ const toMain = (channel: string, payload: unknown) => {
 let network: ReturnType<typeof createNetwork>;
 let downloads: ReturnType<typeof createDownloads>;
 let extensions: ReturnType<typeof createExtensions>;
+let extensionPopups: ExtensionPopups;
 let permissions: ReturnType<typeof createPermissions>;
 
 function setupFeatures() {
@@ -166,19 +166,24 @@ function setupFeatures() {
     },
     log: debugLog,
   });
+  const openFromExtension = (url: string) => {
+    const win = ensureMainWindow();
+    sendOpen(win.webContents, { url, disposition: 'new-tab', sourceTabId: null });
+    present(win);
+  };
   extensions = createExtensions({
     dir,
     sessions: () => [...jars.values()],
     defaultSession: () => ensureJar(PARTITION),
     quiet: () => quiet,
-    openUrl: (url) => {
-      const win = ensureMainWindow();
-      sendOpen(win.webContents, { url, disposition: 'new-tab', sourceTabId: null });
-      present(win);
+    openUrl: openFromExtension,
+    onChange: (list) => {
+      extensionPopups?.closeUnless((id) => list.some((x) => x.id === id && x.enabled));
+      toMain('extensions-state', list);
     },
-    onChange: (list) => toMain('extensions-state', list),
     log: debugLog,
   });
+  extensionPopups = createExtensionPopups({ parent: () => mainWindow, session: () => ensureJar(PARTITION), quiet: () => quiet, openUrl: openFromExtension });
   // Store extensions update themselves: a minute after start (not while the window is still opening), then daily.
   if (!process.env.KITE_TEST) {
     const updateExtensions = () => void extensions.checkUpdates().catch((err) => debugLog(`extensions: update check failed: ${(err as Error).message}`));
@@ -972,7 +977,6 @@ function setupIpc() {
   });
   on('page:register', (e, id: number, tabId: string) => {
     pages.set(id, { tabId, host: e.sender });
-    if (tabId === shownTab) activeTabId(); // the tab on screen got its page: remember it if it is a website
     e.sender.send('shields-count', { tabId, count: network.count(id) });
   });
   on('page:unregister', (_e, id: number) => pages.delete(id));
@@ -1252,6 +1256,17 @@ function setupIpc() {
   handle('ext:update-accept', (_e, id: string) => attempt(async () => (await extensions.acceptUpdate(String(id)), true as const)));
   on('ext:update-dismiss', (_e, id: string) => extensions.dismissUpdate(String(id)));
   handle('ext:ready', () => extensionsLoaded);
+  // An extension's pop-up, as a bubble under the icon that was clicked (a second click closes it).
+  handle('ext:popup', (e, id: unknown, anchor: unknown) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents || typeof id !== 'string' || !anchor || typeof anchor !== 'object') return false;
+    const a = anchor as Record<string, unknown>;
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 100000 ? v : null);
+    const [x, y, w, h] = [num(a.x), num(a.y), num(a.w), num(a.h)];
+    const url = extensions.pageUrl(id, 'popup');
+    const engineId = url && extensionUrlOwner(url);
+    if (x === null || y === null || w === null || h === null || !url || !engineId) return false;
+    return extensionPopups.toggle(id, url, engineId, { x, y, w, h });
+  });
   handle('ext:page-url', (_e, id: string, which: string) => extensions.pageUrl(String(id), which === 'options' ? 'options' : 'popup'));
   // From an extension's own page (never a web page): which tab it is for.
   ipcMain.on('ext:active-tab', (e) => {
@@ -1275,10 +1290,13 @@ function setupIpc() {
     if (!pipFrame.isFrameWindow(BrowserWindow.fromWebContents(e.sender)) || !PIP_FRAME_ACTIONS.includes(action)) return;
     void pipFrameAction(action);
   });
-  on('tab:active', (e, tabId: unknown) => {
+  on('tab:active', (e, tabId: unknown, siteTabId: unknown) => {
     if (!mainWindow || e.sender !== mainWindow.webContents) return;
-    shownTab = typeof tabId === 'string' && tabId.length < 200 ? tabId : null;
-    activeTabId(); // remember it if it is a website
+    const id = (v: unknown) => (typeof v === 'string' && v.length < 200 ? v : null);
+    const next = id(tabId);
+    if (next !== shownTab) extensionPopups.close(); // a pop-up belongs to the tab it was opened on
+    shownTab = next;
+    shownSite = id(siteTabId);
   });
   // Which tabs to pop out if you switch apps — kept up to date by the main window.
   on('pip:targets', (e, tabIds: string[]) => {

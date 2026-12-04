@@ -22,7 +22,6 @@ import { isNewTabUrl, sourceTarget } from '@shared/url';
 import { extensionUrlOwner } from '@shared/extensions';
 import { extensionPageOf, stoppedExtensionOf, useExtensionPages } from '../extensions';
 import { ExtensionNotice } from './ExtensionNotice';
-import { ExtensionPopup } from './ExtensionPopup';
 import { SourceView } from './SourceView';
 import { PanelGuard } from './Panels';
 
@@ -206,14 +205,13 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
   const ext = extensionPageOf(pages, item.url, item.extension);
   // Its extension is not running: still loading (a page opened now would be turned away), off, removed or failed. The page waits, never shown as a blank.
   const stopped = stoppedExtensionOf(pages, item);
-  const popup = !!ext?.known && ext.popup;
   // Remember which extension a page belongs to, so the tab can still name it once it is off or gone.
   const who = ext?.who;
   const kept = item.extension;
   useEffect(() => {
-    if (!who || (kept?.id === who.id && kept.name === who.name && kept.icon === who.icon && kept.storeId === who.storeId && kept.popup === popup)) return;
-    act((d) => ops.updateTab(d, id, { extension: { ...who, popup } }, now()));
-  }, [id, who, kept, popup]);
+    if (!who || (kept?.id === who.id && kept.name === who.name && kept.icon === who.icon && kept.storeId === who.storeId && !kept.popup)) return;
+    act((d) => ops.updateTab(d, id, { extension: { ...who } }, now()));
+  }, [id, who, kept]);
   const style = rect
     ? inSplit
       ? paneStyle(rect)
@@ -258,7 +256,7 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
         <>
           {/* Each page has its own string, so each pane of a Split View shows its own load. */}
           <PageThread loading={loading && visible} />
-          {stopped ? stopped.state === 'starting' ? null : <ExtensionNotice id={id} stopped={stopped} /> : popup ? <ExtensionPopup id={id} loading={loading}>{surfaceEl}</ExtensionPopup> : surfaceEl}
+          {stopped ? stopped.state === 'starting' ? null : <ExtensionNotice id={id} stopped={stopped} /> : surfaceEl}
         </>
       )}
       {error && visible && <LoadError id={id} error={error} />}

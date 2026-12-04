@@ -54,6 +54,8 @@ export interface TestHooks {
   windowButtons: { visible: boolean; x: number; y: number }[];
   windowState(v: { fullscreen: boolean }): void;
   calls: string[];
+  /** The box each extension pop-up was asked to open under, in order. */
+  popupAnchors: { x: number; y: number; w: number; h: number }[];
   /** A newer Kite to pretend exists (see shared/updates.ts). */
   update?: import('@shared/updates').UpdateInfo | null;
   shieldsCount(tabId: string, count: number): void;
@@ -137,6 +139,7 @@ function makeWebBridge(): KiteBridge {
     windowButtons: [],
     windowState: (v) => windowState.emit(v),
     calls: [],
+    popupAnchors: [],
     shieldsCount: (tabId, count) => shieldsCount.emit({ tabId, count }),
     setDownloads: (list) => {
       dl = list;
@@ -335,6 +338,11 @@ function makeWebBridge(): KiteBridge {
       return true;
     },
     extensionsReady: async () => undefined,
+    extensionPopup: async (id, anchor) => {
+      hooks.calls.push(`extPopup:${id}`);
+      hooks.popupAnchors.push(anchor);
+      return true;
+    },
     extensionPageUrl: async (id, which) => (exts.find((x) => x.id === id)?.enabled ? hooks.extensionPages[id]?.[which] ?? null : null),
     extensionCheckUpdates: async () => ({ value: hooks.extensionUpdate }),
     extensionAcceptUpdate: async (id) => {

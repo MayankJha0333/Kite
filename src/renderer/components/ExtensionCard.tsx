@@ -6,7 +6,7 @@ import { SOURCE_LABEL, agoText, type ExtensionInfo } from '@shared/extensions';
 import { bridge } from '../platform';
 import { toast } from '../store';
 import { Toggle } from './Sheet';
-import { openExtensionPage } from '../extensions';
+import { openExtensionPage, showExtensionPopup } from '../extensions';
 import { ExtIcon, VerdictChip } from './ExtensionParts';
 
 /** The lines a newer version asks for on top of what it already may do. */
@@ -64,7 +64,7 @@ export function ExtensionCard({ x, onDetails }: { x: ExtensionInfo; onDetails: (
       ) : (
         <div className="ext-card-foot">
           <button className="btn small" data-testid="ext-details" onClick={onDetails}>Details</button>
-          {x.enabled && x.hasPopup && <button className="btn small" data-testid="ext-open" onClick={() => openExtensionPage(x, 'popup')}><ExternalLink size={12} /> Open</button>}
+          {x.enabled && x.hasPopup && <button className="btn small" data-testid="ext-open" onClick={(e) => showExtensionPopup(x, e.currentTarget)}><ExternalLink size={12} /> Open</button>}
           {x.enabled && x.hasOptions && <button className="btn small" data-testid="ext-options" onClick={() => openExtensionPage(x, 'options')}><Settings2 size={12} /> Options</button>}
           <button className="btn small ghost danger" data-testid="ext-remove" aria-label={`Remove ${x.name}`} onClick={() => setRemoving(true)}><Trash2 size={12} /> Remove</button>
         </div>

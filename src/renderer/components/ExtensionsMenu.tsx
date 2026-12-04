@@ -6,12 +6,12 @@ import { Pin, PinOff, Puzzle } from 'lucide-react';
 import { VERDICT_LABEL, type ExtensionInfo } from '@shared/extensions';
 import { updateSettings } from '@shared/settings';
 import { act, setUi, useKite } from '../store';
-import { openExtensionPage, useExtensions } from '../extensions';
+import { openExtensionPage, showExtensionPopup, useExtensions } from '../extensions';
 import { ExtIcon } from './ExtensionParts';
 
-/** Its popup, as a tab; failing that its options; failing that the Extensions page. */
-function activate(x: ExtensionInfo) {
-  if (x.hasPopup) openExtensionPage(x, 'popup');
+/** Its popup, as a bubble under `from`; failing that its options, as a tab; failing that the Extensions page. */
+function activate(x: ExtensionInfo, from: Element | null) {
+  if (x.hasPopup && from) showExtensionPopup(x, from);
   else if (x.hasOptions) openExtensionPage(x, 'options');
   else setUi({ panel: 'extensions' });
 }
@@ -37,7 +37,7 @@ export function ExtensionsButtons() {
         <Puzzle size={16} />
       </button>
       {buttons.map((x) => (
-        <button key={x.id} className="icon-btn ext-pinned" aria-label={x.name} title={x.name} data-testid={`ext-pinned-${x.id}`} onClick={() => activate(x)}>
+        <button key={x.id} className="icon-btn ext-pinned" aria-label={x.name} title={x.name} data-testid={`ext-pinned-${x.id}`} onClick={(e) => activate(x, e.currentTarget)}>
           <ExtIcon name={x.name} icon={x.icon} size="sm" />
         </button>
       ))}
@@ -79,7 +79,7 @@ function ExtensionsMenu({ list, pinned, anchor, close }: { list: ExtensionInfo[]
           const on = pinned.includes(x.id);
           return (
             <div className="ext-menu-row" role="none" key={x.id} data-testid={`ext-menu-${x.id}`}>
-              <button className="ext-menu-main" role="menuitem" data-testid="ext-menu-open" onClick={() => { close(); activate(x); }}>
+              <button className="ext-menu-main" role="menuitem" data-testid="ext-menu-open" onClick={() => { close(); activate(x, anchor); }}>
                 <ExtIcon name={x.name} icon={x.icon} size="sm" />
                 <span className="ext-menu-name">{x.name}</span>
                 {x.verdict && x.verdict.level !== 'works' && <span className="ext-dot" data-level={x.verdict.level} data-testid="ext-menu-verdict" title={`${VERDICT_LABEL[x.verdict.level]}: ${x.verdict.reason}`} />}
