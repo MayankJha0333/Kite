@@ -539,16 +539,16 @@ test('layout: hiding the sidebar leaves no empty band above the page, and the wi
     await win.getByTestId(id).click();
     await win.getByTestId('sheet-close').click();
   };
-  await pickMargin('set-margin-float'); // this test measures the 8px margin
+  await pickMargin('set-margin-float'); // this test measures the 10px margin
   await win.keyboard.press(`${MOD}+s`);
-  await expect.poll(async () => (await win.getByTestId('page-card').boundingBox())!.x).toBe(8);
+  await expect.poll(async () => (await win.getByTestId('page-card').boundingBox())!.x).toBe(10);
   const card = (await win.getByTestId('page-card').boundingBox())!;
   const size = await win.evaluate(() => ({ w: innerWidth, h: innerHeight }));
-  expect([card.y, size.w - card.x - card.width, size.h - card.y - card.height]).toEqual([8, 8, 8]);
+  expect([card.y, size.w - card.x - card.width, size.h - card.y - card.height]).toEqual([10, 10, 10]);
   expect(await buttons()).toMatchObject({ visible: false });
   // The real web page fills that card.
   const wv = (await win.locator('.surface-slot[data-visible] webview').boundingBox())!;
-  expect([Math.round(wv.y), Math.round(wv.height)]).toEqual([8, Math.round(card.height)]);
+  expect([Math.round(wv.y), Math.round(wv.height)]).toEqual([10, Math.round(card.height)]);
   await win.keyboard.press(`${MOD}+s`);
   await expect.poll(buttons).toEqual({ visible: true, x: 16, y: 16 });
   await pickMargin('set-margin-edge');
