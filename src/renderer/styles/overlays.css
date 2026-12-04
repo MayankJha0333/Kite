@@ -55,7 +55,7 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: calc(20px * var(--scale, 1));
+  font-size: var(--fs-large);
   font-weight: var(--fw-regular);
   outline: none;
   user-select: text;

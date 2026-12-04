@@ -39,8 +39,10 @@ export function ExtensionsButtons() {
         <button ref={trigger} className="icon-btn" aria-label="Extensions" title="Extensions" aria-haspopup="menu" aria-expanded={open} data-testid="btn-extensions" data-active={open || undefined} onClick={() => setOpen((v) => !v)}>
           <Puzzle size={16} />
         </button>
+        {/* Out of the Tab order: one that wrapped out of sight must not take focus. The puzzle
+            menu is the keyboard's way to every extension. */}
         {buttons.map((x) => (
-          <button key={x.id} className="icon-btn ext-pinned" aria-label={x.name} title={x.name} data-testid={`ext-pinned-${x.id}`} onClick={(e) => activate(x, e.currentTarget)}>
+          <button key={x.id} tabIndex={-1} className="icon-btn ext-pinned" aria-label={x.name} title={x.name} data-testid={`ext-pinned-${x.id}`} onClick={(e) => activate(x, e.currentTarget)}>
             <ExtIcon name={x.name} icon={x.icon} size="sm" />
           </button>
         ))}
