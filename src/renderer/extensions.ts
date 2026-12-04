@@ -150,12 +150,12 @@ export function useExtensionPages(): PageIndex {
   );
 }
 
-/** For an extension page: which extension, and whether it is the popup (the rest are full pages). Null for anything else. */
+/** For an extension page: which extension owns it. Null for anything else. */
 export function extensionPageOf(pages: PageIndex, url: string | undefined | null, remembered?: TabItem['extension']) {
   const eid = url ? extensionUrlOwner(url) : '';
   if (!eid || !url) return null;
   const who = pages.byEngineId.get(eid);
-  return { engineId: eid, known: !!who, who, name: who?.name ?? remembered?.name, icon: who?.icon ?? remembered?.icon, popup: pages.popups.has(pageKey(url)) };
+  return { engineId: eid, known: !!who, who, name: who?.name ?? remembered?.name, icon: who?.icon ?? remembered?.icon };
 }
 
 /** The extension a tab shows a page of when it is not running: still starting, turned off, removed, or failed. Null while it runs, or for any other tab. */
@@ -173,12 +173,8 @@ export function stoppedExtensionOf(pages: PageIndex, tab: TabItem) {
   return found.error ? { ...base, state: 'failed' as const, error: found.error } : { ...base, state: 'starting' as const };
 }
 
-/**
- * An extension's popup or options page, as a tab: right after the current one, with the
- * extension's name and icon. If that page is already open, that tab is shown and reloaded.
- * Without an address for it (the extension isn't running) the old small window is used.
- */
-export async function openExtensionPage(x: ExtensionInfo, which: 'popup' | 'options') {
+/** An extension's options page, as a tab: right after the current one, with the extension's name and icon. If that page is already open, that tab is shown and reloaded. Without an address for it (the extension isn't running) the old small window is used. */
+export async function openExtensionPage(x: ExtensionInfo, which: 'options') {
   const url = await bridge.extensionPageUrl(x.id, which);
   if (!url) return void bridge.extensionOpen(x.id, which);
   setUi({ panel: null, panelArg: undefined });
@@ -187,7 +183,7 @@ export async function openExtensionPage(x: ExtensionInfo, which: 'popup' | 'opti
   if (open) {
     act((d) => ops.select(d, open.id, now()));
     markLoaded(open.id);
-    // Like a popup opened again: it starts fresh, for the site you are on now.
+    // Opened again: it starts fresh.
     return surface(open.id)?.reload();
   }
   const at = ops.activeItemId(s);
@@ -195,9 +191,19 @@ export async function openExtensionPage(x: ExtensionInfo, which: 'popup' | 'opti
   const beside = loc && loc.list === 'today' ? { list: 'today' as const, spaceId: loc.spaceId ?? undefined, parentId: loc.parentId, index: loc.index + 1 } : {};
   const id = act((d) => {
     const tab = ops.newTab(d, { url, title: x.name, now: now(), ...beside });
-    ops.updateTab(d, tab, { favicon: x.icon, extension: { id: x.id, name: x.name, icon: x.icon, storeId: x.storeId, popup: which === 'popup' } }, now());
+    ops.updateTab(d, tab, { favicon: x.icon, extension: { id: x.id, name: x.name, icon: x.icon, storeId: x.storeId } }, now());
     return tab;
   });
   markLoaded(id);
 }
 
+
+/**
+ * An extension's popup as a bubble under `from` (the clicked button; its box in the window's
+ * coordinates, which is what the CSS pixels of Kite's own UI are: text size scales through a CSS
+ * variable, not a page zoom). Clicking the same button again closes it.
+ */
+export function showExtensionPopup(x: ExtensionInfo, from: Element) {
+  const r = from.getBoundingClientRect();
+  void bridge.extensionPopup(x.id, { x: r.x, y: r.y, w: r.width, h: r.height });
+}

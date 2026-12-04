@@ -142,7 +142,8 @@ test.describe('Extensions button', () => {
     await expect(menu).toHaveCount(0);
     await page.getByTestId('btn-extensions').click();
     await menu.getByTestId('ext-menu-x-2').getByTestId('ext-menu-open').click();
-    expect(await hooks<string[]>(page, 't.calls')).toEqual(expect.arrayContaining(['extOpen:x-1:popup', 'extOpen:x-2:options']));
+    expect(await hooks<string[]>(page, 't.calls')).toEqual(expect.arrayContaining(['extPopup:x-1', 'extOpen:x-2:options']));
+    expect(await hooks<string[]>(page, 't.calls')).not.toContain('extOpen:x-1:popup');
 
     await page.getByTestId('btn-extensions').click();
     await menu.getByTestId('ext-menu-x-1').getByTestId('ext-menu-pin').click();
@@ -151,7 +152,14 @@ test.describe('Extensions button', () => {
     await expect(menu).toHaveCount(0);
     expect((await savedState(page)).settings.pinnedExtensions).toEqual(['x-1']);
     await page.getByTestId('ext-pinned-x-1').click();
-    expect(await hooks<string[]>(page, 't.calls')).toContain('extOpen:x-1:popup');
+    expect((await hooks<string[]>(page, 't.calls')).filter((c) => c === 'extPopup:x-1')).toHaveLength(2);
+    // The second bubble opened under the pinned icon itself.
+    const icon = (await page.getByTestId('ext-pinned-x-1').boundingBox())!;
+    const anchors = await hooks<{ x: number; y: number; w: number; h: number }[]>(page, 't.popupAnchors');
+    expect(anchors[1].x).toBeCloseTo(icon.x, 0);
+    expect(anchors[1].y).toBeCloseTo(icon.y, 0);
+    expect(anchors[1].w).toBeCloseTo(icon.width, 0);
+    expect(anchors[1].h).toBeCloseTo(icon.height, 0);
 
     await page.getByTestId('btn-extensions').click();
     await menu.getByTestId('ext-menu-x-1').getByTestId('ext-menu-pin').click();
@@ -236,29 +244,44 @@ test.describe('Extension pages open as tabs', () => {
     await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Dark Pages')]);
   };
 
-  test('the menu opens the popup as a tab right after the current one, named for the extension; again, it switches to it', async ({ page }) => {
+  const anchorsOf = (page: Page) => hooks<{ x: number; y: number; w: number; h: number }[]>(page, 't.popupAnchors');
+  const near = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; width: number; height: number }) => {
+    expect(a.x).toBeCloseTo(b.x, 0);
+    expect(a.y).toBeCloseTo(b.y, 0);
+    expect(a.w).toBeCloseTo(b.width, 0);
+    expect(a.h).toBeCloseTo(b.height, 0);
+  };
+
+  test('the menu opens the popup as a bubble under the puzzle button and opens no tab; the menu closes first', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'https://a.example/');
-    await newTab(page, 'https://b.example/');
     await seedRunning(page);
     const titles = () => page.getByTestId('today-list').locator('[data-testid^="row-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-title')));
     const before = await titles();
-    const current = await page.locator('.row[data-active]').getAttribute('data-title');
     await page.getByTestId('btn-extensions').click();
     await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-open').click();
-    expect(await page.locator('.row[data-active]').getAttribute('data-title')).toBe('Dark Pages');
-    const after = await titles();
-    expect(after).toHaveLength(before.length + 1);
-    expect(after[after.indexOf('Dark Pages') - 1]).toBe(current);
+    await expect(page.getByTestId('ext-menu')).toHaveCount(0);
+    expect(await hooks<string[]>(page, 't.calls')).toContain('extPopup:x-1');
+    near((await anchorsOf(page))[0], (await page.getByTestId('btn-extensions').boundingBox())!);
+    expect(await titles()).toEqual(before);
     expect(await hooks<string[]>(page, 't.calls')).not.toContain('extOpen:x-1:popup');
+  });
 
-    // Back on another tab: opening it again goes to the one that is open.
-    await page.getByTestId('today-list').locator('[data-testid^="row-"]').first().click();
-    expect(await page.locator('.row[data-active]').getAttribute('data-title')).not.toBe('Dark Pages');
-    await page.getByTestId('btn-extensions').click();
-    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-open').click();
-    expect(await page.locator('.row[data-active]').getAttribute('data-title')).toBe('Dark Pages');
-    expect(await titles()).toHaveLength(after.length);
+  test('Open on the card and on the Details page open the bubble under that button', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await seedRunning(page);
+    const open = page.getByTestId('ext-x-1').getByTestId('ext-open');
+    await expect(open).toHaveText('Open');
+    await open.click();
+    near((await anchorsOf(page))[0], (await open.boundingBox())!);
+    await page.getByTestId('ext-x-1').getByTestId('ext-details').click();
+    const details = page.getByTestId('ext-details-open');
+    await expect(details).toHaveText('Open');
+    await details.click();
+    near((await anchorsOf(page))[1], (await details.boundingBox())!);
+    expect((await hooks<string[]>(page, 't.calls')).filter((c) => c === 'extPopup:x-1')).toHaveLength(2);
+    await expect(page.locator('.row[data-title="Dark Pages"]')).toHaveCount(0);
   });
 
   test('Options from the card opens the options page as its own tab', async ({ page }) => {
@@ -271,31 +294,14 @@ test.describe('Extension pages open as tabs', () => {
     expect(JSON.stringify(await savedState(page))).toContain('chrome-extension://abcdefghijklmnopabcdefghijklmnop/options.html');
   });
 
-  test('the popup sits in a centred, popup-sized panel; the options page keeps the full width; the address reads as the extension', async ({ page }) => {
+  test('the options page keeps the full width; the address reads as the extension', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'https://a.example/');
     await seedRunning(page);
-    await page.getByTestId('btn-extensions').click();
-    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-open').click();
-    const panel = page.getByTestId('ext-popup-panel');
-    await expect(panel).toBeVisible();
-    const card = (await page.getByTestId('page-card').boundingBox())!;
-    // The popup page is 380px wide: the panel follows it, within Chrome's 320 to 800 and the card.
-    await expect.poll(async () => Math.round((await panel.boundingBox())!.width), { timeout: 8000 }).toBe(380);
-    const box = (await panel.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(200);
-    expect(box.height).toBeLessThanOrEqual(600);
-    expect(box.width).toBeLessThan(card.width);
-    expect(Math.abs(box.x + box.width / 2 - (card.x + card.width / 2))).toBeLessThan(2);
-    expect(box.y - card.y).toBeLessThan(60);
+    // Its options page is a normal tab: the whole card.
+    await openOptions(page);
     await expect(page.getByTestId('url-pill')).toContainText('Dark Pages');
     await expect(page.getByTestId('url-pill')).not.toContainText('abcdefghijklmnop');
-
-    // Its options page is a normal tab: no panel, the whole card.
-    await openExtensions(page);
-    await page.getByTestId('ext-x-1').getByTestId('ext-options').click();
-    await expect(page.locator('.row[data-active]')).toHaveAttribute('data-title', 'Dark Pages');
-    await expect(page.locator('.surface-slot[data-visible] .ext-popup-panel')).toHaveCount(0);
     const slot = (await page.locator('.surface-slot[data-visible]').boundingBox())!;
     const full = (await page.locator('.surface-slot[data-visible] .surface').boundingBox())!;
     expect(Math.round(full.width)).toBe(Math.round(slot.width));
@@ -304,6 +310,17 @@ test.describe('Extension pages open as tabs', () => {
     await openExtensions(page);
     await page.getByTestId('ext-x-1').getByTestId('ext-options').click();
     await expect(page.locator('.row[data-active]')).toHaveAttribute('data-title', 'Dark Pages');
+  };
+  // A popup tab as an older version saved it: next to the options tab, optionally the selected one.
+  const restartWithOldPopup = async (page: Page, selected: boolean) => {
+    const st = await savedState(page);
+    const o = Object.values<any>(st.items).find((it) => String(it.url).includes('options.html'));
+    st.items['old-popup'] = { ...o, id: 'old-popup', title: 'Dark Pages', url: urls.popup, extension: { ...o.extension, popup: true } };
+    for (const sp of st.spaces) if (sp.today.includes(o.id)) sp.today.splice(sp.today.indexOf(o.id) + 1, 0, 'old-popup');
+    if (selected) st.activeBySpace[st.activeSpaceId] = 'old-popup';
+    await page.addInitScript((v) => localStorage.setItem('kite-state', JSON.stringify(v)), st);
+    await page.reload();
+    await expect(page.getByTestId('sidebar')).toBeVisible();
   };
   const slotPage = (page: Page) => page.locator('.surface-slot[data-visible] .surface');
 
@@ -362,17 +379,12 @@ test.describe('Extension pages open as tabs', () => {
     await openApp(page);
     await newTab(page, 'https://a.example/');
     await seedRunning(page);
-    await page.getByTestId('btn-extensions').click();
-    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-open').click();
-    await expect(page.getByTestId('ext-popup-panel')).toBeVisible();
     await openOptions(page);
     await newTab(page, 'https://b.example/');
-    const titles = () => page.getByTestId('today-list').locator('[data-testid^="row-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-title')));
-    expect((await titles()).filter((t) => t === 'Dark Pages')).toHaveLength(2);
     const before = await page.locator('.row[data-active]').getAttribute('data-title');
-    await savedState(page);
-    await page.reload();
-    await expect(page.getByTestId('sidebar')).toBeVisible();
+    await restartWithOldPopup(page, false);
+    const titles = () => page.getByTestId('today-list').locator('[data-testid^="row-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-title')));
+    await seedRunning(page);
     await expect.poll(async () => (await titles()).filter((t) => t === 'Dark Pages').length).toBe(1);
     await expect(page.locator('.row[data-active]')).toHaveAttribute('data-title', before!);
     await expect(page.getByTestId('toast')).toHaveCount(0);
@@ -385,15 +397,12 @@ test.describe('Extension pages open as tabs', () => {
     await openApp(page);
     await newTab(page, 'https://a.example/');
     await seedRunning(page);
-    await page.getByTestId('btn-extensions').click();
-    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-open').click();
-    await expect(page.getByTestId('ext-popup-panel')).toBeVisible();
-    await savedState(page);
-    await page.reload();
-    await expect(page.getByTestId('sidebar')).toBeVisible();
-    await expect(page.locator('.row[data-title="Dark Pages"]')).toHaveCount(0);
-    await expect(page.getByTestId('toast')).toHaveCount(0);
+    await openOptions(page);
+    await restartWithOldPopup(page, true);
+    await seedRunning(page);
     await expect(page.locator('.row[data-active]')).toBeVisible();
-    await expect(page.getByTestId('ext-popup-panel')).toHaveCount(0);
+    await expect.poll(async () => page.locator('.row[data-title="Dark Pages"]').count()).toBe(1);
+    await expect(page.getByTestId('toast')).toHaveCount(0);
+    expect(JSON.stringify(await savedState(page))).not.toContain('popup.html');
   });
 });
