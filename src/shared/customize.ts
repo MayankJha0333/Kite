@@ -16,7 +16,7 @@ export type MarginId = 'edge' | 'float' | 'airy';
 /** `short` is the name where there is little room (the Customize panel). */
 export const MARGINS: readonly { id: MarginId; name: string; short: string; gap: number }[] = [
   { id: 'edge', name: 'Edge to edge', short: 'Edge', gap: 0 },
-  { id: 'float', name: 'Floating', short: 'Floating', gap: 8 },
+  { id: 'float', name: 'Floating', short: 'Floating', gap: 10 },
   { id: 'airy', name: 'Airy', short: 'Airy', gap: 14 },
 ];
 

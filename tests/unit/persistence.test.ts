@@ -144,23 +144,23 @@ describe('search engine default', () => {
 });
 
 describe('page margin default', () => {
-  it('new data starts on Edge (0)', () => {
-    expect(loadState(null).settings.gap).toBe(0);
-    expect(loadState({}).settings.gap).toBe(0);
+  it('new data starts on Floating (10)', () => {
+    expect(loadState(null).settings.gap).toBe(10);
+    expect(loadState({}).settings.gap).toBe(10);
   });
 
-  it('a copy still on the old default (8) moves to Edge once; Airy and other margins are kept', () => {
-    expect(loadState({ settings: { gap: 8 } }).settings.gap).toBe(0);
+  it('a copy on an earlier default (Edge 0, old Floating 8) moves to 10 once; Airy and other margins are kept', () => {
+    expect(loadState({ settings: { gap: 8 } }).settings.gap).toBe(10);
+    expect(loadState({ settings: { gap: 0, layoutVersion: 1 } }).settings.gap).toBe(10);
     expect(loadState({ settings: { gap: 14 } }).settings.gap).toBe(14);
     expect(loadState({ settings: { gap: 3 } }).settings.gap).toBe(3);
-    expect(loadState({ settings: { gap: 0 } }).settings.gap).toBe(0);
   });
 
-  it('runs once: Floating picked afterwards is kept on every later load', () => {
+  it('runs once: Edge picked afterwards is kept on every later load', () => {
     const first = loadState({ settings: { gap: 8 } });
-    expect(first.settings.layoutVersion).toBe(1);
-    first.settings.gap = 8;
+    expect(first.settings.layoutVersion).toBe(2);
+    first.settings.gap = 0;
     const again = loadState(JSON.parse(serialize(first)));
-    expect(again.settings.gap).toBe(8);
+    expect(again.settings.gap).toBe(0);
   });
 });

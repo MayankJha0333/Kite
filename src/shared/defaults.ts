@@ -6,8 +6,8 @@ import { defaultHome } from './home';
 
 export const STATE_VERSION = 1;
 
-/** Bumped when the default page layout changes for everyone (see loadState). 1: the page margin went from Floating (8) to Edge (0). */
-export const LAYOUT_VERSION = 1;
+/** Bumped when the default page layout changes for everyone (see loadState). 2: the page margin default is Floating (10), Arc's floating card. */
+export const LAYOUT_VERSION = 2;
 
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
@@ -126,7 +126,7 @@ export function defaultSettings(): Settings {
     density: 'comfortable',
     fontScale: 1,
     radius: 12,
-    gap: 0,
+    gap: 10,
     showUrlBar: true,
     showTabCloseOnHover: true,
     favoritesColumns: 4,

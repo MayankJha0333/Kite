@@ -7,8 +7,10 @@ const sounds = (page: Page) => page.evaluate(() => [...((window as any).__kiteSo
 const cssVar = (page: Page, name: string) => page.getByTestId('app').evaluate((el, n) => getComputedStyle(el).getPropertyValue(n).trim(), name);
 
 /** The desktop app's layout (macOS window buttons and all), in a plain browser. */
-/** A copy that chose the Floating margin (8px), which these layout tests measure. */
-const FLOATING = { settings: { gap: 8, layoutVersion: 1 } };
+/** A copy on the Floating margin (10px, the default), which these layout tests measure. */
+const FLOATING = { settings: { gap: 10, layoutVersion: 2 } };
+/** A copy that chose Edge to edge (no margin). */
+const EDGE = { settings: { gap: 0, layoutVersion: 2 } };
 
 async function openDesktop(page: Page, opts: { state?: unknown } = {}) {
   if (opts.state) await page.addInitScript((st) => localStorage.setItem('kite-state', JSON.stringify(st)), opts.state);
@@ -23,11 +25,11 @@ test.describe('layout: no wasted space around the page', () => {
     await newTab(page, 'https://youtube.com');
     await page.keyboard.press(`${MOD}+s`);
     await expect(page.getByTestId('app')).toHaveAttribute('data-collapsed', 'true');
-    await expect.poll(async () => (await page.getByTestId('page-card').boundingBox())!.x).toBe(8);
+    await expect.poll(async () => (await page.getByTestId('page-card').boundingBox())!.x).toBe(10);
     const card = (await page.getByTestId('page-card').boundingBox())!;
     const vp = page.viewportSize()!;
-    // 8px all round: there used to be a 36px empty band on top.
-    expect([card.x, card.y, vp.width - card.x - card.width, vp.height - card.y - card.height]).toEqual([8, 8, 8, 8]);
+    // 10px all round: there used to be a 36px empty band on top.
+    expect([card.x, card.y, vp.width - card.x - card.width, vp.height - card.y - card.height]).toEqual([10, 10, 10, 10]);
     // The window buttons hide with the sidebar instead of needing that band…
     expect(await lastButtons(page)).toMatchObject({ visible: false });
     // …and come back, inside the sidebar, when it slides out (move to the edge like a hand would:
@@ -40,8 +42,8 @@ test.describe('layout: no wasted space around the page', () => {
     expect(await lastButtons(page)).toEqual({ visible: true, x: 16, y: 16 });
   });
 
-  test('by default the page is edge to edge: no inner gap, and a hairline where it meets the pinned sidebar on either side', async ({ page }) => {
-    await openDesktop(page);
+  test('with Edge to edge chosen the page has no inner gap, and a hairline where it meets the pinned sidebar on either side', async ({ page }) => {
+    await openDesktop(page, { state: EDGE });
     await newTab(page, 'https://a.com');
     const edge = (side: 'left' | 'right') =>
       page.getByTestId('page-card').evaluate((el, w) => {
@@ -63,7 +65,7 @@ test.describe('layout: no wasted space around the page', () => {
   });
 
   test('no strip over the site moves the window at no margin; with a margin there is one', async ({ page }) => {
-    await openDesktop(page);
+    await openDesktop(page, { state: EDGE });
     await newTab(page, 'https://a.com');
     await page.keyboard.press(`${MOD}+s`);
     await expect(page.getByTestId('app')).toHaveAttribute('data-collapsed', 'true');
@@ -126,7 +128,7 @@ test.describe('layout: no wasted space around the page', () => {
     await page.getByTestId('set-side-right').click();
     await page.getByTestId('sheet-close').click();
     const card = (await page.getByTestId('page-card').boundingBox())!;
-    expect([card.x, card.y]).toEqual([8, 8]); // no band on top here either
+    expect([card.x, card.y]).toEqual([10, 10]); // no band on top here either
     expect(await lastButtons(page)).toEqual({ visible: true, x: 1280 - 264 + 14, y: 16 });
     // The sidebar keeps room for them.
     await expect(page.locator('.sb-top')).toHaveAttribute('data-lights', 'true');

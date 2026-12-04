@@ -6,7 +6,8 @@
 /* ---- stage + page card ----------------------------------------------------- */
 
 .stage {
-  --stage-inner: max(var(--gap), 6px);
+  /* The sidebar's 6px padding and the address field's 2px margin already leave 8px between the field and the card, as in Arc. */
+  --stage-inner: 0px;
   position: relative;
   z-index: 1;
   flex: 1;

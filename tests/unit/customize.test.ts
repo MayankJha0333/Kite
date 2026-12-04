@@ -34,7 +34,7 @@ describe('Customize panel', () => {
   it('the default look is one of the steps, and Reset goes back to it', () => {
     const d = defaultSettings();
     expect(cornerOf(d.radius)).toBe('soft');
-    expect(marginOf(d.gap)).toBe('edge');
+    expect(marginOf(d.gap)).toBe('float');
     expect(textSizeOf(d.fontScale)).toBe('regular');
     let s = fresh();
     [s] = run(s, (x) => updateSettings(x, { radius: 20, gap: 0, density: 'roomy', sidebarSide: 'right', motionFeel: 'bouncy', reduceMotion: true }));

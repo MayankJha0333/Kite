@@ -61,11 +61,11 @@ export function loadState(raw: unknown): AppState {
     state.spaces.forEach((x, i) => (x.theme = migrateTheme(x.theme, typeof hadVersion === 'number' ? hadVersion : undefined, i)));
     state.settings.themeVersion = THEME_VERSION;
   }
-  // The page margin default went from Floating (8) to Edge (0) once: a copy still on the old
-  // default moves to it, any other margin you chose is kept, and Floating can be picked again.
+  // The page margin default is Floating (10), like Arc's card. Once, a copy on an earlier default
+  // (Edge 0 or the old Floating 8) moves to it; any other margin you chose is kept, and Edge can be picked again.
   const hadLayout = isObj(s.settings) ? (s.settings as { layoutVersion?: unknown }).layoutVersion : undefined;
   if (!(typeof hadLayout === 'number' && hadLayout >= LAYOUT_VERSION)) {
-    if (state.settings.gap === 8) state.settings.gap = 0;
+    if (state.settings.gap === 0 || state.settings.gap === 8) state.settings.gap = 10;
     state.settings.layoutVersion = LAYOUT_VERSION;
   }
   // Earlier versions had home page "scenes"; the same pictures are now Space themes.
