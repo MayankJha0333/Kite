@@ -872,6 +872,13 @@ body.resizing .split-chrome[data-orientation='column'] .split-divider::after {
   color: var(--ink);
 }
 
+.site-info-exts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
 .site-info-row {
   display: flex;
   align-items: center;

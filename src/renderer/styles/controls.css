@@ -1792,6 +1792,20 @@ select.input:disabled {
   flex: none;
 }
 
+/* The toolbar's extension buttons: one row that gives way to Back, Forward and Reload. Reversed
+   so the puzzle stays visible at the right; what does not fit wraps to a second line that is
+   clipped away. */
+.ext-tray {
+  display: flex;
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 2px;
+  min-width: 0;
+  height: var(--h-sm);
+  overflow: hidden;
+}
+
 .ext-menu {
   position: fixed;
   z-index: var(--z-popover);

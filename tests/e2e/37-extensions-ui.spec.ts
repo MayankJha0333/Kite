@@ -168,6 +168,37 @@ test.describe('Extensions button', () => {
     await expect(page.getByTestId('extensions')).toBeVisible();
   });
 
+  test('the puzzle and pinned icons sit in the top toolbar before Back; the menu opens downward inside the window', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Dark Pages')]);
+    await page.getByTestId('btn-extensions').click();
+    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-pin').click();
+    await page.keyboard.press('Escape');
+    const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+    const [toggle, pinned, puzzle, back] = [await box('btn-toggle-sidebar'), await box('ext-pinned-x-1'), await box('btn-extensions'), await box('btn-back')];
+    expect(await page.locator('.sb-footer [data-testid="btn-extensions"]').count()).toBe(0);
+    expect(toggle.x).toBeLessThan(pinned.x);
+    expect(pinned.x).toBeLessThan(puzzle.x);
+    expect(puzzle.x + puzzle.width).toBeLessThanOrEqual(back.x);
+    await page.getByTestId('btn-extensions').click();
+    const menu = (await page.getByTestId('ext-menu').boundingBox())!;
+    expect(menu.y).toBeGreaterThanOrEqual(puzzle.y + puzzle.height);
+    expect(menu.y + menu.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  });
+
+  test('the site popover lists the extensions that are on, and clicking one opens its popup', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'https://a.example/');
+    await expect(page.getByTestId('site-info-extensions')).toHaveCount(0);
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Dark Pages'), installed('x-2', 'Off One', { enabled: false })]);
+    await page.getByTestId('url-security').click();
+    const section = page.getByTestId('site-info-extensions');
+    await expect(section.getByRole('button')).toHaveCount(1);
+    await section.getByTestId('site-ext-x-1').click();
+    expect(await hooks<string[]>(page, 't.calls')).toContain('extPopup:x-1');
+    await expect(page.getByTestId('site-info')).toHaveCount(0);
+  });
+
   test('a pin for an extension that was removed is forgotten', async ({ page }) => {
     await openApp(page);
     await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Dark Pages'), installed('x-2', 'Tidy Tabs')]);

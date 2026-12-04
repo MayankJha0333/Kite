@@ -114,6 +114,7 @@ export function Sidebar() {
           <IconBtn label="Toggle sidebar" testId="btn-toggle-sidebar" releaseFocus onClick={actions.toggleSidebar}>
             <PanelLeft size={16} />
           </IconBtn>
+          <ExtensionsButtons />
           <NavButtons />
         </div>
       </div>
@@ -172,7 +173,6 @@ export function Sidebar() {
           <Archive size={16} />
         </IconBtn>
         <DownloadsButton onClick={actions.downloadsPanel} />
-        <ExtensionsButtons />
         <SpaceBar />
         <IconBtn label="Customize" testId="btn-settings" active={customizing || inSettings} onClick={() => (customizing ? setUi({ panel: null, panelArg: undefined }) : actions.customize())}>
           <SlidersHorizontal size={16} />

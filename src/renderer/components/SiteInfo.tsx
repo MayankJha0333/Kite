@@ -10,7 +10,10 @@ import { bridge } from '../platform';
 import { setUi, toast, useKite } from '../store';
 import { setShieldsForSite } from '../browserRuntime';
 import { surface } from '../surfaces';
+import { useExtensions } from '../extensions';
 import { Toggle } from './Sheet';
+import { ExtIcon } from './ExtensionParts';
+import { activate } from './ExtensionsMenu';
 
 export function SecurityIcon({ level, size = 12 }: { level: SecurityLevel; size?: number }) {
   if (level === 'secure') return <Lock size={size} className="url-lock" />;
@@ -37,6 +40,7 @@ export function SiteInfo() {
   const shields = useKite((st) => st.s.settings.shields);
   const blocked = useKite((st) => (id ? st.ui.blocked[id] ?? 0 : 0));
   const zoom = useKite((st) => (id ? st.ui.zoom[id] ?? 100 : 100));
+  const extensions = useExtensions()?.filter((x) => x.enabled) ?? [];
   const [perms, setPerms] = useState<SitePermission[]>([]);
   const [log, setLog] = useState<PageLog | null>(null);
   const [showLog, setShowLog] = useState(false);
@@ -164,6 +168,32 @@ export function SiteInfo() {
                 </select>
               </label>
             ))}
+          </section>
+        )}
+
+        {extensions.length > 0 && (
+          <section className="site-info-part" aria-label="Extensions" data-testid="site-info-extensions">
+            <div className="site-info-row">
+              <span>Extensions</span>
+              <span className="site-info-exts">
+                {extensions.map((x) => (
+                  <button
+                    key={x.id}
+                    className="icon-btn"
+                    aria-label={x.name}
+                    title={x.name}
+                    data-testid={`site-ext-${x.id}`}
+                    onClick={(e) => {
+                      // The popup reads where the button is when it is asked for; the popover can go after.
+                      activate(x, e.currentTarget);
+                      setUi({ siteInfo: false });
+                    }}
+                  >
+                    <ExtIcon name={x.name} icon={x.icon} size="sm" />
+                  </button>
+                ))}
+              </span>
+            </div>
           </section>
         )}
 

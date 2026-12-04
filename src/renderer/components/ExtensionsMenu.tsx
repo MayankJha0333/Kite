@@ -1,4 +1,4 @@
-// The puzzle button in the sidebar: a menu of the extensions that are on, with a pin for each,
+// The puzzle button in the sidebar's top toolbar: a menu of the extensions that are on, with a pin for each,
 // and the pinned ones as buttons of their own beside it.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -10,7 +10,7 @@ import { openExtensionPage, showExtensionPopup, useExtensions } from '../extensi
 import { ExtIcon } from './ExtensionParts';
 
 /** Its popup, as a bubble under `from`; failing that its options, as a tab; failing that the Extensions page. */
-function activate(x: ExtensionInfo, from: Element | null) {
+export function activate(x: ExtensionInfo, from: Element | null) {
   if (x.hasPopup && from) showExtensionPopup(x, from);
   else if (x.hasOptions) openExtensionPage(x, 'options');
   else setUi({ panel: 'extensions' });
@@ -33,14 +33,18 @@ export function ExtensionsButtons() {
   const buttons = pinned.map((id) => list.find((x) => x.id === id && x.enabled)).filter((x): x is ExtensionInfo => !!x);
   return (
     <>
-      <button ref={trigger} className="icon-btn" aria-label="Extensions" title="Extensions" aria-haspopup="menu" aria-expanded={open} data-testid="btn-extensions" data-active={open || undefined} onClick={() => setOpen((v) => !v)}>
-        <Puzzle size={16} />
-      </button>
-      {buttons.map((x) => (
-        <button key={x.id} className="icon-btn ext-pinned" aria-label={x.name} title={x.name} data-testid={`ext-pinned-${x.id}`} onClick={(e) => activate(x, e.currentTarget)}>
-          <ExtIcon name={x.name} icon={x.icon} size="sm" />
+      {/* Reversed and wrapped, so the puzzle (first in the markup) stays at the right, beside Back,
+          and pinned icons that do not fit wrap out of sight; they stay in the menu. */}
+      <div className="ext-tray">
+        <button ref={trigger} className="icon-btn" aria-label="Extensions" title="Extensions" aria-haspopup="menu" aria-expanded={open} data-testid="btn-extensions" data-active={open || undefined} onClick={() => setOpen((v) => !v)}>
+          <Puzzle size={16} />
         </button>
-      ))}
+        {buttons.map((x) => (
+          <button key={x.id} className="icon-btn ext-pinned" aria-label={x.name} title={x.name} data-testid={`ext-pinned-${x.id}`} onClick={(e) => activate(x, e.currentTarget)}>
+            <ExtIcon name={x.name} icon={x.icon} size="sm" />
+          </button>
+        ))}
+      </div>
       {open && <ExtensionsMenu list={list.filter((x) => x.enabled)} pinned={pinned} anchor={trigger.current} close={() => setOpen(false)} />}
     </>
   );
@@ -48,14 +52,15 @@ export function ExtensionsButtons() {
 
 function ExtensionsMenu({ list, pinned, anchor, close }: { list: ExtensionInfo[]; pinned: string[]; anchor: HTMLElement | null; close: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  // It opens upward from the button, at its left edge.
+  // It opens downward from the button, inside the window.
   useLayoutEffect(() => {
     const el = box.current;
     const r = anchor?.getBoundingClientRect();
     if (!el || !r) return;
     el.style.left = `${Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, r.left))}px`;
-    el.style.bottom = `${window.innerHeight - r.top + 6}px`;
-    el.style.transformOrigin = `${r.left + r.width / 2 - el.getBoundingClientRect().left}px 100%`;
+    el.style.top = `${r.bottom + 6}px`;
+    el.style.maxHeight = `${window.innerHeight - r.bottom - 14}px`;
+    el.style.transformOrigin = `${r.left + r.width / 2 - el.getBoundingClientRect().left}px 0`;
     el.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
   }, [anchor]);
   useEffect(() => {

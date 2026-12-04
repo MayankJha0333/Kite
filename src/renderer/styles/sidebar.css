@@ -158,7 +158,7 @@
 }
 
 /* The sidebar switch sits by the window buttons, navigation at the far end. */
-.sb-top-btns .icon-btn:first-child {
+.sb-top-btns > .icon-btn:first-child {
   margin-right: auto;
 }
 
