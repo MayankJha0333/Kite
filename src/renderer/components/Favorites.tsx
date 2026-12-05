@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useKite } from '../store';
-import { SFSymbol } from './SFSymbol';
+import { X } from 'lucide-react';
 import { selectItem, warmTab } from '../commands';
 import { SiteIcon } from './SiteIcon';
 import { openMenu } from './ContextMenu';
@@ -41,7 +41,7 @@ function FavoritesHint() {
           }
         }}
       >
-        <SFSymbol name="xmark" size={11} weight="bold" />
+        <X size={11} strokeWidth={2.8} />
       </button>
       <p className="fav-hint-title">Drag to add Favorites</p>
       <p className="fav-hint-body">Favorites keep your most used sites and apps close</p>
