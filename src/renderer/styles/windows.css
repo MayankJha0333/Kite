@@ -163,7 +163,8 @@
 .little-search-form input {
   width: 100%;
   border: 0;
-  outline: 0;
+  outline: 0 !important;
+  box-shadow: none !important;
   background: transparent;
   color: #fff;
   caret-color: #3d63ff;
