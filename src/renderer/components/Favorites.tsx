@@ -3,8 +3,7 @@ import { useKite } from '../store';
 import { X } from 'lucide-react';
 import { selectItem, warmTab } from '../commands';
 import { SiteIcon } from './SiteIcon';
-import { openMenu } from './ContextMenu';
-import { itemMenu } from '../itemMenus';
+import { openRowMenu } from '../itemMenus';
 import { displayTitle } from '@shared/ops';
 import { DropZone, useDragRow } from '../dnd';
 import type { ID } from '@shared/types';
@@ -100,7 +99,7 @@ function FavTile({ id }: { id: ID }) {
       aria-label={displayTitle(it)}
       onClick={() => selectItem(id)}
       onPointerEnter={() => warmTab(id)}
-      onContextMenu={(e) => openMenu(e, itemMenu(id))}
+      onContextMenu={(e) => void openRowMenu(e, id, false)}
     >
       <SiteIcon url={it.url} favicon={it.favicon} title={it.title} size={20} />
     </button>

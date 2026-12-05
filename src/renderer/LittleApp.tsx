@@ -7,6 +7,7 @@ import { findAction } from '@shared/shortcuts';
 import { ArrowLeft, ArrowRight, Ellipsis, Search } from 'lucide-react';
 import { loadState } from '@shared/persistence';
 import { completeAddress } from '@shared/autocomplete';
+import { suggest, type Suggestion } from '@shared/commandbar';
 import { normalizeInput, displayUrl, hostOf } from '@shared/url';
 import { activeSpace } from '@shared/tree';
 import type { AppState } from '@shared/types';
@@ -20,6 +21,7 @@ import { NONCE } from './nonce';
 import { SiteIcon } from './components/SiteIcon';
 import { applyBoostsWith } from './boostRuntime';
 import { useInlineCompletion } from './inlineCompletion';
+import { SFSymbol } from './components/SFSymbol';
 
 const ID = 'little';
 
@@ -43,6 +45,7 @@ export function LittleApp() {
     if (editing) setTyped(url);
   }, [editing, setTyped]);
   const systemDark = useSystemDark();
+  const [selKey, setSelKey] = useState<string | null>(null);
 
   useEffect(() => {
     void bridge.loadState().then((raw) => setState(loadState(raw)));
@@ -105,8 +108,16 @@ export function LittleApp() {
   }, [state, url, title]);
 
   const vars = useMemo(() => (state ? themeVars(activeSpace(state).theme, state.settings, systemDark) : {}), [state, systemDark]);
+  // The blank window is Arc's: a search box over a list of places to go (only the ones with an address).
+  const rows = useMemo<Suggestion[]>(() => {
+    if (!state || url) return [];
+    const q = ic.typed;
+    return suggest(state, q, { limit: 6 }).filter((r) => 'url' in r && r.url).slice(0, 5);
+  }, [state, url, ic.typed]);
   if (!state) return <div className="boot" />;
   const dark = resolveDark(activeSpace(state).theme, systemDark);
+  const mode = activeSpace(state).theme.mode;
+  const scheme = mode === 'dark' || mode === 'light' ? mode : null;
 
   const go = (text: string) => {
     const u = normalizeInput(text, state.settings.searchEngine);
@@ -128,6 +139,80 @@ export function LittleApp() {
     setMenu(false);
     run();
   };
+
+  if (!url) {
+    const sel = Math.max(0, selKey ? rows.findIndex((r) => r.key === selKey) : 0);
+    const move = (by: 1 | -1) => rows.length && setSelKey(rows[(sel + by + rows.length) % rows.length].key);
+    const open = (r: Suggestion | undefined) => (r && 'url' in r ? go(r.url) : go(ic.shown));
+    return (
+      <div className="app little-app little-blank" style={vars as React.CSSProperties} data-theme={dark ? 'dark' : 'light'} data-testid="little" data-electron={isElectron || undefined} data-mac={isMac || undefined}>
+        <header className="little-search drag">
+          <SFSymbol name="magnifyingglass" size={17} scale="small" color="var(--ink)" className="little-search-icon" />
+          <form
+            className="little-search-form no-drag"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (ic.typed.trim()) go(ic.shown);
+              else open(rows[sel]);
+            }}
+          >
+            <input
+              ref={field}
+              name="q"
+              autoFocus
+              {...ic.props}
+              onChange={(e) => {
+                setSelKey(null);
+                ic.props.onChange(e);
+              }}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                if (e.key === 'ArrowDown') (e.preventDefault(), move(1));
+                else if (e.key === 'ArrowUp') (e.preventDefault(), move(-1));
+                else void ic.onKeyDown(e);
+              }}
+              placeholder="Search or Enter URL..."
+              aria-label="Search or enter address"
+              data-testid="little-input"
+              spellCheck={false}
+              autoComplete="off"
+            />
+          </form>
+          <button className="little-close no-drag" aria-label="Close" title="Close" onClick={() => window.close()}>
+            <SFSymbol name="xmark" size={12} weight="semibold" color="var(--ink-2)" />
+          </button>
+        </header>
+        <div className="little-results" role="listbox" aria-label="Results" data-testid="little-results">
+          {rows.map((r, i) => {
+            if (!('url' in r)) return null;
+            const host = hostOf(r.url);
+            const title = r.kind === 'search' ? `Search ${r.engine} for “${r.title}”` : r.kind === 'open' ? `Open ${displayUrl(r.url)}` : r.title;
+            return (
+              <div
+                key={r.key}
+                role="option"
+                aria-selected={i === sel}
+                className="little-row"
+                data-on={i === sel || undefined}
+                data-testid="little-result"
+                onMouseMove={() => i !== sel && setSelKey(r.key)}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  open(r);
+                }}
+              >
+                <span className="little-row-icon" aria-hidden="true">
+                  {r.kind === 'tab' || r.kind === 'history' ? <SiteIcon url={r.url} title={r.title} size={24} /> : <SFSymbol name={r.kind === 'open' ? 'globe' : 'magnifyingglass'} size={16} color="var(--ink-2)" />}
+                </span>
+                <span className="little-row-title">{title}</span>
+                {(r.kind === 'tab' || r.kind === 'history') && host && <span className="little-row-sub">— {displayUrl(r.url)}</span>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="app little-app" style={vars as React.CSSProperties} data-theme={dark ? 'dark' : 'light'} data-testid="little" data-electron={isElectron || undefined} data-mac={isMac || undefined}>
@@ -200,6 +285,7 @@ export function LittleApp() {
               <PageThread loading={loading} />
               <WebSurface
                 id={ID}
+                scheme={scheme}
                 initialUrl={url}
                 visible
                 onNavigate={setUrl}

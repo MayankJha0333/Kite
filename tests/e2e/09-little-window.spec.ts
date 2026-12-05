@@ -51,10 +51,10 @@ test.describe('little window', () => {
     await expect(little).toBeVisible();
   });
 
-  test('with nothing open it says what it is for, in its own empty state', async ({ page }) => {
+  test('with nothing open it is a search box over a list of places to go (Arc\'s Little window)', async ({ page }) => {
     await page.goto('/?platform=darwin&mode=little');
-    await expect(page.locator('.little-empty')).toContainText('A quick look-up');
-    await expect(page.locator('.little-empty .contour-field')).toHaveCount(1);
+    await expect(page.getByTestId('little-input')).toHaveAttribute('placeholder', 'Search or Enter URL...');
+    await expect(page.getByTestId('little-results')).toBeVisible();
     await expect(page.locator('.empty')).toHaveCount(0); // the shared empty state is a different thing
   });
 
