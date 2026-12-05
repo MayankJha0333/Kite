@@ -224,6 +224,24 @@
         ],
         "createdAt": "2026-11-26T04:05:36.764Z",
         "reason": "lead decision: the hue strip of the color picker must show every hue; it is a control's content, not chrome color"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "tests/arc-parity/fixtures/iana/static/css/iana_website.css"
+        ],
+        "createdAt": "2026-12-05T14:09:37.761Z",
+        "reason": "Claude: saved copy of iana.org's own stylesheet, a test fixture the Arc parity harness loads unchanged; not Kite UI"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "tests/arc-parity/fixtures/iana/static/css/iana_website.css"
+        ],
+        "createdAt": "2026-12-05T14:09:37.776Z",
+        "reason": "Claude: saved copy of iana.org's own stylesheet, a test fixture the Arc parity harness loads unchanged; not Kite UI"
       }
     ]
   }
