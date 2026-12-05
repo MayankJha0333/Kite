@@ -16,6 +16,7 @@ import {
   webContents as allWebContents,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
+  type MenuItemConstructorOptions,
   type WebContents,
   nativeImage,
 } from 'electron';
@@ -52,7 +53,7 @@ import { isUpdateUrl } from '../shared/updates';
 import { setupClaude } from './claude';
 import { DEFAULT_PARTITION, isKitePartition, partitionForSpace } from '../shared/profiles';
 import { defaultShields, sanitizeShields, siteKey } from '../shared/shields';
-import type { AppInfo, ClearWhat, Prefs, Result } from '../shared/ipc';
+import type { AppInfo, ClearWhat, NativeMenuItem, Prefs, Result } from '../shared/ipc';
 import { DEFAULT_SHORTCUTS } from '../shared/defaults';
 import { MEDIA_PLAYING_SCRIPT, MEDIA_TRACKER_SCRIPT, PIP_CLOSE_SCRIPT, PIP_ENTER_SCRIPT, PIP_EXIT_SCRIPT, pipPopped } from '../shared/pip';
 
@@ -671,9 +672,11 @@ function createLittleWindow(url: string): BrowserWindow | null {
   if (littleTimes.length >= 4) return null;
   littleTimes.push(now);
   if (url !== 'kite://new' && !isWebUrl(url)) return null;
+  const blank = url === 'kite://new';
   const win = new BrowserWindow({
-    width: 560,
-    height: 700,
+    // A blank window is Arc's search box (490 x 329); a page gets room to be read.
+    width: blank ? 490 : 560,
+    height: blank ? 329 : 700,
     minWidth: 360,
     minHeight: 320,
     title: 'Kite',
@@ -1067,6 +1070,20 @@ function setupIpc() {
       engine.addPage(wc);
       for (const waiter of [...pageWaiters]) waiter(wc);
     }
+  });
+  // Sidebar row menus are native menus on macOS (Arc's are NSMenus). Quiet test runs keep the in-window menu so nothing pops up over the user's apps.
+  handle('menu:popup', (e, items: unknown, x: unknown, y: unknown) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!isMac || quiet || !win || !Array.isArray(items) || !Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+    return new Promise<number | null>((resolve) => {
+      const build = (list: NativeMenuItem[]): MenuItemConstructorOptions[] =>
+        list.slice(0, 200).map((it) =>
+          it.separator
+            ? { type: 'separator' as const }
+            : { label: String(it.label ?? '').slice(0, 200), enabled: !it.disabled, ...(Array.isArray(it.submenu) ? { submenu: build(it.submenu) } : { click: () => resolve(typeof it.id === 'number' ? it.id : null) }) },
+        );
+      Menu.buildFromTemplate(build(items as NativeMenuItem[])).popup({ window: win, x: Math.round(Number(x)), y: Math.round(Number(y)), callback: () => resolve(null) });
+    });
   });
   // SF Symbols for Kite's own UI, drawn by macOS on request (see sfSymbols.ts).
   handle('sf:symbol', (_e, req: { name?: unknown; size?: unknown; weight?: unknown; scale?: unknown }) => {

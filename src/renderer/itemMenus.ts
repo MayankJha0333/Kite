@@ -16,6 +16,7 @@ import { dropItem } from '@shared/folders';
 import { archiveItem } from '@shared/archive';
 import { formatShortcut } from '@shared/shortcuts';
 import { isMac } from './platform';
+import { openNativeMenu } from './components/ContextMenu';
 import { now } from './platform';
 
 function shortcutHint(action: string) {
@@ -135,6 +136,36 @@ export function itemMenu(id: ID): ContextMenuItem[] {
     last.push({ label: keeps ? 'Close (keep in sidebar)' : 'Close', testId: 'menu-close', onSelect: () => closeItemCmd(id) });
   }
   return grouped(arrange, organize, copy, last);
+}
+
+/**
+ * The row menu as Arc's native menu orders it: Copy Link, then Open in Split View and Move to, then
+ * Archive Item. Everything else Kite offers follows after a separator, in its usual order.
+ */
+export function arcRowMenu(id: ID, items: ContextMenuItem[]): ContextMenuItem[] {
+  const rest = items.filter((x) => !x.separator);
+  const take = (testId: string) => {
+    const i = rest.findIndex((x) => x.testId === testId);
+    return i < 0 ? [] : rest.splice(i, 1);
+  };
+  const [copy] = take('menu-copy-url');
+  const [split] = take('menu-split-with');
+  const [move] = take('menu-move-space');
+  const it = getS().items[id];
+  const title = it && 'title' in it ? it.title : '';
+  const archive: ContextMenuItem = {
+    label: 'Archive Item',
+    testId: 'menu-archive',
+    onSelect: () => undoable(title ? `Archived “${title}”` : 'Archived', (d) => void archiveItem(d, id, now(), 'manual')),
+  };
+  return grouped(copy ? [{ ...copy, label: 'Copy Link' }] : [], [split, move].filter((x): x is ContextMenuItem => !!x), [archive], rest);
+}
+
+/** Right-click on a sidebar row: a native menu on macOS, the in-window one elsewhere. */
+export function openRowMenu(e: Parameters<typeof openNativeMenu>[0], id: ID, picked: boolean) {
+  const items = picked ? selectionMenu(id) : itemMenu(id);
+  const multi = picked && items.some((x) => x.testId === 'menu-sel-folder');
+  return openNativeMenu(e, multi ? items : arcRowMenu(id, items), items);
 }
 
 /** Every folder in a Space, depth-first, for the "Move to Folder" menu. */

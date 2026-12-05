@@ -8,8 +8,7 @@ import { displayTitle } from '@shared/ops';
 import { act, setUi, useKite } from '../store';
 import { closeItemCmd, selectItem, navigateTab, warmTab } from '../commands';
 import { SiteIcon } from './SiteIcon';
-import { openMenu } from './ContextMenu';
-import { itemMenu, selectionMenu } from '../itemMenus';
+import { openRowMenu } from '../itemMenus';
 import { clickRow } from '../selection';
 import * as ops from '@shared/ops';
 import { hostOf } from '@shared/url';
@@ -107,7 +106,7 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
       onKeyDown={(e) => rowKeys(e, () => selectItem(id))}
       onAuxClick={(e) => e.button === 1 && closeItemCmd(id)}
       onDoubleClick={(e) => !(e.metaKey || e.ctrlKey || e.shiftKey) && setUi({ renaming: id })}
-      onContextMenu={(e) => openMenu(e, picked ? selectionMenu(id) : itemMenu(id))}
+      onContextMenu={(e) => void openRowMenu(e, id, picked)}
       title={item.kind === 'tab' ? `${title}\n${item.url}${awayFromHome ? '\nThis pinned tab has moved on from its page.' : ''}${asleep ? '\nAsleep to save memory. Opens instantly when you click.' : ''}` : title}
     >
       {/* A page on its way: a still mark where its icon will be (the string on the page is what moves). */}
@@ -208,7 +207,7 @@ function FolderRow({ item, depth, renaming, drag, picked, tree }: { item: Extrac
   });
   const holdsActive = peekId !== null;
   const dropping = drag.dropHint === 'into' || drag.dropHint === 'into-start';
-  const menu = (e: React.MouseEvent) => openMenu(e, picked ? selectionMenu(item.id) : itemMenu(item.id));
+  const menu = (e: React.MouseEvent) => openRowMenu(e, item.id, picked);
   return (
     <div className="folder" data-testid={`folder-${item.id}`} data-collapsed={item.collapsed || undefined} data-drop-target={dropping || undefined}>
       <div
@@ -255,7 +254,7 @@ function FolderRow({ item, depth, renaming, drag, picked, tree }: { item: Extrac
           onClick={(e) => {
             e.stopPropagation();
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            openMenu({ clientX: r.left, clientY: r.bottom + 4 }, itemMenu(item.id));
+            void openRowMenu({ clientX: r.left, clientY: r.bottom + 4 }, item.id, false);
           }}
         >
           <MoreHorizontal size={16} />

@@ -33,6 +33,8 @@ export interface TestHooks {
   shortcut(action: string): void;
   openRequest(req: OpenRequest): void;
   littleOpened: string[];
+  /** Stand in for macOS's native menus: `enabled` makes row menus "pop up" (recorded in `shown`) and pick the leaf labelled `pick`. */
+  nativeMenu: { enabled: boolean; shown: import('@shared/ipc').NativeMenuItem[][]; pick: string | null };
   littleMoved: { url: string; spaceId: string | null }[];
   littleArchived(url: string, title: string): void;
   handOver(url: string, spaceId: string | null): void;
@@ -133,6 +135,7 @@ function makeWebBridge(): KiteBridge {
     shortcut: (a) => shortcut.emit(a),
     openRequest: (r) => open.emit(r),
     littleOpened: [],
+    nativeMenu: { enabled: false, shown: [], pick: null },
     littleMoved: [],
     littleArchived: (url, title) => littleArchived.emit({ url, title }),
     handOver: (url, spaceId) => littleToMain.emit({ url, spaceId }),
@@ -199,6 +202,13 @@ function makeWebBridge(): KiteBridge {
     pipEnter: async () => false,
     pipExit: async () => undefined,
     mediaPlaying: async () => false,
+    popupMenu: async (items) => {
+      const nm = hooks.nativeMenu;
+      if (!nm.enabled) return undefined;
+      nm.shown.push(items);
+      const leaves = (list: import('@shared/ipc').NativeMenuItem[]): import('@shared/ipc').NativeMenuItem[] => list.flatMap((i) => (i.submenu ? leaves(i.submenu) : i.separator ? [] : [i]));
+      return leaves(items).find((i) => i.label === nm.pick)?.id ?? null;
+    },
     sfSymbol: async () => null,
     debugLog() {},
     pipFrameAction: (a) => void hooks.pipFrameActions.push(a),

@@ -144,6 +144,8 @@ export interface KiteBridge {
   /** Is any video or audio in this page still playing (checks every frame)? */
   mediaPlaying(webContentsId: number): Promise<boolean>;
   /** An SF Symbol drawn by macOS (black on transparent, 2x PNG), or null off macOS or when it does not exist. */
+  /** Pop a native macOS menu at a window point. Resolves the chosen item's id, null if dismissed, undefined when native menus are not in use (not macOS, or quiet test mode): the caller draws its own. */
+  popupMenu(items: NativeMenuItem[], x: number, y: number): Promise<number | null | undefined>;
   sfSymbol(req: { name: string; size: number; weight: string; scale: string }): Promise<{ url: string; width: number; height: number } | null>;
   /** Write a line to kite-debug.log (only when running from source). */
   debugLog(msg: string): void;
@@ -328,4 +330,13 @@ export interface KiteBridge {
   onFillPromptKey(cb: (v: { tabId: string; key: import('./passwords').FillPromptKey }) => void): () => void;
   fillPassword(tabId: string, frameId: number, accountId: string): void;
   fillGeneratedPassword(tabId: string, frameId: number): void;
+}
+
+/** One entry of a native menu: a leaf has an id the choice comes back as. */
+export interface NativeMenuItem {
+  id?: number;
+  label?: string;
+  disabled?: boolean;
+  separator?: boolean;
+  submenu?: NativeMenuItem[];
 }
