@@ -127,7 +127,7 @@ test.describe('split view', () => {
     await expect(todayRows(page)).toHaveCount(1); // moved into the split, not copied
   });
 
-  test('pane actions stay out of the page until the pointer is on the grip; dividers are a hairline with room to grab', async ({ page }) => {
+  test('pane actions stay out of the page until the pointer is on the grip; dividers are the 10 px gap, with a pill to look at', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
     await splitWith(page, 'b.com');
@@ -142,12 +142,12 @@ test.describe('split view', () => {
       expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(24);
     }
     const divider = page.getByTestId('divider-0');
-    expect((await divider.boundingBox())!.width).toBe(8);
-    expect(await divider.evaluate((el) => getComputedStyle(el, '::after').width)).toBe('1px');
+    expect((await divider.boundingBox())!.width).toBe(10);
+    expect(await divider.evaluate((el) => getComputedStyle(el, '::after').width)).toBe('4px');
     await expect(divider).toHaveCSS('cursor', 'col-resize');
-    // The two pages meet at that hairline: nothing else stands between them.
+    // The two pages are parted by that gap: nothing else stands between them.
     const [left, right] = await page.locator('.surface-slot[data-visible]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left));
-    expect(Math.round(right.left - left.right)).toBe(1);
+    expect(Math.round(right.left - left.right)).toBe(10);
   });
 
   test('up to 4 panes; a fifth is refused', async ({ page }) => {

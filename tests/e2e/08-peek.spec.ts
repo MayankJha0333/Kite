@@ -64,10 +64,10 @@ test.describe('peek', () => {
     await expect.poll(() => page.locator('.peek').evaluate((el) => el.getAnimations().length)).toBe(0); // it has settled
     for (const id of ['peek-expand', 'peek-split', 'peek-close']) {
       const b = (await page.getByTestId(id).boundingBox())!;
-      expect([b.width, b.height]).toEqual([24, 24]);
+      expect([b.width, b.height]).toEqual([34, 34]);
       await expect(page.getByTestId(id)).toHaveAttribute('title', /.+/);
     }
-    await expect(page.locator('.peek-bar button')).toHaveCount(3);
+    await expect(page.locator('.peek-actions button')).toHaveCount(3);
     await page.getByTestId('peek-close').click();
     await expect(page.getByTestId('peek')).toHaveCount(0);
     await expect(page.locator('.peek-scrim[data-leaving]')).toHaveCount(1); // still drawn, on its way out

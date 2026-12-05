@@ -1,10 +1,12 @@
-import { X, ArrowLeftRight, Rows2, Columns2, SquareArrowOutUpRight } from 'lucide-react';
+import { X, ArrowLeft, ArrowRight, ArrowLeftRight, Link, RotateCw, Rows2, Columns2, SquareArrowOutUpRight } from 'lucide-react';
+import { hostOf } from '@shared/url';
 import type { ID, Item, SplitItem } from '@shared/types';
 import { displayTitle } from '@shared/ops';
 import { moveDivider, movePane, resetSizes, separatePane, setOrientation } from '@shared/split';
 import { act, useKite } from '../store';
 import { closeItemCmd, selectItem } from '../commands';
 import { now } from '../platform';
+import { surface } from '../surfaces';
 
 type Rect = { left: number; top: number; width: number; height: number };
 
@@ -20,27 +22,38 @@ export function splitRects(split: SplitItem): Record<ID, Rect> {
   return out;
 }
 
-/**
- * CSS position for a pane. The panes share the page card edge to edge; every pane but the
- * first gives up one pixel at its leading edge, and that pixel is the divider's hairline.
- */
-export function paneStyle(r: Rect): React.CSSProperties {
-  const x = r.left > 0 ? 1 : 0;
-  const y = r.top > 0 ? 1 : 0;
+/** The space between two panes, in px (Arc: 10 pt). Each pane gives up half of it at every edge it shares. */
+const GAP = 10;
+/** The height of a pane's own header, in px. The page sits below it. */
+const HEAD = 32;
+
+function frame(r: Rect) {
+  const x = (r.left > 0 ? GAP / 2 : 0) + (r.left + r.width < 99.9 ? GAP / 2 : 0);
+  const y = (r.top > 0 ? GAP / 2 : 0) + (r.top + r.height < 99.9 ? GAP / 2 : 0);
   return {
-    left: `calc(${r.left}% + ${x}px)`,
-    top: `calc(${r.top}% + ${y}px)`,
+    left: `calc(${r.left}% + ${r.left > 0 ? GAP / 2 : 0}px)`,
+    top: `calc(${r.top}% + ${r.top > 0 ? GAP / 2 : 0}px)`,
     width: `calc(${r.width}% - ${x}px)`,
     height: `calc(${r.height}% - ${y}px)`,
   };
 }
 
-/** Half of the divider's grab area, in px (the hairline is drawn down its middle). */
-const DIVIDER_REACH = 4;
+/** CSS position for a whole pane: its header and its page. */
+export const paneFrameStyle = (r: Rect): React.CSSProperties => frame(r);
+
+/** CSS position for a pane's page: the pane under its header. */
+export function paneStyle(r: Rect): React.CSSProperties {
+  const f = frame(r);
+  return { left: f.left, width: f.width, top: `calc(${f.top} + ${HEAD}px)`, height: `calc(${f.height} - ${HEAD}px)` };
+}
+
+/** Half of the divider's grab area, in px: the gap between the panes. */
+const DIVIDER_REACH = GAP / 2;
 
 export function SplitChrome({ split }: { split: SplitItem }) {
   const rects = splitRects(split);
   const items = useKite((st) => st.s.items);
+  const nav = useKite((st) => st.ui.nav);
   const vertical = split.orientation === 'column';
   return (
     <div className="split-chrome" data-testid="split-chrome" data-orientation={split.orientation}>
@@ -49,29 +62,56 @@ export function SplitChrome({ split }: { split: SplitItem }) {
         const tab = items[id];
         if (!tab || tab.kind !== 'tab') return null;
         const name = displayTitle(tab);
+        const focused = split.focused === i;
         return (
-          <div key={id} className="pane-frame" data-focused={split.focused === i || undefined} data-testid={`pane-${i}`} style={paneStyle(r)}>
-            {/* The pane's only standing chrome: a grip at its top edge. Its actions come out while the pointer or the keyboard is on it. */}
-            <div className="pane-handle" data-testid={`pane-handle-${i}`} title={name} onMouseDown={() => selectItem(id)} onDoubleClick={() => act((d) => resetSizes(d, split.id))}>
-              <span className="pane-grip" />
-              <div className="pane-actions" role="toolbar" aria-label={`Pane ${i + 1}: ${name}`}>
-                <button className="icon-btn" title="Swap with the next pane" aria-label="Swap with the next pane" data-testid={`pane-swap-${i}`} onClick={() => act((d) => movePane(d, split.id, i, (i + 1) % split.panes.length))}>
-                  <ArrowLeftRight size={16} />
+          <div key={id} className="pane-frame" data-focused={focused || undefined} data-testid={`pane-${i}`} style={paneFrameStyle(r)}>
+            <div className="pane-head" onMouseDown={() => selectItem(id)}>
+              <div className="pane-nav">
+                <button className="pane-btn" aria-label="Back" disabled={!nav[id]?.back} onClick={() => surface(id)?.back()}>
+                  <ArrowLeft size={14} strokeWidth={2} />
                 </button>
-                <button
-                  className="icon-btn"
-                  title={vertical ? 'Place side by side' : 'Stack top and bottom'}
-                  aria-label={vertical ? 'Place side by side' : 'Stack top and bottom'}
-                  data-testid={`pane-flip-${i}`}
-                  onClick={() => act((d) => setOrientation(d, split.id, vertical ? 'row' : 'column'))}
-                >
-                  {vertical ? <Columns2 size={16} /> : <Rows2 size={16} />}
+                <button className="pane-btn" aria-label="Forward" disabled={!nav[id]?.forward} onClick={() => surface(id)?.forward()}>
+                  <ArrowRight size={14} strokeWidth={2} />
                 </button>
-                <button className="icon-btn" title="Separate into its own tab" aria-label="Separate into its own tab" data-testid={`pane-separate-${i}`} onClick={() => act((d) => separatePane(d, split.id, id, now()))}>
-                  <SquareArrowOutUpRight size={16} />
-                </button>
-                <button className="icon-btn" title="Close pane" aria-label="Close pane" data-testid={`pane-close-${i}`} onClick={() => closeItemCmd(id)}>
-                  <X size={16} />
+                {focused && (
+                  <button className="pane-btn" aria-label="Reload" onClick={() => surface(id)?.reload()}>
+                    <RotateCw size={14} strokeWidth={2} />
+                  </button>
+                )}
+              </div>
+              {/* The address in the middle; its actions come out while the pointer or the keyboard is on it. */}
+              <div className="pane-handle" data-testid={`pane-handle-${i}`} title={name} tabIndex={0} onDoubleClick={() => act((d) => resetSizes(d, split.id))}>
+                <Link size={14} strokeWidth={2} />
+                <span className="pane-host">{hostOf(tab.url) || name}</span>
+                <div className="pane-actions" role="toolbar" aria-label={`Pane ${i + 1}: ${name}`}>
+                  <button className="icon-btn" title="Swap with the next pane" aria-label="Swap with the next pane" data-testid={`pane-swap-${i}`} onClick={() => act((d) => movePane(d, split.id, i, (i + 1) % split.panes.length))}>
+                    <ArrowLeftRight size={16} />
+                  </button>
+                  <button
+                    className="icon-btn"
+                    title={vertical ? 'Place side by side' : 'Stack top and bottom'}
+                    aria-label={vertical ? 'Place side by side' : 'Stack top and bottom'}
+                    data-testid={`pane-flip-${i}`}
+                    onClick={() => act((d) => setOrientation(d, split.id, vertical ? 'row' : 'column'))}
+                  >
+                    {vertical ? <Columns2 size={16} /> : <Rows2 size={16} />}
+                  </button>
+                  <button className="icon-btn" title="Separate into its own tab" aria-label="Separate into its own tab" data-testid={`pane-separate-${i}`} onClick={() => act((d) => separatePane(d, split.id, id, now()))}>
+                    <SquareArrowOutUpRight size={16} />
+                  </button>
+                  <button className="icon-btn" title="Close pane" aria-label="Close pane" data-testid={`pane-close-${i}`} onClick={() => closeItemCmd(id)}>
+                    <X size={16} />
+                  </button>
+                </div>
+              </div>
+              <div className="pane-nav pane-end">
+                {focused && (
+                  <button className="pane-btn" aria-label="Stack or place side by side" onClick={() => act((d) => setOrientation(d, split.id, vertical ? 'row' : 'column'))}>
+                    <Columns2 size={16} strokeWidth={2} />
+                  </button>
+                )}
+                <button className="pane-btn" aria-label="Close pane" onClick={() => closeItemCmd(id)}>
+                  <X size={14} strokeWidth={2.2} />
                 </button>
               </div>
             </div>
