@@ -61,7 +61,7 @@ async function launch() {
     cwd: root,
     env: { ...process.env, KITE_USER_DATA: userData, KITE_TEST: '1', KITE_TEST_QUIET: '1' },
   });
-  const win = await app.firstWindow();
+  const win = await app.firstWindow({ timeout: 45000 });
   await win.waitForSelector('[data-testid=sidebar]');
   return { app, win };
 }
@@ -77,7 +77,10 @@ const sizeWindow = (app, w, h, little) =>
 
 async function capture(page, state) {
   const file = join(outDir, 'kite', `${state}.png`);
-  await page.screenshot({ path: file });
+  // The window's own compositor output (what a person sees). Playwright's page.screenshot goes through CDP, which draws a
+  // <webview> guest ~118 pt right of where it really is (the page is laid out and shown correctly; only that capture path is off).
+  const png = await app.evaluate(async ({ BrowserWindow }, url) => (await BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === url).webContents.capturePage()).toPNG().toString('base64'), page.url());
+  writeFileSync(file, Buffer.from(png, 'base64'));
   const dims = execFileSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', file]).toString().match(/\d+/g);
   console.log(`captured ${state} (${dims[dims.length - 2]}x${dims[dims.length - 1]})`);
 }

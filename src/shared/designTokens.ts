@@ -44,6 +44,8 @@ export const ARC_SPRINGS = {
   springy: { response: 0.28, damping: 0.63 },
   springyFast: { response: 0.18, damping: 0.8 },
   springyExtraFast: { response: 0.08, damping: 0.8 },
+  /** A sidebar row let go after a press (scale 0.992 → 1): bin 0x1000121b4. */
+  rowPress: { response: 0.2, damping: 0.5 },
 } as const satisfies Record<string, Spring>;
 
 /** The physics behind a (response, damping ratio) pair, for a unit mass: what a CASpringAnimation or a physics-based animator takes. */

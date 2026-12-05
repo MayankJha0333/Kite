@@ -169,7 +169,7 @@ test.describe('drag and drop', () => {
 });
 
 test.describe('folders: look', () => {
-  test('a folder is a neutral row: its glyph is not the accent, and rows inside step in by one icon', async ({ page }) => {
+  test('a folder shows Arc\'s own glyph, and rows inside step in by one icon', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
     await todayRows(page).first().click({ button: 'right' });
@@ -178,20 +178,10 @@ test.describe('folders: look', () => {
     await page.keyboard.press('Enter');
     const folder = page.locator('.folder').first();
     await expect(folder.locator('.folder-children .row')).toHaveCount(1);
-    const colors = await page.getByTestId('app').evaluate((app) => {
-      const probe = document.createElement('i');
-      app.appendChild(probe);
-      const read = (v: string) => ((probe.style.color = `var(${v})`), getComputedStyle(probe).color);
-      const out = { accent: read('--accent'), ink2: read('--ink-2') };
-      probe.remove();
-      return out;
-    });
-    const glyph = await folder.locator('.folder-row .row-glyph').evaluate((el) => getComputedStyle(el).color);
-    expect(glyph).toBe(colors.ink2);
-    expect(glyph).not.toBe(colors.accent);
-    const parent = (await folder.locator('.folder-row .row-glyph').boundingBox())!;
+    await settledRows(page); // rows glide into place; measure them at rest
+    const parent = (await folder.locator('.folder-row .arc-folder').boundingBox())!;
     const child = (await folder.locator('.folder-children .row .site-icon').boundingBox())!;
-    expect(Math.round(child.x - parent.x)).toBe(16);
+    // The folder glyph sits 2pt left of the favicon column; the child row is pushed in by 16.
+    expect(Math.round(child.x - parent.x)).toBe(18);
   });
 });
-

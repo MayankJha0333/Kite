@@ -201,7 +201,7 @@ test.describe('sidebar tabs', () => {
 test.describe('rows: one anatomy, honest states', () => {
   const css = (page: import('@playwright/test').Page, sel: string, prop: string) => page.locator(sel).first().evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 
-  test('a row is as tall as the density says, regular weight; the selected one is medium', async ({ page }) => {
+  test('a row is as tall as the density says, regular weight, the selected one too (Arc)', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
     await newTab(page, 'b.com');
@@ -209,13 +209,13 @@ test.describe('rows: one anatomy, honest states', () => {
     const rowH = (await page.getByTestId('app').evaluate((el) => getComputedStyle(el).getPropertyValue('--row-h'))).trim();
     const rows = await todayRows(page).evaluateAll((els) => els.map((el) => ({ h: `${el.getBoundingClientRect().height}px`, w: getComputedStyle(el).fontWeight, active: el.hasAttribute('data-active') })));
     expect(rows.map((r) => r.h)).toEqual([rowH, rowH]);
-    expect(rows.find((r) => r.active)!.w).toBe('500');
+    expect(rows.find((r) => r.active)!.w).toBe('400');
     expect(rows.find((r) => !r.active)!.w).toBe('400');
-    // The "New Tab" row is a 36px filled pill, like the address field.
+    // The "New Tab" row is 36px tall.
     expect((await page.getByTestId('btn-new-tab').boundingBox())!.height).toBe(36);
   });
 
-  test('pressing a row does not shrink it, and hover and selection do not animate', async ({ page }) => {
+  test('pressing a row scales it to 0.992 (Arc) without changing its layout box', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
     await newTab(page, 'b.com');
@@ -224,12 +224,10 @@ test.describe('rows: one anatomy, honest states', () => {
     const before = (await row.boundingBox())!;
     await page.mouse.move(before.x + 60, before.y + before.height / 2);
     await page.mouse.down();
-    expect(await row.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
-    expect(await row.evaluate((el) => el.getAnimations().length)).toBe(0);
-    expect((await row.boundingBox())!.width).toBe(before.width);
+    await expect.poll(() => row.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a)).toBeCloseTo(0.992, 3);
+    expect(await row.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(Math.round(before.width));
     await page.mouse.up();
     await expect(row).toHaveAttribute('data-active', 'true');
-    expect(await row.evaluate((el) => el.getAnimations().length)).toBe(0);
   });
 
   test('Close appears on hover without moving or re-cutting the title', async ({ page }) => {
