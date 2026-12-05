@@ -52,6 +52,7 @@ export function loadState(raw: unknown): AppState {
     pinned: Array.isArray(sp.pinned) ? sp.pinned : [],
     today: Array.isArray(sp.today) ? sp.today : [],
     isolated: sp.isolated === true ? true : undefined,
+    claude: sp.claude === true ? true : undefined,
     pinnedCollapsed: sp.pinnedCollapsed === true ? true : undefined,
   }));
   // A new default theme reaches everyone once: a Space still on the old default moves to it,
