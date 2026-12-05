@@ -196,18 +196,35 @@ const SOURCE = String.raw`function (op, arg) {
         return clean(all).toLowerCase().indexOf(clean(text).toLowerCase()) >= 0;
       }
 
-      function scrollInfo() {
-        var el = document.scrollingElement || document.documentElement;
+      function scrollInfo(el) {
+        el = el || document.scrollingElement || document.documentElement;
         return { y: Math.round(el.scrollTop), max: Math.max(0, Math.round(el.scrollHeight - el.clientHeight)), width: window.innerWidth, height: window.innerHeight };
       }
 
-      return { snapshot: snapshot, target: target, focus: focus, hasText: hasText, scrollInfo: scrollInfo };
+      // About a screen in a direction, by the scrollable thing under the middle of the page (else the page itself).
+      // Done in the page rather than with a mouse wheel, which waits for a frame a tab nobody sees never draws.
+      function scrollBy(a) {
+        var el = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+        for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+          var cs = window.getComputedStyle(el);
+          var y = a.dy && /(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight;
+          var x = a.dx && /(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth;
+          if (x || y) {
+            el.scrollBy({ left: a.dx * el.clientWidth * 0.8, top: a.dy * el.clientHeight * 0.8, behavior: 'instant' });
+            return scrollInfo(el);
+          }
+        }
+        window.scrollBy({ left: a.dx * window.innerWidth * 0.8, top: a.dy * window.innerHeight * 0.8, behavior: 'instant' });
+        return scrollInfo();
+      }
+
+      return { snapshot: snapshot, target: target, focus: focus, hasText: hasText, scrollInfo: scrollInfo, scrollBy: scrollBy };
     })();
   }
   return K[op](arg);
 }`;
 
-export type AgentOp = 'snapshot' | 'target' | 'focus' | 'hasText' | 'scrollInfo';
+export type AgentOp = 'snapshot' | 'target' | 'focus' | 'hasText' | 'scrollInfo' | 'scrollBy';
 
 /** JavaScript for one call into the page script; its value is what the call returns. */
 export function agentExpression(op: AgentOp, arg?: unknown): string {

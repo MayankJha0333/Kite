@@ -16,6 +16,7 @@ const SettingsPanel = lazy(() => import('./Settings').then((m) => ({ default: m.
 import { Peek } from './Peek';
 import { DropZone, onStageDrop, useDnd } from '../dnd';
 import { partitionForTab } from '@shared/profiles';
+import { inClaudeSpace } from '@shared/spaces';
 import { LoadError } from './LoadError';
 import { StartPage } from './StartPage';
 import { isNewTabUrl, sourceTarget } from '@shared/url';
@@ -203,6 +204,8 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
   const error = useKite((st) => st.ui.loadError[id]);
   const loading = useKite((st) => !!st.ui.loading[id]);
   const visible = !!rect;
+  // Claude's tabs stay drawn while nobody sees them (see .surface-slot[data-claude] in page.css).
+  const claude = useKite((st) => inClaudeSpace(st.s, id));
   const pages = useExtensionPages();
   const ext = extensionPageOf(pages, item.url, item.extension);
   // Its extension is not running: still loading (a page opened now would be turned away), off, removed or failed. The page waits, never shown as a blank.
@@ -249,7 +252,7 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
       />
   );
   return (
-    <div className="surface-slot" data-visible={visible || undefined} data-focused={focusedInSplit || undefined} data-split={inSplit || undefined} style={style} data-testid={`slot-${id}`}>
+    <div className="surface-slot" data-visible={visible || undefined} data-claude={(claude && !visible) || undefined} {...(claude && !visible ? ({ inert: '' } as object) : {})} data-focused={focusedInSplit || undefined} data-split={inSplit || undefined} style={style} data-testid={`slot-${id}`}>
       {isNewTabUrl(item.url) ? (
         visible && <StartPage tabId={id} />
       ) : sourceTarget(item.url) ? (

@@ -165,6 +165,12 @@ class Tab implements TabPage {
     return r.result?.value;
   }
 
+  async screenshot(): Promise<string> {
+    const img = await this.wc.capturePage();
+    if (img.isEmpty()) throw new ToolError('The tab drew nothing to capture.');
+    return img.toPNG().toString('base64');
+  }
+
   async settle(ms = 15_000): Promise<void> {
     // Give a click or a key time to start a navigation, then wait for it to finish.
     await sleep(250);

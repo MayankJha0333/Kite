@@ -13,6 +13,8 @@ export interface TabPage {
   cdp(method: string, params?: Record<string, unknown>): Promise<any>;
   /** Run JavaScript in the page and return its value. */
   evaluate(expression: string): Promise<any>;
+  /** A PNG of the page as it is drawn (base64), whether or not anyone is looking at the tab. */
+  screenshot(): Promise<string>;
   /** Wait until the page has stopped loading (at most `ms`). */
   settle(ms?: number): Promise<void>;
   go(to: { url: string } | { action: 'back' | 'forward' | 'reload' }): Promise<void>;
@@ -212,16 +214,16 @@ export function makeTools(b: ClaudeBrowser): Tool[] {
       run: async (a) => {
         const page = await b.page(str(a, 'tabId'));
         const direction = str(a, 'direction', true);
-        if (a.ref !== undefined) await agent(page, 'target', ref(a));
-        else {
-          const sizes = await agent(page, 'scrollInfo');
+        let now;
+        if (a.ref !== undefined) {
+          await agent(page, 'target', ref(a));
+          now = await agent(page, 'scrollInfo');
+        } else {
           const dx = direction === 'left' ? -1 : direction === 'right' ? 1 : 0;
           const dy = direction === 'up' ? -1 : direction === 'down' ? 1 : 0;
           if (!dx && !dy) throw new ToolError('Give a direction (up, down, left, right) or a ref.');
-          await page.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: sizes.width / 2, y: sizes.height / 2, deltaX: dx * sizes.width * 0.8, deltaY: dy * sizes.height * 0.8 });
-          await new Promise((r) => setTimeout(r, 350));
+          now = await agent(page, 'scrollBy', { dx, dy });
         }
-        const now = await agent(page, 'scrollInfo');
         return text(`Scrolled to ${now.y} of ${now.max} pixels down.`);
       },
     },
@@ -231,8 +233,7 @@ export function makeTools(b: ClaudeBrowser): Tool[] {
       inputSchema: schema({ tabId }, ['tabId']),
       run: async (a) => {
         const page = await b.page(str(a, 'tabId'));
-        const shot = (await page.cdp('Page.captureScreenshot', { format: 'png' })) as { data: string };
-        return { content: [{ type: 'image', data: shot.data, mimeType: 'image/png' }] };
+        return { content: [{ type: 'image', data: await page.screenshot(), mimeType: 'image/png' }] };
       },
     },
     {

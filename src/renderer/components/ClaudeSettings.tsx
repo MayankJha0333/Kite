@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import type { ClaudeAction, ClaudeStatus } from '@shared/claude';
 import { agoText } from '@shared/extensions';
 import { claudeSpace, ensureClaudeSpace } from '@shared/spaces';
@@ -61,7 +61,7 @@ export function ClaudeSection() {
   if (status.state === 'off')
     return (
       <Group title="Claude" desc="Give Claude its own Space. Claude Code can open, read and use the tabs there, and nothing else in Kite." testId="claude-group">
-        <Row title="Set up Claude" desc="Makes the Claude Space and adds Kite to Claude Code.">
+        <Row title="Make a Space for Claude" desc="Also adds Kite to Claude Code, so it can use the tabs there.">
           <button className="btn primary" data-testid="claude-setup" disabled={busy} onClick={() => void run('setup')}>
             Set up Claude
           </button>
@@ -75,7 +75,7 @@ export function ClaudeSection() {
       <Row
         title="Claude Code"
         desc={added ? 'Kite is in Claude Code’s tools.' : status.cli === 'found' ? 'Claude Code didn’t take it. Run this once in a terminal.' : 'Claude Code wasn’t found here. Run this once in a terminal.'}
-        value={added ? <Check size={14} aria-label="Added" data-testid="claude-added" /> : undefined}
+        value={added ? <span data-testid="claude-added">Added ✓</span> : undefined}
       >
         <button className="btn" data-testid="claude-copy" onClick={() => copy(status.addCommand, 'Command copied')}>
           <Copy size={14} /> Copy command
