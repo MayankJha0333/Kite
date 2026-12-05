@@ -20,6 +20,7 @@ let port = 0;
 const url = (p = '/') => `http://127.0.0.1:${port}${p}`;
 const requests: string[] = [];
 let gpc = '';
+let chUa = '';
 const filterFetches: string[] = [];
 // A one-scriptlet library in the engine's resources format (the real one is downloaded from uBlock Origin's project).
 const TEST_RESOURCES = JSON.stringify({ scriptlets: [{ name: 'set-constant.js', aliases: ['set-constant'], body: 'function setConstant(name, value) { window[name] = value === "true" ? true : value; }', dependencies: [], executionWorld: 'MAIN', requiresTrust: false }], redirects: [] });
@@ -29,6 +30,7 @@ test.beforeAll(async () => {
     const path = req.url ?? '/';
     requests.push(path);
     if (path.startsWith('/priv')) gpc = `${req.headers['sec-gpc']}/${req.headers.dnt}`;
+    if (path.startsWith('/brand-fetch')) chUa = String(req.headers['sec-ch-ua']);
     const send = (type: string, body: string | Buffer, extra: Record<string, string> = {}) => {
       res.writeHead(200, { 'content-type': type, 'content-length': String(Buffer.byteLength(body)), ...extra });
       res.end(body);
@@ -43,6 +45,12 @@ test.beforeAll(async () => {
          <img src="http://www.google-analytics.com/collect?x=1">
          <script src="/own.js"></script>`,
       );
+    // The client hints, read in the page, a cross-site frame (its own process) and a worker.
+    const names = `navigator.userAgentData.brands.map((b) => b.brand).filter((b) => !/not.a.brand/i.test(b)).join()`;
+    if (path.startsWith('/brands'))
+      return send('text/html', `<!doctype html><title>Brands</title><script>addEventListener('message', (e) => { window.frameBrands = e.data; })</script><iframe src="http://localhost:${port}/brand-frame"></iframe>`);
+    if (path.startsWith('/brand-frame')) return send('text/html', `<script>parent.postMessage(${names}, '*')</script>`);
+    if (path.startsWith('/brand-worker.js')) return send('text/javascript', `postMessage(${names})`);
     if (path.startsWith('/own.js')) return send('text/javascript', 'document.documentElement.dataset.own = "1"');
     // Shields' filter lists, served locally (KITE_TEST_FILTERS points here).
     const list = /^\/filters\/([a-z0-9-]+)\.txt/.exec(path);
@@ -527,6 +535,21 @@ test('privacy: Global Privacy Control reaches sites, and erasing a site’s data
   await win.getByTestId('site-info-clear').click();
   await expect(win.getByTestId('toast').last()).toContainText('erased');
   await expect.poll(() => inPage(win, 'document.cookie + "|" + localStorage.length').catch(() => 'x'), { timeout: 10000 }).toBe('|0');
+});
+
+test('pages are told the browser is Kite, built on Chromium: in the page, a cross-site frame, a worker and the request headers', async () => {
+  await open(win, url('/brands'));
+  await expect(row(win, 'Brands')).toHaveCount(1, { timeout: 15000 });
+  const names = `navigator.userAgentData.brands.map((b) => b.brand).filter((b) => !/not.a.brand/i.test(b)).join()`;
+  expect(await inPage(win, names)).toBe('Chromium,Kite');
+  expect(await inPage(win, `navigator.userAgentData.getHighEntropyValues(['fullVersionList']).then((v) => v.fullVersionList.map((b) => b.brand).join())`)).toMatch(/Chromium,Kite$/);
+  await expect.poll(() => inPage(win, 'window.frameBrands'), { timeout: 10000 }).toBe('Chromium,Kite');
+  expect(await inPage(win, `new Promise((r) => { new Worker('/brand-worker.js').onmessage = (e) => r(e.data); })`)).toBe('Chromium,Kite');
+  await inPage(win, `fetch('/brand-fetch').then(() => 1)`);
+  expect(chUa).toMatch(/"Chromium";v="\d+", "Kite";v="\d+"$/);
+  // The user agent is Chrome's with Kite at the end (as Edge adds Edg/), never Electron.
+  expect(await inPage(win, 'navigator.userAgent')).toMatch(/ Chrome\/[\d.]+ Safari\/537\.36 Kite\/[\d.]+\S*$/);
+  expect(await inPage(win, 'navigator.userAgent')).not.toMatch(/Electron/);
 });
 
 test('layout: hiding the sidebar leaves no empty band above the page, and the window buttons hide with it', async () => {
