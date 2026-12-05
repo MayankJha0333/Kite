@@ -1,0 +1,43 @@
+/* Arc's measured tokens that no Space colours: the window layer's constants and the type scale.
+   The Space's own colours (--backdrop, --ink-*, --ink-icon, --line) and Arc's spring presets
+   (--spring-<name>, --spring-<name>-dur) come from theme.ts; the layout numbers in TypeScript
+   (default sidebar width, page inset and radius, window buttons) are in shared/arcLayout.ts.
+   Values are from Arc 1.172 (tests/arc-parity, the spec's spec.json). */
+
+.app {
+  /* Where the floating (slid-out) sidebar floats from the window edge: ARC_FLOAT_INSET. */
+  --arc-float-inset: 5px;
+  /* The 0.5pt dark rim that hugs the page card in a dark Space. */
+  --arc-card-rim: color(display-p3 0.1059 0.1059 0.1216);
+
+  /* Type: SF Pro, the system font, at default tracking, in every part of Arc's chrome.
+     Use as `font: var(--arc-font-row-title)` with `letter-spacing: var(--arc-tracking)`.
+     Each token is weight, size and the family; colour comes from the --ink-* tokens. */
+  --arc-font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --arc-tracking: 0;
+  --arc-font-row-title: 400 14px/1.2 var(--arc-font-family);
+  --arc-font-folder-title: 600 14px/1.2 var(--arc-font-family);
+  --arc-font-space-title: 600 13px/1.2 var(--arc-font-family);
+  --arc-font-new-tab: 400 14px/1.2 var(--arc-font-family);
+  --arc-font-address: 400 13px/1.2 var(--arc-font-family);
+  --arc-font-clear: 700 10px/1.2 var(--arc-font-family);
+  --arc-font-hint-title: 500 13px/1.2 var(--arc-font-family);
+  --arc-font-hint-body: 400 11.5px/15px var(--arc-font-family);
+  --arc-font-banner: 500 11.5px/1.2 var(--arc-font-family);
+  --arc-font-command-input: 500 18px/1.2 var(--arc-font-family);
+  --arc-font-command-row: 500 13px/1.2 var(--arc-font-family);
+  --arc-font-command-action: 600 12.5px/1.2 var(--arc-font-family);
+  --arc-font-little-row: 500 13px/1.2 var(--arc-font-family);
+  --arc-font-menu-item: 400 13px/1.2 var(--arc-font-family);
+}
+
+/* The page card in a dark Space: no drop shadow, only the rim (Arc's card sits flat on the gradient). */
+.app[data-theme='dark'] .card {
+  box-shadow: 0 0 0 0.5px var(--arc-card-rim);
+}
+
+@container style(--gap: 0px) {
+  .app[data-theme='dark'] .card {
+    box-shadow: none;
+  }
+}

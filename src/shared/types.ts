@@ -75,6 +75,8 @@ export interface SpaceTheme {
   photo?: { id: string; tone: 'light' | 'dark' };
   /** A gradient you made: 2–4 colours along an angle. */
   gradient?: { colors: string[]; angle: number };
+  /** Arc's own default look (the "Arc" preset): the gradient is painted exactly as given in Display P3, with Arc's lavender ink, in dark mode (see theme.ts). */
+  arc?: true;
 }
 
 export interface Space {
