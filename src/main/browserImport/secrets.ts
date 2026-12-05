@@ -112,8 +112,8 @@ export async function importSecrets(t: SecretsTarget): Promise<ImportSecretsResu
   const out = { passwords: 0, cookies: 0, cookiesFailed: 0 };
   if (t.want.passwords) {
     const rows = passwordRows(folder, key);
+    // A vault that can't take them leaves passwords at 0; logins below still come across.
     const res = rows.length ? await t.importRows(rows) : null;
-    if (res && !res.ok) return { error: 'unavailable' };
     if (res?.ok) out.passwords = res.value.added + res.value.updated;
   }
   if (t.want.cookies) {
