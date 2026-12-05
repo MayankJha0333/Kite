@@ -46,16 +46,16 @@
 }
 
 /* The hidden sidebar, brought out by the pointer at the window's edge: a floating sheet of
-   the shell's own paper over the page. Its 6px inset is the one App.tsx gives the window
+   the shell's own paper over the page. Its inset (ARC_FLOAT_INSET) is the one App.tsx gives the window
    buttons. */
 .app[data-sidebar-peek] .sidebar {
   transform: none;
   opacity: 1;
   pointer-events: auto;
   z-index: var(--z-sidebar);
-  top: 6px;
-  bottom: 6px;
-  left: 6px;
+  top: var(--arc-float-inset);
+  bottom: var(--arc-float-inset);
+  left: var(--arc-float-inset);
   border-radius: var(--r-xl);
   background: var(--chrome-mid);
   box-shadow: var(--elev-3);
@@ -64,7 +64,7 @@
 
 .app[data-side='right'][data-sidebar-peek] .sidebar {
   left: auto;
-  right: 6px;
+  right: var(--arc-float-inset);
 }
 
 .edge-hotzone {

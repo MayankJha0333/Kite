@@ -3,11 +3,15 @@ import { defaultShields } from './shields';
 import type { AppState, Settings, Space } from './types';
 import { newId } from './ids';
 import { defaultHome } from './home';
+import { ARC_PAGE_INSET, ARC_PAGE_RADIUS, ARC_SIDEBAR_WIDTH } from './arcLayout';
 
 export const STATE_VERSION = 1;
 
-/** Bumped when the default page layout changes for everyone (see loadState). 2: the page margin default is Floating (10), Arc's floating card. */
-export const LAYOUT_VERSION = 2;
+/**
+ * Bumped when the default page layout changes for everyone (see loadState). 2: the page margin default is
+ * Floating (10), Arc's floating card. 3: Arc's measured layout, a 228 wide sidebar and a card with 5 corners.
+ */
+export const LAYOUT_VERSION = 3;
 
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
@@ -121,12 +125,12 @@ export const SEARCH_ENGINES: { label: string; template: string }[] = [
 export function defaultSettings(): Settings {
   return {
     sidebarSide: 'left',
-    sidebarWidth: 264,
+    sidebarWidth: ARC_SIDEBAR_WIDTH,
     sidebarCollapsed: false,
     density: 'comfortable',
     fontScale: 1,
-    radius: 12,
-    gap: 10,
+    radius: ARC_PAGE_RADIUS,
+    gap: ARC_PAGE_INSET,
     showUrlBar: true,
     showTabCloseOnHover: true,
     favoritesColumns: 4,

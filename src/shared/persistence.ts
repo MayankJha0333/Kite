@@ -4,6 +4,7 @@ import { sanitizeShields } from './shields';
 import { sanitizeHome } from './home';
 // Loading saved state safely: fill in anything missing, drop anything broken.
 
+import { ARC_PAGE_RADIUS, ARC_SIDEBAR_WIDTH } from './arcLayout';
 import { createInitialState, defaultSettings, DEFAULT_SHORTCUTS, defaultTheme, LAYOUT_VERSION, STATE_VERSION } from './defaults';
 import type { AppState, ID, Item } from './types';
 
@@ -67,6 +68,9 @@ export function loadState(raw: unknown): AppState {
   const hadLayout = isObj(s.settings) ? (s.settings as { layoutVersion?: unknown }).layoutVersion : undefined;
   if (!(typeof hadLayout === 'number' && hadLayout >= LAYOUT_VERSION)) {
     if (state.settings.gap === 0 || state.settings.gap === 8) state.settings.gap = 10;
+    // Version 3 (Arc's measured layout): a copy still on the earlier defaults (264 wide, corners 12) moves to Arc's 228 and 5.
+    if (state.settings.sidebarWidth === 264) state.settings.sidebarWidth = ARC_SIDEBAR_WIDTH;
+    if (state.settings.radius === 12) state.settings.radius = ARC_PAGE_RADIUS;
     state.settings.layoutVersion = LAYOUT_VERSION;
   }
   // Earlier versions had home page "scenes"; the same pictures are now Space themes.

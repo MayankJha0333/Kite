@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { activeSpace } from '@shared/tree';
+import { ARC_FLOAT_INSET, ARC_TRAFFIC_LIGHTS } from '@shared/arcLayout';
 import { useKite, setUi } from './store';
 import { useBoot } from './boot';
 import { themeVars, resolveDark } from './theme';
@@ -49,12 +50,12 @@ function Shell() {
     if (!desktopChrome || !isMac) return;
     const place = () => {
       const peek = collapsed && sidebarPeek;
-      const inset = peek ? 6 : 0;
-      const x = settings.sidebarSide === 'left' ? inset + 16 : window.innerWidth - inset - settings.sidebarWidth + 14;
+      const inset = peek ? ARC_FLOAT_INSET : 0;
+      const x = settings.sidebarSide === 'left' ? inset + ARC_TRAFFIC_LIGHTS.x : window.innerWidth - inset - settings.sidebarWidth + 14;
       // Full screen: macOS shows the buttons itself when you move to the top edge, like
       // every other app, so they are left on and nothing in Kite is reserved for them.
       if (fullscreen) return bridge.setWindowButtons({ visible: true, x: 16, y: 16 });
-      bridge.setWindowButtons({ visible: !collapsed || peek, x, y: inset + 16 });
+      bridge.setWindowButtons({ visible: !collapsed || peek, x, y: inset + ARC_TRAFFIC_LIGHTS.y });
     };
     place();
     if (settings.sidebarSide !== 'right') return;

@@ -5,7 +5,7 @@ import * as ops from '@shared/ops';
 import { displayUrl, hostOf, isNewTabUrl } from '@shared/url';
 import { extensionPageOf, useExtensionPages } from '../extensions';
 import { activeSpace, isBlankTab } from '@shared/tree';
-import { ARCHIVE_CHOICES } from '@shared/defaults';
+import { ARCHIVE_CHOICES, defaultSettings } from '@shared/defaults';
 import { act, setUi, useKite } from '../store';
 import { actions, focusStartPage, selectItem } from '../commands';
 import { desktopChrome, isMac } from '../platform';
@@ -331,7 +331,7 @@ function SidebarResizer() {
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);
       }}
-      onDoubleClick={() => act((d) => void (d.settings.sidebarWidth = 264))}
+      onDoubleClick={() => act((d) => void (d.settings.sidebarWidth = defaultSettings().sidebarWidth))}
     />
   );
 }
