@@ -47,6 +47,7 @@ import { askMacOwner, cancelMacOwnerPrompt } from './passwords/macAuth';
 import { Vault } from './passwords/vault';
 import { checkForUpdate } from './updates';
 import { isUpdateUrl } from '../shared/updates';
+import { setupClaude } from './claude';
 import { DEFAULT_PARTITION, isKitePartition, partitionForSpace } from '../shared/profiles';
 import { defaultShields, sanitizeShields, siteKey } from '../shared/shields';
 import type { AppInfo, ClearWhat, Prefs, Result } from '../shared/ipc';
@@ -70,6 +71,7 @@ const present = (win: BrowserWindow) => (quiet ? win.showInactive() : win.show()
 const isWebUrl = (u: string) => /^https?:\/\//i.test(u);
 
 let storage: Storage;
+let claude: ReturnType<typeof setupClaude> | undefined;
 let vault: Vault | null = null;
 let passwords: ReturnType<typeof setupPasswords> | null = null;
 let mainWindow: BrowserWindow | null = null;
@@ -1735,6 +1737,8 @@ if (!gotLock) {
     ensureJar(PARTITION);
     network.prefsChanged();
     setupIpc();
+    claude = setupClaude({ userData: app.getPath('userData'), fromKite, pages, pageWaiters, allWebContents, mainWindow: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null), sendToMain, env: process.env });
+    claude.start();
     setupVault();
     buildAppMenu();
     // macOS: floating videos become panels, so they show over other apps (even full-screen ones).
@@ -1764,6 +1768,7 @@ if (!gotLock) {
     void Promise.race([clearing.catch(() => undefined), new Promise((r) => setTimeout(r, 500))]).then(() => app.quit());
   });
   app.on('will-quit', () => {
+    void claude?.stop();
     globalShortcut.unregisterAll();
     cancelMacOwnerPrompt();
   });

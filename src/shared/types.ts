@@ -88,6 +88,8 @@ export interface Space {
   today: ID[];
   /** Its own cookies, logins and site data, separate from other Spaces. */
   isolated?: boolean;
+  /** Claude's Space (Settings › Claude): the only tabs Claude Code can use. At most one; its tabs never sleep. */
+  claude?: true;
   /** Overrides the global auto-archive time for this Space. */
   archiveAfterMs?: number | null;
   /** The Pinned section folded away (Arc: Collapse Pinned Section); the open pinned tab still shows. */

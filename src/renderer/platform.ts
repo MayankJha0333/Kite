@@ -102,6 +102,8 @@ function makeWebBridge(): KiteBridge {
   const actionState = new Emitter<import('@shared/ipc').ExtensionAction[]>();
   const sidePanelAsked = new Emitter<{ extensionId: string; url: string }>();
   let actions: import('@shared/ipc').ExtensionAction[] = [];
+  const claudeState = new Emitter<import('@shared/claude').ClaudeStatus>();
+  let claude: import('@shared/claude').ClaudeStatus = { state: 'off' };
   const permState = new Emitter<import('@shared/ipc').SitePermission[]>();
   let dl: import('@shared/downloads').DownloadEntry[] = [];
   let exts: import('@shared/extensions').ExtensionInfo[] = [];
@@ -405,6 +407,15 @@ function makeWebBridge(): KiteBridge {
     onFillPromptKey: () => () => undefined,
     fillPassword() {},
     fillGeneratedPassword() {},
+    claudeStatus: async () => claude,
+    onClaudeStatus: (cb) => claudeState.on(cb),
+    claudeAct: async (action) => {
+      claude = action === 'off' ? { state: 'off' } : { state: 'on', url: 'http://127.0.0.1:4777/mcp', addCommand: 'claude mcp add --transport http --scope user kite http://127.0.0.1:4777/mcp --header "Authorization: Bearer 0"', cli: 'missing', lastCallAt: null };
+      claudeState.emit(claude);
+      return claude;
+    },
+    setClaudeSpace() {},
+    onClaudeRequest: () => () => undefined,
   };
 }
 

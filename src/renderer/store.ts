@@ -7,6 +7,7 @@ import { serialize } from '@shared/persistence';
 import type { AppState, ID } from '@shared/types';
 import { bridge } from './platform';
 import { keepAwake } from '@shared/sleep';
+import { inClaudeSpace } from '@shared/spaces';
 
 export type Panel = 'settings' | 'archive' | 'history' | 'boosts' | 'boost' | 'routing' | 'import' | 'space' | 'shortcuts' | 'downloads' | 'extensions' | 'welcome' | 'customize' | null;
 
@@ -165,11 +166,11 @@ export function toast(text: string, actionLabel?: string, action?: () => void, m
 export function markLoaded(id: ID) {
   setUi((u) => {
     const limit = getS().settings.awakeTabs ?? MAX_LOADED;
-    // Never put to sleep a tab that is playing, or whose video is floating.
+    // Never put to sleep a tab that is playing, whose video is floating, or that is in Claude's Space.
     const s = getS();
     const shown = s.items[s.activeBySpace[s.activeSpaceId] ?? ''];
     const visible = shown?.kind === 'split' ? shown.panes : [];
-    return { loaded: keepAwake(u.loaded, id, limit, (x) => !!u.playing[x] || u.pipped.includes(x) || visible.includes(x)) };
+    return { loaded: keepAwake(u.loaded, id, limit, (x) => !!u.playing[x] || u.pipped.includes(x) || visible.includes(x) || inClaudeSpace(s, x)) };
   });
 }
 

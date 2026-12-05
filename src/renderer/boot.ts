@@ -9,6 +9,7 @@ import { bridge, isMac, now } from './platform';
 import { getS, getUi, markLoaded, startAutosave, unload, useKite } from './store';
 import { openUrl, runAction, autoArchiveNow, openInSplit, selectItem, warmPinnedSites } from './commands';
 import { handleOpenRequest, handleExternalUrl } from './routingRuntime';
+import { startClaude } from './claudeRuntime';
 import { watchBoosts } from './boostRuntime';
 import { startPip } from './pipRuntime';
 import { startBrowser } from './browserRuntime';
@@ -42,6 +43,7 @@ export async function boot() {
   watchBoosts();
   startPip();
   startBrowser();
+  startClaude();
   startSounds();
   watchUpdates();
   watchHome();

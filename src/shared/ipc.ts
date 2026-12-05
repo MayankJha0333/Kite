@@ -6,6 +6,8 @@ export interface OpenRequest {
   url: string;
   disposition: LinkDisposition;
   sourceTabId: string | null;
+  /** Claude's tool opens the tab in this Space, in the background (the UI marks its page loaded). */
+  spaceId?: string;
 }
 
 export interface LittleInit {
@@ -284,6 +286,16 @@ export interface KiteBridge {
   extensionAcceptUpdate(id: string): Promise<Result<true>>;
   /** Keeps the installed version; the next check offers the update again. */
   extensionDismissUpdate(id: string): void;
+
+  // ---- Claude ----
+  claudeStatus(): Promise<import('./claude').ClaudeStatus>;
+  onClaudeStatus(cb: (v: import('./claude').ClaudeStatus) => void): () => void;
+  /** Set up Claude (or make a new key, or turn it off). Resolves to the status afterwards. */
+  claudeAct(action: import('./claude').ClaudeAction): Promise<import('./claude').ClaudeStatus>;
+  /** The tabs in Claude's Space, whenever they change (null = there is no such Space). */
+  setClaudeSpace(view: import('./claude').ClaudeSpaceView): void;
+  /** Claude's tools ask for a tab in its Space to be closed or loaded. */
+  onClaudeRequest(cb: (v: import('./claude').ClaudeRequest) => void): () => void;
 
   // ---- Passwords ----
   passwordVaultState(): Promise<import('./passwords').VaultState>;

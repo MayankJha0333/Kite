@@ -8,7 +8,7 @@ import { locate } from '@shared/tree';
 import type { ID } from '@shared/types';
 import { act, getS, getUi, markLoaded, setUi, toast, unload, useKite } from './store';
 import { createFolder, deleteFolder, setAllFolders } from '@shared/folders';
-import { createSpace, nthSpace, stepSpace, switchSpace } from '@shared/spaces';
+import { createSpace, inClaudeSpace, nthSpace, stepSpace, switchSpace } from '@shared/spaces';
 import { clearToday, runAutoArchive } from '@shared/archive';
 import * as split from '@shared/split';
 import { createNote } from '@shared/notes';
@@ -334,8 +334,9 @@ export function sleepTab(id: ID) {
 export function sleepOtherTabs() {
   const u = getUi();
   const keep = new Set([...visibleTabs(), ...u.pipped, ...Object.keys(u.playing).filter((k) => u.playing[k])]);
-  const n = u.loaded.filter((x) => !keep.has(x)).length;
-  setUi({ loaded: sleepAllBut(u.loaded, (x) => keep.has(x)) });
+  const n = u.loaded.filter((x) => !keep.has(x) && !inClaudeSpace(getS(), x)).length;
+  const s = getS();
+  setUi({ loaded: sleepAllBut(u.loaded, (x) => keep.has(x) || inClaudeSpace(s, x)) });
   toast(n ? `Put ${n} tab${n === 1 ? '' : 's'} to sleep` : 'No other tabs are awake');
 }
 
@@ -539,6 +540,7 @@ export const actions: Record<string, () => void> = {
   importArc: () => setUi({ panel: 'import' }),
   welcome: () => setUi({ panel: 'welcome' }),
   customize: () => setUi({ panel: 'customize' }),
+  claudeSetup: () => setUi({ panel: 'settings', panelArg: 'claude' }),
   downloadsPanel: () => setUi({ panel: 'downloads' }),
   extensionsPanel: () => setUi({ panel: 'extensions' }),
   privacyPanel: () => setUi({ panel: 'settings', panelArg: 'privacy' }),

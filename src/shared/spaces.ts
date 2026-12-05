@@ -2,7 +2,8 @@
 
 import { makeSpace } from './defaults';
 import { defaultTheme, sanitizeTheme } from './spaceTheme';
-import type { AppState, ID, SpaceTheme } from './types';
+import type { AppState, ID, Space, SpaceTheme } from './types';
+import { locate } from './tree';
 import { archiveItem } from './archive';
 
 export interface NewSpaceOpts {
@@ -76,4 +77,24 @@ export function moveSpace(s: AppState, id: ID, toIndex: number): void {
   if (i < 0) return;
   const [sp] = s.spaces.splice(i, 1);
   s.spaces.splice(Math.max(0, Math.min(toIndex, s.spaces.length)), 0, sp);
+}
+
+export const claudeSpace = (s: AppState): Space | undefined => s.spaces.find((x) => x.claude);
+
+/** Claude's Space, made if there is none yet. Never switches to it; its tabs are never archived. */
+export function ensureClaudeSpace(s: AppState): ID {
+  const have = claudeSpace(s);
+  if (have) return have.id;
+  const id = createSpace(s, { name: 'Claude', icon: '✳', activate: false });
+  const sp = s.spaces.find((x) => x.id === id)!;
+  sp.isolated = true;
+  sp.claude = true;
+  sp.archiveAfterMs = null;
+  return id;
+}
+
+/** True for a tab in Claude's Space: it is kept awake, since Claude may use it at any time. */
+export function inClaudeSpace(s: AppState, tabId: ID): boolean {
+  const sp = claudeSpace(s);
+  return !!sp && locate(s, tabId)?.spaceId === sp.id;
 }
