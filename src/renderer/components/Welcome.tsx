@@ -15,6 +15,7 @@ import { formatShortcut } from '@shared/shortcuts';
 import { setSpaceTheme } from '@shared/spaces';
 import { activeSpace } from '@shared/tree';
 import { STARTER_FAVORITES, WELCOME_STEPS, WELCOME_TEXT, forPlatform, isLastStep, setStarterFavorite, sidebarPlaces, starterFavorite, stepFrom, type WelcomeStep } from '@shared/welcome';
+import { browserById, type FoundProfile } from '@shared/browserImport';
 import { bridge, isMac, now } from '../platform';
 import { act, setUi, toast, useKite } from '../store';
 import { focusStartPage } from '../commands';
@@ -121,27 +122,46 @@ function FirstRun() {
   );
 }
 
-/** Step 1. Only people who have Arc's data on this computer are offered the way across. */
+/** Step 1. People with another browser (or Arc) on this computer are offered the way across. */
 function Hello() {
   const [hasArc, setHasArc] = useState(false);
+  const [other, setOther] = useState<FoundProfile | null>(null);
   useEffect(() => {
     let live = true;
     void bridge
       .readDefaultArcFile()
       .then((f) => live && setHasArc(!!f))
       .catch(() => undefined);
+    void bridge
+      .findBrowsers()
+      // BROWSERS is in the order to offer them; Arc, which has its own link, is last.
+      .then((list) => live && setOther(list.find((p) => p.browser !== 'arc') ?? null))
+      .catch(() => undefined);
     return () => {
       live = false;
     };
   }, []);
-  if (!hasArc) return <div data-testid="welcome-hello" />;
+  if (!hasArc && !other) return <div data-testid="welcome-hello" />;
+  const name = other && browserById(other.browser)!.name;
   return (
-    <p className="first-run-aside" data-testid="welcome-hello">
-      Coming from Arc?{' '}
-      <button className="link" data-testid="welcome-import-go" onClick={() => leaveForImport('hello')}>
-        Bring your Spaces and pinned tabs
-      </button>
-    </p>
+    <div data-testid="welcome-hello">
+      {other && (
+        <p className="first-run-aside">
+          Coming from {name}?{' '}
+          <button className="link" data-testid="welcome-import-browser-go" onClick={() => leaveForImport('hello', 'import-browser')}>
+            Bring everything from {name}
+          </button>
+        </p>
+      )}
+      {hasArc && (
+        <p className="first-run-aside">
+          Coming from Arc?{' '}
+          <button className="link" data-testid="welcome-import-go" onClick={() => leaveForImport('hello')}>
+            Bring your Spaces and pinned tabs
+          </button>
+        </p>
+      )}
+    </div>
   );
 }
 

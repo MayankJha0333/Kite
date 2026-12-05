@@ -6,6 +6,7 @@ import { HistoryPage } from './HistoryPage';
 import { BoostEditor, BoostsList } from './Boosts';
 import { RoutingPanel } from './Routing';
 import { ImportArc } from './ImportArc';
+import { ImportBrowser } from './ImportBrowser';
 import { DownloadsPanel } from './Downloads';
 import { ExtensionsPanel } from './Extensions';
 import { Welcome } from './Welcome';
@@ -48,6 +49,7 @@ function PanelSwitch() {
   if (panel === 'boosts') return <BoostsList />;
   if (panel === 'routing') return <RoutingPanel />;
   if (panel === 'import') return <ImportArc />;
+  if (panel === 'import-browser') return <ImportBrowser />;
   // Settings is a page inside the page area (see Stage), not a sheet.
   if (panel === 'downloads') return <DownloadsPanel />;
   if (panel === 'extensions') return <ExtensionsPanel />;

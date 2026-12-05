@@ -9,7 +9,7 @@ import { bridge } from './platform';
 import { keepAwake } from '@shared/sleep';
 import { inClaudeSpace } from '@shared/spaces';
 
-export type Panel = 'settings' | 'archive' | 'history' | 'boosts' | 'boost' | 'routing' | 'import' | 'space' | 'shortcuts' | 'downloads' | 'extensions' | 'welcome' | 'customize' | null;
+export type Panel = 'settings' | 'archive' | 'history' | 'boosts' | 'boost' | 'routing' | 'import' | 'import-browser' | 'space' | 'shortcuts' | 'downloads' | 'extensions' | 'welcome' | 'customize' | null;
 
 export interface Toast {
   id: number;

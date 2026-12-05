@@ -51,6 +51,7 @@ import { Vault } from './passwords/vault';
 import { checkForUpdate } from './updates';
 import { isUpdateUrl } from '../shared/updates';
 import { setupClaude } from './claude';
+import { setupBrowserImport } from './browserImport';
 import { DEFAULT_PARTITION, isKitePartition, partitionForSpace } from '../shared/profiles';
 import { defaultShields, sanitizeShields, siteKey } from '../shared/shields';
 import type { AppInfo, ClearWhat, NativeMenuItem, Prefs, Result } from '../shared/ipc';
@@ -1483,6 +1484,7 @@ function setupIpc() {
     if (!existsSync(p)) return null;
     return { path: p, text: readFileSync(p, 'utf8') };
   });
+  setupBrowserImport(handle, { vault: () => vault, extensions: () => extensions, jar: ensureJar });
   handle('browser:set-default', () => app.setAsDefaultProtocolClient('http') && app.setAsDefaultProtocolClient('https'));
   handle('browser:is-default', () => app.isDefaultProtocolClient('https'));
   handle('app:info', (): AppInfo => ({
@@ -1607,6 +1609,7 @@ function buildAppMenu() {
         item('Print Page…', 'print'),
         sep(),
         item('Import from Arc…', 'importArc'),
+        item('Import from Another Browser…', 'importBrowser'),
         item('Set as Default Browser', 'setDefaultBrowser'),
         sep(),
         isMac ? { role: 'close' } : { role: 'quit' },

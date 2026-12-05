@@ -538,6 +538,7 @@ export const actions: Record<string, () => void> = {
   boostsPanel: () => setUi({ panel: 'boosts' }),
   routingPanel: () => setUi({ panel: 'routing' }),
   importArc: () => setUi({ panel: 'import' }),
+  importBrowser: () => setUi({ panel: 'import-browser' }),
   welcome: () => setUi({ panel: 'welcome' }),
   customize: () => setUi({ panel: 'customize' }),
   claudeSetup: () => setUi({ panel: 'settings', panelArg: 'claude' }),
