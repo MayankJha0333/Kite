@@ -540,6 +540,7 @@ export const actions: Record<string, () => void> = {
   importArc: () => setUi({ panel: 'import' }),
   welcome: () => setUi({ panel: 'welcome' }),
   customize: () => setUi({ panel: 'customize' }),
+  claudeSetup: () => setUi({ panel: 'settings', panelArg: 'claude' }),
   downloadsPanel: () => setUi({ panel: 'downloads' }),
   extensionsPanel: () => setUi({ panel: 'extensions' }),
   privacyPanel: () => setUi({ panel: 'settings', panelArg: 'privacy' }),

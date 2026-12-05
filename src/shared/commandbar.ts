@@ -61,6 +61,7 @@ export const ACTION_CATALOG: ActionDef[] = [
   { id: 'privacyPanel', title: 'Privacy & Security', keywords: 'shields ads blocker cookies permissions https clear data' },
   { id: 'toggleShields', title: 'Turn Shields On / Off', keywords: 'ad blocker ads trackers adblock' },
   { id: 'siteInfo', title: 'About This Site', keywords: 'security lock certificate permissions cookies' },
+  { id: 'claudeSetup', title: 'Set up Claude…', keywords: 'claude ai agent assistant code mcp connect space' },
   { id: 'importArc', title: 'Import from Arc', keywords: 'migrate spaces tabs' },
   { id: 'customize', title: 'Customize Kite', keywords: 'look layout theme appearance sidebar density corners margin motion personalise personalize preset' },
   { id: 'welcome', title: 'Welcome to Kite', keywords: 'tour setup start onboarding theme preset first' },

@@ -3,6 +3,7 @@ import { Keyboard, RotateCcw, Upload, Download, AlertTriangle, ShieldCheck, Tras
 import type { AppInfo, SitePermission } from '@shared/ipc';
 import type { UpdateInfo } from '@shared/updates';
 import { AdBlockPage } from './AdBlock';
+import { ClaudeSection } from './ClaudeSettings';
 import { ARCHIVE_CHOICES, SEARCH_ENGINES, SHORTCUT_LABELS, DEFAULT_SHORTCUTS, createInitialState } from '@shared/defaults';
 import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts, setShortcut, shortcutConflict, updateSettings, LIMITS, type BackupInfo } from '@shared/settings';
 import { CORNERS, DENSITIES, MARGINS, TEXT_SIZES, cornerOf, marginOf, textSizeOf } from '@shared/customize';
@@ -18,7 +19,7 @@ import { actions, sleepOtherTabs, switchSpaceCmd } from '../commands';
 import { playSound } from '../sound';
 import { checkForUpdateNow, openUpdate } from '../updateRuntime';
 
-type Section = 'search' | 'links' | 'tabs' | 'motion' | 'updates' | 'spaces' | 'layout' | 'adblock' | 'security' | 'keys' | 'extensions' | 'data' | 'about';
+type Section = 'claude' | 'search' | 'links' | 'tabs' | 'motion' | 'updates' | 'spaces' | 'layout' | 'adblock' | 'security' | 'keys' | 'extensions' | 'data' | 'about';
 type Tab = 'general' | 'appearance' | 'privacy' | 'shortcuts' | 'advanced';
 interface SectionDef {
   id: Section;
@@ -29,6 +30,7 @@ interface SectionDef {
 }
 
 const SECTIONS: SectionDef[] = [
+  { id: 'claude', label: 'Claude', words: 'claude anthropic ai agent assistant code mcp space tools connect' },
   { id: 'search', label: 'Search', words: 'search engine google duckduckgo kagi bing brave custom address bar' },
   { id: 'links', label: 'Links from other apps', words: 'link routing default browser links other apps mail slack rules little window' },
   { id: 'tabs', label: 'Tabs, Peek and video', words: 'archive tabs little window memory sleep awake tidy titles pinned peek shift click video picture floating pop out' },
@@ -53,7 +55,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode; sections: Section[]
   { id: 'appearance', label: 'Appearance', icon: <Palette size={16} />, sections: ['spaces', 'layout'] },
   { id: 'privacy', label: 'Privacy', icon: <ShieldCheck size={16} />, sections: ['adblock', 'security'] },
   { id: 'shortcuts', label: 'Shortcuts', icon: <Keyboard size={16} />, sections: ['keys'] },
-  { id: 'advanced', label: 'Advanced', icon: <SlidersHorizontal size={16} />, sections: ['extensions', 'data', 'about'] },
+  { id: 'advanced', label: 'Advanced', icon: <SlidersHorizontal size={16} />, sections: ['claude', 'extensions', 'data', 'about'] },
 ];
 /** Older and looser names for a section, so every link into Settings still lands in the right place. */
 const ALIASES: Record<string, Section> = { shields: 'adblock', routing: 'links', boosts: 'extensions', backup: 'data', colours: 'spaces', colors: 'spaces', background: 'spaces', theme: 'spaces', sound: 'motion', peek: 'tabs', video: 'tabs', update: 'updates', connection: 'security', permissions: 'security' };
@@ -88,6 +90,7 @@ export function matchSections(query: string): Section[] {
 }
 
 const RENDER: Record<Section, () => React.ReactNode> = {
+  claude: () => <ClaudeSection />,
   search: () => <SearchEngine />,
   links: () => <Links />,
   tabs: () => <TabsSection />,
