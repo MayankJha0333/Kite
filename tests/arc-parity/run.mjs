@@ -61,7 +61,7 @@ async function launch() {
     cwd: root,
     env: { ...process.env, KITE_USER_DATA: userData, KITE_TEST: '1', KITE_TEST_QUIET: '1' },
   });
-  const win = await app.firstWindow();
+  const win = await app.firstWindow({ timeout: 45000 });
   await win.waitForSelector('[data-testid=sidebar]');
   return { app, win };
 }

@@ -16,13 +16,14 @@ await build({ entryPoints: [join(here, 'seed.ts')], bundle: true, platform: 'nod
 const { seedState } = (await import(join(out, 'seed.cjs'))).default ?? (await import(join(out, 'seed.cjs')));
 writeFileSync(join(out, 'kite-data.json'), JSON.stringify(seedState(`http://example.com:${server.address().port}/`)));
 const app = await electron.launch({ args: ['.', '--host-resolver-rules=MAP example.com 127.0.0.1'], cwd: root, env: { ...process.env, KITE_USER_DATA: out, KITE_TEST: '1', KITE_TEST_QUIET: '1' } });
-const win = await app.firstWindow({ timeout: 150000 });
+const win = await app.firstWindow({ timeout: 40000 });
 const logger = () => { window.__log = []; const t0 = performance.now(); const tick = () => { const w = document.querySelector('webview'); if (w) { const b = w.getBoundingClientRect(); const k = [b.x, b.y, b.width, b.height].join(); if (window.__log.at(-1)?.[1] !== k) window.__log.push([Math.round(performance.now() - t0), k]); } requestAnimationFrame(tick); }; tick(); };
 await win.addInitScript(`(${logger})()`);
 await win.reload();
 if (!process.env.NOSIZE) await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 80, y: 60, width: 1280, height: 800 }));
 await win.locator('webview').first().waitFor({ state: 'attached' });
 await new Promise((r) => setTimeout(r, 3000));
+if (process.env.RECTS) console.log(await win.evaluate(() => { const out = []; const r = (e) => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map((n) => +n.toFixed(1)).join(','); }; for (const sel of document.querySelector('.sidebar') ? ['.sb-top','.sb-top .icon-btn','.url-pill','.favorites-zone','.space-header, .sb-space','.row','.sb-head','.sb-rule','.sb-clear','.row.new-tab','.sb-footer','.sb-footer .icon-btn','.sb-footer *'] : []) for (const e of document.querySelectorAll('.sidebar ' + sel.split(',')[0])) out.push(sel + ' ' + (e.getAttribute('aria-label') || e.getAttribute('data-title') || e.textContent.slice(0, 14)) + ' ' + r(e)); return out.join('\n'); }));
 console.log(await win.evaluate(async () => {
   const r = (e) => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map((n) => +n.toFixed(1)).join(','); };
   const wv = document.querySelector('.surface-slot[data-visible] webview');

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreHorizontal, Trash2 } from 'lucide-react';
 import type { ID, Space } from '@shared/types';
 import { ARCHIVE_CHOICES } from '@shared/defaults';
 import { createSpace, deleteSpace, updateSpace, moveSpace } from '@shared/spaces';
@@ -15,6 +15,10 @@ import { useImageUrl } from '../images';
 import { useSystemDark } from '../systemDark';
 import { backdropById } from '@shared/backdrops';
 import { now } from '../platform';
+import { SFSymbol } from './SFSymbol';
+
+/** The icon a Space gets when nobody chose one. Arc draws its own planet there. */
+const DEFAULT_SPACE_ICON = '✦';
 
 /**
  * The Space's name, as the label over its list. Its menu ("…") and the fold for its pinned
@@ -44,7 +48,7 @@ export function SpaceHeader({ space }: { space: Space }) {
         setUi({ menu: null, renamingSpace: space.id });
       }}
     >
-      <span className="space-icon">{space.icon}</span>
+      <span className="space-icon">{space.icon === DEFAULT_SPACE_ICON ? <SFSymbol name="planet" size={14} /> : space.icon}</span>
       {renaming ? <SpaceNameInput space={space} /> : <span className="space-name" data-testid="space-name">{space.name}</span>}
       {space.isolated && !renaming && <span className="space-badge" title="This Space has its own logins and cookies" data-testid="space-isolated-badge">Separate logins</span>}
       {!renaming && space.pinned.length > 0 && (
@@ -212,7 +216,7 @@ export function SpaceBar() {
   };
 
   return (
-    <div className="space-bar" role="tablist" aria-label="Spaces" data-testid="space-bar" ref={bar}>
+    <div className="space-bar" role="tablist" aria-label="Spaces" data-testid="space-bar" data-single={spaces.length === 1 || undefined} ref={bar}>
       {spaces.map((sp) => (
         <DropZone key={sp.id} zone={{ type: 'space', spaceId: sp.id }} className="space-dot-wrap">
           <button
@@ -236,7 +240,7 @@ export function SpaceBar() {
         </DropZone>
       ))}
       <button className="space-dot" aria-label="New Space" title="New Space" data-testid="btn-new-space" onClick={newSpaceCmd}>
-        <Plus size={16} />
+        <SFSymbol name="plus" size={17} weight="semibold" />
       </button>
     </div>
   );

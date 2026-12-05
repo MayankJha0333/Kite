@@ -57,7 +57,7 @@ describe("Arc's springs and colours", () => {
   it('the presets keep Arc\'s numbers and turn into the CASpringAnimation physics', () => {
     expect(ARC_SPRINGS.firm).toEqual({ response: 0.25, damping: 0.9 });
     expect(ARC_SPRINGS.springyExtraFast).toEqual({ response: 0.08, damping: 0.8 });
-    expect(Object.keys(ARC_SPRINGS)).toHaveLength(7);
+    expect(Object.keys(ARC_SPRINGS)).toHaveLength(8); // Arc's seven presets plus rowPress
     expect(springStiffness(ARC_SPRINGS.firm)).toBeCloseTo((2 * Math.PI / 0.25) ** 2, 6);
     expect(springDamping(ARC_SPRINGS.firm)).toBeCloseTo((4 * Math.PI * 0.9) / 0.25, 6);
     // Underdamped ones overshoot, the firm ones do not; the extra slow one is the longest.

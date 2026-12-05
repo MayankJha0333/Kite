@@ -10,6 +10,19 @@
   /* The 0.5pt dark rim that hugs the page card in a dark Space. */
   --arc-card-rim: color(display-p3 0.1059 0.1059 0.1216);
 
+  /* Sidebar inks that are not in the theme's --ink scale: the address, a row's close, a disabled toolbar icon, the bottom bar, the divider. */
+  --arc-ink-address: #b1b1b7;
+  --arc-ink-close: #b0afb6;
+  --arc-ink-disabled: #4b4b5a;
+  --arc-ink-bar: #a8a6ae;
+  --arc-rule: #484654;
+  /* The Favorites hint card and Arc's folder glyph. */
+  --arc-hint-fill: #202034;
+  --arc-hint-line: rgba(255, 255, 255, 0.25);
+  --arc-folder-back: #2f56f0;
+  --arc-folder-front: #5f86ff;
+  --arc-folder-edge: #d7e0ff;
+
   /* Type: SF Pro, the system font, at default tracking, in every part of Arc's chrome.
      Use as `font: var(--arc-font-row-title)` with `letter-spacing: var(--arc-tracking)`.
      Each token is weight, size and the family; colour comes from the --ink-* tokens. */
@@ -31,6 +44,20 @@
   --arc-font-menu-item: 400 13px/1.2 var(--arc-font-family);
 }
 
+/* The sidebar's fills are white at a fixed strength in a dark Space: hover 10%, selected 20%. Rows and the address field only; nothing else reads these here. */
+.app[data-theme='dark'] .sidebar {
+  --fill-hover: rgba(255, 255, 255, 0.1);
+  --fill-press: rgba(255, 255, 255, 0.14);
+  --fill-chosen: rgba(255, 255, 255, 0.2);
+  --fill-field: rgba(255, 255, 255, 0.1);
+  --shadow-chosen: none;
+}
+
+/* Rows sit on a 41pt pitch: 36 tall, 5 apart. */
+.sidebar {
+  --row-gap: 5px;
+}
+
 /* The page card in a dark Space: no drop shadow, only the rim (Arc's card sits flat on the gradient). */
 .app[data-theme='dark'] .card {
   box-shadow: 0 0 0 0.5px var(--arc-card-rim);
@@ -40,4 +67,52 @@
   .app[data-theme='dark'] .card {
     box-shadow: none;
   }
+}
+
+/* Favorites hint card: 212 x 90, a dashed ring, a star badge, a title and two lines of body. */
+.fav-hint {
+  position: relative;
+  height: 90px;
+  margin: 0 0 18px;
+  padding: 10px 36px 0;
+  border: 1px dashed var(--arc-hint-line);
+  border-radius: 12px;
+  corner-shape: squircle;
+  background: var(--arc-hint-fill);
+  color: var(--ink);
+  text-align: center;
+}
+
+.fav-hint-badge {
+  display: block;
+  margin: 0 auto;
+}
+
+.fav-hint-title {
+  margin: 8px 0 0;
+  font: var(--arc-font-hint-title);
+  letter-spacing: var(--arc-tracking);
+  line-height: 16px;
+}
+
+.fav-hint-body {
+  margin: 0;
+  color: #a6a6c2;
+  font: var(--arc-font-hint-body);
+  letter-spacing: var(--arc-tracking);
+}
+
+.fav-hint-close {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--arc-ink-close);
+  cursor: default;
 }
