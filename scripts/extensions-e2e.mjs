@@ -103,7 +103,30 @@ async function openStoreTab(id) {
   await win.keyboard.press(`${MOD}+t`);
   await win.getByTestId('cb-input').fill(`https://chromewebstore.google.com/detail/${id}`);
   await win.getByTestId('cb-input').press('Enter');
-  await win.getByTestId('store-bar-add').waitFor({ timeout: 60_000 });
+}
+/** Clicks the store page's own "Add to Chrome" button, which Kite answers; false while it isn't there. */
+const clickStoreButton = (id) =>
+  app.evaluate(async ({ webContents }, sid) => {
+    const wc = webContents.getAllWebContents().find((w) => !w.isDestroyed() && w.getType() === 'webview' && w.getURL().startsWith('https://chromewebstore.google.com/detail/') && w.getURL().includes(sid));
+    if (!wc) return false;
+    return wc.executeJavaScript(`(() => { const b = [...document.querySelectorAll('button')].find((x) => /add to chrome/i.test(x.innerText) && !x.disabled); if (!b) return false; b.click(); return true; })()`);
+  }, id).catch(() => false);
+/**
+ * Starts adding the open store page's extension: with the store's own button when it works (Kite's
+ * bar then steps aside), else with Kite's "Add to Kite" bar. Returns which one it used.
+ */
+async function beginAdd(id) {
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    if (await clickStoreButton(id)) return 'store button';
+    const bar = win.getByTestId('store-bar-add');
+    if ((await bar.count()) && (await bar.isEnabled())) {
+      await bar.click({ timeout: 2000 }).catch(() => undefined);
+      if (await win.getByTestId('ext-review').count()) return 'Kite bar';
+    }
+    await win.waitForTimeout(500);
+  }
+  throw new Error("neither the store's own button nor Kite's bar offered to add it");
 }
 async function openExtensionsPanel() {
   if (await win.getByTestId('extensions').count()) return;
@@ -118,7 +141,7 @@ for (const ext of EXTENSIONS) {
   let localId = '';
   await step(rec, 'review', async () => {
     await openStoreTab(ext.id);
-    await win.getByTestId('store-bar-add').click();
+    rec.addedWith = await beginAdd(ext.id);
     await win.getByTestId('ext-review').waitFor({ timeout: 90_000 });
     rec.verdictInReview = (await maybe(win.getByTestId('ext-verdict-callout'))) || '(none)';
     rec.installButton = await win.getByTestId('ext-install').innerText();
@@ -127,8 +150,14 @@ for (const ext of EXTENSIONS) {
   });
   await step(rec, 'install', async () => {
     await win.getByTestId('ext-install').click();
-    await win.getByTestId('store-bar-added').waitFor({ timeout: 60_000 });
-    rec.verdictInStoreBar = (await maybe(win.getByTestId('store-bar').getByTestId('ext-verdict'))) || '(none)';
+    // Added: in Kite's list (the store's own button then reads "Remove from Chrome", and Kite's bar, if shown, "Added to Kite").
+    const added = () => app.evaluate((_e, sid) => globalThis.__kiteTest.extensions().list().some((x) => x.storeId === sid || x.id === sid), ext.id);
+    const until = Date.now() + 60_000;
+    while (!(await added())) {
+      if (Date.now() > until) throw new Error('not in the list 60 s after Add');
+      await win.waitForTimeout(500);
+    }
+    rec.verdictInStoreBar = (await maybe(win.getByTestId('store-bar').getByTestId('ext-verdict'))) || '(bar stepped aside for the store button)';
     await shot(OUT, `${ext.key}-2-storebar`);
   });
   await step(rec, 'card', async () => {
@@ -286,7 +315,7 @@ await step(results, 'screenshotsV2', async () => {
     await win.keyboard.press('Escape');
   }
   await win.emulateMedia({ colorScheme: 'light' });
-  // The review, before Add (uBlock Origin Lite, which won't work): remove it and offer it again.
+  // The review, before Add (uBlock Origin Lite): remove it and offer it again.
   await openExtensionsPanel();
   const ubol = win.locator('article.ext-card', { hasText: 'uBlock Origin Lite' });
   await ubol.getByTestId('ext-remove').click();
@@ -295,9 +324,9 @@ await step(results, 'screenshotsV2', async () => {
   for (const scheme of ['light', 'dark']) {
     await win.emulateMedia({ colorScheme: scheme });
     await openStoreTab(EXTENSIONS[1].id);
-    await win.getByTestId('store-bar-add').click();
+    await beginAdd(EXTENSIONS[1].id);
     await win.getByTestId('ext-review').waitFor({ timeout: 90_000 });
-    await shot(V2, `review-wont-work-${scheme}`);
+    await shot(V2, `review-${scheme}`);
     await win.getByTestId('ext-cancel').click();
   }
 });
