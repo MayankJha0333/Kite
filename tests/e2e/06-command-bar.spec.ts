@@ -85,7 +85,7 @@ test.describe('command bar', () => {
     await expect(page.getByTestId('url-pill')).toContainText('google.com');
   });
 
-  test('the arrows wrap around, and the selection is filled with Arc's blue, with readable text on it', async ({ page }) => {
+  test("the arrows wrap around, and the selection is filled with Arc's blue, with readable text on it", async ({ page }) => {
     await openApp(page);
     await newTab(page, 'github.com');
     await newTab(page, 'b.com');
