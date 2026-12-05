@@ -7,7 +7,8 @@ import { routeFor } from '@shared/routing';
 import { getS, toast } from './store';
 
 export function handleOpenRequest(req: OpenRequest) {
-  if (!/^https?:\/\//i.test(req.url)) return; // pages may only open web links
+  // Pages may only open web links; the main process also sends an extension's own pages (chrome.tabs.create).
+  if (!/^(https?|chrome-extension):\/\//i.test(req.url)) return;
   switch (req.disposition) {
     case 'background-tab':
       openUrl(req.url, 'background');

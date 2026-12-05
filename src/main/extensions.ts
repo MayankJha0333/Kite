@@ -7,7 +7,7 @@
 import { BrowserWindow, net, type Session } from 'electron';
 import { createHash, randomBytes } from 'node:crypto';
 import { crxPublicKey } from './crxKey';
-import { answerActiveTab, installChromeShims } from '../shared/extensionShims';
+import { installChromeShims } from '../shared/extensionShims';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { unzipSync } from 'fflate';
@@ -62,6 +62,16 @@ export interface ExtensionDeps {
   openUrl(url: string): void;
   onChange(list: ExtensionInfo[]): void;
   log(msg: string): void;
+  /** An extension was loaded into a cookie jar, and why (the engine tells its worker, which fires runtime.onInstalled). */
+  loaded?(ses: Session, extensionId: string, why: LoadReason): void;
+  /** An extension was unloaded from a cookie jar. */
+  unloaded?(ses: Session, extensionId: string): void;
+}
+
+/** Why an extension was loaded: first installed, replaced by a newer version, or just started again. */
+export interface LoadReason {
+  reason: 'install' | 'update' | 'chrome_update';
+  previousVersion?: string;
 }
 
 export function createExtensions(deps: ExtensionDeps) {
@@ -146,10 +156,11 @@ export function createExtensions(deps: ExtensionDeps) {
   }
   const changed = () => deps.onChange(list());
 
-  async function loadInto(ses: Session, id: string) {
+  async function loadInto(ses: Session, id: string, why: LoadReason = { reason: 'chrome_update' }) {
     try {
       prepareBackground(pathOf(id)); // extensions added before Kite did this, and Kite's own files kept current
       const ext = await ses.extensions.loadExtension(pathOf(id), { allowFileAccess: false });
+      deps.loaded?.(ses, ext.id, why); // the worker may already be asking: the engine makes it wait for this
       engineIds.set(id, ext.id);
       errors.delete(id);
     } catch (err) {
@@ -161,6 +172,7 @@ export function createExtensions(deps: ExtensionDeps) {
   function unloadFrom(ses: Session, id: string) {
     const eid = engineIds.get(id) ?? ses.extensions.getAllExtensions().find((e) => resolve(e.path) === resolve(pathOf(id)))?.id;
     if (eid && ses.extensions.getExtension(eid)) ses.extensions.removeExtension(eid);
+    if (eid) deps.unloaded?.(ses, eid);
   }
 
   /** A new cookie jar: give it every extension that is turned on. */
@@ -190,13 +202,16 @@ export function createExtensions(deps: ExtensionDeps) {
     if (!original || !existsSync(join(dir, original))) return;
     mkdirSync(compat, { recursive: true });
     writeFileSync(originalFile, original);
-    writeFileSync(join(compat, 'shims.js'), `(${installChromeShims.toString()})();\n(${answerActiveTab.toString()})(null);\n`);
+    writeFileSync(join(compat, 'shims.js'), `(${installChromeShims.toString()})();\n`);
+    writeFileSync(join(compat, 'after.js'), 'globalThis.__kiteAfterStart && globalThis.__kiteAfterStart();\n');
     // Next to the original, so the worker's address (and every relative script it loads) stays the same folder.
     const wrapper = [...original.split('/').slice(0, -1), WRAPPER].join('/');
     const target = JSON.stringify(`/${original}`);
     writeFileSync(
       join(dir, wrapper),
-      bg.type === 'module' ? `import '/${COMPAT_DIR}/shims.js';\nimport ${target};\n` : `importScripts('/${COMPAT_DIR}/shims.js', ${target});\n`,
+      bg.type === 'module'
+        ? `import '/${COMPAT_DIR}/shims.js';\nimport ${target};\nimport '/${COMPAT_DIR}/after.js';\n`
+        : `importScripts('/${COMPAT_DIR}/shims.js', ${target}, '/${COMPAT_DIR}/after.js');\n`,
     );
     if (current !== wrapper) {
       bg.service_worker = wrapper;
@@ -301,7 +316,7 @@ export function createExtensions(deps: ExtensionDeps) {
     } else {
       renameSync(p.dir, pathOf(id));
       saved.push({ id, enabled: true, source: p.source, storeId: p.storeId, installedAt: Date.now() });
-      for (const ses of deps.sessions()) await loadInto(ses, id);
+      for (const ses of deps.sessions()) await loadInto(ses, id, { reason: 'install' });
     }
     save();
     changed();
@@ -321,11 +336,12 @@ export function createExtensions(deps: ExtensionDeps) {
     const s = saved.find((x) => x.id === id);
     const old = join(root, `.old-${id}`);
     try {
+      const previousVersion = String(readManifest(pathOf(id)).manifest.version ?? '');
       for (const ses of deps.sessions()) unloadFrom(ses, id);
       rmSync(old, { recursive: true, force: true });
       renameSync(pathOf(id), old);
       renameSync(dir, pathOf(id));
-      if (s?.enabled) for (const ses of deps.sessions()) await loadInto(ses, id);
+      if (s?.enabled) for (const ses of deps.sessions()) await loadInto(ses, id, { reason: 'update', previousVersion });
       if (!loadedEverywhere(id)) {
         const why = errors.get(id);
         for (const ses of deps.sessions()) unloadFrom(ses, id);
@@ -511,7 +527,11 @@ export function createExtensions(deps: ExtensionDeps) {
     rmSync(join(root, name), { recursive: true, force: true });
   }
 
-  return { attach, list, previewFile, previewFolder, previewStore, confirm, cancel, setEnabled, remove, openPage, pageUrl, isOwnPage, checkUpdates, acceptUpdate, dismissUpdate };
+  /** Kite's id for an extension, from the id the engine gives it (the same in every session). */
+  const kiteIdOf = (engineId: string) => [...engineIds].find(([, e]) => e === engineId)?.[0];
+  const engineIdOf = (id: string) => engineIds.get(id);
+
+  return { attach, kiteIdOf, engineIdOf, list, previewFile, previewFolder, previewStore, confirm, cancel, setEnabled, remove, openPage, pageUrl, isOwnPage, checkUpdates, acceptUpdate, dismissUpdate };
 }
 
 export type Extensions = ReturnType<typeof createExtensions>;

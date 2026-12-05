@@ -87,25 +87,25 @@ export interface ExtensionPreview extends ExtensionSummary {
   source: ExtensionInfo['source'];
 }
 
-/** What Electron's extension support covers. Shown in Settings. */
+/** What Kite's extension support covers (Electron's own, plus Kite's engine). Shown in Settings. */
 export const ENGINE_SUPPORT = {
   works: [
     'Content scripts and styles that change pages',
     'Background service workers (Manifest V3) and background pages (V2)',
-    'chrome.runtime messaging, chrome.storage, chrome.i18n, chrome.extension',
-    'chrome.webRequest (read and block requests)',
-    'chrome.scripting and chrome.tabs basics (run scripts, send messages, reload)',
-    'Popup and options pages, opened from the Extensions button in the sidebar',
-    'chrome.alarms (while the extension is running)',
+    'chrome.runtime messaging, chrome.storage, chrome.i18n, chrome.extension, chrome.alarms',
+    'chrome.tabs and chrome.windows: finding, opening, switching and closing tabs',
+    'Toolbar buttons with badges, live icons and titles; pop-ups as a bubble; clicks without a pop-up',
+    'Right-click menu items, notifications and the cookies API',
+    'Request blocking rules (chrome.declarativeNetRequest) and chrome.webRequest, so content blockers block',
+    'Offscreen documents, side panels beside the page, and sign-in windows (identity.launchWebAuthFlow)',
+    'Developer-tools panels, in Developer Tools (⌥⌘I)',
     'Automatic updates from the Chrome Web Store',
   ],
   missing: [
-    'Badges and live icon changes on toolbar buttons (chrome.action / browserAction)',
-    'chrome.tabs and chrome.windows for managing tabs and windows (create, move, group)',
-    'chrome.contextMenus, chrome.notifications, chrome.downloads, chrome.bookmarks, chrome.history, chrome.cookies',
-    'chrome.declarativeNetRequest (so most ad-blocking extensions don’t block; use Kite’s Shields instead)',
-    'chrome.identity sign-in, chrome.sidePanel, native messaging',
-    'Developer-tools panels (Kite has no developer tools to show them in)',
+    'Signing in with your Google account (chrome.identity.getAuthToken needs Google Chrome itself)',
+    'Talking to apps on your Mac (native messaging)',
+    'Keyboard shortcuts (chrome.commands) and tab groups',
+    'chrome.downloads, chrome.bookmarks, chrome.history and a replacement new-tab page',
   ],
 } as const;
 
@@ -133,22 +133,14 @@ const API_TEXT: Record<string, string> = {
 
 /** APIs Electron does not provide (requests for these are noted as limits). */
 const UNSUPPORTED: Record<string, string> = {
-  contextMenus: 'right-click menu items',
-  notifications: 'notifications',
   downloads: 'managing downloads',
   bookmarks: 'bookmarks',
   history: 'history',
-  cookies: 'the cookies API',
-  declarativeNetRequest: 'request blocking rules (declarativeNetRequest)',
-  declarativeNetRequestWithHostAccess: 'request blocking rules (declarativeNetRequest)',
-  identity: 'account sign-in',
-  sidePanel: 'a side panel',
+  identity: 'Google account sign-in',
   nativeMessaging: 'talking to other apps',
   tabGroups: 'tab groups',
-  windows: 'managing windows',
   proxy: 'proxy settings',
   debugger: 'the debugger',
-  offscreen: 'offscreen documents',
   commands: 'keyboard shortcuts',
   omnibox: 'address-bar keywords',
   topSites: 'top sites',
@@ -170,20 +162,14 @@ const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.replace(/[\u00
 const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 /**
- * Whether an extension is worth adding. Its core job decides: one whose whole point needs
- * something Kite can't run won't work, however little else it asks for; one that merely
- * uses a few missing extras works partly; the rest works.
+ * Whether an extension is worth adding. One with nothing Kite can run won't work; one that uses
+ * an API Kite still lacks (UNSUPPORTED: Google sign-in, native messaging, shortcuts, …) works
+ * partly, naming what is missing; the rest works.
  */
 export function verdictFor(
   m: Record<string, unknown>,
   f: { limits: string[]; apis: string[]; hasPopup: boolean; hasOptions: boolean; scripts: number },
 ): ExtensionVerdict {
-  const rules = (m.declarative_net_request as { rule_resources?: unknown } | undefined)?.rule_resources;
-  const blocksWithRules = Array.isArray(rules) && rules.length > 0 && !f.apis.includes('webRequestBlocking');
-  if (blocksWithRules) return { level: 'wont-work', reason: 'Blocks nothing in Kite — Kite’s Shields already block ads' };
-  const hasUi = f.hasPopup || f.hasOptions;
-  if ((m.side_panel || f.apis.includes('sidePanel')) && !hasUi && !f.scripts) return { level: 'wont-work', reason: 'Only works in a side panel, which Kite doesn’t have' };
-  if (m.devtools_page && !f.hasOptions) return { level: 'wont-work', reason: 'Only adds a panel to developer tools, which Kite can’t show' };
   if (f.limits.includes(NOTHING_TO_RUN)) return { level: 'wont-work', reason: 'It has nothing Kite can run' };
   const missing = [...new Set(f.apis.map((p) => UNSUPPORTED[p]).filter(Boolean))];
   if (m.chrome_url_overrides) missing.push('a replacement new-tab page');
@@ -234,7 +220,7 @@ export function summarizeManifest(manifest: unknown, messages?: unknown): Extens
   const limits = [...new Set(apis.map((p) => UNSUPPORTED[p]).filter(Boolean))].map((t) => `Uses ${t}, which Kite can’t provide`);
   const action = (m.action ?? m.browser_action ?? m.page_action) as { default_popup?: unknown } | undefined;
   if (m.chrome_url_overrides) limits.push('Replacing the new-tab page isn’t supported');
-  if (m.devtools_page === undefined && !scripts.length && !m.background && !action) limits.push(NOTHING_TO_RUN);
+  if (m.devtools_page === undefined && m.side_panel === undefined && !scripts.length && !m.background && !action) limits.push(NOTHING_TO_RUN);
 
 
   return {

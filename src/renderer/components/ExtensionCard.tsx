@@ -36,15 +36,14 @@ function UpdateStrip({ x, update }: { x: ExtensionInfo; update: NonNullable<Exte
   );
 }
 
-export function ExtensionCard({ x, onDetails }: { x: ExtensionInfo; onDetails: () => void }) {
+export function ExtensionCard({ x, onDetails, fresh }: { x: ExtensionInfo; onDetails: () => void; fresh?: boolean }) {
   const [removing, setRemoving] = useState(false);
   return (
-    <article className="ext-card" data-testid={`ext-${x.id}`} data-enabled={x.enabled || undefined} data-pending={!!x.pendingUpdate || undefined} data-verdict={x.verdict?.level}>
+    <article className="ext-card" data-testid={`ext-${x.id}`} data-enabled={x.enabled || undefined} data-pending={!!x.pendingUpdate || undefined} data-verdict={x.verdict?.level} data-fresh={fresh || undefined}>
       <div className="ext-card-head">
         <ExtIcon name={x.name} icon={x.icon} size="lg" />
         <div className="ext-card-title">
           <h3 data-testid="ext-name">{x.name} <span className="muted">{x.version}</span></h3>
-          <p className="ext-card-meta"><span data-testid="ext-source">{SOURCE_LABEL[x.source]}</span>{x.updatedAt && <span data-testid="ext-updated">Updated {agoText(x.updatedAt, Date.now())}</span>}</p>
         </div>
         <Toggle checked={x.enabled} onChange={(v) => void bridge.extensionEnable(x.id, v)} testId="ext-toggle" label={`${x.name} on`} />
       </div>
@@ -52,7 +51,7 @@ export function ExtensionCard({ x, onDetails }: { x: ExtensionInfo; onDetails: (
       {x.error ? (
         <p className="ext-problem" data-testid="ext-problem"><AlertTriangle size={12} aria-hidden="true" /> Couldn’t start: {x.error}</p>
       ) : (
-        <div className="ext-card-status"><VerdictChip verdict={x.verdict} /></div>
+        x.verdict && x.verdict.level !== 'works' && <div className="ext-card-status"><VerdictChip verdict={x.verdict} /></div>
       )}
       {x.pendingUpdate && <UpdateStrip x={x} update={x.pendingUpdate} />}
       {removing ? (
@@ -63,10 +62,11 @@ export function ExtensionCard({ x, onDetails }: { x: ExtensionInfo; onDetails: (
         </div>
       ) : (
         <div className="ext-card-foot">
-          <button className="btn small" data-testid="ext-details" onClick={onDetails}>Details</button>
-          {x.enabled && x.hasPopup && <button className="btn small" data-testid="ext-open" onClick={(e) => showExtensionPopup(x, e.currentTarget)}><ExternalLink size={12} /> Open</button>}
-          {x.enabled && x.hasOptions && <button className="btn small" data-testid="ext-options" onClick={() => openExtensionPage(x, 'options')}><Settings2 size={12} /> Options</button>}
-          <button className="btn small ghost danger" data-testid="ext-remove" aria-label={`Remove ${x.name}`} onClick={() => setRemoving(true)}><Trash2 size={12} /> Remove</button>
+          <p className="ext-card-meta"><span data-testid="ext-source">{SOURCE_LABEL[x.source]}</span>{x.updatedAt && <span data-testid="ext-updated">Updated {agoText(x.updatedAt, Date.now())}</span>}</p>
+          <button className="btn small ghost" data-testid="ext-details" onClick={onDetails}>Details</button>
+          {x.enabled && x.hasPopup && <button className="btn small ghost" data-testid="ext-open" onClick={(e) => showExtensionPopup(x, e.currentTarget)}><ExternalLink size={12} /> Open</button>}
+          {x.enabled && x.hasOptions && <button className="btn small ghost" data-testid="ext-options" onClick={() => openExtensionPage(x, 'options')}><Settings2 size={12} /> Options</button>}
+          <button className="icon-btn small ext-remove" data-testid="ext-remove" aria-label={`Remove ${x.name}`} title="Remove" onClick={() => setRemoving(true)}><Trash2 size={13} /></button>
         </div>
       )}
     </article>

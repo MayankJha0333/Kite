@@ -56,34 +56,27 @@ const real = {
 const verdict = (m: object) => summarizeManifest(m).verdict!;
 
 describe('the verdict on an extension', () => {
-  it('a content blocker that works through declarativeNetRequest rules will not work, and says Shields already do it', () => {
-    const v = verdict(real.ubol);
-    expect(v.level).toBe('wont-work');
-    expect(v.reason).toMatch(/Blocks nothing in Kite/);
-    expect(v.reason).toMatch(/Shields/);
+  it('a content blocker that works through declarativeNetRequest rules works: Kite applies its rules', () => {
+    expect(verdict(real.ubol)).toMatchObject({ level: 'works' });
+    expect(verdict({ ...real.ubol, declarative_net_request: undefined }).level).toBe('works');
   });
 
-  it('an extension that only uses the rules API for a little (no rulesets) just works partly', () => {
-    expect(verdict({ ...real.ubol, declarative_net_request: undefined }).level).toBe('partial');
+  it('Dark Reader and Google Translate work; Bitwarden works partly, without talking to its desktop app', () => {
+    for (const m of [real.darkReader, real.translate]) expect(verdict(m).level).toBe('works');
+    expect(verdict(real.bitwarden)).toMatchObject({ level: 'partial', reason: 'Works, but without talking to other apps' });
   });
 
-  it('Dark Reader, Bitwarden and Google Translate work partly, and the reason names what is missing', () => {
-    for (const m of [real.darkReader, real.bitwarden, real.translate]) expect(verdict(m).level).toBe('partial');
-    expect(verdict(real.darkReader).reason).toContain('right-click menu items');
-    expect(verdict(real.bitwarden).reason).toMatch(/more$/);
+  it('an extension that adds a developer-tools panel works: the panel shows in Developer Tools', () => {
+    expect(verdict(real.reactDevTools).level).toBe('works');
   });
 
-  it('an extension that only adds a developer-tools panel will not work, one that also has an options page might', () => {
-    const v = verdict(real.reactDevTools);
-    expect(v.level).toBe('wont-work');
-    expect(v.reason).toMatch(/developer tools/);
-    expect(verdict({ ...real.reactDevTools, options_ui: { page: 'o.html' } }).level).not.toBe('wont-work');
-  });
-
-  it('an extension that is only a side panel will not work; with a content script it still has a job', () => {
+  it('an extension that is only a side panel works: Kite shows it beside the page', () => {
     const panel = { ...base, name: 'Notes', permissions: ['sidePanel', 'storage'], side_panel: { default_path: 'panel.html' }, background: { service_worker: 'sw.js' } };
-    expect(verdict(panel).level).toBe('wont-work');
-    expect(verdict({ ...panel, content_scripts: [{ matches: ['<all_urls>'], js: ['c.js'] }] }).level).toBe('partial');
+    expect(verdict(panel).level).toBe('works');
+  });
+
+  it('Google account sign-in and keyboard shortcuts are still named as missing', () => {
+    expect(verdict({ ...real.darkReader, permissions: ['identity', 'commands'] })).toMatchObject({ level: 'partial', reason: 'Works, but without Google account sign-in and keyboard shortcuts' });
   });
 
   it('an extension with nothing Kite can run will not work', () => {

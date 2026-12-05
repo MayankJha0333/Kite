@@ -66,10 +66,14 @@ export function startSite(): Promise<{ server: Server; url: (path?: string) => s
   );
 }
 
-export async function launch(userData?: string, extraArgs: string[] = [], env: Record<string, string> = {}): Promise<{ app: ElectronApplication; win: Page; userData: string }> {
+/**
+ * Starts the app with Electron's process sandbox on, as the released app runs: the extension engine's
+ * service-worker preload does not run without it. `sandboxed: false` adds --no-sandbox back.
+ */
+export async function launch(userData?: string, extraArgs: string[] = [], env: Record<string, string> = {}, opts: { sandboxed?: boolean } = {}): Promise<{ app: ElectronApplication; win: Page; userData: string }> {
   const dir = userData ?? mkdtempSync(join(tmpdir(), 'kite-e2e-'));
   const app = await electron.launch({
-    args: ['.', '--no-sandbox', ...extraArgs],
+    args: ['.', ...(opts.sandboxed === false ? ['--no-sandbox'] : []), ...extraArgs],
     env: { ...process.env, KITE_USER_DATA: dir, KITE_TEST: '1', ...env } as Record<string, string>,
   });
   const win = await app.firstWindow();

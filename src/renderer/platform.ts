@@ -56,6 +56,12 @@ export interface TestHooks {
   calls: string[];
   /** The box each extension pop-up was asked to open under, in order. */
   popupAnchors: { x: number; y: number; w: number; h: number }[];
+  /** Toolbar state of the extensions (badge, title, side panel), as the engine would push it. */
+  setExtensionActions(list: import('@shared/ipc').ExtensionAction[]): void;
+  /** What a click on an extension's toolbar button answers (default: 'popup' for extensions with a popup, else 'none'). */
+  extensionClickAnswer: import('@shared/ipc').ExtensionClick | null;
+  /** The extension side panel was asked for (chrome.sidePanel.open). */
+  openSidePanel(v: { extensionId: string; url: string }): void;
   /** A newer Kite to pretend exists (see shared/updates.ts). */
   update?: import('@shared/updates').UpdateInfo | null;
   shieldsCount(tabId: string, count: number): void;
@@ -93,6 +99,9 @@ function makeWebBridge(): KiteBridge {
   const downloadsState = new Emitter<import('@shared/downloads').DownloadEntry[]>();
   const downloadDone = new Emitter<import('@shared/downloads').DownloadEntry>();
   const extState = new Emitter<import('@shared/extensions').ExtensionInfo[]>();
+  const actionState = new Emitter<import('@shared/ipc').ExtensionAction[]>();
+  const sidePanelAsked = new Emitter<{ extensionId: string; url: string }>();
+  let actions: import('@shared/ipc').ExtensionAction[] = [];
   const permState = new Emitter<import('@shared/ipc').SitePermission[]>();
   let dl: import('@shared/downloads').DownloadEntry[] = [];
   let exts: import('@shared/extensions').ExtensionInfo[] = [];
@@ -140,6 +149,12 @@ function makeWebBridge(): KiteBridge {
     windowState: (v) => windowState.emit(v),
     calls: [],
     popupAnchors: [],
+    setExtensionActions: (list) => {
+      actions = list;
+      actionState.emit(list);
+    },
+    extensionClickAnswer: null,
+    openSidePanel: (v) => sidePanelAsked.emit(v),
     shieldsCount: (tabId, count) => shieldsCount.emit({ tabId, count }),
     setDownloads: (list) => {
       dl = list;
@@ -338,6 +353,18 @@ function makeWebBridge(): KiteBridge {
       return true;
     },
     extensionsReady: async () => undefined,
+    extensionActions: async () => actions,
+    onExtensionActions: (cb) => actionState.on(cb),
+    extensionClick: async (id, anchor) => {
+      const answer = hooks.extensionClickAnswer ?? (exts.find((x) => x.id === id)?.hasPopup ? 'popup' : 'none');
+      // A click that opens a pop-up is recorded as one, the same as extensionPopup below.
+      hooks.calls.push(answer === 'popup' ? `extPopup:${id}` : `extClick:${id}`);
+      if (answer === 'popup') hooks.popupAnchors.push(anchor);
+      return answer;
+    },
+    onExtensionPopup: () => () => undefined,
+    onExtensionSidePanel: (cb) => sidePanelAsked.on(cb),
+    onClosePage: () => () => undefined,
     extensionPopup: async (id, anchor) => {
       hooks.calls.push(`extPopup:${id}`);
       hooks.popupAnchors.push(anchor);
