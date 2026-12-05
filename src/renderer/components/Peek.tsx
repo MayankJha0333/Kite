@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Columns2, Maximize2, X } from 'lucide-react';
 import { hostOf } from '@shared/url';
 import { getUi, setUi, toast, useKite } from '../store';
 import { openUrl, openInSplit, setClosePeek } from '../commands';
 import { PageThread, WebSurface } from './WebSurface';
 import { setupPage } from '../pageSetup';
-import { surface } from '../surfaces';
-import { SiteIcon } from './SiteIcon';
+import { Columns2, Maximize2, X } from 'lucide-react';
 import { partitionForSpace } from '@shared/profiles';
 import { activeSpace } from '@shared/tree';
+import type { Space } from '@shared/types';
 
 let peekSeq = 0;
 setClosePeek(() => closePeek());
@@ -86,14 +85,18 @@ function addressParts(url: string): { host: string; rest: string } {
   return { host, rest };
 }
 
+/** A Space that is always dark (or light) shows its pages that way; null leaves them following the system. */
+const schemeOf = (sp: Space | undefined) => (sp?.theme.mode === 'dark' || sp?.theme.mode === 'light' ? sp.theme.mode : null);
+
 /** One Peek. `onGone` is set while it plays its exit: it is still drawn, but no longer the Peek. */
 function PeekWindow({ id, url, onGone }: { id: string; url: string; onGone?: () => void }) {
   const [initial] = useState(url);
-  const [nav, setNav] = useState({ back: false, forward: false });
   const [title, setTitle] = useState('');
   const [loading, setLoading] = useState(false);
   // A Peek uses the same logins as the Space it was opened in.
   const [partition] = useState(() => partitionForSpace(activeSpace(useKite.getState().s)));
+  // The page follows the Space's light or dark, like the pages behind it.
+  const [scheme] = useState(() => schemeOf(activeSpace(useKite.getState().s)));
   const live = !onGone;
 
   const expand = () => {
@@ -117,32 +120,16 @@ function PeekWindow({ id, url, onGone }: { id: string; url: string; onGone?: () 
       onAnimationEnd={(e) => !live && e.target === e.currentTarget && onGone()}
     >
       <div className="peek" role="dialog" aria-label={title ? `Peek: ${title}` : 'Peek'}>
-        <div className="peek-bar">
-          {nav.back && (
-            <button className="icon-btn" aria-label="Back" title="Back" onClick={() => surface(id)?.back()}>
-              <ArrowLeft size={16} />
-            </button>
-          )}
-          <SiteIcon url={url} title={title} size={16} />
-          <span className="peek-title" data-testid={live ? 'peek-url' : undefined} title={title || undefined}>
-            <b>{host}</b>{rest}
-          </span>
-          <span className="peek-actions">
-            <button className="icon-btn" data-testid="peek-expand" aria-label="Open in a new tab" title="Open in a new tab" onClick={expand}>
-              <Maximize2 size={16} />
-            </button>
-            <button className="icon-btn" data-testid="peek-split" aria-label="Open in Split View" title="Open in Split View" onClick={toSplit}>
-              <Columns2 size={16} />
-            </button>
-            <button className="icon-btn" data-testid="peek-close" aria-label="Close Peek" title="Close (esc)" onClick={() => closePeek(true, true)}>
-              <X size={16} />
-            </button>
-          </span>
-        </div>
+        {/* Arc draws no bar: the page fills the card, and its three buttons sit outside it, to the right. */}
+        <span className="peek-url" data-testid={live ? 'peek-url' : undefined}>
+          {host}
+          {rest}
+        </span>
         <div className="peek-body">
           <PageThread loading={live && loading} />
           <WebSurface
             partition={partition}
+            scheme={scheme}
             id={id}
             initialUrl={initial}
             visible
@@ -150,7 +137,7 @@ function PeekWindow({ id, url, onGone }: { id: string; url: string; onGone?: () 
             onTitle={setTitle}
             onFavicon={() => undefined}
             onLoading={setLoading}
-            onNav={(back, forward) => setNav({ back, forward })}
+            onNav={() => undefined}
             onLink={(decision, to) => openUrl(to, decision === 'little' ? 'little' : 'new')}
             onOpen={(to, bg) => openUrl(to, bg ? 'background' : 'new')}
             onReady={(handle, to) => {
@@ -160,6 +147,17 @@ function PeekWindow({ id, url, onGone }: { id: string; url: string; onGone?: () 
             onEscape={() => closePeek()}
           />
         </div>
+        <span className="peek-actions">
+          <button className="peek-btn" data-testid="peek-close" aria-label="Close Peek" title="Close (esc)" onClick={() => closePeek(true, true)}>
+            <X size={15} strokeWidth={2.4} />
+          </button>
+          <button className="peek-btn" data-testid="peek-expand" aria-label="Open in a new tab" title="Open in a new tab" onClick={expand}>
+            <Maximize2 size={15} strokeWidth={2.4} />
+          </button>
+          <button className="peek-btn" data-testid="peek-split" aria-label="Open in Split View" title="Open in Split View" onClick={toSplit}>
+            <Columns2 size={15} strokeWidth={2.4} />
+          </button>
+        </span>
       </div>
     </div>
   );
