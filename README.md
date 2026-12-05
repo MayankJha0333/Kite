@@ -33,8 +33,10 @@ from Arc.
 | Apple Silicon (M1 and later) | [Kite-mac-arm64.dmg](https://github.com/MayankJha0333/M-Arc/releases/latest/download/Kite-mac-arm64.dmg) |
 | Intel | [Kite-mac-x64.dmg](https://github.com/MayankJha0333/M-Arc/releases/latest/download/Kite-mac-x64.dmg) |
 
-Open the `.dmg` and drag Kite into Applications. The build is not signed with an Apple
-Developer ID, so the first time you open it: right-click **Kite.app → Open → Open**.
+Open the `.dmg` and drag Kite into Applications. The build is signed ad-hoc, not with an
+Apple Developer ID, so macOS says it can't verify Kite the first time you open it. Click
+**Done**, then open **System Settings → Privacy & Security** and click **Open Anyway** next
+to Kite. macOS asks once; after that Kite opens normally.
 Kite checks GitHub's list of releases once a day and tells you when a newer version is out
 (Settings → General → Updates, or Help → Check for Updates…); nothing about you or your
 browsing is sent. It hands you the installer; it can't replace itself until builds are signed.
@@ -178,7 +180,7 @@ On macOS, allow **Screen Recording** for your terminal (System Settings → Priv
 | When | What happens |
 |---|---|
 | Push to `main`, or a pull request into `main` | `npm run test:report` on **macOS, Linux and Windows**; each report is kept with the run and its summary shows on the run page |
-| All three pass on `main` | **Kite.dmg + Kite.zip** (Apple Silicon and Intel, unsigned) are built and kept with the run |
+| All three pass on `main` | **Kite.dmg + Kite.zip** (Apple Silicon and Intel, ad-hoc signed) are built and kept with the run |
 | Push a version tag, e.g. `git tag v0.2.0 && git push --tags` | Same, plus a **GitHub Release** with the app attached |
 
 To stop anything untested reaching `main`: GitHub → Settings → Branches → add a rule for `main` →

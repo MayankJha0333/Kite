@@ -102,6 +102,7 @@
       "icon": "build/icon.png",
       "darkModeSupport": true,
       "hardenedRuntime": true,
+      "identity": "-",
       "extendInfo": {
         "NSCameraUsageDescription": "Websites you allow can use your camera.",
         "NSMicrophoneUsageDescription": "Websites you allow can use your microphone.",
