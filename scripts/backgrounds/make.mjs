@@ -1,5 +1,6 @@
-// Kite's built-in theme pictures: original scenes drawn as SVG from a fixed seed, then
-// rendered by Chromium to JPEG. Nothing is downloaded and every picture is Kite's own.
+// Kite's drawn theme pictures: original scenes drawn as SVG from a fixed seed, then
+// rendered by Chromium to JPEG. The photographs (Dunes, Meadow, Forest, Aurora, Ocean) come
+// from scripts/backgrounds/photos.mjs instead.
 //
 //   node scripts/backgrounds/make.mjs            → src/renderer/assets/backgrounds/<id>.jpg (+ -thumb.jpg)
 //   node scripts/backgrounds/make.mjs dawn       → just one
@@ -78,32 +79,7 @@ function ridge(rand, { base, height, scale, sharp = 1.6, octaves = 4, step = 5 }
   return `M-20,${H + 20} L${pts.join(' L')} L${W + 20},${H + 20} Z`;
 }
 
-/** A tree line: a soft hill with pines standing on it. */
-function pines(rand, { base, hill, scale, tree, spacing }) {
-  const n = noise1d(rand);
-  const off = rand() * 100;
-  const ground = (x) => base - n(off + x / scale, 2) * hill;
-  const pts = [];
-  for (let x = -20; x <= W + 20; x += 8) pts.push(`${x},${r1(ground(x))}`);
-  let d = `M-20,${H + 20} L${pts.join(' L')} L${W + 20},${H + 20} Z`;
-  for (let x = -10; x < W + 10; x += spacing * (0.6 + rand() * 0.8)) {
-    const h = tree * (0.55 + rand() * 0.6);
-    const w = h * (0.16 + rand() * 0.06);
-    const y = ground(x) + 4;
-    // Three tiers, like a fir.
-    d += ` M${r1(x - w)},${r1(y)} L${r1(x - w * 0.35)},${r1(y - h * 0.42)} L${r1(x - w * 0.7)},${r1(y - h * 0.42)} L${r1(x - w * 0.2)},${r1(y - h * 0.72)} L${r1(x - w * 0.45)},${r1(y - h * 0.72)} L${r1(x)},${r1(y - h)} L${r1(x + w * 0.45)},${r1(y - h * 0.72)} L${r1(x + w * 0.2)},${r1(y - h * 0.72)} L${r1(x + w * 0.7)},${r1(y - h * 0.42)} L${r1(x + w * 0.35)},${r1(y - h * 0.42)} L${r1(x + w)},${r1(y)} Z`;
-  }
-  return d;
-}
 
-/** Rolling hills or dunes: a smooth line from the left edge to the right. */
-function rolling(rand, { base, height, scale, octaves = 3, step = 8 }) {
-  const n = noise1d(rand);
-  const off = rand() * 100;
-  const pts = [];
-  for (let x = -20; x <= W + 20; x += step) pts.push(`${x},${r1(base - n(off + x / scale, octaves) * height)}`);
-  return `M-20,${H + 20} L${pts.join(' L')} L${W + 20},${H + 20} Z`;
-}
 
 const defsGrain = `
   <filter id="grain" x="0" y="0" width="100%" height="100%">
@@ -175,49 +151,7 @@ const SCENES = {
     );
   },
 
-  /** Warm dunes under a pale sky. */
-  dunes() {
-    const rand = rng(23);
-    const layers = [
-      { base: 640, height: 90, scale: 420, a: '#f2c79a', b: '#d9935f' },
-      { base: 730, height: 120, scale: 340, a: '#eab07a', b: '#c4703f' },
-      { base: 830, height: 140, scale: 300, a: '#de9862', b: '#a65430' },
-      { base: 950, height: 160, scale: 260, a: '#c98050', b: '#8a3f22' },
-    ];
-    const defs = layers.map((l, i) => `<linearGradient id="d${i}" x1="0" y1="0" x2="1" y2="0.3"><stop offset="0" stop-color="${l.a}"/><stop offset="0.55" stop-color="${mix(l.a, l.b, 0.4)}"/><stop offset="1" stop-color="${l.b}"/></linearGradient>`).join('');
-    const els = layers.map((l, i) => `<path d="${rolling(rand, { base: l.base, height: l.height, scale: l.scale })}" fill="url(#d${i})"/>`).join('');
-    return svg(
-      sky('s', [[0, '#9fc3e6'], [0.5, '#f4dcc4'], [1, '#f8cfa4']]) + glow('sun', '#fff1d2') + defs,
-      `<rect width="${W}" height="${H}" fill="url(#s)"/><circle cx="420" cy="470" r="380" fill="url(#sun)"/><circle cx="420" cy="470" r="46" fill="#fff4e0"/>${els}${grain(0.08)}`,
-    );
-  },
 
-  /** Green hills and soft clouds. */
-  meadow() {
-    const rand = rng(31);
-    const hills = [
-      { base: 600, height: 110, scale: 380, c: '#b9d7a8' },
-      { base: 680, height: 120, scale: 320, c: '#94c283' },
-      { base: 780, height: 130, scale: 300, c: '#6fa762' },
-      { base: 900, height: 150, scale: 260, c: '#4d8a4a' },
-    ];
-    let els = '';
-    let defs = '';
-    hills.forEach((h, i) => {
-      els += `<path d="${rolling(rand, { base: h.base, height: h.height, scale: h.scale })}" fill="${h.c}"/>`;
-      if (i < hills.length - 1) {
-        const m = mist(i, h.base + 30, '#eaf3f2', 120, 0.35);
-        defs += m.def;
-        els += m.el;
-      }
-    });
-    let clouds = '';
-    for (let i = 0; i < 7; i++) clouds += `<ellipse cx="${r1(rand() * W)}" cy="${r1(120 + rand() * 260)}" rx="${r1(160 + rand() * 220)}" ry="${r1(26 + rand() * 30)}" fill="#ffffff" opacity="${r1(0.5 + rand() * 0.35)}"/>`;
-    return svg(
-      sky('s', [[0, '#8fbbe8'], [0.6, '#d7e9f3'], [1, '#f1f4e6']]) + `<filter id="soft"><feGaussianBlur stdDeviation="22"/></filter>` + defs,
-      `<rect width="${W}" height="${H}" fill="url(#s)"/><g filter="url(#soft)">${clouds}</g>${els}${grain(0.07)}`,
-    );
-  },
 
   /** Abstract: a pale blush and lilac haze. */
   haze() {
@@ -229,18 +163,6 @@ const SCENES = {
     return abstract(53, '#2a1240', ['#ff7aa8', '#8a4fff', '#ff9a6b', '#5b2bd6', '#ffc2d6'], 0.85);
   },
 
-  /** Green aurora over dark peaks. */
-  aurora() {
-    const rand = rng(61);
-    const m = mountains(rand, { layers: 3, far: '#1b3646', near: '#05121a', haze: '#123040', mistColor: '#0d2533', mistStrength: 0.5, top: 720, bottom: 950, sharp: 1.9 });
-    const ribbon = (d, w, o) => `<path d="${d}" fill="none" stroke="url(#au)" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/>`;
-    return svg(
-      sky('s', [[0, '#040a18'], [0.55, '#0b2433'], [1, '#12394a']]) +
-        `<linearGradient id="au" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3cf2b4" stop-opacity="0"/><stop offset="0.25" stop-color="#3cf2b4"/><stop offset="0.6" stop-color="#4fd6e8"/><stop offset="0.85" stop-color="#9c7dff"/><stop offset="1" stop-color="#9c7dff" stop-opacity="0"/></linearGradient><filter id="blur"><feGaussianBlur stdDeviation="38"/></filter><filter id="blur2"><feGaussianBlur stdDeviation="12"/></filter>` +
-        m.defs,
-      `<rect width="${W}" height="${H}" fill="url(#s)"/>${stars(rand, 420, 620)}<g filter="url(#blur)">${ribbon('M-100,420 C300,180 700,520 1100,260 S1600,300 1800,160', 170, 0.75)}${ribbon('M-100,520 C400,330 900,600 1300,380 S1700,420 1800,330', 110, 0.5)}</g><g filter="url(#blur2)">${ribbon('M-100,430 C300,190 700,530 1100,270 S1600,310 1800,170', 26, 0.55)}</g>${m.els}${grain(0.09)}`,
-    );
-  },
 
   /** Violet ridges after sunset. */
   dusk() {
@@ -252,47 +174,7 @@ const SCENES = {
     );
   },
 
-  /** A moonlit sea. */
-  ocean() {
-    const rand = rng(83);
-    const horizon = 660;
-    let streaks = '';
-    for (let i = 0; i < 46; i++) {
-      const y = horizon + 8 + Math.pow(i / 46, 1.6) * (H - horizon);
-      const w = 30 + (i / 46) * 360 * (0.5 + rand());
-      streaks += `<rect x="${r1(1080 - w / 2 + (rand() - 0.5) * 40)}" y="${r1(y)}" width="${r1(w)}" height="${r1(1.5 + i * 0.12)}" rx="2" fill="#d8ecff" opacity="${r1(0.15 + rand() * 0.35 * (1 - i / 60))}"/>`;
-    }
-    const far = `<path d="${ridge(rand, { base: horizon, height: 46, scale: 200, sharp: 1.2 })}" fill="#0c2a4a" opacity="0.9"/>`;
-    return svg(
-      sky('s', [[0, '#061226'], [0.5, '#0f2f57'], [0.6, '#2b5a88'], [1, '#2b5a88']]) +
-        sky('sea', [[0, '#123a63'], [1, '#04101f']]) +
-        glow('moon', '#d8ecff', 0.9) + `<filter id="sblur" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="14 3"/></filter>`,
-      `<rect width="${W}" height="${H}" fill="url(#s)"/>${stars(rand, 260, 520)}<circle cx="1080" cy="300" r="300" fill="url(#moon)"/><circle cx="1080" cy="300" r="38" fill="#eef6ff"/>${far}<rect x="0" y="${horizon}" width="${W}" height="${H - horizon}" fill="url(#sea)"/><g filter="url(#sblur)" opacity="0.9">${streaks}</g><g opacity="0.22">${streaks}</g>${grain(0.09)}`,
-    );
-  },
 
-  /** Misty pine ridges. */
-  forest() {
-    const rand = rng(97);
-    const defs = [];
-    const els = [];
-    const layers = 5;
-    for (let i = 0; i < layers; i++) {
-      const t = i / (layers - 1);
-      const base = 600 + t * 360;
-      const color = mix(mix('#7d9a92', '#061410', Math.pow(t, 0.75)), '#b7cbc4', (1 - t) * 0.3);
-      els.push(`<path d="${pines(rand, { base, hill: 70 - t * 20, scale: 420 - t * 120, tree: 70 + t * 120, spacing: 24 + t * 30 })}" fill="${color}"/>`);
-      if (i < layers - 1) {
-        const m = mist(i, base + 20, '#a8bfb7', 140, 0.5 * (1 - t * 0.45));
-        defs.push(m.def);
-        els.push(m.el);
-      }
-    }
-    return svg(
-      sky('s', [[0, '#5f7f86'], [0.55, '#a9c0bb'], [1, '#d4e0da']]) + glow('sun', '#f6f1df', 0.8) + defs.join(''),
-      `<rect width="${W}" height="${H}" fill="url(#s)"/><circle cx="1180" cy="330" r="360" fill="url(#sun)"/>${els.join('')}${grain(0.09)}`,
-    );
-  },
 
   /** Ember sky over dark hills. */
   ember() {

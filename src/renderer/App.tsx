@@ -69,6 +69,7 @@ function Shell() {
       style={vars as React.CSSProperties}
       data-testid="app"
       data-theme={dark ? 'dark' : 'light'}
+      data-look={(theme.arc && theme.gradient && dark && 'kite') || undefined}
       data-side={settings.sidebarSide}
       data-density={settings.density}
       data-collapsed={collapsed || undefined}

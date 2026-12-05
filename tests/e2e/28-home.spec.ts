@@ -259,7 +259,7 @@ test.describe('home page', () => {
     await expect(page.getByTestId('app')).toHaveAttribute('data-backdrop', 'aurora');
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
     const s = await savedState(page);
-    expect(s.spaces[0].theme).toMatchObject({ backdrop: 'aurora', mode: 'dark', colors: ['#1b3646', '#3cf2b4'] });
+    expect(s.spaces[0].theme).toMatchObject({ backdrop: 'aurora', mode: 'dark', colors: ['#1e2b34', '#6ee7b7'] });
     await addWidget(page, 'clock');
     await newTab(page, 'a.com');
     await page.getByTestId('btn-new-tab').click();

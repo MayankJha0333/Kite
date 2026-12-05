@@ -9,12 +9,21 @@ async function openEditor(page: import('@playwright/test').Page) {
   await expect(page.getByTestId('space-editor')).toBeVisible();
 }
 
+/** From the Kite look to Calm Air following the system: one plain dot on the field, in view. */
+async function startPlain(page: import('@playwright/test').Page) {
+  await page.getByTestId('preset-quiet').click();
+  await page.getByTestId('space-mode-system').click(); // Calm Air keeps the mode it is picked in
+  await page.getByTestId('colour-field').scrollIntoViewIfNeeded(); // picking a tile scrolls the panel
+  await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(1);
+}
+
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 test.describe('colour field', () => {
   test('dragging the dot changes the sidebar and the Space theme as it moves', async ({ page }) => {
     await openApp(page);
     await openLook(page);
+    await startPlain(page);
     const before = await cssVar(page, '--chrome-mid');
     await dragDot(page, 0, 0.62, 0.72);
     const after = await cssVar(page, '--chrome-mid');
@@ -26,6 +35,7 @@ test.describe('colour field', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await openApp(page);
     await openLook(page);
+    await startPlain(page);
     await dragDot(page, 0, 0.62, 0.72);
     await page.getByTestId('space-intensity').fill('1');
     await page.getByTestId('customize').getByTestId('sheet-close').click();
@@ -47,6 +57,7 @@ test.describe('colour field', () => {
   test('pressing a dot without dragging leaves its colour alone, and a drag keeps the grab offset', async ({ page }) => {
     await openApp(page);
     await openLook(page);
+    await startPlain(page);
     const before = await cssVar(page, '--chrome-mid');
     const dot = page.getByTestId('colour-dot-0');
     const box = (await dot.boundingBox())!;
@@ -66,6 +77,7 @@ test.describe('colour field', () => {
   test('a dot says its hue and how light it is, and keeps focus after a colour is added or removed', async ({ page }) => {
     await openApp(page);
     await openLook(page);
+    await startPlain(page);
     await expect(page.getByTestId('colour-dot-0')).toHaveAttribute('aria-valuetext', /^hue \d+°, (light|medium|dark)$/);
     await page.getByTestId('colour-add').click();
     await expect(page.getByTestId('colour-dot-1')).toBeFocused();
@@ -76,6 +88,7 @@ test.describe('colour field', () => {
   test('add and remove dots: two or three make a gradient, one goes back to a plain colour', async ({ page }) => {
     await openApp(page);
     await openLook(page);
+    await startPlain(page);
     await expect(page.getByTestId('colour-remove')).toBeDisabled();
     await page.getByTestId('colour-add').click();
     await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(2);
@@ -93,6 +106,7 @@ test.describe('colour field', () => {
   test('a dot is reached with Tab, moved with the arrow keys, and named for a screen reader', async ({ page }) => {
     await openApp(page);
     await openLook(page);
+    await startPlain(page);
     const dot = page.getByTestId('colour-dot-0');
     await dot.focus();
     const name = await dot.getAttribute('aria-label');
@@ -108,6 +122,7 @@ test.describe('colour field', () => {
   test('grain is a level: the slider sets how strongly it shows, and an old on/off theme reads as half', async ({ page }) => {
     await openApp(page);
     await openLook(page);
+    await startPlain(page);
     await page.getByTestId('space-grain').fill('0.5');
     await expect(page.getByTestId('app')).toHaveCSS('--grain-opacity', '0.16');
     await page.getByTestId('space-grain').fill('1');

@@ -1,5 +1,5 @@
 // Your own gradient and your own picture as a Space's background, on top of the plain
-// Calm Air default Kite starts with.
+// Kite look Kite starts with.
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -9,19 +9,23 @@ import { test, expect, openApp, savedState, openLook, closeCustomize } from './f
 const cssVar = (page: import('@playwright/test').Page, name: string) => page.getByTestId('app').evaluate((el, n) => getComputedStyle(el).getPropertyValue(n).trim(), name);
 
 test.describe('own backgrounds', () => {
-  test('Kite starts on plain colours (Calm Air, following the system\'s light or dark); a gradient preset can be picked, and its colours, count and angle changed and saved', async ({ page }) => {
+  test('Kite starts on Arc\'s dark gradient (Calm Air gives plain colours following the system); a gradient preset can be picked, and its colours, count and angle changed and saved', async ({ page }) => {
     await openApp(page);
-    // One flat tint for the window frame: sea-glass by day, night chart after dark.
+    // Arc's dark gradient for the window frame, in light or dark system alike.
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
-    expect(await cssVar(page, '--backdrop')).toBe('#141c22');
+    expect(await cssVar(page, '--backdrop')).toMatch(/^linear-gradient\(135deg/);
     await page.emulateMedia({ colorScheme: 'light' });
-    await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
-    expect(await cssVar(page, '--backdrop')).toBe('#e9f0ee');
-    expect(await cssVar(page, '--accent')).toBe('#c2187a');
-    await expect(page.getByTestId('empty-state')).not.toHaveAttribute('data-backdrop', 'gradient');
+    await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
+    expect(await cssVar(page, '--backdrop')).toMatch(/^linear-gradient\(135deg/);
+    expect(await cssVar(page, '--accent')).toBe('#8d91f9');
+    await expect(page.getByTestId('empty-state')).toHaveAttribute('data-backdrop', 'gradient');
     await openLook(page);
-    await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('preset-kite')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('preset-quiet').click(); // plain colours again: one flat tint, light or dark from the system
+    await page.getByTestId('space-mode-system').click(); // Calm Air keeps the mode, so follow the system
+    expect(await cssVar(page, '--backdrop')).toBe('#e9f0ee');
+    await expect(page.getByTestId('empty-state')).not.toHaveAttribute('data-backdrop', 'gradient');
     await page.getByTestId('preset-tide').click(); // a ready-made look with three dots
     await expect(page.getByTestId('empty-state')).toHaveAttribute('data-backdrop', 'gradient');
     await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(3);

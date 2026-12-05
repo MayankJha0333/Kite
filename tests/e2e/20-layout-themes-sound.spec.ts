@@ -168,18 +168,18 @@ test.describe('layout: no wasted space around the page', () => {
 });
 
 test.describe('themes', () => {
-  test('a new Kite starts on Calm Air (one flat tint, light or dark from the system), and Customize’s Look has every theme control', async ({ page }) => {
+  test('a new Kite starts on the Kite look (Arc’s dark gradient, dark whatever the system says), and Customize’s Look has every theme control', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await openDesktop(page);
-    expect(await cssVar(page, '--tint-2')).toBe('#c2187a');
-    await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
-    expect(await cssVar(page, '--backdrop')).toBe('#e9f0ee');
+    expect(await cssVar(page, '--tint-2')).toBe('#7075f8');
+    await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
+    expect(await cssVar(page, '--backdrop')).toMatch(/^linear-gradient\(135deg/);
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
     await openLook(page);
-    // The Color tab: the field with one dot, the looks (Calm Air chosen), then Mode, Intensity and Grain.
-    await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(1);
+    // The Color tab: the field with the gradient's dots, the looks (Kite chosen), then Mode, Intensity and Grain.
+    await expect(page.getByTestId('preset-kite')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(4);
     await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(28);
     for (const id of ['colour-field', 'colour-add', 'colour-remove', 'space-intensity', 'space-grain', 'space-mode-light', 'space-mode-dark', 'space-mode-system']) await expect(page.getByTestId(id)).toBeVisible();
     // The Picture tab: no picture chosen.
@@ -192,6 +192,7 @@ test.describe('themes', () => {
     await openDesktop(page);
     await newTab(page, 'https://a.com');
     await openLook(page);
+    await page.getByTestId('preset-quiet').click(); // a plain one-dot look to drag
     const contrast = () =>
       page.getByTestId('app').evaluate((el) => {
         const cs = getComputedStyle(el);

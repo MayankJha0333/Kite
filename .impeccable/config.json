@@ -242,6 +242,15 @@
         ],
         "createdAt": "2026-12-05T14:09:37.776Z",
         "reason": "Claude: saved copy of iana.org's own stylesheet, a test fixture the Arc parity harness loads unchanged; not Kite UI"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "tests/arc-parity/fixtures/iana.html"
+        ],
+        "createdAt": "2026-12-05T14:36:44.580Z",
+        "reason": "Claude: saved copy of iana.org's own page, a test fixture the Arc parity harness loads unchanged; not Kite UI"
       }
     ]
   }

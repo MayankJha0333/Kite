@@ -80,7 +80,9 @@ test.describe('settings: appearance', () => {
     await expect(page.getByTestId('settings-scope-spaces')).toHaveText('This Space');
     await expect(page.getByTestId('settings-scope-layout')).toHaveText('All Spaces');
     await expect(page.getByTestId('theme-controls')).toBeVisible();
-    // The Color tab: Calm Air (chosen on a new Kite) among the 28 looks, one dot on the field, Mode, Intensity and Grain.
+    // The Color tab: the looks (Kite chosen on a new Kite), Mode, Intensity and Grain; Calm Air gives a plain one-dot field.
+    await expect(page.getByTestId('preset-kite')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('preset-quiet').click();
     await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(28);
     await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(1);
@@ -409,7 +411,7 @@ test.describe('settings: privacy', () => {
 });
 
 test.describe('Customize', () => {
-  test('the quick panel changes the look and layout live, leaves the window usable, and Reset goes back to Calm Air', async ({ page }) => {
+  test('the quick panel changes the look and layout live, leaves the window usable, and Reset goes back to the Kite look', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await openApp(page);
     await newTab(page, 'a.com');
@@ -442,8 +444,9 @@ test.describe('Customize', () => {
     await page.getByTestId('customize-reset').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-side', 'left');
     expect(await cssVar(page, '--radius')).toBe('5px');
-    expect(await cssVar(page, '--tint-2')).toBe('#c2187a');
-    expect((await savedState(page)).spaces[0].theme.mode).toBe('system');
+    expect(await cssVar(page, '--tint-2')).toBe('#7075f8');
+    expect((await savedState(page)).spaces[0].theme.mode).toBe('dark');
+    await expect(page.getByTestId('preset-kite')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('customize-all').click();
     await expect(page.getByTestId('settings-appearance')).toHaveAttribute('aria-selected', 'true');
   });

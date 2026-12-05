@@ -10,16 +10,18 @@
   /* The 0.5pt dark rim that hugs the page card in a dark Space. */
   --arc-card-rim: color(display-p3 0.1059 0.1059 0.1216);
 
-  /* Sidebar inks that are not in the theme's --ink scale: the address, a row's close, a disabled toolbar icon, the bottom bar, the divider. */
-  --arc-ink-address: #b1b1b7;
-  --arc-ink-close: #b0afb6;
-  --arc-ink-disabled: #4b4b5a;
-  --arc-ink-bar: #a8a6ae;
-  --arc-rule: #484654;
+  /* Sidebar inks that are not in the theme's --ink scale: the address, a row's close, a disabled toolbar icon, the bottom bar, the divider.
+     Every Space draws them from its own colours; the Kite look (Arc's dark default, below) uses Arc's measured values. */
+  --arc-ink-address: var(--ink-2);
+  --arc-ink-close: var(--ink-3);
+  --arc-ink-disabled: var(--ink-4);
+  --arc-ink-bar: var(--ink-2);
+  --arc-ink-hint: var(--ink-2);
+  --arc-rule: var(--line);
   /* The Favorites hint card and Arc's folder glyph. */
-  --arc-hint-fill: #202034;
-  /* The slid-out sidebar's fill: a darker, translucent take on the theme colour. */
-  --arc-float-fill: rgba(14, 14, 32, 0.9);
+  --arc-hint-fill: color-mix(in srgb, var(--accent) 8%, var(--surface-1));
+  /* The slid-out sidebar's fill: the theme colour, nearly opaque. */
+  --arc-float-fill: color-mix(in srgb, var(--chrome-mid) 92%, transparent);
   --arc-hint-line: rgba(150, 150, 255, 0.4);
   --arc-folder-back: #2b3fcf;
   --arc-folder-front: #3f5df5;
@@ -44,6 +46,18 @@
   --arc-font-command-action: 600 12.5px/1.2 var(--arc-font-family);
   --arc-font-little-row: 500 13px/1.2 var(--arc-font-family);
   --arc-font-menu-item: 400 13px/1.2 var(--arc-font-family);
+}
+
+/* The Kite look: Arc 1.172's own measured values. */
+.app[data-look='kite'] {
+  --arc-ink-address: #b1b1b7;
+  --arc-ink-close: #b0afb6;
+  --arc-ink-disabled: #4b4b5a;
+  --arc-ink-bar: #a8a6ae;
+  --arc-ink-hint: #a6a6c2;
+  --arc-rule: #484654;
+  --arc-hint-fill: #202034;
+  --arc-float-fill: rgba(14, 14, 32, 0.9);
 }
 
 /* The sidebar's fills are white at a fixed strength in a dark Space: hover 10%, selected 20%. Rows and the address field only; nothing else reads these here. */
@@ -108,7 +122,7 @@
 
 .fav-hint-body {
   margin: 0;
-  color: #a6a6c2;
+  color: var(--arc-ink-hint);
   font: var(--arc-font-hint-body);
   font-size: 12px;
   letter-spacing: var(--arc-tracking);

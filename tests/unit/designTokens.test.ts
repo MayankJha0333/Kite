@@ -74,7 +74,7 @@ describe("Arc's springs and colours", () => {
 
   it("a dark Arc Space paints the measured gradient in P3 with Arc's lavender ink; light falls back to the normal look", () => {
     const s = createInitialState();
-    const arc = { ...DEFAULT_THEME, ...presetPatch('arc') };
+    const arc = { ...DEFAULT_THEME, ...presetPatch('kite') };
     const v = themeVars(arc, s.settings, false);
     expect(v['--backdrop']).toBe('linear-gradient(135deg, color(display-p3 0.1451 0.1451 0.2118) 0%, color(display-p3 0.1765 0.1451 0.2157) 38%, color(display-p3 0.1843 0.1451 0.2157) 62%, color(display-p3 0.2 0.1412 0.2157) 100%)');
     expect(v['--ink']).toBe('color(display-p3 0.8706 0.8745 0.9922)');

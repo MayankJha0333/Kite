@@ -24,17 +24,17 @@ export const CALM_AIR = {
 } as const;
 
 /**
- * Kite's default theme: plain colours at a low strength, following the system's light or
- * dark. The first colour (sea-glass) tints the window frame; the second (chart magenta) is
- * the accent. No gradient or grain, so the page is what you look at.
+ * Calm Air as a Space theme: plain colours at a low strength, following the system's light
+ * or dark. The first colour (sea-glass) tints the window frame; the second (chart magenta) is
+ * the accent. It was Kite's default until theme version 4 and is now the “Calm Air” look.
  */
-export const DEFAULT_THEME: SpaceTheme = { colors: ['#6c948b', CALM_AIR.light.accent], mode: 'system', intensity: 0.2, grain: false };
+export const CALM_AIR_THEME: SpaceTheme = { colors: ['#6c948b', CALM_AIR.light.accent], mode: 'system', intensity: 0.2, grain: false };
 
 /** The lively indigo-to-teal gradient Kite once started on; now the “Indigo Tide” preset. */
 export const DEFAULT_GRADIENT = { colors: ['#3b39a6', '#6b3fc4', '#16627c'], angle: 160 };
 
 /** Bumped when the default theme changes for everyone (see migrateTheme, used by persistence.ts). */
-export const THEME_VERSION = 3;
+export const THEME_VERSION = 4;
 
 /** The built-in default of theme version 2 (“Quiet”: slate with a periwinkle accent, always dark). */
 const PREVIOUS_DEFAULT: SpaceTheme = { colors: ['#7b82a8', '#8f8cff'], mode: 'dark', intensity: 0.2, grain: false };
@@ -45,6 +45,20 @@ export const ARC_GRADIENT = { colors: ['#252536', '#2d2537', '#2f2537', '#332437
 const ARC_ACCENT = '#7075f8';
 /** About 3% grain (grainOf × 0.2 is the opacity in theme.ts). */
 const ARC_GRAIN = 0.15;
+
+/**
+ * Kite's default theme: Arc's default dark look (the measured gradient above, its accent and
+ * a little grain), painted at full strength. A new Kite starts on it.
+ */
+export const DEFAULT_THEME: SpaceTheme = {
+  colors: [ARC_GRADIENT.colors[0], ARC_ACCENT],
+  mode: 'dark',
+  intensity: 1,
+  grain: true,
+  grainAmount: ARC_GRAIN,
+  gradient: { colors: [...ARC_GRADIENT.colors], angle: ARC_GRADIENT.angle },
+  arc: true,
+};
 
 /** A ready-made look: a gradient, an accent, and light or dark. One click sets them all. */
 export interface ThemePreset {
@@ -65,9 +79,10 @@ export interface ThemePreset {
 }
 
 export const THEME_PRESETS: readonly ThemePreset[] = [
-  // Kite's default look. The id is from the look it replaced ("Quiet"); it stays because the
-  // reset in Customize and saved test ids name it.
-  { id: 'quiet', name: 'Calm Air', mode: DEFAULT_THEME.mode, base: DEFAULT_THEME.colors[0], intensity: DEFAULT_THEME.intensity, accent: DEFAULT_THEME.colors[1] },
+  // Kite's default look (see DEFAULT_THEME).
+  { id: 'kite', name: 'Kite', mode: 'dark', intensity: 1, gradient: { colors: [...ARC_GRADIENT.colors], angle: ARC_GRADIENT.angle }, accent: ARC_ACCENT, grain: ARC_GRAIN, arc: true },
+  // Kite's default before theme version 4. The id is from the look it replaced ("Quiet").
+  { id: 'quiet', name: 'Calm Air', mode: CALM_AIR_THEME.mode, base: CALM_AIR_THEME.colors[0], intensity: CALM_AIR_THEME.intensity, accent: CALM_AIR_THEME.colors[1], grain: 0 },
   { id: 'tide', name: 'Indigo Tide', mode: 'dark', intensity: 0.65, gradient: { colors: [...DEFAULT_GRADIENT.colors], angle: DEFAULT_GRADIENT.angle }, accent: '#8f8cff' },
   { id: 'ember', name: 'Ember', mode: 'dark', intensity: 0.65, gradient: { colors: ['#6a2b7a', '#b0456a', '#c8642f'], angle: 160 }, accent: '#ffb38a' },
   { id: 'forest', name: 'Forest', mode: 'dark', intensity: 0.65, gradient: { colors: ['#1f6b5c', '#2f8a5a', '#5a9a3a'], angle: 160 }, accent: '#8fe0a8' },
@@ -91,7 +106,6 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
       ['moss-lamp', 'Moss Lamp', 'dark', 155, ['#1d3b2a', '#3a5a2a', '#6b6a2a'], '#d6e88a', undefined],
       ['clay-pot', 'Clay Pot', 'light', 160, ['#f1cdb4', '#e4a98e', '#cf8f86'], '#7a2e14', 0.4],
       ['nightshade', 'Nightshade', 'dark', 165, ['#241a45', '#3b2a73', '#16405a'], '#c4b5ff', 0.35],
-      ['blueberry-fog', 'Blueberry Fog', 'dark', 160, ['#26335e', '#4a4a8a'], '#c7d0ff', 0.3],
       ['rose-quartz', 'Rose Quartz', 'light', 160, ['#f7d0dc', '#ecc3e6', '#cfc8f5'], '#a0206a', undefined],
       ['desert-noon', 'Desert Noon', 'light', 165, ['#f7dfae', '#f1c49a', '#e8a88e'], '#8a3d0a', 0.4],
       ['harbor-lights', 'Harbor Lights', 'dark', 160, ['#112a4a', '#1a4a6e', '#5a3a7a'], '#ffd08a', undefined],
@@ -102,15 +116,9 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
   ).map(([id, name, mode, angle, colors, accent, grain]): ThemePreset => ({ id, name, mode, intensity: 0.65, gradient: { colors: [...colors], angle }, accent, grain })),
 ];
 
-/**
- * Arc's default dark theme, sampled from Arc 1.172 (spec: the window's corners as Display P3 values). It is not a tile in the
- * look grids: a Space gets it with presetPatch('arc'), and editing its colours by hand leaves it.
- */
-export const ARC_PRESET: ThemePreset = { id: 'arc', name: 'Arc', mode: 'dark', intensity: 1, gradient: { colors: [...ARC_GRADIENT.colors], angle: ARC_GRADIENT.angle }, accent: ARC_ACCENT, grain: ARC_GRAIN, arc: true };
-
 /** What picking a preset changes on a Space theme: its colours, strength and light or dark. Grain is left as it is unless the look sets it. */
 export function presetPatch(id: string): Partial<SpaceTheme> {
-  const p = id === ARC_PRESET.id ? ARC_PRESET : THEME_PRESETS.find((x) => x.id === id);
+  const p = THEME_PRESETS.find((x) => x.id === id);
   if (!p) return {};
   const rest = { backdrop: undefined, photo: undefined, arc: p.arc, mode: p.mode, intensity: p.intensity, ...(p.grain === undefined ? {} : grainPatch(p.grain)) };
   if (!p.gradient) return { ...rest, gradient: undefined, colors: [p.base ?? p.accent, p.accent] };
@@ -307,10 +315,10 @@ function inSpaceHue(theme: SpaceTheme, index: number, hues = SPACE_HUES): SpaceT
     const [h, s, l] = hexToHsl(hex);
     return hslToHex(h + turn, s, l);
   };
-  return { ...base, colors: [rotate(base.colors[0]), rotate(base.colors[1])] };
+  return { ...base, colors: [rotate(base.colors[0]), rotate(base.colors[1])], ...(base.gradient ? { gradient: { ...base.gradient, colors: base.gradient.colors.map(rotate) } } : {}) };
 }
 
-/** The theme a new Space gets: Calm Air for the first, then the same look in another hue for each. */
+/** The theme a new Space gets: the default for the first, then the same look in another hue for each. */
 export function defaultTheme(index = 0): SpaceTheme {
   return inSpaceHue(DEFAULT_THEME, index);
 }
@@ -318,9 +326,9 @@ export function defaultTheme(index = 0): SpaceTheme {
 /**
  * A saved Space theme, brought to the current default look.
  *
- * - From theme version 2: a Space still exactly on that version's built-in default (in any
- *   of the new-Space hues) moves to Calm Air in the same hue. A Space you changed in any way
- *   is left as it is.
+ * - From theme version 2 or 3: a Space still exactly on that version's built-in default (in
+ *   any of the new-Space hues) moves to the current default in the same hue. A Space you
+ *   changed in any way is left as it is.
  * - From before version 2: every Space moves to the default, as that version promised.
  */
 export function migrateTheme(theme: SpaceTheme, fromVersion: number | undefined, index: number): SpaceTheme {
@@ -329,6 +337,8 @@ export function migrateTheme(theme: SpaceTheme, fromVersion: number | undefined,
   const same = (a: SpaceTheme, b: SpaceTheme) =>
     a.colors[0].toLowerCase() === b.colors[0] && a.colors[1].toLowerCase() === b.colors[1] && a.mode === b.mode && a.intensity === b.intensity && a.grain === b.grain;
   const plain = !theme.photo && !theme.backdrop && !theme.gradient;
-  const slot = plain ? PREVIOUS_HUES.findIndex((_, i) => same(theme, inSpaceHue(PREVIOUS_DEFAULT, i, PREVIOUS_HUES))) : -1;
+  if (!plain) return theme;
+  const [old, hues] = fromVersion === 2 ? [PREVIOUS_DEFAULT, PREVIOUS_HUES] : [CALM_AIR_THEME, SPACE_HUES];
+  const slot = hues.findIndex((_, i) => same(theme, inSpaceHue(old, i, hues)));
   return slot >= 0 ? defaultTheme(slot) : theme;
 }
