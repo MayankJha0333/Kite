@@ -30,8 +30,9 @@ describe('reading an extension', () => {
     expect(s.access[0]).toContain('every website');
     expect(s.access).toContain('See the addresses and titles of your open pages');
     expect(s.limits.some((l) => l.includes('toolbar button'))).toBe(false);
-    expect(s.limits.some((l) => l.includes('declarativeNetRequest'))).toBe(true);
-    expect(s.limits.some((l) => l.includes('right-click'))).toBe(true);
+    // Request rules and right-click menus work in Kite now: neither is a limit.
+    expect(s.limits.some((l) => l.includes('declarativeNetRequest'))).toBe(false);
+    expect(s.limits.some((l) => l.includes('right-click'))).toBe(false);
     expect(s.hasPopup && s.hasOptions).toBe(true);
   });
 

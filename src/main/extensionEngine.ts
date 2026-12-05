@@ -56,6 +56,8 @@ export interface EngineDeps {
   popupRequested(kiteId: string): void;
   /** The cookie jar the main window uses. */
   defaultSession(): Session;
+  /** Answers chrome.declarativeNetRequest.<method> for an extension (see dnr.ts). */
+  dnr(extensionId: string, method: string, args: unknown[]): Promise<unknown>;
   push(channel: string, payload: unknown): void;
   log(msg: string): void;
 }
@@ -388,6 +390,11 @@ export function createExtensionEngine(deps: EngineDeps) {
         return why ? { reason: why.reason, ...(why.previousVersion ? { previousVersion: why.previousVersion } : {}) } : null;
       }
       default:
+        if (name.startsWith('declarativeNetRequest.')) {
+          // As in Chrome: only an extension that asked for the permission may change request rules.
+          if (!allowed(ses, eid, 'declarativeNetRequest') && !allowed(ses, eid, 'declarativeNetRequestWithHostAccess')) throw new Error("The 'declarativeNetRequest' permission is required.");
+          return deps.dnr(eid, name.slice('declarativeNetRequest.'.length), args);
+        }
         throw new Error(`Kite has no ${name}.`);
     }
   }

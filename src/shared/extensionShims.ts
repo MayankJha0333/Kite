@@ -206,21 +206,6 @@ export function installChromeShims(): string[] {
     },
   });
   fill('idle', { queryState: call(() => 'active'), setDetectionInterval: () => undefined, onStateChanged: event() });
-  fill('declarativeNetRequest', {
-    updateDynamicRules: call(),
-    updateSessionRules: call(),
-    updateEnabledRulesets: call(),
-    updateStaticRules: call(),
-    getDynamicRules: call(() => []),
-    getSessionRules: call(() => []),
-    getEnabledRulesets: call(() => []),
-    getAvailableStaticRuleCount: call(() => 0),
-    getMatchedRules: call(() => ({ rulesMatchedInfo: [] })),
-    isRegexSupported: call(() => ({ isSupported: true })),
-    setExtensionActionOptions: call(),
-    testMatchOutcome: call(() => ({ matchedRules: [] })),
-    onRuleMatchedDebug: event(),
-  });
   fill('tabGroups', { query: call(() => []), get: call(() => undefined), update: call(), move: call(), onCreated: event(), onUpdated: event(), onRemoved: event(), onMoved: event() });
 
   // Calls Kite answers (the preload exposes `__kiteExt`); without it, an empty answer.
@@ -253,6 +238,24 @@ export function installChromeShims(): string[] {
     setPanelBehavior: remote('sidePanel.setPanelBehavior'),
     getPanelBehavior: remote('sidePanel.getPanelBehavior', () => ({ openPanelOnActionClick: false })),
     open: remote('sidePanel.open'),
+  });
+  // Request rules: Kite applies them to every page (main/dnr.ts); the empty answers are only for a page with no bridge.
+  const dnr = (method: string, fallback?: () => unknown) => remote(`declarativeNetRequest.${method}`, fallback);
+  fill('declarativeNetRequest', {
+    updateDynamicRules: dnr('updateDynamicRules'),
+    updateSessionRules: dnr('updateSessionRules'),
+    updateEnabledRulesets: dnr('updateEnabledRulesets'),
+    updateStaticRules: dnr('updateStaticRules'),
+    getDynamicRules: dnr('getDynamicRules', () => []),
+    getSessionRules: dnr('getSessionRules', () => []),
+    getEnabledRulesets: dnr('getEnabledRulesets', () => []),
+    getDisabledRuleIds: dnr('getDisabledRuleIds', () => []),
+    getAvailableStaticRuleCount: dnr('getAvailableStaticRuleCount', () => 0),
+    getMatchedRules: dnr('getMatchedRules', () => ({ rulesMatchedInfo: [] })),
+    isRegexSupported: dnr('isRegexSupported', () => ({ isSupported: true })),
+    setExtensionActionOptions: dnr('setExtensionActionOptions'),
+    testMatchOutcome: dnr('testMatchOutcome', () => ({ matchedRules: [] })),
+    onRuleMatchedDebug: event(),
   });
   const noAuth = remote('identity.getAuthToken', () => {
     throw new Error('chrome.identity.getAuthToken needs Google Chrome signed in to a Google account. Kite can’t provide that; use launchWebAuthFlow.');

@@ -188,6 +188,7 @@ function setupFeatures() {
     showPopup: (kiteId, url, engineId, anchor) => extensionPopups.toggle(kiteId, url, engineId, anchor),
     popupRequested: (kiteId) => toMain('ext-open-popup', kiteId),
     defaultSession: () => ensureJar(PARTITION),
+    dnr: (eid, method, args) => network.dnr.handle(eid, method, args),
     push: toMain,
     log: debugLog,
   });
@@ -198,8 +199,16 @@ function setupFeatures() {
     defaultSession: () => ensureJar(PARTITION),
     quiet: () => quiet,
     openUrl: openFromExtension,
-    loaded: (ses, eid, why) => engine.loaded(ses, eid, why),
-    unloaded: (ses, eid) => engine.unloaded(ses, eid),
+    loaded: (ses, eid, why) => {
+      engine.loaded(ses, eid, why);
+      // Its declarativeNetRequest rules (static rulesets, and dynamic rules saved last time) start blocking.
+      const ext = ses.extensions.getExtension(eid);
+      if (ext) void network.dnr.load(ses, { id: eid, path: ext.path, version: ext.version, dataDir: join(dir, 'extension-rules', eid) }).catch((err) => debugLog(`dnr: ${eid}: ${(err as Error).message}`));
+    },
+    unloaded: (ses, eid) => {
+      engine.unloaded(ses, eid);
+      network.dnr.unload(ses, eid);
+    },
     onChange: (list) => {
       extensionPopups?.closeUnless((id) => list.some((x) => x.id === id && x.enabled));
       toMain('extensions-state', list);

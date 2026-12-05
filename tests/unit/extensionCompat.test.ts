@@ -165,9 +165,9 @@ describe('saying when an extension cannot do its job in Kite', () => {
     expect(summarizeManifest({ ...base, permissions: ['declarativeNetRequest'], background: { service_worker: 'sw.js' } }).verdict?.level).not.toBe('wont-work');
   });
 
-  it('flags side-panel-only extensions, and leaves ordinary ones alone', () => {
-    expect(summarizeManifest({ ...base, side_panel: { default_path: 'p.html' } }).verdict).toMatchObject({ level: 'wont-work', reason: expect.stringMatching(/side panel/) });
-    expect(summarizeManifest({ ...base, side_panel: { default_path: 'p.html' }, action: { default_popup: 'pop.html' } }).verdict?.level).not.toBe('wont-work');
+  it('a side-panel extension works: Kite shows side panels beside the page', () => {
+    expect(summarizeManifest({ ...base, side_panel: { default_path: 'p.html' } }).verdict?.level).toBe('works');
+    expect(summarizeManifest({ ...base, side_panel: { default_path: 'p.html' }, action: { default_popup: 'pop.html' } }).verdict?.level).toBe('works');
     expect(summarizeManifest({ ...base, action: { default_popup: 'pop.html' } }).verdict?.level).not.toBe('wont-work');
   });
 });
