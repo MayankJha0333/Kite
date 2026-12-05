@@ -69,31 +69,33 @@ function load(): Renderer | null {
     const encode = msg(P, [P, P, 'intptr_t', P]);
     const bytesOf = msg('void *', [P, P]);
     const lengthOf = msg('uintptr_t', [P, P]);
-    const string = (s: string) => Number(sendStr(cls('NSString'), sel('stringWithUTF8String:'), s));
+    // Object pointers stay as koffi returns them (a BigInt when they do not fit a double): a short NSString like
+    // "xmark" is a tagged pointer with its top bit set, and Number() would corrupt it.
+    const string = (s: string) => sendStr(cls('NSString'), sel('stringWithUTF8String:'), s);
     const NS_PNG = 4;
     const NS_SOURCE_OVER = 2;
 
     renderer = ({ name, size, weight, scale }) => {
-      const pool = Number(send(Number(send(cls('NSAutoreleasePool'), sel('alloc'))), sel('init')));
+      const pool = send(send(cls('NSAutoreleasePool'), sel('alloc')), sel('init'));
       try {
-        const base = Number(sendPP(cls('NSImage'), sel('imageWithSystemSymbolName:accessibilityDescription:'), string(name), 0));
+        const base = sendPP(cls('NSImage'), sel('imageWithSystemSymbolName:accessibilityDescription:'), string(name), 0);
         if (!base) return null;
-        const config = Number(configure(cls('NSImageSymbolConfiguration'), sel('configurationWithPointSize:weight:scale:'), size, WEIGHT[weight], SCALE[scale]));
-        const image = Number(sendP(base, sel('imageWithSymbolConfiguration:'), config)) || base;
+        const config = (configure(cls('NSImageSymbolConfiguration'), sel('configurationWithPointSize:weight:scale:'), size, WEIGHT[weight], SCALE[scale]));
+        const image = sendP(base, sel('imageWithSymbolConfiguration:'), config) || base;
         const pt = getSize(image, sel('size')) as { width: number; height: number };
         const w = Math.max(1, Math.ceil(pt.width));
         const h = Math.max(1, Math.ceil(pt.height));
-        const rep = Number(initRep(Number(send(cls('NSBitmapImageRep'), sel('alloc'))), sel('initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bytesPerRow:bitsPerPixel:'), 0, w * PIXELS_PER_POINT, h * PIXELS_PER_POINT, 8, 4, true, false, string('NSDeviceRGBColorSpace'), 0, 0));
+        const rep = (initRep(send(cls('NSBitmapImageRep'), sel('alloc')), sel('initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bytesPerRow:bitsPerPixel:'), 0, w * PIXELS_PER_POINT, h * PIXELS_PER_POINT, 8, 4, true, false, string('NSDeviceRGBColorSpace'), 0, 0));
         if (!rep) return null;
         // Points, not pixels: the PNG carries 144 dpi and the page draws it at w × h.
         setSize(rep, sel('setSize:'), { width: w, height: h });
         const gc = cls('NSGraphicsContext');
         send(gc, sel('saveGraphicsState'));
-        sendP(gc, sel('setCurrentContext:'), Number(sendP(gc, sel('graphicsContextWithBitmapImageRep:'), rep)));
+        sendP(gc, sel('setCurrentContext:'), sendP(gc, sel('graphicsContextWithBitmapImageRep:'), rep));
         // Centred in its box (the box is the symbol's size rounded up).
         draw(image, sel('drawInRect:fromRect:operation:fraction:'), { x: (w - pt.width) / 2, y: (h - pt.height) / 2, width: pt.width, height: pt.height }, { x: 0, y: 0, width: 0, height: 0 }, NS_SOURCE_OVER, 1);
         send(gc, sel('restoreGraphicsState'));
-        const data = Number(encode(rep, sel('representationUsingType:properties:'), NS_PNG, Number(send(cls('NSDictionary'), sel('dictionary')))));
+        const data = encode(rep, sel('representationUsingType:properties:'), NS_PNG, send(cls('NSDictionary'), sel('dictionary')));
         if (!data) return null;
         // A copy (Electron does not allow koffi.view's external memory).
         const png = Buffer.from(koffi.decode(bytesOf(data, sel('bytes')), koffi.array('uint8_t', Number(lengthOf(data, sel('length'))), 'Typed')));

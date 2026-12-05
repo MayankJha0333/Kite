@@ -64,3 +64,16 @@ test('an SF Symbol is drawn by macOS at 2x, and a missing one is null', async ()
   expect(r.ph).toBe(r.h! * 2);
   expect(r.ink).toBeGreaterThan(30);
 });
+
+test('short symbol names (tagged NSString pointers) draw without crashing the app', async () => {
+  test.skip(process.platform !== 'darwin', 'SF Symbols are macOS only');
+  const names = ['xmark', 'link', 'plus', 'arrow.left', 'arrow.right', 'arrow.clockwise', 'sidebar.left', 'magnifyingglass', 'info.circle', 'square.split.2x1', 'arrow.up.left.and.arrow.down.right'];
+  const drawn = await win.evaluate(async (list) => {
+    const out: Record<string, number> = {};
+    for (const name of list) out[name] = (await window.kite!.sfSymbol({ name, size: 15, weight: 'semibold', scale: 'medium' }))?.width ?? 0;
+    return out;
+  }, names);
+  for (const name of names) expect(drawn[name], name).toBeGreaterThan(0);
+  // The app is still up and answering.
+  expect(await win.evaluate(() => document.readyState)).toBe('complete');
+});
