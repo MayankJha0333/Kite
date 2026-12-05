@@ -14,6 +14,7 @@ import { isMac } from '../platform';
 import { useInlineCompletion } from '../inlineCompletion';
 import { useSearchSuggestions } from '../searchSuggestions';
 import { SiteIcon } from './SiteIcon';
+import { SFSymbol } from './SFSymbol';
 
 export function CommandBar() {
   const cb = useKite((st) => st.ui.commandBar);
@@ -178,7 +179,9 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
     <div className="cb-scrim" data-testid="command-bar" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="cb" role="dialog" aria-label="Command bar">
         <div className="cb-input-row">
-          <ModeIcon size={16} className="cb-icon" aria-hidden="true" />
+          <span className="cb-icon" aria-hidden="true">
+            {ModeIcon === Search ? <SFSymbol name="magnifyingglass" size={17} scale="small" color="currentColor" /> : <ModeIcon size={17} />}
+          </span>
           <input
             ref={ref}
             className="cb-input"
@@ -201,6 +204,9 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
             onKeyDown={onKeyDown}
           />
           {target === 'split' && <span className="chip cb-badge">Split View</span>}
+          <span className="cb-info" aria-hidden="true">
+            <SFSymbol name="info.circle" size={14} weight="medium" color="currentColor" />
+          </span>
         </div>
         {results.length > 0 && (
           <div className="cb-list" id="cb-list" role="listbox" aria-label="Results" ref={listRef} data-testid="cb-results">
@@ -263,7 +269,7 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
                       {(hint || elsewhere) && <span>{[hint, elsewhere].filter(Boolean).join(' · ')}</span>}
                       {hint && (
                         <span className="cb-go" aria-hidden="true">
-                          <ArrowRight size={14} />
+                          <SFSymbol name="arrow.right" size={12} weight="bold" color="currentColor" />
                         </span>
                       )}
                       {r.kind === 'history' && <Clock size={14} aria-label="From history" />}

@@ -85,7 +85,7 @@ test.describe('command bar', () => {
     await expect(page.getByTestId('url-pill')).toContainText('google.com');
   });
 
-  test('the arrows wrap around, and the selection is filled with the accent, with readable text on it', async ({ page }) => {
+  test('the arrows wrap around, and the selection is filled with Arc's blue, with readable text on it', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'github.com');
     await newTab(page, 'b.com');
@@ -107,10 +107,10 @@ test.describe('command bar', () => {
         el.remove();
         return out;
       };
-      return { fill: getComputedStyle(row).backgroundColor, accent: probe('var(--accent)', 'background-color') };
+      return { fill: getComputedStyle(row).backgroundColor, accent: probe('color(display-p3 0.2627 0.2824 0.8118)', 'background-color') };
     });
     expect(look.fill).toBe(look.accent);
-    // The title on the accent reads, and the quieter address still reads: at least 4.5:1 and 3:1.
+    // Arc's selected fill is a fixed #4348cf (Display P3), not the Space accent. The title on it reads, and the quieter address still reads: at least 4.5:1 and 3:1.
     expect(await contrastOn(page, '.cb-row[data-on] .cb-row-sub', '.cb')).toBeGreaterThanOrEqual(3);
     expect(await contrastOn(page, '.cb-row[data-on] .cb-row-title', '.cb')).toBeGreaterThanOrEqual(4.5);
   });

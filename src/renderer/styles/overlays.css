@@ -11,23 +11,29 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  /* The bar's top edge never moves, however many results there are. */
-  padding: 18vh 24px 24px;
-  /* Half the sheet scrim: the page behind stays readable, it only steps back. */
-  background: color-mix(in srgb, var(--scrim) 50%, transparent);
+  /* Arc's box top is 231 pt in an 800 pt window, and never moves with the number of results. */
+  padding: 28.875vh 24px 24px;
+  /* Arc does not dim the page behind the bar. */
+  background: transparent;
   animation: none;
 }
 
+/* Arc: a 0.5 pt black outer stroke, a 1 pt light inner border, R12, a blurred translucent dark fill. */
 .cb {
+  --cb-selected: color(display-p3 0.2627 0.2824 0.8118);
   display: flex;
   flex-direction: column;
-  width: min(640px, 100%);
+  width: min(766px, 100%);
   /* In a short window the list scrolls inside the bar instead of the bar leaving the window. */
   max-height: 100%;
   overflow: hidden;
-  border-radius: var(--r-xl);
-  background: var(--surface-3);
-  box-shadow: var(--elev-3);
+  box-sizing: border-box;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 12px;
+  background: rgb(26 26 26 / 0.86);
+  -webkit-backdrop-filter: blur(40px) saturate(1.4);
+  backdrop-filter: blur(40px) saturate(1.4);
+  box-shadow: 0 0 0 0.5px #000;
   animation: none;
 }
 
@@ -35,14 +41,18 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 56px;
-  /* 14 = the list's 6 + a row's 8, so the magnifier stands over the row icons. */
-  padding: 0 14px;
+  gap: 12px;
+  height: 62.5px;
+  /* The magnifier's centre is 32 pt in from the box edge: 23 + half of 18, inside the 1 pt border. */
+  padding: 0 23px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.1);
 }
 
 .cb-icon {
   flex: none;
+  width: 18px;
+  display: grid;
+  place-items: center;
   color: var(--ink-3);
 }
 
@@ -53,16 +63,15 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-large);
-  font-weight: var(--fw-regular);
+  color: #fff;
+  font: var(--arc-font-command-input);
+  letter-spacing: var(--arc-tracking);
   outline: none;
   user-select: text;
 }
 
 .cb-input::placeholder {
-  color: var(--ink-3);
+  color: rgb(255 255 255 / 0.3);
 }
 
 /* The command bar is focus itself: no extra box around its text field. */
@@ -74,38 +83,51 @@
   flex: none;
 }
 
+.cb-info {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color(display-p3 0.1 0.1 0.1);
+  color: rgb(255 255 255 / 0.45);
+}
+
 .cb-list {
   flex: 0 1 auto;
   min-height: 0;
+  /* Five rows on a 50 pt pitch, then it scrolls. */
+  max-height: 261px;
   overflow-y: auto;
-  padding: 6px;
-  border-top: 1px solid var(--line);
+  padding: 6.5px 9px 11.5px;
   scroll-padding-block: 6px;
 }
 
+/* Arc names no sections. */
 .cb-label {
-  padding: 8px 8px 4px;
-}
-
-.cb-label:first-child {
-  padding-top: 4px;
+  display: none;
 }
 
 .cb-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 44px;
-  padding: 0 8px;
-  border-radius: 10px;
+  gap: 12px;
+  height: 46px;
+  margin-bottom: 4px;
+  padding: 0 13px;
+  border-radius: 6px;
   cursor: default;
+  color: rgb(255 255 255 / 0.8);
 }
 
-/* The selected row is filled with the accent, as in Arc, with the accent's own ink on it. Its
-   text keeps its weight so nothing shifts as the selection moves. */
+.cb-row:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+
 .cb-row[data-on] {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--cb-selected);
+  color: #fff;
 }
 
 .cb-row[data-on] :is(.cb-row-icon, .cb-row-meta, .cb-row-meta kbd) {
@@ -113,7 +135,7 @@
 }
 
 .cb-row[data-on] .cb-row-sub {
-  color: color-mix(in srgb, var(--accent-ink) 78%, transparent);
+  color: rgb(255 255 255 / 0.6);
 }
 
 .cb-row-icon {
@@ -122,7 +144,7 @@
   width: 16px;
   height: 16px;
   flex: none;
-  color: var(--ink-2);
+  color: rgb(255 255 255 / 0.6);
 }
 
 /* A Space's own emoji: the person's content, shown as it is. */
@@ -141,8 +163,8 @@
 
 .cb-row-title {
   flex: 0 1 auto;
-  font-size: var(--fs-body);
-  font-weight: var(--fw-regular);
+  font: var(--arc-font-command-row);
+  letter-spacing: var(--arc-tracking);
 }
 
 /* A long title leaves room for the address beside it. */
@@ -152,8 +174,12 @@
 
 .cb-row-sub {
   flex: 1 1 0;
-  color: var(--ink-3);
-  font-size: var(--fs-small);
+  color: rgb(255 255 255 / 0.33);
+  font: var(--arc-font-command-row);
+}
+
+.cb-row-sub::before {
+  content: '\2014\00a0';
 }
 
 /* What you typed, where it matched: heavier, not colored. */
@@ -161,53 +187,33 @@
 .cb-row-sub mark {
   background: none;
   color: inherit;
-  font-weight: var(--fw-semibold);
+  font-weight: 600;
 }
 
 .cb-row-meta {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   margin-left: auto;
-  color: var(--ink-3);
-  font-size: var(--fs-small);
+  color: rgb(255 255 255 / 0.45);
+  font: var(--arc-font-command-action);
   white-space: nowrap;
 }
 
-/* The small square after "Switch to tab": Enter's key, drawn on the accent. */
+/* The 24 pt chip after "Switch to Tab": Enter's key, a white square with a blue arrow on the selection. */
 .cb-go {
   display: grid;
   place-items: center;
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--accent-ink) 22%, transparent);
+  background: #fff;
+  color: #7075f8;
 }
 
 .cb-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  height: var(--h-lg);
-  padding: 0 14px;
-  border-top: 1px solid var(--line);
-  color: var(--ink-3);
-  font-size: var(--fs-micro);
-}
-
-.cb-foot span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-/* In a short window the hints give their height to the results. */
-@media (max-height: 560px) {
-  .cb-foot {
-    display: none;
-  }
+  display: none;
 }
 
 /* ---- menus ----------------------------------------------------------------
