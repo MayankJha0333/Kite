@@ -3,14 +3,16 @@ import { useEffect, useRef, useState } from 'react';
 import { knownFavicon } from '@shared/icons';
 import { extensionUrlOwner } from '@shared/extensions';
 import { siteLetter, isNewTabUrl, sourceTarget } from '@shared/url';
+import { bundledIcon, bundledTone } from '../bundledIcons';
 import { iconTone, lookupSiteIcon, measureIconTone, type IconTone } from '../siteIcons';
 import { useKite } from '../store';
 
 /**
  * A page's favicon, or its first letter on a neutral tile when there isn't one.
  * Without one of its own, it takes the icon any tab or history entry reported for the same
- * site; failing that it asks the site itself for its icon once, so a shortcut typed by hand
- * or a search result shows the real site as soon as it can.
+ * site; failing that, the icon Kite ships for the most popular sites (bundledIcons.ts), which
+ * needs no network; failing that it asks the site itself for its icon once, so a shortcut typed
+ * by hand or a search result shows the real site as soon as it can.
  * An icon that arrives after the letter was shown fades in over it; one known from the start just appears.
  * An icon that would vanish against the window (GitHub's dark mark on a dark sidebar) is
  * marked with its tone, and the stylesheet sits it on a small plate.
@@ -18,7 +20,8 @@ import { useKite } from '../store';
 export function SiteIcon({ url, favicon, title, size = 16 }: { url: string; favicon?: string; title?: string; size?: number }) {
   const [broken, setBroken] = useState<string[]>([]);
   const known = useKite((st) => (favicon ? undefined : knownFavicon(st.s, url)));
-  const src = [favicon, known].find((c) => c && !broken.includes(c));
+  const shipped = bundledIcon(url);
+  const src = [favicon, known, shipped].find((c) => c && !broken.includes(c));
   const wantsLookup = !src && !isNewTabUrl(url) && !sourceTarget(url) && !extensionUrlOwner(url);
   const tone = useIconTone(src);
   const letterShown = useRef(false);
@@ -67,8 +70,9 @@ export function SiteIcon({ url, favicon, title, size = 16 }: { url: string; favi
 /** The icon's tone once it has been measured (see siteIcons.ts); null until then, and for icons that need no plate. */
 function useIconTone(src: string | undefined): IconTone {
   const [, measured] = useState(0);
+  const shipped = src ? bundledTone(src) : undefined;
   useEffect(() => {
-    if (src && iconTone(src) === undefined) return measureIconTone(src, () => measured((n) => n + 1));
-  }, [src]);
-  return (src && iconTone(src)) || null;
+    if (src && shipped === undefined && iconTone(src) === undefined) return measureIconTone(src, () => measured((n) => n + 1));
+  }, [src, shipped]);
+  return (src && (shipped !== undefined ? shipped : iconTone(src))) || null;
 }

@@ -1,5 +1,5 @@
 // Icons for sites no page has reported yet (a shortcut typed by hand, a search engine, a
-// site from an import). One lookup per site, a few at a time; the answer is stamped on the
+// site from an import; never one the app ships an icon for). One lookup per site, a few at a time; the answer is stamped on the
 // state so every place that shows the site picks it up, and a miss is not asked again.
 
 import { knownFavicon } from '@shared/icons';
@@ -7,6 +7,7 @@ import { rememberSiteIcon } from '@shared/ops';
 import type { AppState } from '@shared/types';
 import { toneOfPixels, type IconTone } from '@shared/iconTone';
 import { hostOf } from '@shared/url';
+import { bundledIcon } from './bundledIcons';
 import { bridge } from './platform';
 import { useKite } from './store';
 
@@ -17,7 +18,7 @@ const AT_ONCE = 8;
 
 export function lookupSiteIcon(url: string): void {
   const host = hostOf(url);
-  if (!host || asked.has(host) || !/^https?:/i.test(url)) return;
+  if (!host || asked.has(host) || !/^https?:/i.test(url) || bundledIcon(url)) return;
   asked.add(host);
   queue.push(url);
   pump();
@@ -30,7 +31,7 @@ const PREFETCH_TABS = 60;
 export function prefetchSiteIcons(s: AppState): void {
   let left = PREFETCH_TABS;
   for (const it of [...s.favorites.map((id) => s.items[id]), ...Object.values(s.items)]) {
-    if (it?.kind !== 'tab' || it.favicon || knownFavicon(s, it.url)) continue;
+    if (it?.kind !== 'tab' || it.favicon || knownFavicon(s, it.url) || bundledIcon(it.url)) continue;
     lookupSiteIcon(it.url);
     if (--left <= 0) break;
   }

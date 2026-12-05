@@ -21,6 +21,7 @@ export default defineConfig({
   plugins: [react(), cspPlugin],
   define: { __KITE_VERSION__: JSON.stringify(pkg.version) },
   resolve: { alias: { '@shared': resolve(__dirname, 'src/shared') } },
-  build: { outDir: resolve(__dirname, 'dist/renderer'), emptyOutDir: true },
+  // The shipped site icons (src/renderer/assets/site-icons) stay files: Vite would inline anything this small into the code.
+  build: { outDir: resolve(__dirname, 'dist/renderer'), emptyOutDir: true, assetsInlineLimit: (file) => (file.includes('/assets/site-icons/') ? false : undefined) },
   server: { port: 5174, strictPort: true },
 });
