@@ -37,6 +37,7 @@ import { createNetwork } from './network';
 import { createDownloads } from './downloads';
 import { createExtensions } from './extensions';
 import { createExtensionPopups, type ExtensionPopups } from './extensionPopup';
+import { createExtensionEngine, type ExtensionEngine } from './extensionEngine';
 import { createPermissions } from './permissions';
 import { setupPasswords } from './passwords';
 import { setupPagePasswords } from './passwords/pages';
@@ -133,6 +134,7 @@ let network: ReturnType<typeof createNetwork>;
 let downloads: ReturnType<typeof createDownloads>;
 let extensions: ReturnType<typeof createExtensions>;
 let extensionPopups: ExtensionPopups;
+let engine: ExtensionEngine;
 let permissions: ReturnType<typeof createPermissions>;
 
 function setupFeatures() {
@@ -171,12 +173,33 @@ function setupFeatures() {
     sendOpen(win.webContents, { url, disposition: 'new-tab', sourceTabId: null });
     present(win);
   };
+  engine = createExtensionEngine({
+    quiet: () => quiet,
+    pageOf: (wcId) => pages.get(wcId),
+    activePage: activeTabId,
+    openTab: openPageTab,
+    closePage: (wc) => pages.get(wc.id)?.host.send('close-page', wc.id),
+    focusPage: (wc) => {
+      const page = pages.get(wc.id);
+      if (page) page.host.send('focus-tab', page.tabId);
+    },
+    createWindow: (url) => createLittleWindow(url && isWebUrl(url) ? url : 'kite://new'),
+    kiteId: (engineId) => extensions?.kiteIdOf(engineId),
+    showPopup: (kiteId, url, engineId, anchor) => extensionPopups.toggle(kiteId, url, engineId, anchor),
+    popupRequested: (kiteId) => toMain('ext-open-popup', kiteId),
+    defaultSession: () => ensureJar(PARTITION),
+    push: toMain,
+    log: debugLog,
+  });
+  engine.setLookup((id) => allWebContents.fromId(id) ?? null);
   extensions = createExtensions({
     dir,
     sessions: () => [...jars.values()],
     defaultSession: () => ensureJar(PARTITION),
     quiet: () => quiet,
     openUrl: openFromExtension,
+    loaded: (ses, eid, why) => engine.loaded(ses, eid, why),
+    unloaded: (ses, eid) => engine.unloaded(ses, eid),
     onChange: (list) => {
       extensionPopups?.closeUnless((id) => list.some((x) => x.id === id && x.enabled));
       toMain('extensions-state', list);
@@ -209,14 +232,18 @@ function ensureJar(partition: string): Electron.Session {
   // Extensions: the Chrome APIs Electron leaves out, in their pages and background workers.
   for (const type of ['frame', 'service-worker'] as const)
     ses.registerPreloadScript({ type, id: `kite-extensions-${type}`, filePath: join(__dirname, 'extensionPreload.cjs'), includeGlobs: ['chrome-extension://*'] });
-  // An extension's background worker asking which tab is active (see extensionPreload.ts).
+  // The extension engine registers its own preloads after Kite's: the engine freezes `chrome` once it has
+  // filled it in, so Kite's stand-ins (and what the engine builds on) must already be there.
+  engine.attach(ses);
+  // An extension's background worker asking Kite for something (see extensionPreload.ts).
   const workers = new WeakSet<Electron.ServiceWorkerMain>();
   ses.serviceWorkers.on('running-status-changed', ({ versionId }) => {
     const worker = ses!.serviceWorkers.getWorkerFromVersionID(versionId);
     // Any extension's worker in Kite's own sessions: it can start before Kite has noted the extension's id.
     if (!worker || workers.has(worker) || !worker.scope.startsWith('chrome-extension://')) return;
     workers.add(worker);
-    worker.ipc.handle('ext:active-tab', () => activeTabId());
+    const eid = extensionUrlOwner(worker.scope);
+    worker.ipc.handle('ext:api', (_e, name: unknown, args: unknown) => engine.callApi(ses!, eid, String(name), Array.isArray(args) ? args : []));
   });
   downloads.attach(ses, partition);
   permissions.attach(ses);
@@ -597,6 +624,7 @@ const testHooks = process.env.KITE_TEST
       network: () => network,
       downloads: () => downloads,
       extensions: () => extensions,
+      engine: () => engine,
       permissions: () => permissions,
       jars: () => [...jars.keys()],
       vault: () => vault,
@@ -643,6 +671,28 @@ function sendToMain(channel: string, payload: unknown) {
   const win = ensureMainWindow();
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', () => win.webContents.send(channel, payload));
   else win.webContents.send(channel, payload);
+}
+
+/** Callbacks waiting for the next page a window registers (see openPageTab). */
+const pageWaiters = new Set<(wc: WebContents) => void>();
+/** Opens a tab in the main window (an extension asked) and answers with its page once it has one. */
+function openPageTab(url: string, active: boolean): Promise<WebContents> {
+  if (!isWebUrl(url) && !extensions.isOwnPage(url)) return Promise.reject(new Error('Kite opens only web pages and extension pages as tabs.'));
+  const win = ensureMainWindow();
+  return new Promise((resolve, reject) => {
+    const waiter = (wc: WebContents) => {
+      if (pages.get(wc.id)?.host !== win.webContents) return;
+      clearTimeout(timer);
+      pageWaiters.delete(waiter);
+      resolve(wc);
+    };
+    const timer = setTimeout(() => {
+      pageWaiters.delete(waiter);
+      reject(new Error('The tab did not open.'));
+    }, 8000);
+    pageWaiters.add(waiter);
+    sendToMain('open-request', { url, disposition: active ? 'new-tab' : 'background-tab', sourceTabId: null } satisfies OpenRequest);
+  });
 }
 
 function sendOpen(host: WebContents, req: OpenRequest) {
@@ -876,6 +926,9 @@ function hardenWebview(contents: WebContents) {
       items.push({ label: 'Find Downloadable Video…', click: () => host.send('shortcut', 'downloadsPanel') });
     }
     if (items.length && items[items.length - 1].type !== 'separator') items.push({ type: 'separator' });
+    // What extensions added with chrome.contextMenus, just above the page's own commands.
+    const fromExtensions = engine.contextItems(contents, params);
+    if (fromExtensions.length) items.push(...(fromExtensions as unknown as Electron.MenuItemConstructorOptions[]), { type: 'separator' });
     items.push(
       { label: 'Back', enabled: contents.navigationHistory.canGoBack(), click: () => contents.navigationHistory.goBack() },
       { label: 'Forward', enabled: contents.navigationHistory.canGoForward(), click: () => contents.navigationHistory.goForward() },
@@ -978,8 +1031,17 @@ function setupIpc() {
   on('page:register', (e, id: number, tabId: string) => {
     pages.set(id, { tabId, host: e.sender });
     e.sender.send('shields-count', { tabId, count: network.count(id) });
+    const wc = allWebContents.fromId(id);
+    if (wc && !wc.isDestroyed()) {
+      engine.addPage(wc);
+      for (const waiter of [...pageWaiters]) waiter(wc);
+    }
   });
-  on('page:unregister', (_e, id: number) => pages.delete(id));
+  on('page:unregister', (_e, id: number) => {
+    const wc = allWebContents.fromId(id);
+    if (wc) engine.removePage(wc);
+    pages.delete(id);
+  });
   // Run Kite's helper scripts in a separate "world" the page itself can't see or tamper with.
   handle('page:exec-isolated', async (e, id: number, code: string) => {
     const page = pages.get(id);
@@ -1268,9 +1330,21 @@ function setupIpc() {
     return extensionPopups.toggle(id, url, engineId, { x, y, w, h });
   });
   handle('ext:page-url', (_e, id: string, which: string) => extensions.pageUrl(String(id), which === 'options' ? 'options' : 'popup'));
-  // From an extension's own page (never a web page): which tab it is for.
-  ipcMain.on('ext:active-tab', (e) => {
-    e.returnValue = extensions.isOwnPage(e.senderFrame?.url ?? '') ? activeTabId() : 0;
+  // The toolbar buttons of the extensions: badge, title and icon for the tab on screen, and what a click does.
+  handle('ext:actions', () => engine.actions());
+  handle('ext:click', (e, id: unknown, anchor: unknown) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents || typeof id !== 'string' || !anchor || typeof anchor !== 'object') return 'none';
+    const a = anchor as Record<string, unknown>;
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 100000 ? v : 0);
+    const eid = extensions.engineIdOf(id);
+    return eid ? engine.click(id, eid, { x: num(a.x), y: num(a.y), w: num(a.w), h: num(a.h) }) : 'none';
+  });
+  // From an extension's own page (never a web page): a call only Kite can answer (offscreen documents, side panels, sign-in).
+  ipcMain.handle('ext:api', (e, name: unknown, args: unknown) => {
+    const url = e.senderFrame?.url ?? '';
+    const eid = extensionUrlOwner(url);
+    if (!eid || !extensions.isOwnPage(url)) throw new Error('Not an extension page.');
+    return engine.callApi(e.sender.session, eid, String(name), Array.isArray(args) ? args : []);
   });
   on('debug:log', (_e, msg: string) => typeof msg === 'string' && debugLog(msg.slice(0, 500)));
   // Buttons on Kite's frame around the floating video.
@@ -1297,6 +1371,7 @@ function setupIpc() {
     if (next !== shownTab) extensionPopups.close(); // a pop-up belongs to the tab it was opened on
     shownTab = next;
     shownSite = id(siteTabId);
+    engine.syncActive();
   });
   // Which tabs to pop out if you switch apps — kept up to date by the main window.
   on('pip:targets', (e, tabIds: string[]) => {
@@ -1418,13 +1493,16 @@ function buildAppMenu() {
   };
   const item = (label: string, action: string, extra: Partial<Electron.MenuItemConstructorOptions> = {}): Electron.MenuItemConstructorOptions => ({ label, click: send(action), ...keyOf(action), ...extra });
   const sep = (): Electron.MenuItemConstructorOptions => ({ type: 'separator' });
+  /** Developer Tools for the page on screen (so a devtools extension's panels, like React's, load with it). */
   const pageDevTools = () => {
     const host = BrowserWindow.getFocusedWindow() ?? mainWindow;
-    if (!host) return;
-    // The page shown in the focused window: the most recently focused webview it hosts.
-    const guest = [...pages].filter(([, p]) => p.host === host.webContents).map(([id]) => allWebContents.fromId(id)).filter((w): w is WebContents => !!w && !w.isDestroyed() && w.isFocused())[0]
-      ?? [...pages].filter(([, p]) => p.host === host.webContents).map(([id]) => allWebContents.fromId(id)).filter((w): w is WebContents => !!w && !w.isDestroyed()).pop();
-    guest?.toggleDevTools();
+    const shown = host === mainWindow && activeTabId() ? allWebContents.fromId(activeTabId()) : null;
+    // Failing that, the page shown in the focused window: the most recently focused webview it hosts.
+    const inWindow = host ? [...pages].filter(([, p]) => p.host === host.webContents).map(([id]) => allWebContents.fromId(id)).filter((w): w is WebContents => !!w && !w.isDestroyed()) : [];
+    const guest = shown && !shown.isDestroyed() ? shown : (inWindow.find((w) => w.isFocused()) ?? inWindow.pop());
+    if (!guest) return;
+    if (guest.isDevToolsOpened()) guest.closeDevTools();
+    else guest.openDevTools({ mode: 'detach', activate: !quiet });
   };
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac

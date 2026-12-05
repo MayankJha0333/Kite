@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Kite Engine Fixture",
+  "version": "1.0.0",
+  "description": "Exercises the chrome.* APIs Kite implements.",
+  "permissions": ["tabs", "contextMenus", "notifications", "cookies", "offscreen", "sidePanel", "identity", "storage", "activeTab"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "bg.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Fixture action" },
+  "side_panel": { "default_path": "panel.html" },
+  "options_page": "options.html"
+}

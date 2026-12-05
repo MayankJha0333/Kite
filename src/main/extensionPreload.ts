@@ -1,19 +1,14 @@
 // Runs in every extension page and service worker before the extension's own code: fills in the
-// Chrome APIs Electron leaves out (see shared/extensionShims.ts). In a page (a pop-up or options
-// page), it also tells the extension which tab you were on.
+// Chrome APIs Electron and the engine leave out (see shared/extensionShims.ts), and gives them a way
+// to ask Kite (offscreen documents, side panels, sign-in windows).
 
 import { contextBridge, ipcRenderer } from 'electron';
-import { answerActiveTab, installChromeShims } from '../shared/extensionShims';
+import { installChromeShims } from '../shared/extensionShims';
 
 try {
+  contextBridge.exposeInMainWorld('__kiteExt', (name: string, args: unknown[]) => ipcRenderer.invoke('ext:api', name, args));
   contextBridge.executeInMainWorld({ func: installChromeShims });
-  if (typeof document !== 'undefined') {
-    const tabId = Number(ipcRenderer.sendSync('ext:active-tab')) || 0;
-    if (tabId) contextBridge.executeInMainWorld({ func: answerActiveTab, args: [tabId] });
-  } else {
-    contextBridge.exposeInMainWorld('__kiteActiveTab', () => ipcRenderer.invoke('ext:active-tab'));
-    contextBridge.executeInMainWorld({ func: answerActiveTab, args: [null] });
-  }
-} catch {
-  /* a context without a main world: nothing to fill */
+} catch (err) {
+  // A context without a main world has nothing to fill; anything else is worth knowing about.
+  console.warn('Kite: extension stand-ins were not installed:', err);
 }

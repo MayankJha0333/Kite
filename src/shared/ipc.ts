@@ -100,6 +100,29 @@ type DownloadEntry = import('./downloads').DownloadEntry;
 type ExtensionInfo = import('./extensions').ExtensionInfo;
 type ExtensionPreview = import('./extensions').ExtensionPreview;
 
+/** What one extension's toolbar button shows for the tab on screen, and what clicking it can open. */
+export interface ExtensionAction {
+  /** Kite's id for the extension (as in ExtensionInfo.id). */
+  extensionId: string;
+  /** The page (a webContents id) this is for; null when no tab is on screen. */
+  tabId: number | null;
+  title: string;
+  badgeText: string;
+  /** A CSS colour. */
+  badgeColor: string;
+  /** A picture the extension set with chrome.action.setIcon (a data: address); otherwise its manifest icon. */
+  icon?: string;
+  /** It has a toolbar button at all (manifest `action` or `browser_action`). */
+  hasAction: boolean;
+  /** Clicking it opens a pop-up. */
+  popup: boolean;
+  /** The address of its side panel for this tab, or null. */
+  sidePanel: string | null;
+}
+
+/** What clicking an extension's toolbar button did. */
+export type ExtensionClick = 'popup' | 'clicked' | 'side-panel' | 'none';
+
 export interface KiteBridge {
   isElectron: true;
   platform: string;
@@ -242,6 +265,17 @@ export interface KiteBridge {
   extensionPageUrl(id: string, which: 'popup' | 'options'): Promise<string | null>;
   /** Opens an extension's pop-up as a bubble under the clicked icon (its box in the window's coordinates), or closes it when it is already open. True while one is showing. */
   extensionPopup(id: string, anchor: { x: number; y: number; w: number; h: number }): Promise<boolean>;
+  /** The toolbar state of every extension for the tab on screen, and updates to it. */
+  extensionActions(): Promise<ExtensionAction[]>;
+  onExtensionActions(cb: (v: ExtensionAction[]) => void): () => void;
+  /** Clicks an extension's toolbar button for the tab on screen: its pop-up as a bubble under `anchor`, its side panel, or chrome.action.onClicked. */
+  extensionClick(id: string, anchor: { x: number; y: number; w: number; h: number }): Promise<ExtensionClick>;
+  /** An extension asked for its pop-up (chrome.action.openPopup): show it under its icon. */
+  onExtensionPopup(cb: (id: string) => void): () => void;
+  /** An extension asked for its side panel (chrome.sidePanel.open). */
+  onExtensionSidePanel(cb: (v: { extensionId: string; url: string }) => void): () => void;
+  /** An extension closed one of the tabs (chrome.tabs.remove): the page with this webContents id. */
+  onClosePage(cb: (webContentsId: number) => void): () => void;
   /** Resolves once the extensions that are on have finished loading at start-up (each one loaded, or failed to); from then on extensionPageUrl's answers are final. */
   extensionsReady(): Promise<void>;
   /** Checks the Chrome Web Store for newer versions now (Kite also does this a minute after starting, then daily). */

@@ -16,6 +16,7 @@ import { startSounds } from './sound';
 import { watchUpdates } from './updateRuntime';
 import { watchHome } from './components/home/firstRun';
 import { prefetchSiteIcons } from './siteIcons';
+import { openSidePanel, showRequestedPopup } from './extensions';
 
 /** All shortcuts including the numbered ones (⌘1…⌘9 tabs, ⌃1…⌃9 Spaces; off Mac: Ctrl+1…9 tabs, Alt+1…9 Spaces). */
 export function fullShortcutMap(settings: Settings): Record<string, string> {
@@ -68,24 +69,11 @@ export async function boot() {
   // The floating video's speaker button muted its tab: show that in the sidebar.
   bridge.onTabMuted(({ tabId, muted }) => useKite.getState().setUi((u) => ({ muted: { ...u.muted, [tabId]: muted } })));
   // A tab opened just to download a file is closed once the download starts, as browsers do (no Undo: nothing was there).
-  bridge.onDownloadOnlyPage((wcId) => {
-    const wv = [...document.querySelectorAll<HTMLElement & { getWebContentsId?(): number }>('webview[data-tab]')].find((w) => {
-      try {
-        return w.getWebContentsId?.() === wcId;
-      } catch {
-        return false;
-      }
-    });
-    const tabId = wv?.dataset.tab;
-    if (!tabId) return;
-    const s = useKite.getState().s;
-    const it = s.items[tabId];
-    if (it?.kind !== 'tab' || !s.spaces.some((sp) => sp.today.includes(tabId))) return;
-    useKite.getState().act((d) => ops.closeItem(d, tabId, now()));
-    unload(tabId);
-    const next = ops.activeItemId(useKite.getState().s);
-    if (next) selectItem(next);
-  });
+  bridge.onDownloadOnlyPage((wcId) => closePageById(wcId, true));
+  // Extensions: a tab closed by chrome.tabs.remove, a pop-up or side panel an extension asked for.
+  bridge.onClosePage((wcId) => closePageById(wcId, false));
+  bridge.onExtensionPopup((id) => void showRequestedPopup(id));
+  bridge.onExtensionSidePanel(({ extensionId, url }) => openSidePanel(extensionId, url));
   bridge.onOpenSplit(({ url }) => openInSplit(url));
   bridge.onLittleToMain(({ url, spaceId }) => openUrl(url, 'new', { spaceId: spaceId ?? undefined }));
   bridge.onLittleArchived(({ url, title }) =>
@@ -150,4 +138,24 @@ export function useBoot() {
   useEffect(() => {
     void boot();
   }, []);
+}
+
+/** Closes the tab that shows the page with this webContents id, without Undo (nothing the person did). Only a tab in a Space, or any tab when `onlyToday` is false. */
+function closePageById(wcId: number, onlyToday: boolean) {
+  const wv = [...document.querySelectorAll<HTMLElement & { getWebContentsId?(): number }>('webview[data-tab]')].find((w) => {
+    try {
+      return w.getWebContentsId?.() === wcId;
+    } catch {
+      return false;
+    }
+  });
+  const tabId = wv?.dataset.tab;
+  if (!tabId) return;
+  const s = useKite.getState().s;
+  const it = s.items[tabId];
+  if (it?.kind !== 'tab' || (onlyToday && !s.spaces.some((sp) => sp.today.includes(tabId)))) return;
+  useKite.getState().act((d) => ops.closeItem(d, tabId, now()));
+  unload(tabId);
+  const next = ops.activeItemId(useKite.getState().s);
+  if (next) selectItem(next);
 }

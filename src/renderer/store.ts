@@ -77,6 +77,8 @@ export interface UiState {
   /** Asks the home page on screen to open its "add a Favorite" popover (set by Customize, read once). */
   addingFavorite: boolean;
   fullscreen: boolean;
+  /** An extension's side panel, docked beside the page (one at a time). */
+  sidePanel: null | { extensionId: string; url: string };
 }
 
 interface Store {
@@ -121,6 +123,7 @@ export const useKite = create<Store>((set, get) => ({
     siteInfo: false,
     addingFavorite: false,
     fullscreen: false,
+    sidePanel: null,
   },
   act(fn) {
     let out: ReturnType<typeof fn> | undefined;
