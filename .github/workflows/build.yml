@@ -31,6 +31,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Give the app the release's version
+        # Kite's update check compares its own version with the latest release's tag, so they must match.
+        if: inputs.release_tag != ''
+        env:
+          TAG: ${{ inputs.release_tag }}
+        run: npm version "${TAG#v}" --no-git-tag-version --allow-same-version
       - name: Build Kite.dmg and Kite.zip (Apple Silicon + Intel, ad-hoc signed)
         run: npm run dist
         env:
