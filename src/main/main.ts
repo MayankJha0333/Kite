@@ -28,6 +28,7 @@ import { join } from 'node:path';
 import { Storage } from './storage';
 import { extensionUrlOwner } from '../shared/extensions';
 import { ARC_TRAFFIC_LIGHTS } from '../shared/arcLayout';
+import { sfSymbol, SYMBOL_SCALES, SYMBOL_WEIGHTS, type SymbolScale, type SymbolWeight } from './sfSymbols';
 import { findAction, toAccelerator } from '../shared/shortcuts';
 import type { OpenRequest } from '../shared/ipc';
 import { findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
@@ -1066,6 +1067,13 @@ function setupIpc() {
       engine.addPage(wc);
       for (const waiter of [...pageWaiters]) waiter(wc);
     }
+  });
+  // SF Symbols for Kite's own UI, drawn by macOS on request (see sfSymbols.ts).
+  handle('sf:symbol', (_e, req: { name?: unknown; size?: unknown; weight?: unknown; scale?: unknown }) => {
+    const size = Number(req?.size);
+    if (typeof req?.name !== 'string' || !/^[a-z0-9.]{1,80}$/.test(req.name) || !(size >= 4 && size <= 128)) return null;
+    if (!SYMBOL_WEIGHTS.includes(req.weight as SymbolWeight) || !SYMBOL_SCALES.includes(req.scale as SymbolScale)) return null;
+    return sfSymbol({ name: req.name, size, weight: req.weight as SymbolWeight, scale: req.scale as SymbolScale });
   });
   // A Space that is always light or dark makes its pages see that in prefers-color-scheme (Arc shows
   // example.com dark in a dark Space). It is emulated on that one page, through its debugger, so the

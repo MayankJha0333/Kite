@@ -68,8 +68,6 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
   // Kite's default look. The id is from the look it replaced ("Quiet"); it stays because the
   // reset in Customize and saved test ids name it.
   { id: 'quiet', name: 'Calm Air', mode: DEFAULT_THEME.mode, base: DEFAULT_THEME.colors[0], intensity: DEFAULT_THEME.intensity, accent: DEFAULT_THEME.colors[1] },
-  // Arc's default dark theme, sampled from Arc 1.172 (spec: the four corners of the window, top-left to bottom-right, as Display P3 values).
-  { id: 'arc', name: 'Arc', mode: 'dark', intensity: 1, gradient: { colors: [...ARC_GRADIENT.colors], angle: ARC_GRADIENT.angle }, accent: ARC_ACCENT, grain: ARC_GRAIN, arc: true },
   { id: 'tide', name: 'Indigo Tide', mode: 'dark', intensity: 0.65, gradient: { colors: [...DEFAULT_GRADIENT.colors], angle: DEFAULT_GRADIENT.angle }, accent: '#8f8cff' },
   { id: 'ember', name: 'Ember', mode: 'dark', intensity: 0.65, gradient: { colors: ['#6a2b7a', '#b0456a', '#c8642f'], angle: 160 }, accent: '#ffb38a' },
   { id: 'forest', name: 'Forest', mode: 'dark', intensity: 0.65, gradient: { colors: ['#1f6b5c', '#2f8a5a', '#5a9a3a'], angle: 160 }, accent: '#8fe0a8' },
@@ -104,9 +102,15 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
   ).map(([id, name, mode, angle, colors, accent, grain]): ThemePreset => ({ id, name, mode, intensity: 0.65, gradient: { colors: [...colors], angle }, accent, grain })),
 ];
 
+/**
+ * Arc's default dark theme, sampled from Arc 1.172 (spec: the window's corners as Display P3 values). It is not a tile in the
+ * look grids: a Space gets it with presetPatch('arc'), and editing its colours by hand leaves it.
+ */
+export const ARC_PRESET: ThemePreset = { id: 'arc', name: 'Arc', mode: 'dark', intensity: 1, gradient: { colors: [...ARC_GRADIENT.colors], angle: ARC_GRADIENT.angle }, accent: ARC_ACCENT, grain: ARC_GRAIN, arc: true };
+
 /** What picking a preset changes on a Space theme: its colours, strength and light or dark. Grain is left as it is unless the look sets it. */
 export function presetPatch(id: string): Partial<SpaceTheme> {
-  const p = THEME_PRESETS.find((x) => x.id === id);
+  const p = id === ARC_PRESET.id ? ARC_PRESET : THEME_PRESETS.find((x) => x.id === id);
   if (!p) return {};
   const rest = { backdrop: undefined, photo: undefined, arc: p.arc, mode: p.mode, intensity: p.intensity, ...(p.grain === undefined ? {} : grainPatch(p.grain)) };
   if (!p.gradient) return { ...rest, gradient: undefined, colors: [p.base ?? p.accent, p.accent] };

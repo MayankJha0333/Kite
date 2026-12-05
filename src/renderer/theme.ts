@@ -81,13 +81,18 @@ const ARC_INK = { primary: '#dedffd', secondary: '#9e9da5', tertiary: '#8a8791',
 /** Where the four gradient stops sit along the diagonal (the two between are where the window's top-right and bottom-left corners fall at 135°). */
 const ARC_STOPS = [0, 38, 62, 100];
 
-/** Arc's spring presets as CSS: --spring-<name> is the curve, --spring-<name>-dur the time it takes to settle. */
-const SPRING_VARS: Record<string, string> = Object.fromEntries(
+/** Arc's spring presets as CSS: --spring-<name> is the curve, --spring-<name>-dur the time it takes to settle. They do not depend on a Space. */
+export const SPRING_VARS: Record<string, string> = Object.fromEntries(
   Object.entries(ARC_SPRINGS).flatMap(([name, spring]) => [
     [`--spring-${name}`, springEasing(spring, 48)],
     [`--spring-${name}-dur`, `${springDuration(spring)}ms`],
   ]),
 );
+
+/** Sets the spring tokens on the page, once at start. */
+export function installSpringTokens(): void {
+  for (const [name, value] of Object.entries(SPRING_VARS)) document.documentElement.style.setProperty(name, value);
+}
 
 const rgba = (hex: string, a: number) => {
   const [r, g, b] = hexToRgb(hex);
@@ -206,7 +211,6 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
     '--speed': String(1 / speed),
     '--press-ease': press?.ease ?? EASE,
     '--press-dur': `${Math.round((press?.ms ?? 120) / speed)}ms`,
-    ...SPRING_VARS,
     colorScheme: dark ? 'dark' : 'light',
   };
 }

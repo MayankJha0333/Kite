@@ -8,9 +8,9 @@ const cssVar = (page: Page, name: string) => page.getByTestId('app').evaluate((e
 
 /** The desktop app's layout (macOS window buttons and all), in a plain browser. */
 /** A copy on the Floating margin (10px, the default), which these layout tests measure. */
-const FLOATING = { settings: { gap: 10, layoutVersion: 2 } };
+const FLOATING = { settings: { gap: 10, layoutVersion: 3 } };
 /** A copy that chose Edge to edge (no margin). */
-const EDGE = { settings: { gap: 0, layoutVersion: 2 } };
+const EDGE = { settings: { gap: 0, layoutVersion: 3 } };
 
 async function openDesktop(page: Page, opts: { state?: unknown } = {}) {
   if (opts.state) await page.addInitScript((st) => localStorage.setItem('kite-state', JSON.stringify(st)), opts.state);
@@ -37,9 +37,9 @@ test.describe('layout: no wasted space around the page', () => {
     await page.mouse.move(600, 300);
     await page.mouse.move(4, 300, { steps: 2 });
     await expect(page.getByTestId('app')).toHaveAttribute('data-sidebar-peek', 'true');
-    expect(await lastButtons(page)).toEqual({ visible: true, x: 22, y: 22 });
+    expect(await lastButtons(page)).toEqual({ visible: true, x: 18, y: 22 });
     await page.keyboard.press(`${MOD}+s`);
-    expect(await lastButtons(page)).toEqual({ visible: true, x: 16, y: 16 });
+    expect(await lastButtons(page)).toEqual({ visible: true, x: 13, y: 17 });
   });
 
   test('with Edge to edge chosen the page has no inner gap, and a hairline where it meets the pinned sidebar on either side', async ({ page }) => {
@@ -129,11 +129,11 @@ test.describe('layout: no wasted space around the page', () => {
     await page.getByTestId('sheet-close').click();
     const card = (await page.getByTestId('page-card').boundingBox())!;
     expect([card.x, card.y]).toEqual([10, 10]); // no band on top here either
-    expect(await lastButtons(page)).toEqual({ visible: true, x: 1280 - 264 + 14, y: 16 });
+    expect(await lastButtons(page)).toEqual({ visible: true, x: 1280 - 228 + 14, y: 17 });
     // The sidebar keeps room for them.
     await expect(page.locator('.sb-top')).toHaveAttribute('data-lights', 'true');
     await page.setViewportSize({ width: 1000, height: 700 });
-    await expect.poll(() => lastButtons(page)).toEqual({ visible: true, x: 1000 - 264 + 14, y: 16 });
+    await expect.poll(() => lastButtons(page)).toEqual({ visible: true, x: 1000 - 228 + 14, y: 17 });
   });
 
   test('full screen: no window buttons, so nothing is reserved for them anywhere', async ({ page }) => {

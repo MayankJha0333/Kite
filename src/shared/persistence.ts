@@ -67,7 +67,7 @@ export function loadState(raw: unknown): AppState {
   // (Edge 0 or the old Floating 8) moves to it; any other margin you chose is kept, and Edge can be picked again.
   const hadLayout = isObj(s.settings) ? (s.settings as { layoutVersion?: unknown }).layoutVersion : undefined;
   if (!(typeof hadLayout === 'number' && hadLayout >= LAYOUT_VERSION)) {
-    if (state.settings.gap === 0 || state.settings.gap === 8) state.settings.gap = 10;
+    if (!(typeof hadLayout === 'number' && hadLayout >= 2) && (state.settings.gap === 0 || state.settings.gap === 8)) state.settings.gap = 10;
     // Version 3 (Arc's measured layout): a copy still on the earlier defaults (264 wide, corners 12) moves to Arc's 228 and 5.
     if (state.settings.sidebarWidth === 264) state.settings.sidebarWidth = ARC_SIDEBAR_WIDTH;
     if (state.settings.radius === 12) state.settings.radius = ARC_PAGE_RADIUS;

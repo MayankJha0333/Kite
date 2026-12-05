@@ -44,6 +44,7 @@ const api: KiteBridge = {
   execIsolated: (id, code) => ipcRenderer.invoke('page:exec-isolated', id, code),
   pipEnter: (id) => ipcRenderer.invoke('pip:enter', id),
   pipExit: (id) => ipcRenderer.invoke('pip:exit', id),
+  sfSymbol: (req) => ipcRenderer.invoke('sf:symbol', req),
   mediaPlaying: (id) => ipcRenderer.invoke('page:media-playing', id),
   debugLog: (msg) => ipcRenderer.send('debug:log', msg),
   pipFrameAction: (a) => ipcRenderer.send('pip-frame:action', a),

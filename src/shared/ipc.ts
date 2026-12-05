@@ -143,6 +143,8 @@ export interface KiteBridge {
   pipExit(webContentsId: number): Promise<void>;
   /** Is any video or audio in this page still playing (checks every frame)? */
   mediaPlaying(webContentsId: number): Promise<boolean>;
+  /** An SF Symbol drawn by macOS (black on transparent, 2x PNG), or null off macOS or when it does not exist. */
+  sfSymbol(req: { name: string; size: number; weight: string; scale: string }): Promise<{ url: string; width: number; height: number } | null>;
   /** Write a line to kite-debug.log (only when running from source). */
   debugLog(msg: string): void;
   /** Floating-video controls: Back to tab / Minimize / Show video / Close. */

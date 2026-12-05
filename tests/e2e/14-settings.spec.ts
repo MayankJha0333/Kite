@@ -441,7 +441,7 @@ test.describe('Customize', () => {
     await expect(panel).toBeVisible();
     await page.getByTestId('customize-reset').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-side', 'left');
-    expect(await cssVar(page, '--radius')).toBe('12px');
+    expect(await cssVar(page, '--radius')).toBe('5px');
     expect(await cssVar(page, '--tint-2')).toBe('#c2187a');
     expect((await savedState(page)).spaces[0].theme.mode).toBe('system');
     await page.getByTestId('customize-all').click();

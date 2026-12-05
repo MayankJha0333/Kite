@@ -11,7 +11,7 @@ describe('settings', () => {
     [s] = run(s, (d) => updateSettings(d, { sidebarWidth: 9999, fontScale: 0.1, radius: -4, gap: 12.6, favoritesColumns: 10 }));
     expect(s.settings).toMatchObject({ sidebarWidth: 440, fontScale: 0.85, radius: 0, gap: 13, favoritesColumns: 6 });
     [s] = run(s, (d) => updateSettings(d, { sidebarWidth: NaN }));
-    expect(s.settings.sidebarWidth).toBe(264);
+    expect(s.settings.sidebarWidth).toBe(228);
     const before = s.settings.searchEngine;
     [s] = run(s, (d) => updateSettings(d, { searchEngine: 'https://no-placeholder.com' }));
     expect(s.settings.searchEngine).toBe(before);
@@ -36,7 +36,7 @@ describe('settings', () => {
     let s = fresh();
     [s] = run(s, (d) => updateSettings(d, { sidebarSide: 'right', radius: 2, archiveAfterMs: null }));
     [s] = run(s, (d) => resetAppearance(d));
-    expect(s.settings).toMatchObject({ sidebarSide: 'left', radius: 12, archiveAfterMs: null });
+    expect(s.settings).toMatchObject({ sidebarSide: 'left', radius: 5, archiveAfterMs: null });
   });
 });
 

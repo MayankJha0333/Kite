@@ -180,10 +180,10 @@ test.describe('sidebar tabs', () => {
     await page.mouse.move(box.x + 84, box.y + 300, { steps: 5 });
     await page.mouse.up();
     const w = await page.getByTestId('sidebar').evaluate((el) => el.getBoundingClientRect().width);
-    expect(w).toBeGreaterThan(330);
+    expect(w).toBeGreaterThan(300);
     await handle.dblclick();
     const w2 = await page.getByTestId('sidebar').evaluate((el) => el.getBoundingClientRect().width);
-    expect(Math.round(w2)).toBe(264);
+    expect(Math.round(w2)).toBe(228);
   });
 
   test('find bar opens with ⌘F and closes with Escape', async ({ page }) => {

@@ -199,6 +199,7 @@ function makeWebBridge(): KiteBridge {
     pipEnter: async () => false,
     pipExit: async () => undefined,
     mediaPlaying: async () => false,
+    sfSymbol: async () => null,
     debugLog() {},
     pipFrameAction: (a) => void hooks.pipFrameActions.push(a),
     pipFrameMedia: (cmd) => void hooks.pipFrameMedia.push(cmd),
