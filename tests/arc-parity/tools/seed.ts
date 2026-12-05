@@ -41,7 +41,7 @@ export function seedState(exampleUrl: string): AppState {
   importArc(s, data, { now: 1_700_000_000_000, tidy: false });
   const sp = s.spaces[0];
   // The Space has no custom theme in Arc, so it wears Arc's default dark theme.
-  sp.theme = { ...sp.theme, ...presetPatch('arc') };
+  sp.theme = { ...sp.theme, ...presetPatch('kite') };
   s.activeSpaceId = sp.id;
   s.activeBySpace[sp.id] = sp.today[0];
   s.settings.sidebarCollapsed = false;

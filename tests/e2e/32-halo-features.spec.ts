@@ -13,7 +13,7 @@ test.describe('Theme presets', () => {
     const looks = page.locator('[data-testid^="preset-"]');
     await expect(looks).toHaveCount(28);
     for (const tile of await looks.all()) await expect(tile).toBeVisible();
-    await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('preset-kite')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('preset-dawn').focus();
     await page.keyboard.press('ArrowRight');
     await expect(page.getByTestId('preset-sea-glass')).toBeFocused();
@@ -26,12 +26,11 @@ test.describe('Theme presets', () => {
     expect((await savedState(page)).spaces[0].theme).toMatchObject({ grainAmount: 0.5, colors: ['#2b2b33', '#ffc29a'] });
   });
 
-  test('a new Kite starts on Calm Air; presets change the window and are saved, and a hand-moved dot leaves the look', async ({ page }) => {
+  test('a new Kite starts on the Kite look; presets change the window and are saved, and a hand-moved dot leaves the look', async ({ page }) => {
     await openApp(page);
     await openLook(page);
-    // The default look's preset keeps the id of the look it replaced.
-    await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('preset-quiet')).toHaveAttribute('aria-label', 'Calm Air');
+    await expect(page.getByTestId('preset-kite')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('preset-kite')).toHaveAttribute('aria-label', 'Kite');
     await page.getByTestId('preset-dawn').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
     await expect(page.getByTestId('preset-dawn')).toHaveAttribute('aria-checked', 'true');

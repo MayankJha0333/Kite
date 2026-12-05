@@ -38,7 +38,7 @@ test.describe('Customize: one panel', () => {
     await expect(panel(page)).toBeVisible();
     await expect(reach(page)).toHaveText('This Space · Home');
     await expect(panel(page).getByTestId('preset-ember')).toHaveAttribute('aria-checked', 'false');
-    await expect(panel(page).getByTestId('preset-quiet')).toHaveAttribute('aria-checked', 'true');
+    await expect(panel(page).getByTestId('preset-kite')).toHaveAttribute('aria-checked', 'true');
     await spaceBtn(page, 'Work').click();
     await expect(reach(page)).toHaveText('This Space · Work');
     await expect(panel(page).getByTestId('preset-ember')).toHaveAttribute('aria-checked', 'true');

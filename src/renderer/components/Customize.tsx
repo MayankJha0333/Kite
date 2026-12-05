@@ -121,7 +121,7 @@ export function Customize() {
   const reset = () =>
     undoable('Look and layout are back to how Kite starts', (d) => {
       updateSettings(d, customizeDefaults());
-      setSpaceTheme(d, spaceId, presetPatch('quiet'));
+      setSpaceTheme(d, spaceId, presetPatch('kite'));
       const h = defaultHome();
       d.home.showGreeting = h.showGreeting;
       d.home.showFrequent = h.showFrequent;

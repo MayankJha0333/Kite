@@ -102,13 +102,15 @@ const rgba = (hex: string, a: number) => {
 // Calm Air: chart paper. The window frame is one flat tint and the page lies on it like a
 // sheet. `base` is the paper before a Space colours it; the Space's first colour is mixed in
 // by `tint` (weakest to strongest, following Intensity). The default Space colour at the
-// default intensity gives exactly the Calm Air shell. `top` is the lightest paper a label
-// can lie on (--surface-3 in foundations.css; a unit test keeps the two the same).
+// default intensity gives exactly the Calm Air shell. `surfaces` are the raised sheets
+// (--surface-1 to -3 in foundations.css), before a Space tints them.
 // `inks` are the strengths of secondary, tertiary and decorative text.
 const TONE = {
-  light: { ...CALM_AIR.light, base: '#fafcfc', top: '#ffffff', tint: [0.04, 0.44] as const, inks: [0.76, 0.67, 0.44] as const },
-  dark: { ...CALM_AIR.dark, base: '#0a0f16', top: '#27333d', tint: [0.04, 0.34] as const, inks: [0.74, 0.62, 0.4] as const },
+  light: { ...CALM_AIR.light, base: '#fafcfc', surfaces: ['#ffffff', '#ffffff', '#ffffff'] as const, tint: [0.04, 0.44] as const, inks: [0.76, 0.67, 0.44] as const },
+  dark: { ...CALM_AIR.dark, base: '#0a0f16', surfaces: ['#222c34', '#242f38', '#27333d'] as const, tint: [0.04, 0.34] as const, inks: [0.74, 0.62, 0.4] as const },
 };
+/** How much of the Space's colour Kite's own pages and raised sheets take: at intensity 0, and at 1. */
+const CARD_TINT = [0.04, 0.14] as const;
 /** The weakest strength, from `alpha` up, at which see-through ink still reads as text (4.5:1) on every surface given. */
 function textStrength(ink: string, alpha: number, surfaces: string[]): number {
   let a = alpha;
@@ -165,8 +167,29 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
   const b = stops ? stops[stops.length - 1] : shell;
   const chromeMid = stops ? stops.reduce((acc, c, i) => mix(acc, c, 1 / (i + 1))) : shell;
   const ink = arc ? ARC_INK.primary : tone.ink;
-  const papers = [a, b, chromeMid, tone.card, tone.top];
-  const accent = fitAccent(theme.colors[1], dark, [chromeMid, tone.card, tone.top]);
+  // Kite's own pages (Settings, notes, the page card) take a little of the Space's colour, more with intensity.
+  const cardSource = g ? g.colors.reduce((acc, c, i) => (i ? mix(acc, c, 1 / (i + 1)) : c)) : theme.colors[0];
+  const [srcH, srcS] = hexToHsl(cardSource);
+  const tint = (sheet: string) => {
+    const k = CARD_TINT[0] + t * (CARD_TINT[1] - CARD_TINT[0]);
+    if (!dark) return mix(sheet, cardSource, k);
+    // After dark a sheet takes the Space's hue and some of its colourfulness, but keeps its own brightness,
+    // so every contrast on it (faint text, the accent) is what it was.
+    const [, s] = hexToHsl(sheet);
+    const sat = s + (srcS - s) * Math.min(1, k * 2.5);
+    const target = luminance(sheet);
+    let [lo, hi] = [0, 1];
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2;
+      if (luminance(hslToHex(srcH, sat, mid)) < target) lo = mid;
+      else hi = mid;
+    }
+    return hslToHex(srcH, sat, (lo + hi) / 2);
+  };
+  const card = tint(tone.card);
+  const surfaces = tone.surfaces.map(tint);
+  const papers = [a, b, chromeMid, card, ...surfaces];
+  const accent = fitAccent(theme.colors[1], dark, [chromeMid, card, ...surfaces]);
   const picture = theme.photo ? opts.photoUrl ?? undefined : theme.backdrop ? backdropUrl(theme.backdrop) : undefined;
   // Arc's colours are Display P3 values: they are written as such, not as sRGB.
   const col = (c: string) => (arc ? p3(c) : c);
@@ -194,7 +217,11 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
     '--ink-icon': arc ? p3(ARC_INK.icon) : rgba(ink, textStrength(ink, tone.inks[0], papers)),
     // A true hairline, drawn from the ink (Arc's: white at 15%).
     '--line': arc ? p3('#ffffff', 0.15) : rgba(ink, dark ? 0.12 : 0.1),
-    '--card': tone.card,
+    '--card': card,
+    // The raised sheets of foundations.css (fields, groups, menus), tinted like the card.
+    '--surface-1': surfaces[0],
+    '--surface-2': surfaces[1],
+    '--surface-3': surfaces[2],
     '--scrim': dark ? 'rgba(4,8,11,.34)' : rgba(ink, 0.24),
     '--accent': accent,
     '--accent-ink': inkOn(accent),

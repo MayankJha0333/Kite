@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CALM_AIR, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, defaultTheme, gradientPatch, pairFromColor, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, PLAIN, FIELD, MAX_DOTS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, pointOf, THEME_PRESETS, presetOf, presetPatch, DEFAULT_VIVID, fieldOf, vividOf } from '@shared/spaceTheme';
+import { CALM_AIR, CALM_AIR_THEME, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, defaultTheme, gradientPatch, pairFromColor, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, PLAIN, FIELD, MAX_DOTS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, pointOf, THEME_PRESETS, presetOf, presetPatch, DEFAULT_VIVID, fieldOf, vividOf } from '@shared/spaceTheme';
 import { hexToHsl, hslToHex } from '@shared/designTokens';
 import { createInitialState } from '@shared/defaults';
 import { loadState } from '@shared/persistence';
@@ -34,27 +34,40 @@ describe('Space theme (Arc-style: colour, intensity, grain, light/dark/auto)', (
     }
   });
 
-  it('a new Kite starts on Calm Air, following the system\'s light or dark; each new Space gets the same design in its own hue', () => {
+  it('a new Kite starts on the Kite look (Arc\'s dark default); each new Space gets the same design in its own hue', () => {
     const s = createInitialState();
     expect(s.spaces[0].theme).toEqual(DEFAULT_THEME);
-    expect(DEFAULT_THEME).toMatchObject({ mode: 'system', grain: false, intensity: 0.2 });
-    expect(DEFAULT_THEME.colors[1]).toBe(CALM_AIR.light.accent);
-    expect(DEFAULT_THEME.gradient).toBeUndefined(); // plain colours
+    expect(DEFAULT_THEME).toMatchObject({ mode: 'dark', intensity: 1, grain: true, arc: true });
+    expect(DEFAULT_THEME.gradient?.colors).toHaveLength(4);
+    expect(presetOf(DEFAULT_THEME)).toBe('kite');
     expect(s.settings.themeVersion).toBe(THEME_VERSION);
     expect(loadState(null).spaces[0].theme).toEqual(DEFAULT_THEME);
-    const hues = [0, 1, 2, 3].map((i) => defaultTheme(i).colors[0]);
-    expect(new Set(hues).size).toBe(4);
-    for (let i = 0; i < 4; i++) expect(defaultTheme(i)).toMatchObject({ mode: 'system', intensity: 0.2, grain: false });
+    const looks = [0, 1, 2, 3].map((i) => defaultTheme(i));
+    expect(new Set(looks.map((t) => t.colors[0])).size).toBe(4);
+    expect(new Set(looks.map((t) => t.gradient!.colors.join())).size).toBe(4);
+    for (const t of looks) expect(t).toMatchObject({ mode: 'dark', intensity: 1, grain: true, arc: true });
   });
 
-  it('the default look is exactly Calm Air: sea-glass by day, night chart after dark, one flat tint', () => {
+  it('a Space still on the old default (Calm Air) moves to the Kite look on loading; one you changed stays', () => {
+    expect(migrateTheme(CALM_AIR_THEME, 3, 0)).toEqual(DEFAULT_THEME);
+    const changed = { ...CALM_AIR_THEME, intensity: 0.5 };
+    expect(migrateTheme(changed, 3, 0)).toBe(changed);
+    const old = createInitialState();
+    old.spaces[0].theme = CALM_AIR_THEME;
+    old.settings.themeVersion = 3;
+    expect(loadState(JSON.parse(JSON.stringify(old))).spaces[0].theme).toEqual(DEFAULT_THEME);
+  });
+
+  it('Calm Air is exactly sea-glass by day, night chart after dark, one flat tint', () => {
     const s = fresh();
     for (const [systemDark, look] of [[false, CALM_AIR.light], [true, CALM_AIR.dark]] as const) {
-      const v = themeVars(DEFAULT_THEME, s.settings, systemDark);
+      const v = themeVars(CALM_AIR_THEME, s.settings, systemDark);
       // The frame is one colour, not a gradient.
       expect(v['--backdrop']).toBe(look.shell);
       expect([v['--chrome-a'], v['--chrome-b'], v['--chrome-mid']]).toEqual([look.shell, look.shell, look.shell]);
-      expect(v['--card']).toBe(look.card);
+      // Kite's own pages take a faint tint of the Space's colour.
+      expect(v['--card']).toMatch(hex);
+      expect(contrast(v['--card'], look.card)).toBeLessThan(1.1);
       expect(v['--ink']).toBe(look.ink);
       expect(v['--accent']).toBe(look.accent);
       expect(v['--accent-ink']).toBe(look.accentInk);
@@ -62,7 +75,7 @@ describe('Space theme (Arc-style: colour, intensity, grain, light/dark/auto)', (
       // Each sheet of paper a label can lie on: the frame, the page card, and the raised surfaces of foundations.css.
       const block = systemDark ? foundations.slice(foundations.indexOf(".app[data-theme='dark'] {")) : foundations;
       const surfaces = [1, 2, 3].map((n) => block.match(new RegExp(`--surface-${n}: (#[0-9a-f]{6});`))![1]);
-      for (const bg of [look.shell, look.card, ...surfaces]) {
+      for (const bg of [look.shell, v['--card'], ...surfaces]) {
         expect(contrast(look.ink, bg), `ink on ${bg}`).toBeGreaterThanOrEqual(7);
         // Secondary and tertiary text are still text; the accent works as a link.
         expect(contrast(over(v['--ink-2'], bg), bg), `ink-2 on ${bg}`).toBeGreaterThanOrEqual(4.5);
@@ -73,7 +86,7 @@ describe('Space theme (Arc-style: colour, intensity, grain, light/dark/auto)', (
       const fill = (name: string) => Number(block.match(new RegExp(`--fill-${name}: color-mix\\(in srgb, var\\(--ink\\) (\\d+)%, transparent\\);`))![1]) / 100;
       expect(fill('hover')).toBeLessThan(fill('press'));
       expect(fill('press')).toBeLessThan(fill('selected'));
-      for (const paper of [look.shell, look.card]) {
+      for (const paper of [look.shell, v['--card']]) {
         for (const strength of [fill('hover'), fill('selected')]) {
           const row = mix(paper, look.ink, strength);
           expect(contrast(over(v['--ink-2'], row), row), `ink-2 on a ${strength} row on ${paper}`).toBeGreaterThanOrEqual(4.5);
@@ -91,10 +104,10 @@ describe('Space theme (Arc-style: colour, intensity, grain, light/dark/auto)', (
       expect(contrast(look.accentInk, look.accent)).toBeGreaterThanOrEqual(4.5);
     }
     // No warm creams left in what the window is painted with.
-    const all = JSON.stringify([themeVars(DEFAULT_THEME, s.settings, false), themeVars(DEFAULT_THEME, s.settings, true)]);
+    const all = JSON.stringify([themeVars(CALM_AIR_THEME, s.settings, false), themeVars(CALM_AIR_THEME, s.settings, true)]);
     expect(all).not.toMatch(/f4f1ec|1e1c1a|f1efea|40,30,20|60,40,20/);
     // Names older rules still use are aliases in the stylesheet, so they are not set inline (inline would beat the tokens).
-    const v = themeVars(DEFAULT_THEME, s.settings, false);
+    const v = themeVars(CALM_AIR_THEME, s.settings, false);
     for (const name of ['--hover', '--active', '--overlay', '--shadow', '--blur']) {
       expect(v[name], name).toBeUndefined();
       expect(foundations).toMatch(new RegExp(`${name}: (var\\(--[a-z0-9-]+\\)|0px);`));
@@ -117,7 +130,7 @@ describe('Space theme (Arc-style: colour, intensity, grain, light/dark/auto)', (
   });
 
   it('keeps only the four fields: extras from older versions and bad values are dropped', () => {
-    const fb = DEFAULT_THEME;
+    const fb = CALM_AIR_THEME;
     const t = sanitizeTheme({ colors: ['#ABCDEF', '#123456'], mode: 'dark', intensity: 7, grain: 'yes' as never, gradient: { kind: 'mesh' }, motion: { kind: 'drift' }, image: { id: 'x' } } as never, fb);
     expect(t).toEqual({ colors: ['#abcdef', '#123456'], mode: 'dark', intensity: 1, grain: false });
     const { gradient: _g, ...plainFb } = fb;
@@ -134,15 +147,19 @@ describe('Space theme (Arc-style: colour, intensity, grain, light/dark/auto)', (
     let s = fresh();
     const id = s.spaces[0].id;
     [s] = run(s, (d) => setSpaceTheme(d, id, { intensity: 3, colors: ['#FFEEDD', '#001122'], gradient: {} } as never));
-    expect(s.spaces[0].theme).toEqual({ colors: ['#ffeedd', '#001122'], mode: DEFAULT_THEME.mode, intensity: 1, grain: false });
+    expect(s.spaces[0].theme).toEqual({ colors: ['#ffeedd', '#001122'], mode: DEFAULT_THEME.mode, intensity: 1, grain: DEFAULT_THEME.grain, grainAmount: DEFAULT_THEME.grainAmount });
   });
 
   it('paints the window from the Space\'s colours: the first tints the frame, one flat tint, stronger with intensity; the second is the accent', () => {
     const s = fresh();
     const v = themeVars({ colors: ['#f2c9a0', '#e58f65'], mode: 'light', intensity: 0.55, grain: true }, s.settings, false);
-    expect(v['--card']).toBe(CALM_AIR.light.card);
+    // Kite's own pages (Settings, notes, the page card) take a faint tint of the Space's colour; the text does not change.
+    const card = hexToRgb(v['--card']);
+    expect(card[0]).toBeGreaterThan(card[2]);
+    expect(contrast(v['--card'], CALM_AIR.light.card)).toBeLessThan(1.15);
+    expect(contrast(v['--ink'], v['--card'])).toBeGreaterThanOrEqual(7);
     expect(v['--ink']).toBe(CALM_AIR.light.ink);
-    // A plain colour is one tint, never a gradient; the page card and the text do not change with it.
+    // A plain colour is one tint, never a gradient.
     expect(v['--backdrop']).toMatch(hex);
     expect(v['--backdrop']).toBe(v['--chrome-mid']);
     expect(v['--tint-1']).toBe('#f2c9a0');
@@ -156,7 +173,8 @@ describe('Space theme (Arc-style: colour, intensity, grain, light/dark/auto)', (
     expect(v['--font']).toMatch(/^-apple-system, .*'Figtree'/);
     expect(v['--grain-opacity']).toBe('0.16');
     const dark = themeVars({ colors: ['#f2c9a0', '#e58f65'], mode: 'dark', intensity: 0.55, grain: false }, s.settings, false);
-    expect(dark['--card']).toBe(CALM_AIR.dark.card);
+    expect(contrast(dark['--card'], CALM_AIR.dark.card)).toBeLessThan(1.15);
+    expect(themeVars({ colors: ['#f2c9a0', '#e58f65'], mode: 'light', intensity: 1, grain: false }, s.settings, false)['--card']).not.toBe(v['--card']); // more intensity, more tint
     expect(dark['--grain-opacity']).toBe('0');
   });
 
@@ -287,7 +305,7 @@ describe('your own gradient and picture; the new default for everyone', () => {
       const theme = defaultTheme(i);
       for (const systemDark of [false, true]) {
         const v = themeVars(theme, s.settings, systemDark);
-        expect(v['--backdrop']).toMatch(hex); // one flat tint
+        expect(v['--backdrop']).toMatch(/^linear-gradient\(135deg, color\(display-p3/); // Arc's measured gradient
         expect(readability(theme, s.settings, systemDark).text, `space ${i}`).toBeGreaterThanOrEqual(4.5);
         expect(readability(theme, s.settings, systemDark).accent, `space ${i} accent`).toBeGreaterThanOrEqual(4.5);
       }
@@ -296,13 +314,14 @@ describe('your own gradient and picture; the new default for everyone', () => {
 });
 
 describe('Theme presets', () => {
-  it('offers the default (Calm Air) first, then the other looks; picking one sets its gradient, accent and mode in one go', () => {
-    expect(THEME_PRESETS.slice(0, 7).map((p) => p.id)).toEqual(['quiet', 'tide', 'ember', 'forest', 'rosewood', 'graphite', 'dawn']);
+  it('offers the default (Kite) first, then Calm Air and the other looks; picking one sets its gradient, accent and mode in one go', () => {
+    expect(THEME_PRESETS.slice(0, 8).map((p) => p.id)).toEqual(['kite', 'quiet', 'tide', 'ember', 'forest', 'rosewood', 'graphite', 'dawn']);
     let s = fresh();
     const id = s.spaces[0].id;
-    // A new Kite is already on the first preset, Calm Air (its id is from the look it replaced): no grain.
-    expect(THEME_PRESETS[0].name).toBe('Calm Air');
-    expect(presetOf(s.spaces[0].theme)).toBe('quiet');
+    // A new Kite is already on the first preset, Kite.
+    expect(THEME_PRESETS[0].name).toBe('Kite');
+    expect(THEME_PRESETS[1].name).toBe('Calm Air');
+    expect(presetOf(s.spaces[0].theme)).toBe('kite');
     for (const p of THEME_PRESETS) {
       [s] = run(s, (d) => setSpaceTheme(d, id, presetPatch(p.id)));
       const t = s.spaces[0].theme;
@@ -329,15 +348,16 @@ describe('Theme presets', () => {
     for (const p of THEME_PRESETS) {
       for (const c of [...(p.gradient?.colors ?? [p.base ?? p.accent]), p.accent]) expect(c, p.id).toMatch(hex);
       expect(p.gradient ? p.gradient.colors.length : 2, p.id).toBeGreaterThanOrEqual(2);
-      expect(p.gradient?.colors.length ?? 2, p.id).toBeLessThanOrEqual(3);
+      // Kite's own look keeps Arc's four measured corners; the others have two or three.
+      expect(p.gradient?.colors.length ?? 2, p.id).toBeLessThanOrEqual(p.id === 'kite' ? 4 : 3);
       const t = { ...s.spaces[0].theme, ...presetPatch(p.id) };
       // The page it is on follows the look's own mode; the accent is readable on the sidebar either way.
       const r = readability(t, s.settings, p.mode === 'dark');
       expect(r.accent, `${p.id} accent`).toBeGreaterThanOrEqual(4.5);
       expect(r.text, `${p.id} text`).toBeGreaterThanOrEqual(4.5);
     }
-    expect(THEME_PRESETS.slice(7).some((p) => p.mode === 'light') && THEME_PRESETS.slice(7).some((p) => p.mode === 'dark')).toBe(true);
-    expect(THEME_PRESETS.slice(7).some((p) => p.grain)).toBe(true);
+    expect(THEME_PRESETS.slice(8).some((p) => p.mode === 'light') && THEME_PRESETS.slice(8).some((p) => p.mode === 'dark')).toBe(true);
+    expect(THEME_PRESETS.slice(8).some((p) => p.grain)).toBe(true);
   });
 
   it('a saved theme with the old pattern fields loads without them and is otherwise unchanged', () => {
@@ -435,14 +455,14 @@ describe('the colour field and its dots', () => {
   });
 
   it('one dot is a plain colour and two or three are a gradient, both read back as the same dots', () => {
-    const base = { ...DEFAULT_THEME, gradient: { colors: ['#000000', '#111111'], angle: 45 } };
+    const base = { ...CALM_AIR_THEME, gradient: { colors: ['#000000', '#111111'], angle: 45 } };
     const one = dotsPatch(['#2b3a67'], base);
     expect(one).toMatchObject({ colors: pairFromColor('#2b3a67'), gradient: undefined, backdrop: undefined, photo: undefined });
-    expect(dotsOf({ ...DEFAULT_THEME, ...one })).toEqual(['#2b3a67']);
+    expect(dotsOf({ ...CALM_AIR_THEME, ...one })).toEqual(['#2b3a67']);
     const three = dotsPatch(['#2b3a67', '#a83a8a', '#f6c9b0'], base);
     expect(three.gradient).toEqual({ colors: ['#2b3a67', '#a83a8a', '#f6c9b0'], angle: 45 });
-    expect(dotsOf({ ...DEFAULT_THEME, ...three })).toEqual(['#2b3a67', '#a83a8a', '#f6c9b0']);
-    expect(dotsPatch(['#2b3a67', '#a83a8a'], DEFAULT_THEME).gradient?.angle).toBe(160);
+    expect(dotsOf({ ...CALM_AIR_THEME, ...three })).toEqual(['#2b3a67', '#a83a8a', '#f6c9b0']);
+    expect(dotsPatch(['#2b3a67', '#a83a8a'], CALM_AIR_THEME).gradient?.angle).toBe(160);
     expect(MAX_DOTS).toBe(3);
   });
 
@@ -460,10 +480,10 @@ describe('the colour field and its dots', () => {
     expect(grainPatch(0.8)).toEqual({ grainAmount: 0.8, grain: true });
     expect(grainPatch(0)).toEqual({ grainAmount: 0, grain: false });
     const s = fresh();
-    expect(themeVars({ ...DEFAULT_THEME, grain: true }, s.settings, false)['--grain-opacity']).toBe('0.16');
-    expect(themeVars({ ...DEFAULT_THEME, ...grainPatch(1) }, s.settings, false)['--grain-opacity']).toBe('0.32');
-    expect(themeVars({ ...DEFAULT_THEME, ...grainPatch(1), mode: 'dark' }, s.settings, false)['--grain-opacity']).toBe('0.2');
-    expect(sanitizeTheme({ ...DEFAULT_THEME, grainAmount: 7 }, DEFAULT_THEME).grainAmount).toBe(1);
-    expect(sanitizeTheme({ ...DEFAULT_THEME, grainAmount: 'lots' as never }, DEFAULT_THEME).grainAmount).toBeUndefined();
+    expect(themeVars({ ...CALM_AIR_THEME, grain: true }, s.settings, false)['--grain-opacity']).toBe('0.16');
+    expect(themeVars({ ...CALM_AIR_THEME, ...grainPatch(1) }, s.settings, false)['--grain-opacity']).toBe('0.32');
+    expect(themeVars({ ...CALM_AIR_THEME, ...grainPatch(1), mode: 'dark' }, s.settings, false)['--grain-opacity']).toBe('0.2');
+    expect(sanitizeTheme({ ...CALM_AIR_THEME, grainAmount: 7 }, CALM_AIR_THEME).grainAmount).toBe(1);
+    expect(sanitizeTheme({ ...CALM_AIR_THEME, grainAmount: 'lots' as never }, CALM_AIR_THEME).grainAmount).toBeUndefined();
   });
 });
