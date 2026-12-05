@@ -133,6 +133,105 @@
   margin: 0;
 }
 
+/* The blank window, as Arc draws it: 490 x 329, #19181c, a 64 pt search header over a 46 pt row list on a 50 pt pitch. */
+.little-blank {
+  flex-direction: column;
+  background: #19181c;
+  color: #e9e8ea;
+  font-family: var(--arc-font-family);
+}
+.little-blank .grain {
+  display: none;
+}
+.little-search {
+  flex: none;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.09);
+  margin: 0 10px;
+  padding: 0 14px 0 14px;
+}
+.little-search-icon {
+  margin: 0 12px 0 0;
+}
+.little-search-form {
+  flex: 1;
+  min-width: 0;
+}
+.little-search-form input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  caret-color: #3d63ff;
+  font: var(--arc-font-command-input);
+  letter-spacing: var(--arc-tracking);
+}
+.little-search-form input::placeholder {
+  color: #8a898c;
+}
+.little-close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: #2c2a2d;
+  cursor: default;
+}
+.little-results {
+  flex: 1;
+  padding: 6.5px 10px 0;
+  overflow: hidden;
+}
+.little-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font: var(--arc-font-little-row);
+  letter-spacing: var(--arc-tracking);
+  color: #e9e8ea;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.little-row[data-on] {
+  background: #4348d0;
+  color: #fff;
+}
+.little-row-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.little-row-title {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.little-row-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #77767a;
+}
+.little-row[data-on] .little-row-sub {
+  color: #a2a5f3;
+}
+
 /* ---- Floating video controls, design D (its own see-through window) ---- */
 html.pip-frame-doc,
 html.pip-frame-doc body,
