@@ -1,5 +1,5 @@
 import { Fragment, memo, useEffect, useRef, useState } from 'react';
-import { X, Undo2, StickyNote, Columns2, Volume2, VolumeX, PictureInPicture2, MoreHorizontal } from 'lucide-react';
+import { Undo2, StickyNote, Columns2, Volume2, VolumeX, PictureInPicture2, MoreHorizontal } from 'lucide-react';
 import { toggleMute } from '../pipRuntime';
 
 const shallowEq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -14,6 +14,7 @@ import * as ops from '@shared/ops';
 import { hostOf } from '@shared/url';
 import { useDragRow } from '../dnd';
 import { splitTitle } from './SplitView';
+import { SFSymbol } from './SFSymbol';
 
 interface Props {
   id: ID;
@@ -167,7 +168,7 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
             closeItemCmd(id);
           }}
         >
-          <X size={13} strokeWidth={2.6} color="var(--arc-ink-close)" />
+          <SFSymbol name="xmark" size={13} weight="bold" color="var(--arc-ink-close)" />
         </button>
       )}
       </span>
