@@ -27,6 +27,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Storage } from './storage';
 import { extensionUrlOwner } from '../shared/extensions';
+import { ARC_TRAFFIC_LIGHTS } from '../shared/arcLayout';
 import { findAction, toAccelerator } from '../shared/shortcuts';
 import type { OpenRequest } from '../shared/ipc';
 import { findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
@@ -106,6 +107,24 @@ function readPrefs(raw: unknown): Prefs {
     searchSuggestions: bool('searchSuggestions', false),
     searchEngine: engine,
   };
+}
+
+/** The colour scheme a page was asked to show (see 'page:scheme'). */
+const schemes = new Map<number, 'light' | 'dark' | null>();
+async function applyScheme(wc: WebContents): Promise<void> {
+  const want = schemes.get(wc.id) ?? null;
+  const dbg = wc.debugger;
+  try {
+    if (!dbg.isAttached()) {
+      if (!want) return;
+      dbg.attach('1.3');
+      // Whoever detaches it (Claude's tools finishing with the tab), the choice is put back.
+      dbg.once('detach', () => setTimeout(() => !wc.isDestroyed() && void applyScheme(wc), 50));
+    }
+    await dbg.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: want ?? '' }] });
+  } catch (err) {
+    debugLog(`page scheme: ${(err as Error).message}`);
+  }
 }
 
 /** Every web page Kite shows (webviews and the popups they open), by webContents id. */
@@ -339,7 +358,7 @@ function createMainWindow(): BrowserWindow {
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#141c22' : '#e9f0ee',
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
-    trafficLightPosition: { x: 16, y: 16 },
+    trafficLightPosition: ARC_TRAFFIC_LIGHTS,
     autoHideMenuBar: !isMac,
     webPreferences: baseWebPreferences(),
   });
@@ -1048,7 +1067,19 @@ function setupIpc() {
       for (const waiter of [...pageWaiters]) waiter(wc);
     }
   });
+  // A Space that is always light or dark makes its pages see that in prefers-color-scheme (Arc shows
+  // example.com dark in a dark Space). It is emulated on that one page, through its debugger, so the
+  // other Spaces' pages and Kite's own window keep following the system. Claude's tools share the attachment.
+  on('page:scheme', (e, id: number, scheme: unknown) => {
+    const page = pages.get(id);
+    const wc = allWebContents.fromId(id);
+    if (!page || page.host !== e.sender || !wc || wc.isDestroyed()) return;
+    const want = scheme === 'light' || scheme === 'dark' ? scheme : null;
+    schemes.set(id, want);
+    void applyScheme(wc);
+  });
   on('page:unregister', (_e, id: number) => {
+    schemes.delete(id);
     const wc = allWebContents.fromId(id);
     if (wc) engine.removePage(wc);
     pages.delete(id);

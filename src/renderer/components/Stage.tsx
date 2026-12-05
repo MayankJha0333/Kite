@@ -1,3 +1,4 @@
+import { locate } from '@shared/tree';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { ID, Item, SplitOrientation } from '@shared/types';
 import * as ops from '@shared/ops';
@@ -201,6 +202,11 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
   usePolicySync(id, false);
   // A tab moved into (or out of) an isolated Space reloads with that Space's cookie jar.
   const partition = useKite((st) => partitionForTab(st.s, id));
+  // A Space that is always dark (or light) shows its pages that way; 'system' leaves them following the system.
+  const scheme = useKite((st) => {
+    const mode = st.s.spaces.find((sp) => sp.id === locate(st.s, id)?.spaceId)?.theme.mode;
+    return mode === 'dark' || mode === 'light' ? mode : null;
+  });
   const error = useKite((st) => st.ui.loadError[id]);
   const loading = useKite((st) => !!st.ui.loading[id]);
   const visible = !!rect;
@@ -226,6 +232,7 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
       <WebSurface
         key={partition}
         partition={partition}
+        scheme={scheme}
         id={id}
         initialUrl={item.url}
         visible={visible}

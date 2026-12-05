@@ -214,6 +214,7 @@ function makeWebBridge(): KiteBridge {
     onPipState: (cb) => pipState.on(cb),
     registerPage() {},
     unregisterPage() {},
+    setPageScheme() {},
     setShortcuts() {},
     onShortcut: (cb) => shortcut.on(cb),
     onOpen: (cb) => open.on(cb),

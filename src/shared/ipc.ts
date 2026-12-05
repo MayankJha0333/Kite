@@ -134,6 +134,8 @@ export interface KiteBridge {
   saveStateSync(json: string): boolean;
   registerPage(webContentsId: number, tabId: string): void;
   unregisterPage(webContentsId: number): void;
+  /** Make a page see prefers-color-scheme light or dark (a Space that is always light or dark), or follow the system again (null). */
+  setPageScheme(webContentsId: number, scheme: 'light' | 'dark' | null): void;
   /** Run Kite's helper code in a page, in a world the page's own scripts can't see. */
   execIsolated(webContentsId: number, code: string): Promise<unknown>;
   /** Pop a page's playing video out into a floating window. Resolves true if one popped out. */

@@ -40,6 +40,7 @@ const api: KiteBridge = {
   saveStateSync: (json) => ipcRenderer.sendSync('state:save-sync', json) === true,
   registerPage: (id, tabId) => ipcRenderer.send('page:register', id, tabId),
   unregisterPage: (id) => ipcRenderer.send('page:unregister', id),
+  setPageScheme: (id, scheme) => ipcRenderer.send('page:scheme', id, scheme),
   execIsolated: (id, code) => ipcRenderer.invoke('page:exec-isolated', id, code),
   pipEnter: (id) => ipcRenderer.invoke('pip:enter', id),
   pipExit: (id) => ipcRenderer.invoke('pip:exit', id),
