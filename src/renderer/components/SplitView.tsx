@@ -1,4 +1,5 @@
-import { X, ArrowLeft, ArrowRight, ArrowLeftRight, Link, RotateCw, Rows2, Columns2, SquareArrowOutUpRight } from 'lucide-react';
+import { X, ArrowLeftRight, Rows2, Columns2, SquareArrowOutUpRight } from 'lucide-react';
+import { SFSymbol } from './SFSymbol';
 import { hostOf } from '@shared/url';
 import type { ID, Item, SplitItem } from '@shared/types';
 import { displayTitle } from '@shared/ops';
@@ -68,20 +69,20 @@ export function SplitChrome({ split }: { split: SplitItem }) {
             <div className="pane-head" onMouseDown={() => selectItem(id)}>
               <div className="pane-nav">
                 <button className="pane-btn" aria-label="Back" disabled={!nav[id]?.back} onClick={() => surface(id)?.back()}>
-                  <ArrowLeft size={14} strokeWidth={2} />
+                  <SFSymbol name="arrow.left" size={14} weight="medium" />
                 </button>
                 <button className="pane-btn" aria-label="Forward" disabled={!nav[id]?.forward} onClick={() => surface(id)?.forward()}>
-                  <ArrowRight size={14} strokeWidth={2} />
+                  <SFSymbol name="arrow.right" size={14} weight="medium" />
                 </button>
                 {focused && (
                   <button className="pane-btn" aria-label="Reload" onClick={() => surface(id)?.reload()}>
-                    <RotateCw size={14} strokeWidth={2} />
+                    <SFSymbol name="arrow.clockwise" size={14} weight="medium" />
                   </button>
                 )}
               </div>
               {/* The address in the middle; its actions come out while the pointer or the keyboard is on it. */}
               <div className="pane-handle" data-testid={`pane-handle-${i}`} title={name} tabIndex={0} onDoubleClick={() => act((d) => resetSizes(d, split.id))}>
-                <Link size={14} strokeWidth={2} />
+                <SFSymbol name="link" size={14} weight="medium" />
                 <span className="pane-host">{hostOf(tab.url) || name}</span>
                 <div className="pane-actions" role="toolbar" aria-label={`Pane ${i + 1}: ${name}`}>
                   <button className="icon-btn" title="Swap with the next pane" aria-label="Swap with the next pane" data-testid={`pane-swap-${i}`} onClick={() => act((d) => movePane(d, split.id, i, (i + 1) % split.panes.length))}>
@@ -107,11 +108,11 @@ export function SplitChrome({ split }: { split: SplitItem }) {
               <div className="pane-nav pane-end">
                 {focused && (
                   <button className="pane-btn" aria-label="Stack or place side by side" onClick={() => act((d) => setOrientation(d, split.id, vertical ? 'row' : 'column'))}>
-                    <Columns2 size={16} strokeWidth={2} />
+                    <SFSymbol name="square.split.2x1" size={14} weight="medium" />
                   </button>
                 )}
                 <button className="pane-btn" aria-label="Close pane" onClick={() => closeItemCmd(id)}>
-                  <X size={14} strokeWidth={2.2} />
+                  <SFSymbol name="xmark" size={14} weight="medium" />
                 </button>
               </div>
             </div>

@@ -225,7 +225,7 @@ test.describe('rows: one anatomy, honest states', () => {
     await page.mouse.move(before.x + 60, before.y + before.height / 2);
     await page.mouse.down();
     await expect.poll(() => row.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a)).toBeCloseTo(0.992, 3);
-    expect(await row.evaluate((el) => el.offsetWidth)).toBe(Math.round(before.width));
+    expect(await row.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(Math.round(before.width));
     await page.mouse.up();
     await expect(row).toHaveAttribute('data-active', 'true');
   });

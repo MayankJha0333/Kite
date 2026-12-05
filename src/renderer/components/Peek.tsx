@@ -4,7 +4,7 @@ import { getUi, setUi, toast, useKite } from '../store';
 import { openUrl, openInSplit, setClosePeek } from '../commands';
 import { PageThread, WebSurface } from './WebSurface';
 import { setupPage } from '../pageSetup';
-import { Columns2, Maximize2, X } from 'lucide-react';
+import { SFSymbol } from './SFSymbol';
 import { partitionForSpace } from '@shared/profiles';
 import { activeSpace } from '@shared/tree';
 import type { Space } from '@shared/types';
@@ -149,13 +149,13 @@ function PeekWindow({ id, url, onGone }: { id: string; url: string; onGone?: () 
         </div>
         <span className="peek-actions">
           <button className="peek-btn" data-testid="peek-close" aria-label="Close Peek" title="Close (esc)" onClick={() => closePeek(true, true)}>
-            <X size={15} strokeWidth={2.4} />
+            <SFSymbol name="xmark" size={15} weight="semibold" />
           </button>
           <button className="peek-btn" data-testid="peek-expand" aria-label="Open in a new tab" title="Open in a new tab" onClick={expand}>
-            <Maximize2 size={15} strokeWidth={2.4} />
+            <SFSymbol name="arrow.up.left.and.arrow.down.right" size={15} weight="semibold" />
           </button>
           <button className="peek-btn" data-testid="peek-split" aria-label="Open in Split View" title="Open in Split View" onClick={toSplit}>
-            <Columns2 size={15} strokeWidth={2.4} />
+            <SFSymbol name="square.split.2x1" size={15} weight="semibold" />
           </button>
         </span>
       </div>
