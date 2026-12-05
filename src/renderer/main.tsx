@@ -11,6 +11,9 @@ import { LittleApp } from './LittleApp';
 import { PipFrameApp } from './PipFrameApp';
 import { bridge, mode } from './platform';
 import { flushSave } from './store';
+import { installSpringTokens } from './theme';
+
+installSpringTokens();
 
 /**
  * The last line of defence: if Kite's own UI throws, show what happened and a way

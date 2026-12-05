@@ -16,6 +16,7 @@ import {
   webContents as allWebContents,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
+  type MenuItemConstructorOptions,
   type WebContents,
   nativeImage,
 } from 'electron';
@@ -27,6 +28,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Storage } from './storage';
 import { extensionUrlOwner } from '../shared/extensions';
+import { ARC_TRAFFIC_LIGHTS } from '../shared/arcLayout';
+import { sfSymbol, SYMBOL_SCALES, SYMBOL_WEIGHTS, type SymbolScale, type SymbolWeight } from './sfSymbols';
 import { findAction, toAccelerator } from '../shared/shortcuts';
 import type { OpenRequest } from '../shared/ipc';
 import { findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
@@ -50,7 +53,7 @@ import { isUpdateUrl } from '../shared/updates';
 import { setupClaude } from './claude';
 import { DEFAULT_PARTITION, isKitePartition, partitionForSpace } from '../shared/profiles';
 import { defaultShields, sanitizeShields, siteKey } from '../shared/shields';
-import type { AppInfo, ClearWhat, Prefs, Result } from '../shared/ipc';
+import type { AppInfo, ClearWhat, NativeMenuItem, Prefs, Result } from '../shared/ipc';
 import { DEFAULT_SHORTCUTS } from '../shared/defaults';
 import { MEDIA_PLAYING_SCRIPT, MEDIA_TRACKER_SCRIPT, PIP_CLOSE_SCRIPT, PIP_ENTER_SCRIPT, PIP_EXIT_SCRIPT, pipPopped } from '../shared/pip';
 
@@ -106,6 +109,24 @@ function readPrefs(raw: unknown): Prefs {
     searchSuggestions: bool('searchSuggestions', false),
     searchEngine: engine,
   };
+}
+
+/** The colour scheme a page was asked to show (see 'page:scheme'). */
+const schemes = new Map<number, 'light' | 'dark' | null>();
+async function applyScheme(wc: WebContents): Promise<void> {
+  const want = schemes.get(wc.id) ?? null;
+  const dbg = wc.debugger;
+  try {
+    if (!dbg.isAttached()) {
+      if (!want) return;
+      dbg.attach('1.3');
+      // Whoever detaches it (Claude's tools finishing with the tab), the choice is put back.
+      dbg.once('detach', () => setTimeout(() => !wc.isDestroyed() && void applyScheme(wc), 50));
+    }
+    await dbg.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: want ?? '' }] });
+  } catch (err) {
+    debugLog(`page scheme: ${(err as Error).message}`);
+  }
 }
 
 /** Every web page Kite shows (webviews and the popups they open), by webContents id. */
@@ -339,7 +360,7 @@ function createMainWindow(): BrowserWindow {
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#141c22' : '#e9f0ee',
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
-    trafficLightPosition: { x: 16, y: 16 },
+    trafficLightPosition: ARC_TRAFFIC_LIGHTS,
     autoHideMenuBar: !isMac,
     webPreferences: baseWebPreferences(),
   });
@@ -651,9 +672,11 @@ function createLittleWindow(url: string): BrowserWindow | null {
   if (littleTimes.length >= 4) return null;
   littleTimes.push(now);
   if (url !== 'kite://new' && !isWebUrl(url)) return null;
+  const blank = url === 'kite://new';
   const win = new BrowserWindow({
-    width: 560,
-    height: 700,
+    // A blank window is Arc's search box (490 x 329); a page gets room to be read.
+    width: blank ? 490 : 560,
+    height: blank ? 329 : 700,
     minWidth: 360,
     minHeight: 320,
     title: 'Kite',
@@ -1048,7 +1071,40 @@ function setupIpc() {
       for (const waiter of [...pageWaiters]) waiter(wc);
     }
   });
+  // Sidebar row menus are native menus on macOS (Arc's are NSMenus). Quiet test runs keep the in-window menu so nothing pops up over the user's apps.
+  handle('menu:popup', (e, items: unknown, x: unknown, y: unknown) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!isMac || quiet || !win || !Array.isArray(items) || !Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+    return new Promise<number | null>((resolve) => {
+      const build = (list: NativeMenuItem[]): MenuItemConstructorOptions[] =>
+        list.slice(0, 200).map((it) =>
+          it.separator
+            ? { type: 'separator' as const }
+            : { label: String(it.label ?? '').slice(0, 200), enabled: !it.disabled, ...(Array.isArray(it.submenu) ? { submenu: build(it.submenu) } : { click: () => resolve(typeof it.id === 'number' ? it.id : null) }) },
+        );
+      Menu.buildFromTemplate(build(items as NativeMenuItem[])).popup({ window: win, x: Math.round(Number(x)), y: Math.round(Number(y)), callback: () => resolve(null) });
+    });
+  });
+  // SF Symbols for Kite's own UI, drawn by macOS on request (see sfSymbols.ts).
+  handle('sf:symbol', (_e, req: { name?: unknown; size?: unknown; weight?: unknown; scale?: unknown }) => {
+    const size = Number(req?.size);
+    if (typeof req?.name !== 'string' || !/^[a-z0-9.]{1,80}$/.test(req.name) || !(size >= 4 && size <= 128)) return null;
+    if (!SYMBOL_WEIGHTS.includes(req.weight as SymbolWeight) || !SYMBOL_SCALES.includes(req.scale as SymbolScale)) return null;
+    return sfSymbol({ name: req.name, size, weight: req.weight as SymbolWeight, scale: req.scale as SymbolScale });
+  });
+  // A Space that is always light or dark makes its pages see that in prefers-color-scheme (Arc shows
+  // example.com dark in a dark Space). It is emulated on that one page, through its debugger, so the
+  // other Spaces' pages and Kite's own window keep following the system. Claude's tools share the attachment.
+  on('page:scheme', (e, id: number, scheme: unknown) => {
+    const page = pages.get(id);
+    const wc = allWebContents.fromId(id);
+    if (!page || page.host !== e.sender || !wc || wc.isDestroyed()) return;
+    const want = scheme === 'light' || scheme === 'dark' ? scheme : null;
+    schemes.set(id, want);
+    void applyScheme(wc);
+  });
   on('page:unregister', (_e, id: number) => {
+    schemes.delete(id);
     const wc = allWebContents.fromId(id);
     if (wc) engine.removePage(wc);
     pages.delete(id);

@@ -6,6 +6,7 @@
    controls.css     shared controls (.btn, .icon-btn, .input, .segmented, .toggle, .slider, .select, .search-field, .list-row, .chip,
                     [data-off]), sheets, and the list panels (Welcome, Archive, History, Boosts,
                     Routing, Import, Downloads, Extensions)
+   arc.css          Arc's measured tokens: window-layer constants, the type scale, the dark page card's rim
    sidebar.css      sidebar shell, address bar, favourites, rows, folders, Spaces bar, drag ghost
    overlays.css     command bar, menus, toasts
    settings.css     Kite pages shell, Settings, theme editor
@@ -25,6 +26,7 @@
 
 @import './foundations.css';
 @import './controls.css';
+@import './arc.css';
 @import './sidebar.css';
 @import './overlays.css';
 @import './settings.css';

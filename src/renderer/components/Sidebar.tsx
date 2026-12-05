@@ -1,11 +1,11 @@
 import type { TabItem } from '@shared/types';
-import { ArrowLeft, ArrowRight, Info, RotateCw, PanelLeft, Plus, Search, ShieldCheck, SlidersHorizontal, Archive, Wand2 } from 'lucide-react';
+import { Info, Search, ShieldCheck, SlidersHorizontal, Archive, Wand2 } from 'lucide-react';
 import { boostsFor } from '@shared/boosts';
 import * as ops from '@shared/ops';
 import { displayUrl, hostOf, isNewTabUrl } from '@shared/url';
 import { extensionPageOf, useExtensionPages } from '../extensions';
 import { activeSpace, isBlankTab } from '@shared/tree';
-import { ARCHIVE_CHOICES } from '@shared/defaults';
+import { ARCHIVE_CHOICES, defaultSettings } from '@shared/defaults';
 import { act, setUi, useKite } from '../store';
 import { actions, focusStartPage, selectItem } from '../commands';
 import { desktopChrome, isMac } from '../platform';
@@ -20,6 +20,7 @@ import { DropZone } from '../dnd';
 import { SecurityIcon, SiteInfo, useSecurity } from './SiteInfo';
 import { DownloadsButton } from './Downloads';
 import { ExtensionsButtons } from './ExtensionsMenu';
+import { SFSymbol } from './SFSymbol';
 
 /**
  * The one-line hints in the empty Pinned and Today areas show until that area has been
@@ -112,7 +113,7 @@ export function Sidebar() {
       <div className="sb-top drag" data-lights={needsLightsGap || undefined}>
         <div className="sb-top-btns no-drag">
           <IconBtn label="Toggle sidebar" testId="btn-toggle-sidebar" releaseFocus onClick={actions.toggleSidebar}>
-            <PanelLeft size={16} />
+            <SFSymbol name="sidebar.left" size={16} weight="medium" />
           </IconBtn>
           <ExtensionsButtons />
           <NavButtons />
@@ -153,7 +154,7 @@ export function Sidebar() {
         </div>
 
         <button className="row new-tab" data-testid="btn-new-tab" data-active={onBlank || undefined} aria-current={onBlank ? 'page' : undefined} title="New Tab" onClick={openNewTab}>
-          <Plus size={16} className="row-glyph" />
+          <SFSymbol name="plus" size={14} weight="medium" className="row-glyph" />
           <span className="row-title">New Tab</span>
           <kbd>{formatShortcut(shortcuts.commandBar, isMac)}</kbd>
         </button>
@@ -189,13 +190,13 @@ function NavButtons() {
   return (
     <>
       <IconBtn label="Back" testId="btn-back" disabled={!nav?.back} onClick={actions.back}>
-        <ArrowLeft size={16} />
+        <SFSymbol name="arrow.left" size={16} weight="medium" />
       </IconBtn>
       <IconBtn label="Forward" testId="btn-forward" disabled={!nav?.forward} onClick={actions.forward}>
-        <ArrowRight size={16} />
+        <SFSymbol name="arrow.right" size={16} weight="medium" />
       </IconBtn>
       <IconBtn label="Reload" testId="btn-reload" disabled={!tab} onClick={actions.reload}>
-        <RotateCw size={16} />
+        <SFSymbol name="arrow.clockwise" size={16} weight="medium" />
       </IconBtn>
     </>
   );
@@ -331,7 +332,7 @@ function SidebarResizer() {
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);
       }}
-      onDoubleClick={() => act((d) => void (d.settings.sidebarWidth = 264))}
+      onDoubleClick={() => act((d) => void (d.settings.sidebarWidth = defaultSettings().sidebarWidth))}
     />
   );
 }

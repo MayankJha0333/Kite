@@ -1,13 +1,31 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronRight } from 'lucide-react';
+import type { NativeMenuItem } from '@shared/ipc';
 import { setUi, useKite, type ContextMenuItem } from '../store';
+import { bridge } from '../platform';
 
 /** Open a menu at the mouse position. */
 export function openMenu(e: { clientX: number; clientY: number; preventDefault?: () => void; stopPropagation?: () => void }, items: ContextMenuItem[]) {
   e.preventDefault?.();
   e.stopPropagation?.();
   setUi({ menu: { x: e.clientX, y: e.clientY, items } });
+}
+
+/**
+ * Open a menu as the system's own (an NSMenu on macOS). Where native menus are not in use (not macOS,
+ * quiet test runs) the in-window menu opens instead, with `fallback` or the same items.
+ */
+export async function openNativeMenu(e: { clientX: number; clientY: number; preventDefault?: () => void; stopPropagation?: () => void }, items: ContextMenuItem[], fallback: ContextMenuItem[] = items) {
+  e.preventDefault?.();
+  e.stopPropagation?.();
+  const { clientX: x, clientY: y } = e;
+  const leaves: ContextMenuItem[] = [];
+  const describe = (list: ContextMenuItem[]): NativeMenuItem[] =>
+    list.map((it) => (it.separator ? { separator: true } : it.submenu ? { label: it.label, disabled: it.disabled, submenu: describe(it.submenu) } : { id: leaves.push(it) - 1, label: it.label, disabled: it.disabled }));
+  const choice = await bridge.popupMenu(describe(items), x, y).catch(() => undefined);
+  if (choice === undefined) setUi({ menu: { x, y, items: fallback } });
+  else if (choice !== null) leaves[choice]?.onSelect?.();
 }
 
 /**

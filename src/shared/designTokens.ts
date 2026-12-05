@@ -30,6 +30,28 @@ export const SPRINGS = {
   pop: { response: 0.32, damping: 0.7 },
 } as const satisfies Record<string, Spring>;
 
+/**
+ * Arc's named spring presets (ARCUI.SpringAnimationStyle, read from Arc 1.172's code), as
+ * (response, damping ratio). Each is a spring in Kite's own helpers, and in CSS as the
+ * --spring-<name> / --spring-<name>-dur tokens (theme.ts), e.g.
+ * `transition: transform var(--spring-firm-dur) var(--spring-firm)`.
+ */
+export const ARC_SPRINGS = {
+  firm: { response: 0.25, damping: 0.9 },
+  firmSlow: { response: 0.35, damping: 0.9 },
+  firmExtraSlow: { response: 1.25, damping: 0.9 },
+  firmFast: { response: 0.15, damping: 0.95 },
+  springy: { response: 0.28, damping: 0.63 },
+  springyFast: { response: 0.18, damping: 0.8 },
+  springyExtraFast: { response: 0.08, damping: 0.8 },
+  /** A sidebar row let go after a press (scale 0.992 → 1): bin 0x1000121b4. */
+  rowPress: { response: 0.2, damping: 0.5 },
+} as const satisfies Record<string, Spring>;
+
+/** The physics behind a (response, damping ratio) pair, for a unit mass: what a CASpringAnimation or a physics-based animator takes. */
+export const springStiffness = ({ response }: Spring): number => (2 * Math.PI / response) ** 2;
+export const springDamping = ({ response, damping }: Spring): number => (4 * Math.PI * damping) / response;
+
 /** Position (0 → 1) of a unit-mass spring released from 0 toward 1, at time t seconds. */
 export function springAt({ response, damping }: Spring, t: number): number {
   const w0 = (2 * Math.PI) / Math.max(0.01, response);
@@ -94,3 +116,10 @@ export function hexToHsl(hex: string): [number, number, number] {
   return [h * 60, s, l];
 }
 
+
+/** #rrggbb as a Display P3 CSS colour with the same numbers (Arc's colours are sampled as P3 values), with an optional alpha 0–1. */
+export function p3(hex: string, alpha = 1): string {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16) || 0;
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round((v / 255) * 10000) / 10000);
+  return `color(display-p3 ${c.join(' ')}${alpha < 1 ? ` / ${alpha}` : ''})`;
+}

@@ -39,6 +39,13 @@ export const THEME_VERSION = 3;
 /** The built-in default of theme version 2 (“Quiet”: slate with a periwinkle accent, always dark). */
 const PREVIOUS_DEFAULT: SpaceTheme = { colors: ['#7b82a8', '#8f8cff'], mode: 'dark', intensity: 0.2, grain: false };
 
+/** Arc's default dark window background: the corners top-left, along the diagonal, and bottom-right. The ends are measured; the two between are the other corners' values on the 135° line. */
+export const ARC_GRADIENT = { colors: ['#252536', '#2d2537', '#2f2537', '#332437'], angle: 135 };
+/** The accent Arc draws selected controls with in this theme (the arrow of a selected result, #7075f8). */
+const ARC_ACCENT = '#7075f8';
+/** About 3% grain (grainOf × 0.2 is the opacity in theme.ts). */
+const ARC_GRAIN = 0.15;
+
 /** A ready-made look: a gradient, an accent, and light or dark. One click sets them all. */
 export interface ThemePreset {
   id: string;
@@ -53,6 +60,8 @@ export interface ThemePreset {
   accent: string;
   /** 0–1. Left out, the grain you set stays. */
   grain?: number;
+  /** Arc's own default look: see SpaceTheme.arc. */
+  arc?: true;
 }
 
 export const THEME_PRESETS: readonly ThemePreset[] = [
@@ -93,11 +102,17 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
   ).map(([id, name, mode, angle, colors, accent, grain]): ThemePreset => ({ id, name, mode, intensity: 0.65, gradient: { colors: [...colors], angle }, accent, grain })),
 ];
 
+/**
+ * Arc's default dark theme, sampled from Arc 1.172 (spec: the window's corners as Display P3 values). It is not a tile in the
+ * look grids: a Space gets it with presetPatch('arc'), and editing its colours by hand leaves it.
+ */
+export const ARC_PRESET: ThemePreset = { id: 'arc', name: 'Arc', mode: 'dark', intensity: 1, gradient: { colors: [...ARC_GRADIENT.colors], angle: ARC_GRADIENT.angle }, accent: ARC_ACCENT, grain: ARC_GRAIN, arc: true };
+
 /** What picking a preset changes on a Space theme: its colours, strength and light or dark. Grain is left as it is unless the look sets it. */
 export function presetPatch(id: string): Partial<SpaceTheme> {
-  const p = THEME_PRESETS.find((x) => x.id === id);
+  const p = id === ARC_PRESET.id ? ARC_PRESET : THEME_PRESETS.find((x) => x.id === id);
   if (!p) return {};
-  const rest = { backdrop: undefined, photo: undefined, mode: p.mode, intensity: p.intensity, ...(p.grain === undefined ? {} : grainPatch(p.grain)) };
+  const rest = { backdrop: undefined, photo: undefined, arc: p.arc, mode: p.mode, intensity: p.intensity, ...(p.grain === undefined ? {} : grainPatch(p.grain)) };
   if (!p.gradient) return { ...rest, gradient: undefined, colors: [p.base ?? p.accent, p.accent] };
   return { ...rest, gradient: { colors: [...p.gradient.colors], angle: p.gradient.angle }, colors: [p.gradient.colors[0], p.accent] };
 }
@@ -155,11 +170,12 @@ export function sanitizeTheme(t: Partial<SpaceTheme> | undefined, fallback: Spac
     ...(photo ? { photo } : {}),
     ...(backdrop ? { backdrop } : {}),
     ...(gradient ? { gradient } : {}),
+    ...(gradient && t?.arc === true ? { arc: true as const } : {}),
   };
 }
 
 /** Back to plain colours: no picture and no gradient. */
-export const PLAIN: Partial<SpaceTheme> = { backdrop: undefined, photo: undefined, gradient: undefined };
+export const PLAIN: Partial<SpaceTheme> = { backdrop: undefined, photo: undefined, gradient: undefined, arc: undefined };
 
 /** Your own picture as the background: its colours and light or dark come with it. */
 export function photoPatch(id: string, luma: number, colors: [string, string]): Partial<SpaceTheme> {

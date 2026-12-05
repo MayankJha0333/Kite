@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef, useState } from 'react';
-import { X, Undo2, StickyNote, Columns2, Folder, FolderOpen, Volume2, VolumeX, PictureInPicture2, MoreHorizontal } from 'lucide-react';
+import { Fragment, memo, useEffect, useRef, useState } from 'react';
+import { Undo2, StickyNote, Columns2, Volume2, VolumeX, PictureInPicture2, MoreHorizontal } from 'lucide-react';
 import { toggleMute } from '../pipRuntime';
 
 const shallowEq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -8,13 +8,13 @@ import { displayTitle } from '@shared/ops';
 import { act, setUi, useKite } from '../store';
 import { closeItemCmd, selectItem, navigateTab, warmTab } from '../commands';
 import { SiteIcon } from './SiteIcon';
-import { openMenu } from './ContextMenu';
-import { itemMenu, selectionMenu } from '../itemMenus';
+import { openRowMenu } from '../itemMenus';
 import { clickRow } from '../selection';
 import * as ops from '@shared/ops';
 import { hostOf } from '@shared/url';
 import { useDragRow } from '../dnd';
 import { splitTitle } from './SplitView';
+import { SFSymbol } from './SFSymbol';
 
 interface Props {
   id: ID;
@@ -25,8 +25,10 @@ interface Props {
   last?: boolean;
 }
 
-/** Left padding of a row: the list's 8px, plus one icon's width for every folder it is inside. */
-const indent = (depth: number) => 8 + depth * 16;
+/** How far a row is pushed in from the list's edge: one icon's width for every folder it is inside. Its fill starts there (Arc). */
+const indent = (depth: number) => depth * 16;
+/** Inline style that sets a row's place in the tree (its fill, icon and drop line all follow the margin). */
+const treeStyle = (depth: number) => ({ marginLeft: indent(depth) || undefined, width: depth ? `calc(100% - ${indent(depth)}px)` : undefined, ['--indent' as string]: '10px', ['--child-indent' as string]: '26px' });
 
 /** Arrow keys move between rows; Enter / Space act on the focused one. */
 export function rowKeys(e: React.KeyboardEvent, activate: () => void, extra?: (key: string) => boolean) {
@@ -49,8 +51,8 @@ export function rowKeys(e: React.KeyboardEvent, activate: () => void, extra?: (k
 }
 
 /** Attributes that tell a drag where this row sits in the tree. */
-function treeAttrs(depth: number, parentId?: ID, last?: boolean) {
-  return { 'data-dnd-parent': parentId, 'data-dnd-last': last ? 'true' : undefined, 'data-dnd-indent': indent(depth) };
+function treeAttrs(parentId?: ID, last?: boolean) {
+  return { 'data-dnd-parent': parentId, 'data-dnd-last': last ? 'true' : undefined, 'data-dnd-indent': 10 };
 }
 
 export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }: Props) {
@@ -76,7 +78,7 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
   if (!item) return null;
   const title = liveTitle;
 
-  if (item.kind === 'folder') return <FolderRow item={item} depth={depth} renaming={renaming} drag={drag} picked={picked} tree={treeAttrs(depth, parentId, last)} />;
+  if (item.kind === 'folder') return <FolderRow item={item} depth={depth} renaming={renaming} drag={drag} picked={picked} tree={treeAttrs(parentId, last)} />;
 
   const awayFromHome = item.kind === 'tab' && !!item.homeUrl && hostOf(item.homeUrl) !== '' && item.url !== item.homeUrl;
   const closable = (closeOnHover || active) && list !== 'favorites';
@@ -87,7 +89,7 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
     <div
       ref={drag.setRef}
       {...drag.handlers}
-      {...treeAttrs(depth, parentId, last)}
+      {...treeAttrs(parentId, last)}
       className="row"
       role="treeitem"
       tabIndex={active ? 0 : -1}
@@ -101,24 +103,30 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
       data-drop={drag.dropHint ?? undefined}
       data-testid={`row-${id}`}
       data-title={title}
-      style={{ paddingLeft: indent(depth), ['--indent' as string]: `${indent(depth)}px`, ['--n' as string]: fixedTail || undefined }}
+      style={{ ...treeStyle(depth), ['--n' as string]: fixedTail || undefined }}
       onClick={(e) => clickRow(e, id, () => selectItem(id))}
       onPointerEnter={() => warmTab(id)}
       onKeyDown={(e) => rowKeys(e, () => selectItem(id))}
       onAuxClick={(e) => e.button === 1 && closeItemCmd(id)}
       onDoubleClick={(e) => !(e.metaKey || e.ctrlKey || e.shiftKey) && setUi({ renaming: id })}
-      onContextMenu={(e) => openMenu(e, picked ? selectionMenu(id) : itemMenu(id))}
+      onContextMenu={(e) => void openRowMenu(e, id, picked)}
       title={item.kind === 'tab' ? `${title}\n${item.url}${awayFromHome ? '\nThis pinned tab has moved on from its page.' : ''}${asleep ? '\nAsleep to save memory. Opens instantly when you click.' : ''}` : title}
     >
       {/* A page on its way: a still mark where its icon will be (the string on the page is what moves). */}
-      {loading ? (
-        <span className="row-spinner" role="img" aria-label="Loading">
-          <span className="row-pending" />
-        </span>
+      {item.kind === 'split' && !renaming ? (
+        <SplitHalves panes={item.panes} />
       ) : (
-        <RowIcon item={item} />
+        <>
+          {loading ? (
+            <span className="row-spinner" role="img" aria-label="Loading">
+              <span className="row-pending" />
+            </span>
+          ) : (
+            <RowIcon item={item} />
+          )}
+          {renaming ? <RenameInput id={id} initial={title} /> : <span className="row-title">{title}</span>}
+        </>
       )}
-      {renaming ? <RenameInput id={id} initial={title} /> : <span className="row-title">{title}</span>}
       <span className="row-tail">
       {sound && (
         <button
@@ -160,13 +168,35 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
             closeItemCmd(id);
           }}
         >
-          <X size={14} />
+          <SFSymbol name="xmark" size={13} weight="bold" color="var(--arc-ink-close)" />
         </button>
       )}
       </span>
     </div>
   );
 });
+
+/** Arc's split row: each pane is a half of the row, its icon and its title, with a hairline between. */
+function SplitHalves({ panes }: { panes: ID[] }) {
+  const items = useKite((st) => st.s.items);
+  return (
+    <span className="split-halves">
+      {panes.map((p, i) => {
+        const t = items[p];
+        if (t?.kind !== 'tab') return null;
+        return (
+          <Fragment key={p}>
+            {i > 0 && <span className="split-rule" aria-hidden="true" />}
+            <span className="split-half">
+              <SiteIcon url={t.url} favicon={t.favicon} title={t.title} />
+              <span className="row-title">{displayTitle(t)}</span>
+            </span>
+          </Fragment>
+        );
+      })}
+    </span>
+  );
+}
 
 function RowIcon({ item }: { item: Item }) {
   const items = useKite((st) => st.s.items);
@@ -186,8 +216,17 @@ function RowIcon({ item }: { item: Item }) {
   return null;
 }
 
+/** Arc's folder: a blue back panel and a lighter front, open or shut. Arc draws it itself (it is not an SF Symbol). */
+function ArcFolder({ open }: { open: boolean }) {
+  return (
+    <svg className="arc-folder" width="22" height="16" viewBox="0 0 22 16" aria-hidden="true" data-open={open || undefined}>
+      <path d="M1.2 3.4c0-.9.7-1.6 1.6-1.6h4.1l1.7 1.7h9.4c.9 0 1.6.7 1.6 1.6v8.3c0 .9-.7 1.6-1.6 1.6H2.8c-.9 0-1.6-.7-1.6-1.6z" fill="var(--arc-folder-back)" />
+      {open ? <path d="M3.7 6.3c.2-.6.8-1 1.4-1H20c.8 0 1.3.8 1 1.5l-2.2 6.8c-.2.6-.8 1-1.4 1H2.2c-.7 0-1.2-.7-1-1.3z" fill="var(--arc-folder-front)" stroke="var(--arc-folder-edge)" strokeWidth="1" /> : <path d="M1.2 6h19.6v7.4c0 .9-.7 1.6-1.6 1.6H2.8c-.9 0-1.6-.7-1.6-1.6z" fill="var(--arc-folder-front)" stroke="var(--arc-folder-edge)" strokeWidth="1" />}
+    </svg>
+  );
+}
+
 function FolderRow({ item, depth, renaming, drag, picked, tree }: { item: Extract<Item, { kind: 'folder' }>; depth: number; renaming: boolean; drag: ReturnType<typeof useDragRow>; picked: boolean; tree: ReturnType<typeof treeAttrs> }) {
-  const Icon = item.collapsed ? Folder : FolderOpen;
   // Arc: a closed folder still shows the open tab inside it, just under the folder.
   const peekId = useKite((st) => {
     if (!item.collapsed) return null;
@@ -208,7 +247,7 @@ function FolderRow({ item, depth, renaming, drag, picked, tree }: { item: Extrac
   });
   const holdsActive = peekId !== null;
   const dropping = drag.dropHint === 'into' || drag.dropHint === 'into-start';
-  const menu = (e: React.MouseEvent) => openMenu(e, picked ? selectionMenu(item.id) : itemMenu(item.id));
+  const menu = (e: React.MouseEvent) => openRowMenu(e, item.id, picked);
   return (
     <div className="folder" data-testid={`folder-${item.id}`} data-collapsed={item.collapsed || undefined} data-drop-target={dropping || undefined}>
       <div
@@ -228,7 +267,7 @@ function FolderRow({ item, depth, renaming, drag, picked, tree }: { item: Extrac
         data-drop={drag.dropHint ?? undefined}
         data-testid={`row-${item.id}`}
         data-title={item.title}
-        style={{ paddingLeft: indent(depth), ['--indent' as string]: `${indent(depth)}px`, ['--child-indent' as string]: `${indent(depth + 1)}px` }}
+        style={treeStyle(depth)}
         onClick={(e) => clickRow(e, item.id, () => act((d) => ops.toggleFolder(d, item.id)))}
         onKeyDown={(e) =>
           rowKeys(e, () => act((d) => ops.toggleFolder(d, item.id)), (key) => {
@@ -243,7 +282,7 @@ function FolderRow({ item, depth, renaming, drag, picked, tree }: { item: Extrac
         }}
         onContextMenu={menu}
       >
-        <Icon size={16} className="row-glyph" />
+        <ArcFolder open={!item.collapsed} />
         {renaming ? <RenameInput id={item.id} initial={item.title} /> : <span className="row-title">{item.title}</span>}
         {item.collapsed && item.children.length > 0 && <span className="row-count">{item.children.length}</span>}
         <span className="row-tail">
@@ -255,7 +294,7 @@ function FolderRow({ item, depth, renaming, drag, picked, tree }: { item: Extrac
           onClick={(e) => {
             e.stopPropagation();
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            openMenu({ clientX: r.left, clientY: r.bottom + 4 }, itemMenu(item.id));
+            void openRowMenu({ clientX: r.left, clientY: r.bottom + 4 }, item.id, false);
           }}
         >
           <MoreHorizontal size={16} />
@@ -271,7 +310,7 @@ function FolderRow({ item, depth, renaming, drag, picked, tree }: { item: Extrac
         // Dropping anywhere in an open folder's contents puts the tab inside it.
         <div className="folder-children" role="group" data-dnd-into={item.id} data-testid={`folder-children-${item.id}`}>
           {item.children.length === 0 && (
-            <div className="folder-empty" data-testid={`folder-empty-${item.id}`} style={{ paddingLeft: indent(depth + 1) + 24 }}>
+            <div className="folder-empty" data-testid={`folder-empty-${item.id}`} style={{ paddingLeft: 34 }}>
               Drop tabs here
             </div>
           )}

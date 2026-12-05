@@ -15,13 +15,14 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 0 6px 6px 8px;
-  /* Showing and hiding the sidebar: it slides, the page takes the room at once. */
-  transition: transform var(--t-move) var(--ease-out), opacity var(--t-move) var(--ease-out);
+  /* Arc: everything in the sidebar lies in a 212pt column, 8pt from the edge on each side. */
+  padding: 0 8px 7px 8px;
+  /* Showing and hiding the sidebar: it slides in about 0.1s with no overshoot (Arc's firmFast, a little quicker); the page takes the room at once. */
+  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.7) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.7) var(--spring-firmFast, ease-out);
 }
 
 .app[data-side='right'] .sidebar {
-  padding: 0 8px 6px 6px;
+  padding: 0 8px 7px 8px;
 }
 
 .app[data-collapsed] .sidebar {
@@ -42,29 +43,34 @@
 
 /* Leaving is quicker than arriving. */
 .app[data-collapsed]:not([data-sidebar-peek]) .sidebar {
-  transition: transform var(--t-exit) var(--ease-out), opacity var(--t-exit) var(--ease-out);
+  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.6) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.6) var(--spring-firmFast, ease-out);
 }
 
 /* The hidden sidebar, brought out by the pointer at the window's edge: a floating sheet of
-   the shell's own paper over the page. Its 6px inset is the one App.tsx gives the window
+   the shell's own paper over the page. Its inset (ARC_FLOAT_INSET) is the one App.tsx gives the window
    buttons. */
 .app[data-sidebar-peek] .sidebar {
   transform: none;
   opacity: 1;
   pointer-events: auto;
   z-index: var(--z-sidebar);
-  top: 6px;
-  bottom: 6px;
-  left: 6px;
-  border-radius: var(--r-xl);
-  background: var(--chrome-mid);
-  box-shadow: var(--elev-3);
-  transition: transform var(--t-settle) var(--ease-out), opacity var(--t-pop) var(--ease-out);
+  top: var(--arc-float-inset);
+  bottom: var(--arc-float-inset);
+  left: var(--arc-float-inset);
+  /* Arc's slid-out sidebar: 228 x 790 at (5, 5), a continuous corner of 12, a 1pt border at white 30%, over a dark translucent fill. */
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 12px;
+  corner-shape: squircle;
+  background: var(--arc-float-fill);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  backdrop-filter: blur(24px) saturate(1.2);
+  box-shadow: none;
+  transition: transform var(--spring-firm-dur, 250ms) var(--spring-firm, ease-out), opacity var(--spring-firm-dur, 250ms) var(--spring-firm, ease-out);
 }
 
 .app[data-side='right'][data-sidebar-peek] .sidebar {
   left: auto;
-  right: 6px;
+  right: var(--arc-float-inset);
 }
 
 .edge-hotzone {
@@ -141,20 +147,35 @@
   display: flex;
   align-items: center;
   flex: none;
-  height: 44px;
-  padding: 0 6px;
-}
-
-/* macOS: room for the three window buttons, which end 68px in. */
-.sb-top[data-lights] {
-  padding-left: 68px;
+  /* Arc's toolbar icons are centred on y 24 and the address field starts at y 46. */
+  height: 46px;
+  padding: 2px 0 0;
 }
 
 .sb-top-btns {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 2px;
+  /* Back, forward and reload sit about 34pt apart, centre to centre. */
+  gap: 10px;
+  padding-right: 2.5px;
+}
+
+/* macOS: the window buttons take the corner, and the sidebar switch starts 81pt in (73 past the column's edge). */
+.sb-top[data-lights] .sb-top-btns {
+  padding-left: 73px;
+}
+
+.sb-top .icon-btn {
+  color: var(--ink-icon);
+}
+
+.sb-top .icon-btn:hover {
+  color: var(--ink);
+}
+
+.sb-top .icon-btn:disabled {
+  color: var(--arc-ink-disabled);
 }
 
 /* The sidebar switch sits by the window buttons, navigation at the far end. */
@@ -171,15 +192,16 @@
   gap: 6px;
   flex: none;
   height: 36px;
-  margin: 0 2px;
-  padding: 0 6px 0 var(--sb-inset);
+  margin: 0;
+  /* Text starts 21.5pt from the window's edge. */
+  padding: 0 6px 0 13.5px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
+  corner-shape: squircle;
   background-color: var(--fill-field);
-  color: var(--ink-3);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-regular);
-  line-height: var(--lh-body);
+  color: var(--arc-ink-address);
+  font: var(--arc-font-address);
+  letter-spacing: var(--arc-tracking);
   text-align: left;
   cursor: text;
 }
@@ -198,7 +220,7 @@
 
 /* The domain in full ink, the rest of the address quieter. */
 .url-host {
-  color: var(--ink);
+  color: var(--arc-ink-address);
 }
 
 .url-path {
@@ -272,7 +294,7 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 8px 2px 16px;
+  padding: 10px 0 8px;
   scrollbar-width: none;
   mask-image: linear-gradient(to bottom, transparent, #000 8px, #000 calc(100% - 16px), transparent);
 }
@@ -410,33 +432,40 @@ body.dragging .pin-slot {
    waits at its right end until the pointer or the keyboard is on it. */
 .space-header,
 .sb-head {
+  position: relative;
   display: flex;
   align-items: center;
   flex: none;
-  gap: var(--sb-inset);
-  height: var(--h-sm);
-  padding: 0 0 0 var(--sb-inset);
-  color: var(--ink-3);
-  font-size: var(--fs-micro);
-  font-weight: var(--fw-semibold);
-  line-height: var(--lh-micro);
+  gap: 10px;
+  padding: 0 0 0 10px;
 }
 
+/* "Space 1": icon centred on y 214 (the row is 28 tall), then 9pt to the first folder. */
 .space-header {
-  margin-bottom: 2px;
+  height: 28px;
+  margin-bottom: 9px;
   border-radius: var(--r-sm);
+  color: var(--ink-2);
+  font: var(--arc-font-space-title);
+  letter-spacing: var(--arc-tracking);
   cursor: default;
   user-select: none;
 }
 
+/* The divider between the pinned items and Today: a 0.5pt line from x 18 to 210, on y 529. */
 .sb-head {
-  margin: 12px 0 2px;
+  height: 20px;
+  margin: 0 0 2px;
+  padding-right: 10px;
+  color: var(--ink-4);
+  font: var(--arc-font-clear);
+  letter-spacing: var(--arc-tracking);
 }
 
 .sb-rule {
   flex: 1;
-  height: 1px;
-  background-color: color-mix(in srgb, var(--ink) 12%, transparent);
+  height: 0.5px;
+  background-color: var(--arc-rule);
 }
 
 .space-icon {
@@ -461,6 +490,11 @@ body.dragging .pin-slot {
 .sb-clear {
   flex: none;
   opacity: 0;
+}
+
+.sb-clear {
+  position: absolute;
+  right: 6px;
 }
 
 .space-header:hover .space-more,
@@ -517,34 +551,47 @@ body.dragging .pin-slot {
   display: flex;
   align-items: center;
   flex: none;
-  gap: var(--sb-inset);
+  gap: 11.5px;
   width: 100%;
+  /* Arc: 36 tall on a 41pt pitch, a continuous corner of 12, the favicon 10pt in and the title 10pt after it. */
   height: var(--row-h);
-  padding: 0 var(--sb-inset);
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: 12px;
+  corner-shape: squircle;
   background-color: transparent;
   color: var(--ink);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-regular);
-  line-height: var(--lh-body);
+  font: var(--arc-font-row-title);
+  letter-spacing: var(--arc-tracking);
   text-align: left;
   cursor: default;
+  /* The fill fades in over 0.1s; letting go of a press springs back (response 0.2, damping 0.5). */
+  transition: background-color 0.1s ease-out, transform var(--spring-rowPress-dur, 250ms) var(--spring-rowPress, ease-out);
 }
 
 .row:hover {
   background-color: var(--fill-hover);
 }
 
-/* Pressed, unless the press is on one of the row's own buttons. */
+/* Pressed (scale 0.992 about the centre), unless the press is on one of the row's own buttons. */
 .row:active:not(:has(.row-btn:active)) {
   background-color: var(--fill-press);
+  transform: scale(0.992);
+  transition: background-color 0.1s ease-out, transform 0.05s ease-out;
 }
 
 .row[data-active] {
   background-color: var(--fill-chosen);
   box-shadow: var(--shadow-chosen);
-  font-weight: var(--fw-medium);
+}
+
+.folder-row .row-title {
+  font: var(--arc-font-folder-title);
+}
+
+.arc-folder {
+  flex: none;
+  margin: 0 -4px 0 -2px;
 }
 
 /* While Settings is open, the sidebar's selected tab isn't what you're looking at. */
@@ -586,7 +633,12 @@ body.dragging .pin-slot {
 .row-glyph,
 .row-spinner {
   flex: none;
-  color: var(--ink-2);
+  color: var(--ink-icon);
+}
+
+/* The plus is centred on x 26: 14pt wide inside the 16pt icon column. */
+.row.new-tab .row-glyph {
+  margin: 0 1px;
 }
 
 /* A page on its way: a still ring stands where the favicon will be. Nothing in the chrome
@@ -603,6 +655,29 @@ body.dragging .pin-slot {
   height: 10px;
   border: 1.5px solid var(--ink-4);
   border-radius: 50%;
+}
+
+.split-halves {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+}
+
+.split-half {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+  gap: 11.5px;
+}
+
+.split-rule {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--arc-rule);
 }
 
 .split-icons {
@@ -623,7 +698,7 @@ body.dragging .pin-slot {
 .row-tail {
   position: absolute;
   top: 0;
-  right: 4px;
+  right: 6px;
   bottom: 0;
   display: flex;
   align-items: center;
@@ -719,15 +794,10 @@ body.dragging .pin-slot {
 /* "New Tab" is a filled pill like the address field (Arc's). Its shortcut shows once the
    pointer or the keyboard is on it. */
 .row.new-tab {
-  height: 36px;
   margin-bottom: var(--row-gap);
-  border-radius: 10px;
-  background-color: var(--fill-field);
-  color: var(--ink-2);
-}
-
-.row.new-tab:hover {
-  background-color: color-mix(in srgb, var(--fill-field), var(--fill-hover));
+  background-color: transparent;
+  color: var(--ink-3);
+  font: var(--arc-font-new-tab);
 }
 
 .row.new-tab:hover,
@@ -861,6 +931,13 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   display: none;
 }
 
+/* The pinned list's end takes no room, so the divider follows its last row (a drop on the last row itself lands after it). */
+.sb-section[aria-label='Pinned'] > .list-end:not([data-empty]) {
+  height: 0;
+  min-height: 0;
+  margin-top: calc(-1 * var(--row-gap));
+}
+
 /* The end of a list is a drop target too. */
 .list-end {
   position: relative;
@@ -950,12 +1027,40 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
 /* ---- footer -------------------------------------------------------------- */
 
 .sb-footer {
+  position: relative;
   display: flex;
   align-items: center;
   flex: none;
   gap: 2px;
+  /* Icons are centred on y 775: archive at x 24 and new Space at x 204. */
   height: 36px;
-  padding: 0 6px;
+  padding: 0 4px;
+}
+
+.sb-footer .icon-btn,
+.space-dot {
+  color: var(--arc-ink-bar);
+}
+
+/* One Space: only the "new Space" plus shows, at the far end. Customize waits until the footer is pointed at. */
+.space-bar[data-single] {
+  justify-content: flex-end;
+}
+
+.space-bar[data-single] .space-dot-wrap {
+  display: none;
+}
+
+.sb-footer > .icon-btn[data-testid='btn-settings'] {
+  position: absolute;
+  right: 36px;
+  opacity: 0;
+  transition: opacity 0.1s ease-out;
+}
+
+.sb-footer:is(:hover, :focus-within) > .icon-btn[data-testid='btn-settings'],
+.sb-footer > .icon-btn[data-testid='btn-settings'][data-active] {
+  opacity: 1;
 }
 
 .space-bar {

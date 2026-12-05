@@ -210,7 +210,7 @@ test.describe('the page card', () => {
     await newTab(page, 'a.com');
     await settings(page, { gap: 8 });
     const card = page.getByTestId('page-card');
-    await expect(card).toHaveCSS('border-radius', '12px');
+    await expect(card).toHaveCSS('border-radius', '5px');
     expect(await card.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none');
     await expect(card).toHaveCSS('border-top-width', '0px'); // the elevation carries the edge; no border under it
     await settings(page, { gap: 14, radius: 20 });

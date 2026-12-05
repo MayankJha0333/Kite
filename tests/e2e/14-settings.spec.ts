@@ -441,7 +441,7 @@ test.describe('Customize', () => {
     await expect(panel).toBeVisible();
     await page.getByTestId('customize-reset').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-side', 'left');
-    expect(await cssVar(page, '--radius')).toBe('12px');
+    expect(await cssVar(page, '--radius')).toBe('5px');
     expect(await cssVar(page, '--tint-2')).toBe('#c2187a');
     expect((await savedState(page)).spaces[0].theme.mode).toBe('system');
     await page.getByTestId('customize-all').click();
@@ -453,6 +453,9 @@ test.describe('sidebar: no empty placeholders', () => {
   test('with no Favorites or pinned tabs, nothing empty sits between the address bar and the tabs', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
+    // Arc's Favorites hint card stands there until it is closed; closed, the room goes.
+    await page.getByTestId('favorites-hint-close').click();
+    await expect(page.getByTestId('favorites-hint')).toHaveCount(0);
     const pill = (await page.getByTestId('url-pill').boundingBox())!;
     const header = (await page.getByTestId('space-header').boundingBox())!;
     expect(header.y - (pill.y + pill.height)).toBeLessThanOrEqual(16);

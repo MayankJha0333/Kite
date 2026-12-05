@@ -1,0 +1,53 @@
+{
+  "_comment": "Region rectangles in points [x, y, w, h], window origin top-left, measured from reference/*.png (Arc, 1280x800 pt window at 2x). \"extends\" pulls in another entry's regions. sizePt is the window size the reference was taken at.",
+  "_sidebar": {
+    "sizePt": [1280, 800],
+    "regions": {
+      "sidebar": [0, 0, 228, 800],
+      "toolbar": [0, 0, 228, 44],
+      "addressField": [8, 46, 212, 36],
+      "favoritesCard": [7, 90, 214, 95],
+      "spaceHeader": [8, 200, 212, 28],
+      "pinnedFolder": [8, 238, 212, 34],
+      "sidebarRows": [8, 278, 212, 236],
+      "todayRows": [8, 540, 212, 118],
+      "bottomBar": [8, 715, 212, 75],
+      "pageCard": [228, 9, 1042, 782]
+    }
+  },
+  "11-page": { "extends": "_sidebar", "sizePt": [1280, 800], "regions": {} },
+  "12-hover-row": { "extends": "_sidebar", "sizePt": [1280, 800], "regions": { "hoveredRow": [24, 278, 196, 36] } },
+  "13-row-menu": { "extends": "_sidebar", "sizePt": [1280, 800], "regions": { "contextMenu": [107, 290, 173, 128], "hoveredRow": [24, 278, 196, 36] } },
+  "14-sidebar-hidden": {
+    "sizePt": [1280, 800],
+    "regions": { "pageContent": [10, 10, 1260, 780], "windowEdge": [0, 0, 1280, 10], "trafficLightsArea": [0, 0, 228, 44] }
+  },
+  "15-sidebar-peekout": {
+    "sizePt": [1280, 800],
+    "regions": { "floatingSidebar": [5, 5, 230, 790], "toolbar": [5, 5, 230, 46], "addressField": [14, 51, 212, 36], "sidebarRows": [14, 283, 212, 236], "pageContent": [240, 9, 1030, 782] }
+  },
+  "17-cmdbar-empty": {
+    "extends": "_sidebar",
+    "sizePt": [1280, 800],
+    "regions": { "commandBar": [258, 232, 765, 327], "commandInput": [258, 232, 765, 62], "commandResults": [265, 300, 752, 250], "selectedResult": [267, 302, 745, 46] }
+  },
+  "18-cmdbar-query": {
+    "extends": "_sidebar",
+    "sizePt": [1280, 800],
+    "regions": { "commandBar": [258, 232, 765, 327], "commandInput": [258, 232, 765, 62], "commandResults": [265, 300, 752, 250], "selectedResult": [267, 302, 745, 46] }
+  },
+  "20-peek": {
+    "extends": "_sidebar",
+    "sizePt": [1280, 800],
+    "regions": { "peekCard": [333, 12, 842, 777], "peekHeader": [333, 12, 842, 107], "peekButtons": [1187, 20, 37, 112] }
+  },
+  "22-split": {
+    "extends": "_sidebar",
+    "sizePt": [1280, 800],
+    "regions": { "splitHeaderLeft": [228, 9, 516, 33], "splitHeaderRight": [755, 10, 513, 33], "paneLeft": [228, 42, 516, 750], "paneRight": [755, 42, 513, 750], "todaySplitRow": [8, 578, 212, 40] }
+  },
+  "23-little": {
+    "sizePt": [490, 329],
+    "regions": { "searchRow": [0, 0, 490, 65], "resultsList": [10, 70, 470, 255], "selectedRow": [10, 70, 470, 46] }
+  }
+}

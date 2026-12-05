@@ -2,13 +2,14 @@
 // steps instead of raw numbers. Each one maps onto a setting that already exists, so the
 // full Settings page and this panel always agree.
 
+import { ARC_PAGE_RADIUS } from './arcLayout';
 import { defaultSettings } from './defaults';
 import type { Density, MotionFeel, Settings } from './types';
 
 export type CornerId = 'square' | 'soft' | 'round';
 export const CORNERS: readonly { id: CornerId; name: string; radius: number }[] = [
-  { id: 'square', name: 'Square', radius: 4 },
-  { id: 'soft', name: 'Soft', radius: 12 },
+  { id: 'square', name: 'Square', radius: 0 },
+  { id: 'soft', name: 'Soft', radius: ARC_PAGE_RADIUS },
   { id: 'round', name: 'Round', radius: 20 },
 ];
 

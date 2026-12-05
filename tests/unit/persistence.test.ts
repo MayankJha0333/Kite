@@ -31,7 +31,7 @@ describe('loadState', () => {
     raw.settings.sidebarWidth = 333;
     raw.settings.shortcuts = { commandBar: 'mod+k' };
     const back = loadState(raw);
-    expect(back.settings.radius).toBe(12);
+    expect(back.settings.radius).toBe(5);
     expect(back.settings.sidebarWidth).toBe(333);
     expect(back.settings.shortcuts.commandBar).toBe('mod+k');
     expect(back.settings.shortcuts.closeTab).toBe('mod+w');
@@ -156,9 +156,18 @@ describe('page margin default', () => {
     expect(loadState({ settings: { gap: 3 } }).settings.gap).toBe(3);
   });
 
+  it("Arc's layout (version 3): a copy on the old 264 / 12 defaults moves to 228 / 5 once; chosen sizes are kept", () => {
+    const old = loadState({ settings: { sidebarWidth: 264, radius: 12, layoutVersion: 2 } }).settings;
+    expect([old.sidebarWidth, old.radius]).toEqual([228, 5]);
+    const kept = loadState({ settings: { sidebarWidth: 300, radius: 20, layoutVersion: 2 } }).settings;
+    expect([kept.sidebarWidth, kept.radius]).toEqual([300, 20]);
+    const later = loadState({ settings: { sidebarWidth: 264, radius: 12, layoutVersion: 3 } }).settings;
+    expect([later.sidebarWidth, later.radius]).toEqual([264, 12]);
+  });
+
   it('runs once: Edge picked afterwards is kept on every later load', () => {
     const first = loadState({ settings: { gap: 8 } });
-    expect(first.settings.layoutVersion).toBe(2);
+    expect(first.settings.layoutVersion).toBe(3);
     first.settings.gap = 0;
     const again = loadState(JSON.parse(serialize(first)));
     expect(again.settings.gap).toBe(0);

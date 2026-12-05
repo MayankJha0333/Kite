@@ -36,6 +36,8 @@ interface Props extends SurfaceEvents {
   visible: boolean;
   /** Which cookie jar the page uses (see shared/profiles.ts). */
   partition?: string;
+  /** The colour scheme the page sees (its Space's, when the Space is always light or dark); null follows the system. */
+  scheme?: 'light' | 'dark' | null;
 }
 
 /** A load shorter than this shows no string at all: nothing flashes for an instant page. */
@@ -105,7 +107,10 @@ export function WebSurface(props: Props) {
   return isElectron ? <ElectronSurface {...props} /> : <SimulatedSurface {...props} />;
 }
 
-function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITION, ...ev }: Props) {
+function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITION, scheme = null, ...ev }: Props) {
+  const readyId = useRef<number | null>(null);
+  const schemeRef = useRef(scheme);
+  schemeRef.current = scheme;
   const ref = useRef<WebviewTag | null>(null);
   const evRef = useRef(ev);
   evRef.current = ev;
@@ -155,6 +160,8 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
     const onReady = () => {
       wcId = wv.getWebContentsId();
       bridge.registerPage(wcId, id);
+      readyId.current = wcId;
+      bridge.setPageScheme(wcId, schemeRef.current);
       nav();
       evRef.current.onReady(handle, wv.getURL());
     };
@@ -246,6 +253,10 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
     };
   }, [id]);
 
+  useEffect(() => {
+    if (readyId.current !== null) bridge.setPageScheme(readyId.current, scheme);
+  }, [scheme]);
+
   return (
     <webview
       ref={ref as never}
@@ -262,7 +273,7 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
 }
 
 /** Test mode: a generated page in an iframe that behaves like a small website. */
-function SimulatedSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITION, ...ev }: Props) {
+function SimulatedSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITION, scheme: _scheme, ...ev }: Props) {
   const ref = useRef<HTMLIFrameElement | null>(null);
   const evRef = useRef(ev);
   evRef.current = ev;

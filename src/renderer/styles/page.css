@@ -239,7 +239,17 @@ body.resizing-v * {
 
 /* ---- split view -------------------------------------------------------------- */
 
-/* The panes share the one page card; a hairline is all that parts them. */
+/* Arc's Split View: each pane is its own rounded sheet with its own header, parted by a 10 pt gap
+   the Space's backdrop shows through. The pane that has focus is lit with a blue ring and a lavender header. */
+.card[data-split] {
+  background: transparent;
+  box-shadow: none;
+}
+
+.surface-slot[data-split] {
+  clip-path: inset(0 round 0 0 10px 10px);
+}
+
 .split-chrome {
   position: absolute;
   inset: 0;
@@ -249,46 +259,102 @@ body.resizing-v * {
 
 .pane-frame {
   position: absolute;
+  border-radius: 10px;
 }
 
-/* The handle: a short grip hanging from each pane's top edge. The grip of the pane the
-   address field is showing is drawn firmer; that is the only mark of focus. */
-.pane-handle {
+.pane-frame[data-focused]::after {
+  content: '';
   position: absolute;
-  top: 0;
-  left: 50%;
-  display: grid;
-  justify-items: center;
-  width: 56px;
-  height: 14px;
-  margin-left: -28px;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px #3139fb, 0 0 10px rgba(49, 57, 251, 0.45);
+  pointer-events: none;
+}
+
+.pane-head {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 10px 10px 0 0;
+  /* Arc's dark page colour: the header and a dark page read as one sheet. */
+  background: #222222;
+  color: var(--ink-2);
   pointer-events: auto;
 }
 
-.pane-grip {
-  width: 28px;
-  height: 4px;
-  margin-top: 4px;
-  border-radius: var(--r-xs);
-  background: var(--ink-4);
-  /* A grip must read on any page, so it carries the card's color as an edge. */
-  outline: 1px solid var(--card);
+.pane-frame[data-focused] .pane-head {
+  background: #dedef8;
+  color: #1c1c3c;
 }
 
-.pane-frame[data-focused] .pane-grip {
-  background: var(--ink-2);
+.pane-frame[data-focused] .pane-handle {
+  color: inherit;
 }
 
-/* The pane's actions come down from the handle while the pointer (or the keyboard) is on it. */
+.pane-nav {
+  display: flex;
+  flex: 1 1 0;
+  gap: 2px;
+}
+
+.pane-end {
+  justify-content: flex-end;
+}
+
+.pane-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: default;
+}
+
+.pane-btn:disabled {
+  opacity: 0.35;
+}
+
+.pane-btn:not(:disabled):hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* The address, centered. Its actions come down from it while the pointer (or the keyboard) is on it. */
+.pane-handle {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+
+.pane-host {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .pane-actions {
   position: absolute;
-  top: 4px;
+  top: calc(100% - 2px);
   left: 50%;
   display: flex;
   gap: 2px;
   padding: 4px;
   border-radius: var(--r-md);
   background: var(--surface-2);
+  color: var(--ink-2);
   box-shadow: var(--elev-2);
   opacity: 0;
   pointer-events: none;
@@ -305,12 +371,12 @@ body.resizing-v * {
   transition-duration: var(--t-fast);
 }
 
-/* The divider: a hairline to look at, 8px to grab. */
+/* The divider: the whole gap to grab, a short pill to look at. */
 .split-divider {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 8px;
+  width: 10px;
   pointer-events: auto;
   cursor: col-resize;
 }
@@ -318,19 +384,20 @@ body.resizing-v * {
 .split-divider::after {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 1px;
-  background: var(--line);
-  transition: background-color var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out);
+  top: 50%;
+  left: 3px;
+  width: 4px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 2px;
+  background: var(--ink-4);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease-out);
 }
 
 .split-divider:hover::after,
 body.resizing .split-divider::after {
-  background: var(--ink-4);
-  transform: scaleX(3);
-  transition-duration: var(--t-instant);
+  opacity: 1;
 }
 
 .split-chrome[data-orientation='column'] .split-divider {
@@ -339,22 +406,16 @@ body.resizing .split-divider::after {
   left: 0;
   right: 0;
   width: auto;
-  height: 8px;
+  height: 10px;
   cursor: row-resize;
 }
 
 .split-chrome[data-orientation='column'] .split-divider::after {
-  top: 50%;
-  bottom: auto;
-  left: 0;
-  right: 0;
-  width: auto;
-  height: 1px;
-}
-
-.split-chrome[data-orientation='column'] .split-divider:hover::after,
-body.resizing .split-chrome[data-orientation='column'] .split-divider::after {
-  transform: scaleY(3);
+  top: 3px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin: 0 0 0 -18px;
 }
 
 /* Dragging a tab over the page: the part of the page it will take is laid over with a
@@ -385,7 +446,8 @@ body.resizing .split-chrome[data-orientation='column'] .split-divider::after {
 
 /* ---- peek -------------------------------------------------------------------- */
 
-/* A page opened over the page. The dim is light: what you came from stays readable. */
+/* A page opened over the page, as Arc draws it: a card centered in the stage, the three round
+   buttons outside it on the right, the page behind dimmed. */
 .peek-scrim {
   position: absolute;
   inset: 0;
@@ -393,74 +455,88 @@ body.resizing .split-chrome[data-orientation='column'] .split-divider::after {
   display: flex;
   justify-content: center;
   align-items: stretch;
-  padding: 24px 6% 16px;
-  background: color-mix(in srgb, var(--scrim) 70%, transparent);
+  padding: 12px;
+  background: rgba(20, 14, 30, 0.85);
   animation: fade-in var(--t-pop) var(--ease-out);
 }
 
 .peek {
-  flex: 1;
-  max-width: 1100px;
+  position: relative;
+  flex: none;
+  width: min(842px, calc(100% - 2 * (34px + 12px + 12px)));
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--r-xl);
-  background: var(--surface-3);
-  box-shadow: var(--elev-3);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 14px 22px rgba(0, 0, 0, 0.4);
   /* It grows from the link that opened it when that point is known. */
   transform-origin: var(--peek-origin, 50% 40%);
-  animation: arrive var(--t-settle) var(--ease-settle);
+  animation: peek-in var(--spring-firm-dur, 225ms) var(--spring-firm, var(--ease-settle));
+}
+
+@keyframes peek-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
 }
 
 /* Closed with the pointer: it goes quicker than it came. (Esc just removes it.) */
 .peek-scrim[data-leaving] {
   pointer-events: none;
-  animation: fade-out var(--t-exit) var(--ease-out) forwards;
+  animation: fade-out var(--spring-firmFast-dur, 150ms) var(--ease-out) forwards;
 }
 
 .peek-scrim[data-leaving] > .peek {
-  animation: leave var(--t-exit) var(--ease-out) forwards;
+  animation: leave var(--spring-firmFast-dur, 150ms) var(--ease-out) forwards;
 }
 
-.peek-bar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 6px 0 12px;
-  border-bottom: 1px solid var(--line);
-}
-
-.peek-bar > .icon-btn:first-child {
-  margin-left: -6px;
-}
-
-.peek-title {
-  flex: 1;
-  min-width: 0;
+/* The address, for screen readers and tests: Arc draws none. */
+.peek-url {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--ink-3);
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
-  user-select: text;
-}
-
-.peek-title b {
-  color: var(--ink);
-  font-weight: var(--fw-regular);
 }
 
 .peek-actions {
+  position: absolute;
+  top: 8px;
+  left: calc(100% + 12px);
   display: flex;
-  gap: 2px;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.peek-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #060727;
+  color: #fff;
+  cursor: default;
+  transition: background-color var(--t-fast) var(--ease-out), transform var(--press-dur, var(--t-fast)) var(--press-ease, var(--ease-out));
+}
+
+.peek-btn:hover {
+  background: #14153f;
+}
+
+.peek-btn:active {
+  transform: scale(0.94);
 }
 
 .peek-body {
   position: relative;
   flex: 1;
+  overflow: hidden;
+  border-radius: 10px;
   background: var(--card);
 }
 

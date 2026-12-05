@@ -1,7 +1,7 @@
 // Turns a Space theme + settings into CSS variables for the whole window.
 
 import type { Settings, SpaceTheme } from '@shared/types';
-import { hexToHsl, hslToHex, SPRINGS, springDuration, springEasing } from '@shared/designTokens';
+import { ARC_SPRINGS, hexToHsl, hslToHex, p3, SPRINGS, springDuration, springEasing } from '@shared/designTokens';
 import { backdropUrl } from './backdrops';
 import { CALM_AIR, grainOf } from '@shared/spaceTheme';
 
@@ -73,6 +73,27 @@ const PRESS: Partial<Record<Settings['motionFeel'], { ease: string; ms: number }
   spring: { ease: springEasing(SPRINGS.press), ms: springDuration(SPRINGS.press) },
 };
 
+/**
+ * Arc's dark Space, as measured from Arc 1.172 (Display P3 values): the lavender-tinted ink the
+ * sidebar draws text and icons with, from strongest to faintest, and the hairline.
+ */
+const ARC_INK = { primary: '#dedffd', secondary: '#9e9da5', tertiary: '#8a8791', quaternary: '#6b6873', icon: '#a6a6ad' } as const;
+/** Where the four gradient stops sit along the diagonal (the two between are where the window's top-right and bottom-left corners fall at 135°). */
+const ARC_STOPS = [0, 38, 62, 100];
+
+/** Arc's spring presets as CSS: --spring-<name> is the curve, --spring-<name>-dur the time it takes to settle. They do not depend on a Space. */
+export const SPRING_VARS: Record<string, string> = Object.fromEntries(
+  Object.entries(ARC_SPRINGS).flatMap(([name, spring]) => [
+    [`--spring-${name}`, springEasing(spring, 48)],
+    [`--spring-${name}-dur`, `${springDuration(spring)}ms`],
+  ]),
+);
+
+/** Sets the spring tokens on the page, once at start. */
+export function installSpringTokens(): void {
+  for (const [name, value] of Object.entries(SPRING_VARS)) document.documentElement.style.setProperty(name, value);
+}
+
 const rgba = (hex: string, a: number) => {
   const [r, g, b] = hexToRgb(hex);
   return `rgba(${r},${g},${b},${Math.round(Math.max(0, Math.min(1, a)) * 1000) / 1000})`;
@@ -127,12 +148,14 @@ function fitAccent(source: string, dark: boolean, surfaces: string[]): string {
  */
 export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boolean, opts: { photoUrl?: string | null } = {}): Record<string, string> {
   const dark = resolveDark(theme, systemDark);
+  // Arc's own look exists in dark only; a Space on the Arc preset that is made light is painted like any other.
+  const arc = !!theme.arc && !!theme.gradient && dark;
   const tone = dark ? TONE.dark : TONE.light;
   const base = tone.base;
   const t = Math.max(0, Math.min(1, theme.intensity));
   const k = tone.tint[0] + t * (tone.tint[1] - tone.tint[0]);
   // Every colour is drawn mixed with the base, by the intensity, so text stays readable.
-  const paint = (c: string) => mix(base, c, k);
+  const paint = (c: string) => (arc ? c : mix(base, c, k));
   const g = theme.gradient;
   // A gradient you made is painted like the plain colour: its stops mixed with the base by the intensity.
   const stops = g ? g.colors.map(paint) : null;
@@ -141,31 +164,36 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
   const a = stops ? stops[0] : shell;
   const b = stops ? stops[stops.length - 1] : shell;
   const chromeMid = stops ? stops.reduce((acc, c, i) => mix(acc, c, 1 / (i + 1))) : shell;
-  const ink = tone.ink;
+  const ink = arc ? ARC_INK.primary : tone.ink;
   const papers = [a, b, chromeMid, tone.card, tone.top];
   const accent = fitAccent(theme.colors[1], dark, [chromeMid, tone.card, tone.top]);
   const picture = theme.photo ? opts.photoUrl ?? undefined : theme.backdrop ? backdropUrl(theme.backdrop) : undefined;
-  const gradientCss = stops ? `linear-gradient(${g!.angle}deg, ${stops.map((c, i) => `${c} ${Math.round((i / (stops.length - 1)) * 100)}%`).join(', ')})` : null;
+  // Arc's colours are Display P3 values: they are written as such, not as sRGB.
+  const col = (c: string) => (arc ? p3(c) : c);
+  const at = (i: number) => (arc && stops && stops.length === ARC_STOPS.length ? ARC_STOPS[i] : Math.round((i / ((stops?.length ?? 2) - 1)) * 100));
+  const gradientCss = stops ? `linear-gradient(${g!.angle}deg, ${stops.map((c, i) => `${col(c)} ${at(i)}%`).join(', ')})` : null;
   const feel = FEEL[settings.motionFeel];
   const press = PRESS[settings.motionFeel];
   const speed = settings.motionSpeed || 1;
   return {
-    '--chrome-a': a,
-    '--chrome-b': b,
-    '--chrome-mid': chromeMid,
-    '--backdrop': picture ? `url("${picture}") center / cover no-repeat, ${chromeMid}` : gradientCss ?? shell,
+    '--chrome-a': col(a),
+    '--chrome-b': col(b),
+    '--chrome-mid': col(chromeMid),
+    '--backdrop': picture ? `url("${picture}") center / cover no-repeat, ${col(chromeMid)}` : gradientCss ?? col(shell),
     // Over a picture the sidebar is frosted glass: the more intensity, the more picture shows.
     '--wash': dark ? rgba(CALM_AIR.dark.shell, 0.62 - t * 0.36) : `rgba(255,255,255,${(0.66 - t * 0.38).toFixed(3)})`,
-    '--ink': ink,
+    '--ink': col(ink),
     // The ink at lower strength, so it carries the frame's hue. --ink-2 and --ink-3 are still
     // text: both reach 4.5:1 (WCAG AA) on the frame, the page card and every raised sheet,
     // and are strengthened if a Space's colour would take them under. --ink-4 is decoration
     // only (chevrons, placeholder glyphs, the contour lines).
-    '--ink-2': rgba(ink, textStrength(ink, tone.inks[0], papers)),
-    '--ink-3': rgba(ink, textStrength(ink, tone.inks[1], papers)),
-    '--ink-4': rgba(ink, tone.inks[2]),
-    // A true hairline, drawn from the ink.
-    '--line': rgba(ink, dark ? 0.12 : 0.1),
+    '--ink-2': arc ? p3(ARC_INK.secondary) : rgba(ink, textStrength(ink, tone.inks[0], papers)),
+    '--ink-3': arc ? p3(ARC_INK.tertiary) : rgba(ink, textStrength(ink, tone.inks[1], papers)),
+    '--ink-4': arc ? p3(ARC_INK.quaternary) : rgba(ink, tone.inks[2]),
+    // Sidebar icons: Arc draws them a step apart from the text (#a6a6ad); everywhere else they are the secondary ink.
+    '--ink-icon': arc ? p3(ARC_INK.icon) : rgba(ink, textStrength(ink, tone.inks[0], papers)),
+    // A true hairline, drawn from the ink (Arc's: white at 15%).
+    '--line': arc ? p3('#ffffff', 0.15) : rgba(ink, dark ? 0.12 : 0.1),
     '--card': tone.card,
     '--scrim': dark ? 'rgba(4,8,11,.34)' : rgba(ink, 0.24),
     '--accent': accent,
@@ -193,8 +221,10 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
  */
 export function readability(theme: SpaceTheme, settings: Settings, systemDark: boolean): { text: number; accent: number; ok: boolean } {
   const v = themeVars(theme, settings, systemDark);
-  const chrome = v['--chrome-mid'];
-  const text = contrast(v['--ink'], chrome);
+  // Arc's own look is written in Display P3, which the contrast maths cannot read: measure its sRGB-numbered twins.
+  const arc = !!theme.arc && !!theme.gradient && resolveDark(theme, systemDark);
+  const chrome = arc ? theme.gradient!.colors.reduce((acc, c, i) => (i ? mix(acc, c, 1 / (i + 1)) : c)) : v['--chrome-mid'];
+  const text = contrast(arc ? ARC_INK.primary : v['--ink'], chrome);
   const accent = contrast(v['--accent'], chrome);
   return { text: Math.round(text * 10) / 10, accent: Math.round(accent * 10) / 10, ok: text >= 4.5 && accent >= 3 };
 }

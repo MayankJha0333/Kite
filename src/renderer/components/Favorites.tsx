@@ -1,16 +1,66 @@
+import { useState } from 'react';
 import { useKite } from '../store';
+import { SFSymbol } from './SFSymbol';
 import { selectItem, warmTab } from '../commands';
 import { SiteIcon } from './SiteIcon';
-import { openMenu } from './ContextMenu';
-import { itemMenu } from '../itemMenus';
+import { openRowMenu } from '../itemMenus';
 import { displayTitle } from '@shared/ops';
 import { DropZone, useDragRow } from '../dnd';
 import type { ID } from '@shared/types';
+
+const HINT_KEY = 'kite.favoritesHintClosed';
+
+/** With no Favorites yet, a card says what they are (Arc's); closing it is remembered. */
+function FavoritesHint() {
+  const [closed, setClosed] = useState(() => {
+    try {
+      return localStorage.getItem(HINT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  if (closed) return null;
+  return (
+    <div className="fav-hint" data-testid="favorites-hint">
+      <svg className="fav-hint-badge" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+        <circle cx="7" cy="7" r="7" fill="currentColor" />
+        <path d="M7 3.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L7 8.98l-2.31 1.26.44-2.58L3.25 5.83l2.6-.38z" fill="var(--arc-hint-fill)" />
+      </svg>
+      <button
+        className="fav-hint-close"
+        aria-label="Close"
+        title="Close"
+        data-testid="favorites-hint-close"
+        onClick={() => {
+          setClosed(true);
+          try {
+            localStorage.setItem(HINT_KEY, '1');
+          } catch {
+            /* no storage: it comes back next launch */
+          }
+        }}
+      >
+        <SFSymbol name="xmark" size={11} weight="bold" />
+      </button>
+      <p className="fav-hint-title">Drag to add Favorites</p>
+      <p className="fav-hint-body">Favorites keep your most used sites and apps close</p>
+    </div>
+  );
+}
 
 /** The icon grid at the top of the sidebar. Shared by every Space. */
 export function Favorites() {
   const favs = useKite((st) => st.s.favorites);
   const cols = useKite((st) => st.s.settings.favoritesColumns);
+  return (
+    <>
+      {favs.length === 0 && <FavoritesHint />}
+      <FavoritesGrid favs={favs} cols={cols} />
+    </>
+  );
+}
+
+function FavoritesGrid({ favs, cols }: { favs: ID[]; cols: number }) {
   return (
     <DropZone zone={{ type: 'end', list: 'favorites', spaceId: null }} className="favorites-zone" testId="favorites" data-empty={favs.length === 0 || undefined}>
       {favs.length > 0 ? (
@@ -49,7 +99,7 @@ function FavTile({ id }: { id: ID }) {
       aria-label={displayTitle(it)}
       onClick={() => selectItem(id)}
       onPointerEnter={() => warmTab(id)}
-      onContextMenu={(e) => openMenu(e, itemMenu(id))}
+      onContextMenu={(e) => void openRowMenu(e, id, false)}
     >
       <SiteIcon url={it.url} favicon={it.favicon} title={it.title} size={20} />
     </button>

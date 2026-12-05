@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SPRINGS, hexToHsl, hslToHex, springAt, springDuration, springEasing } from '../../src/shared/designTokens';
+import { ARC_SPRINGS, SPRINGS, hexToHsl, hslToHex, p3, springAt, springDamping, springDuration, springEasing, springStiffness } from '../../src/shared/designTokens';
 import { createInitialState } from '../../src/shared/defaults';
-import { DEFAULT_THEME } from '../../src/shared/spaceTheme';
+import { DEFAULT_THEME, presetPatch } from '../../src/shared/spaceTheme';
 import { themeVars } from '../../src/renderer/theme';
 
 describe('design tokens', () => {
@@ -50,5 +50,36 @@ describe('colour wheel', () => {
     const [h, s, l] = hexToHsl('#3138f9');
     expect(hslToHex(h, s, l)).toBe('#3138f9');
     expect(hexToHsl('#808080')).toEqual([0, 0, 128 / 255]);
+  });
+});
+
+describe("Arc's springs and colours", () => {
+  it('the presets keep Arc\'s numbers and turn into the CASpringAnimation physics', () => {
+    expect(ARC_SPRINGS.firm).toEqual({ response: 0.25, damping: 0.9 });
+    expect(ARC_SPRINGS.springyExtraFast).toEqual({ response: 0.08, damping: 0.8 });
+    expect(Object.keys(ARC_SPRINGS)).toHaveLength(8); // Arc's seven presets plus rowPress
+    expect(springStiffness(ARC_SPRINGS.firm)).toBeCloseTo((2 * Math.PI / 0.25) ** 2, 6);
+    expect(springDamping(ARC_SPRINGS.firm)).toBeCloseTo((4 * Math.PI * 0.9) / 0.25, 6);
+    // Underdamped ones overshoot, the firm ones do not; the extra slow one is the longest.
+    const peak = (s: { response: number; damping: number }) => Math.max(...Array.from({ length: 400 }, (_, i) => springAt(s, (i / 400) * springDuration(s) / 1000)));
+    expect(peak(ARC_SPRINGS.springy)).toBeGreaterThan(1.05);
+    expect(peak(ARC_SPRINGS.firm)).toBeLessThan(1.02);
+    expect(springDuration(ARC_SPRINGS.firmExtraSlow)).toBeGreaterThan(springDuration(ARC_SPRINGS.firmSlow));
+  });
+
+  it('writes a hex colour as Display P3 with the same numbers', () => {
+    expect(p3('#dedffd')).toBe('color(display-p3 0.8706 0.8745 0.9922)');
+    expect(p3('#ffffff', 0.15)).toBe('color(display-p3 1 1 1 / 0.15)');
+  });
+
+  it("a dark Arc Space paints the measured gradient in P3 with Arc's lavender ink; light falls back to the normal look", () => {
+    const s = createInitialState();
+    const arc = { ...DEFAULT_THEME, ...presetPatch('arc') };
+    const v = themeVars(arc, s.settings, false);
+    expect(v['--backdrop']).toBe('linear-gradient(135deg, color(display-p3 0.1451 0.1451 0.2118) 0%, color(display-p3 0.1765 0.1451 0.2157) 38%, color(display-p3 0.1843 0.1451 0.2157) 62%, color(display-p3 0.2 0.1412 0.2157) 100%)');
+    expect(v['--ink']).toBe('color(display-p3 0.8706 0.8745 0.9922)');
+    expect(v['--ink-icon']).toBe(p3('#a6a6ad'));
+    expect(v.colorScheme).toBe('dark');
+    expect(themeVars({ ...arc, mode: 'light' }, s.settings, false)['--ink']).not.toContain('display-p3');
   });
 });
