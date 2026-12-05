@@ -1,0 +1,325 @@
+# The sites Kite ships an icon for: one host per line, edited by hand.
+# A host may be followed by the address of its icon, for a site that refuses automated requests
+# to its home page. After editing, run `node scripts/fetch-site-icons.mjs`: it fetches each icon,
+# writes src/renderer/assets/site-icons/<host>.png and regenerates src/shared/siteIconManifest.ts.
+# A site with its own subdomain icon is a separate entry (mail.google.com and google.com).
+# The sites in STARTER_FAVORITES (src/shared/welcome.ts) must stay in the list.
+# starters
+wikipedia.org
+youtube.com
+mail.google.com
+google.com
+reddit.com
+github.com
+# google
+calendar.google.com  https://calendar.google.com/googlecalendar/images/favicons_2020q4/calendar_31.ico
+docs.google.com  https://ssl.gstatic.com/docs/documents/images/kix-favicon7.ico
+drive.google.com  https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_48dp.png
+meet.google.com  https://ssl.gstatic.com/images/branding/product/1x/meet_2020q4_48dp.png
+translate.google.com
+news.google.com
+photos.google.com
+gemini.google.com  https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png
+notebooklm.google.com
+play.google.com
+scholar.google.com
+keep.google.com  https://ssl.gstatic.com/keep/keep_2020q4v2.ico
+cloud.google.com
+# search and ai
+bing.com
+duckduckgo.com
+yahoo.com
+yandex.com
+perplexity.ai
+chatgpt.com  https://cdn.oaistatic.com/assets/favicon-eex17e9e.ico
+openai.com
+claude.ai
+anthropic.com
+huggingface.co
+deepseek.com
+grok.com
+# microsoft apple
+microsoft.com
+live.com
+office.com
+teams.microsoft.com
+linkedin.com
+apple.com
+icloud.com
+developer.apple.com
+music.apple.com
+# social
+facebook.com
+instagram.com
+x.com
+twitter.com
+tiktok.com
+pinterest.com
+tumblr.com
+snapchat.com
+threads.net
+bsky.app
+discord.com
+telegram.org
+whatsapp.com  https://static.whatsapp.net/rsrc.php/y1/r/FJbTMJqMap7.svg
+quora.com
+medium.com
+substack.com
+twitch.tv
+vk.com
+patreon.com
+imgur.com
+slack.com
+# video music streaming
+music.youtube.com
+netflix.com
+primevideo.com
+disneyplus.com
+hotstar.com
+max.com
+spotify.com
+open.spotify.com
+soundcloud.com
+jiosaavn.com
+vimeo.com
+bilibili.com
+sonyliv.com
+zee5.com
+# news
+nytimes.com
+bbc.com
+cnn.com
+theguardian.com
+washingtonpost.com
+wsj.com
+bloomberg.com
+reuters.com
+forbes.com
+businessinsider.com
+npr.org
+cnbc.com
+economist.com
+time.com
+theverge.com
+techcrunch.com
+wired.com
+news.ycombinator.com
+timesofindia.indiatimes.com
+ndtv.com
+hindustantimes.com
+indianexpress.com
+thehindu.com
+news18.com
+livemint.com
+moneycontrol.com
+economictimes.indiatimes.com
+# shopping
+amazon.com
+amazon.in
+ebay.com
+aliexpress.com
+alibaba.com
+walmart.com
+target.com
+etsy.com
+bestbuy.com
+ikea.com
+shopify.com
+shein.com
+flipkart.com
+myntra.com
+meesho.com
+nykaa.com
+bigbasket.com
+jiomart.com
+lenskart.com
+olx.in
+# india services
+zomato.com
+makemytrip.com
+goibibo.com
+redbus.in
+cleartrip.com
+ixigo.com
+olacabs.com
+uber.com
+99acres.com
+practo.com
+1mg.com
+# finance india
+paytm.com
+phonepe.com
+razorpay.com
+hdfcbank.com
+icicibank.com
+onlinesbi.sbi
+axisbank.com
+kotak.com
+zerodha.com
+kite.zerodha.com
+groww.in
+cred.club
+policybazaar.com
+digilocker.gov.in
+tradingview.com
+# education jobs
+naukri.com
+leetcode.com
+geeksforgeeks.org
+w3schools.com
+coursera.org
+khanacademy.org
+duolingo.com
+indeed.com
+upwork.com
+fiverr.com
+# travel
+booking.com
+airbnb.com
+expedia.com
+tripadvisor.com
+kayak.com
+skyscanner.com
+agoda.com
+# dev
+gitlab.com
+bitbucket.org
+stackoverflow.com  https://cdn.sstatic.net/Sites/stackoverflow/Img/apple-touch-icon.png
+developer.mozilla.org
+npmjs.com  https://static-production.npmjs.com/b0f1a8318363185cc2ea6a40ac23eeb2.png
+pypi.org
+nodejs.org
+react.dev
+vuejs.org
+nextjs.org
+vercel.com
+cloudflare.com
+aws.amazon.com
+digitalocean.com
+supabase.com
+docker.com
+go.dev
+typescriptlang.org
+tailwindcss.com
+developer.android.com
+replit.com
+dev.to
+freecodecamp.org
+postman.com
+mongodb.com
+jetbrains.com
+code.visualstudio.com
+cursor.com
+flutter.dev
+python.org
+# productivity
+notion.so
+figma.com
+linear.app
+trello.com
+asana.com
+atlassian.com
+monday.com
+clickup.com
+airtable.com
+miro.com
+canva.com
+dropbox.com
+zoom.us
+calendly.com
+loom.com
+grammarly.com
+deepl.com
+stripe.com
+paypal.com
+adobe.com
+proton.me
+# reference
+imdb.com
+weather.com
+rottentomatoes.com
+archive.org
+# gaming
+store.steampowered.com
+roblox.com
+xbox.com
+playstation.com
+nintendo.com
+chess.com
+# design
+behance.net
+unsplash.com
+# misc
+speedtest.net
+wordpress.com
+coinbase.com
+zillow.com
+yelp.com
+craigslist.org
+nike.com
+samsung.com
+tesla.com
+# more
+foxnews.com
+nbcnews.com
+usatoday.com
+huffpost.com
+buzzfeed.com
+vox.com
+newyorker.com
+theatlantic.com
+aljazeera.com
+dw.com
+apnews.com
+engadget.com
+tatacliq.com
+snapdeal.com
+croma.com
+firstcry.com
+cardekho.com
+easemytrip.com
+yatra.com
+magicbricks.com
+justdial.com
+urbancompany.com
+pharmeasy.in
+rapido.bike
+upstox.com
+angelone.in
+screener.in
+bseindia.com
+incometax.gov.in
+uidai.gov.in
+byjus.com
+unacademy.com
+vedantu.com
+edx.org
+pw.live
+hotels.com
+trip.com
+lyft.com
+netlify.com
+render.com
+railway.app
+kubernetes.io
+rust-lang.org
+getbootstrap.com
+sentry.io
+elastic.co
+expo.dev
+reactnative.dev
+vitejs.dev
+box.com
+evernote.com
+todoist.com
+obsidian.md
+mailchimp.com
+hubspot.com
+salesforce.com
+typeform.com
+zendesk.com
+wetransfer.com
+goodreads.com
+wolframalpha.com
+accuweather.com
+timeanddate.com

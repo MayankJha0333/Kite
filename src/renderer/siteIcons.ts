@@ -1,11 +1,13 @@
 // Icons for sites no page has reported yet (a shortcut typed by hand, a search engine, a
-// site from an import). One lookup per site, a few at a time; the answer is stamped on the
+// site from an import; never one the app ships an icon for). One lookup per site, a few at a time; the answer is stamped on the
 // state so every place that shows the site picks it up, and a miss is not asked again.
 
 import { knownFavicon } from '@shared/icons';
 import { rememberSiteIcon } from '@shared/ops';
 import type { AppState } from '@shared/types';
+import { toneOfPixels, type IconTone } from '@shared/iconTone';
 import { hostOf } from '@shared/url';
+import { bundledIcon } from './bundledIcons';
 import { bridge } from './platform';
 import { useKite } from './store';
 
@@ -16,7 +18,7 @@ const AT_ONCE = 8;
 
 export function lookupSiteIcon(url: string): void {
   const host = hostOf(url);
-  if (!host || asked.has(host) || !/^https?:/i.test(url)) return;
+  if (!host || asked.has(host) || !/^https?:/i.test(url) || bundledIcon(url)) return;
   asked.add(host);
   queue.push(url);
   pump();
@@ -29,7 +31,7 @@ const PREFETCH_TABS = 60;
 export function prefetchSiteIcons(s: AppState): void {
   let left = PREFETCH_TABS;
   for (const it of [...s.favorites.map((id) => s.items[id]), ...Object.values(s.items)]) {
-    if (it?.kind !== 'tab' || it.favicon || knownFavicon(s, it.url)) continue;
+    if (it?.kind !== 'tab' || it.favicon || knownFavicon(s, it.url) || bundledIcon(it.url)) continue;
     lookupSiteIcon(it.url);
     if (--left <= 0) break;
   }
@@ -69,7 +71,7 @@ export function resetSiteIconLookups(): void {
 // (inline ones, and ones their site serves to anyone). The rest stay unmeasured and are
 // drawn as they are.
 
-export type IconTone = 'dark' | 'light' | null;
+export type { IconTone };
 
 const tones = new Map<string, IconTone>();
 const measuring = new Map<string, Set<() => void>>();
@@ -77,28 +79,6 @@ const measuring = new Map<string, Set<() => void>>();
 /** What is known about this icon: its tone, null for "fine as it is", undefined for "not measured yet". */
 export function iconTone(src: string): IconTone | undefined {
   return tones.get(src);
-}
-
-/** Share of an icon's drawn pixels that must be visible on a shell for it to need no plate. */
-const VISIBLE_SHARE = 0.1;
-
-/** Exported for tests: the tone of an icon from its RGBA pixels. */
-export function toneOfPixels(data: Uint8ClampedArray | number[]): IconTone {
-  let drawn = 0;
-  let showsOnDark = 0;
-  let showsOnLight = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    const a = data[i + 3] / 255;
-    if (a < 0.15) continue;
-    const lum = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
-    drawn += a;
-    if (lum > 0.35) showsOnDark += a;
-    if (lum < 0.72) showsOnLight += a;
-  }
-  if (drawn < 4) return null; // next to nothing drawn: a plate would not help
-  if (showsOnDark / drawn < VISIBLE_SHARE) return 'dark';
-  if (showsOnLight / drawn < VISIBLE_SHARE) return 'light';
-  return null;
 }
 
 /** Measure an icon once; `done` is called when its tone is known. Returns a way to stop waiting. */
