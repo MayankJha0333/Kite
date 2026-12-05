@@ -24,6 +24,16 @@ const DEFAULT_SPACE_ICON = '✦';
  * The Space's name, as the label over its list. Its menu ("…") and the fold for its pinned
  * tabs wait at the right end until the header is pointed at or focused.
  */
+/** Arc's own Space icon: a planet with a ring. It is not an SF Symbol, so it is drawn here. */
+function Planet() {
+  return (
+    <svg width="16" height="13" viewBox="0 0 16 13" aria-hidden="true" fill="currentColor">
+      <ellipse cx="8" cy="6.5" rx="4.6" ry="4.3" />
+      <ellipse cx="8" cy="6.8" rx="7.4" ry="2.3" transform="rotate(-18 8 6.8)" fill="none" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
 export function SpaceHeader({ space }: { space: Space }) {
   const renaming = useKite((st) => st.ui.renamingSpace === space.id);
   const folded = !!space.pinnedCollapsed;
@@ -48,7 +58,7 @@ export function SpaceHeader({ space }: { space: Space }) {
         setUi({ menu: null, renamingSpace: space.id });
       }}
     >
-      <span className="space-icon">{space.icon === DEFAULT_SPACE_ICON ? <SFSymbol name="planet" size={14} /> : space.icon}</span>
+      <span className="space-icon">{space.icon === DEFAULT_SPACE_ICON ? <Planet /> : space.icon}</span>
       {renaming ? <SpaceNameInput space={space} /> : <span className="space-name" data-testid="space-name">{space.name}</span>}
       {space.isolated && !renaming && <span className="space-badge" title="This Space has its own logins and cookies" data-testid="space-isolated-badge">Separate logins</span>}
       {!renaming && space.pinned.length > 0 && (
@@ -240,7 +250,7 @@ export function SpaceBar() {
         </DropZone>
       ))}
       <button className="space-dot" aria-label="New Space" title="New Space" data-testid="btn-new-space" onClick={newSpaceCmd}>
-        <SFSymbol name="plus" size={17} weight="semibold" />
+        <SFSymbol name="plus" size={19} weight="semibold" />
       </button>
     </div>
   );

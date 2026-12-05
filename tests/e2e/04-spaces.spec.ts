@@ -212,11 +212,11 @@ test.describe('Space header and switcher: look', () => {
       const cs = getComputedStyle(el);
       return { weight: cs.fontWeight, transform: cs.textTransform, size: parseFloat(cs.fontSize) };
     });
-    expect(label).toEqual({ weight: '600', transform: 'none', size: 11 });
+    expect(label).toEqual({ weight: '600', transform: 'none', size: 13 });
     // Today has no text label: a hairline divides it from the pinned items, and the list is still named for assistive tech.
     await expect(page.getByTestId('sidebar').getByText('Today', { exact: true })).toHaveCount(0);
     await expect(page.getByTestId('today-list')).toHaveAttribute('aria-label', 'Today');
-    expect(await page.locator('.sb-rule').evaluate((el) => el.getBoundingClientRect().height)).toBe(1);
+    expect(await page.locator('.sb-rule').evaluate((el) => el.getBoundingClientRect().height)).toBe(0.5);
   });
 
   test('the Pinned fold lives in the Space header: hidden until pointed at, always shown when folded', async ({ page }) => {

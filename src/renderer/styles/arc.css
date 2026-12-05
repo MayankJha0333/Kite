@@ -18,10 +18,12 @@
   --arc-rule: #484654;
   /* The Favorites hint card and Arc's folder glyph. */
   --arc-hint-fill: #202034;
-  --arc-hint-line: rgba(255, 255, 255, 0.25);
-  --arc-folder-back: #2f56f0;
-  --arc-folder-front: #5f86ff;
-  --arc-folder-edge: #d7e0ff;
+  /* The slid-out sidebar's fill: a darker, translucent take on the theme colour. */
+  --arc-float-fill: rgba(14, 14, 32, 0.9);
+  --arc-hint-line: rgba(150, 150, 255, 0.4);
+  --arc-folder-back: #2b3fcf;
+  --arc-folder-front: #3f5df5;
+  --arc-folder-edge: #e4e8ff;
 
   /* Type: SF Pro, the system font, at default tracking, in every part of Arc's chrome.
      Use as `font: var(--arc-font-row-title)` with `letter-spacing: var(--arc-tracking)`.
@@ -53,9 +55,17 @@
   --shadow-chosen: none;
 }
 
-/* Rows sit on a 41pt pitch: 36 tall, 5 apart. */
+/* Rows sit on a 41pt pitch: 36 tall, 5 apart (compact and roomy keep their steps around it). */
 .sidebar {
   --row-gap: 5px;
+}
+
+.app {
+  --row-h: 36px;
+}
+
+.app[data-density='roomy'] {
+  --row-h: 40px;
 }
 
 /* The page card in a dark Space: no drop shadow, only the rim (Arc's card sits flat on the gradient). */
@@ -74,11 +84,11 @@
   position: relative;
   height: 90px;
   margin: 0 0 18px;
-  padding: 10px 36px 0;
-  border: 1px dashed var(--arc-hint-line);
+  padding: 10px 32px 0;
   border-radius: 12px;
   corner-shape: squircle;
-  background: var(--arc-hint-fill);
+  /* A 1pt dashed ring (5 on, 4 off) over the fill. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='212' height='90'%3E%3Crect x='.5' y='.5' width='211' height='89' rx='12' fill='none' stroke='%239696ff' stroke-opacity='.45' stroke-dasharray='5 4'/%3E%3C/svg%3E") center / 100% 100% no-repeat, var(--arc-hint-fill);
   color: var(--ink);
   text-align: center;
 }
@@ -86,10 +96,11 @@
 .fav-hint-badge {
   display: block;
   margin: 0 auto;
+  filter: drop-shadow(0 0 4px rgba(110, 110, 255, 0.7));
 }
 
 .fav-hint-title {
-  margin: 8px 0 0;
+  margin: 6.5px 0 4px;
   font: var(--arc-font-hint-title);
   letter-spacing: var(--arc-tracking);
   line-height: 16px;
@@ -99,6 +110,7 @@
   margin: 0;
   color: #a6a6c2;
   font: var(--arc-font-hint-body);
+  font-size: 12px;
   letter-spacing: var(--arc-tracking);
 }
 

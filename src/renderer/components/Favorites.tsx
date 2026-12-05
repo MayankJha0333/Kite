@@ -30,6 +30,7 @@ function FavoritesHint() {
       <button
         className="fav-hint-close"
         aria-label="Close"
+        title="Close"
         data-testid="favorites-hint-close"
         onClick={() => {
           setClosed(true);

@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useRef, useState } from 'react';
 import { Undo2, StickyNote, Columns2, Volume2, VolumeX, PictureInPicture2, MoreHorizontal } from 'lucide-react';
 import { toggleMute } from '../pipRuntime';
 
@@ -114,14 +114,20 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
       title={item.kind === 'tab' ? `${title}\n${item.url}${awayFromHome ? '\nThis pinned tab has moved on from its page.' : ''}${asleep ? '\nAsleep to save memory. Opens instantly when you click.' : ''}` : title}
     >
       {/* A page on its way: a still mark where its icon will be (the string on the page is what moves). */}
-      {loading ? (
-        <span className="row-spinner" role="img" aria-label="Loading">
-          <span className="row-pending" />
-        </span>
+      {item.kind === 'split' && !renaming ? (
+        <SplitHalves panes={item.panes} />
       ) : (
-        <RowIcon item={item} />
+        <>
+          {loading ? (
+            <span className="row-spinner" role="img" aria-label="Loading">
+              <span className="row-pending" />
+            </span>
+          ) : (
+            <RowIcon item={item} />
+          )}
+          {renaming ? <RenameInput id={id} initial={title} /> : <span className="row-title">{title}</span>}
+        </>
       )}
-      {renaming ? <RenameInput id={id} initial={title} /> : <span className="row-title">{title}</span>}
       <span className="row-tail">
       {sound && (
         <button
@@ -170,6 +176,28 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
     </div>
   );
 });
+
+/** Arc's split row: each pane is a half of the row, its icon and its title, with a hairline between. */
+function SplitHalves({ panes }: { panes: ID[] }) {
+  const items = useKite((st) => st.s.items);
+  return (
+    <span className="split-halves">
+      {panes.map((p, i) => {
+        const t = items[p];
+        if (t?.kind !== 'tab') return null;
+        return (
+          <Fragment key={p}>
+            {i > 0 && <span className="split-rule" aria-hidden="true" />}
+            <span className="split-half">
+              <SiteIcon url={t.url} favicon={t.favicon} title={t.title} />
+              <span className="row-title">{displayTitle(t)}</span>
+            </span>
+          </Fragment>
+        );
+      })}
+    </span>
+  );
+}
 
 function RowIcon({ item }: { item: Item }) {
   const items = useKite((st) => st.s.items);
