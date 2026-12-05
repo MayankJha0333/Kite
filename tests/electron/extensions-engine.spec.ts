@@ -64,6 +64,7 @@ const sw = async <T = any>(api: string, ...args: unknown[]): Promise<T> => {
   if (r.error) throw new Error(r.error);
   return r.value as T;
 };
+const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed()).length);
 const events = () => inExt<{ name: string; args: unknown[] }[]>('chrome.runtime.sendMessage({ events: true })');
 const eventNames = async () => (await events()).map((e) => e.name);
 
@@ -134,6 +135,9 @@ test('chrome.action: badge, title and onClicked reach the toolbar and the worker
   await expect(badge).toHaveText('7');
   await expect(badge).toHaveCSS('background-color', 'rgb(255, 0, 0)');
   await expect(win.getByTestId(`ext-pinned-${kiteId}`)).toHaveAttribute('title', /Seven/);
+  // A picture the extension sets with setIcon replaces its manifest icon on the button.
+  await sw('action.setIcon', { path: 'icon.png' });
+  await expect(win.getByTestId(`ext-pinned-${kiteId}`).locator('img.ext-icon')).toHaveAttribute('src', /^data:image\/png;base64,/);
   // With no pop-up, clicking the icon fires chrome.action.onClicked for the tab on screen.
   await sw('action.setPopup', { popup: '' });
   await win.getByTestId(`ext-pinned-${kiteId}`).click();
@@ -146,6 +150,17 @@ const menuFor = (extra: string) =>
     `const wc = pages[pages.length - 1]; const params = { pageURL: wc.getURL(), frameURL: '', linkURL: '', srcURL: '', mediaType: 'none', isEditable: false, selectionText: '', ...${extra} };
      return t.engine().contextItems(wc, params).map((i) => ({ label: i.label, group: i.submenu ? i.submenu.items.map((s) => s.label) : undefined }))`,
   );
+
+test('chrome.action.openPopup shows Kite’s own pop-up bubble under the icon', async () => {
+  await sw('action.setPopup', { popup: 'popup.html' });
+  const shown = app.waitForEvent('window', { predicate: (w) => w.url().includes('/popup.html') });
+  await sw('action.openPopup');
+  const bubble = await shown;
+  await expect.poll(() => bubble.title(), { timeout: 10000 }).toBe('Fixture popup');
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.webContents.getURL().includes('/popup.html') && !!w.getParentWindow()))).toBe(true);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('/popup.html')).forEach((w) => w.destroy()));
+  await sw('action.setPopup', { popup: '' });
+});
 
 test('chrome.contextMenus: the extension’s items join the page menu, and a click reaches the worker', async () => {
   // The fixture made two items when it was installed (page, link): on a plain page only the first applies.
@@ -213,12 +228,13 @@ test('chrome.identity: launchWebAuthFlow resolves with the redirect; getAuthToke
   await app.evaluate(({ session }, id) => {
     session.fromPartition('persist:kite').protocol.handle('https', () => new Response(null, { status: 302, headers: { location: `https://${id}.chromiumapp.org/cb?code=42` } }));
   }, eid);
+  const windowsBefore = await windows();
   expect(await inExt<string>(`chrome.identity.getRedirectURL('cb')`)).toBe(`https://${eid}.chromiumapp.org/cb`);
   const result = await sw<string>('identity.launchWebAuthFlow', { url: 'https://auth.test/start', interactive: true });
   expect(result).toBe(`https://${eid}.chromiumapp.org/cb?code=42`);
   await expect(sw('identity.getAuthToken', { interactive: true })).rejects.toThrow(/Google Chrome/);
-  // No window is left behind.
-  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.getTitle() === 'Sign in').length)).toBe(0);
+  // The sign-in window is gone again.
+  expect(await windows()).toBe(windowsBefore);
 });
 
 test('Developer Tools are in the View menu (⌥⌘I) and the page menu has Inspect Element (not opened here)', async () => {

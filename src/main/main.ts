@@ -1493,13 +1493,16 @@ function buildAppMenu() {
   };
   const item = (label: string, action: string, extra: Partial<Electron.MenuItemConstructorOptions> = {}): Electron.MenuItemConstructorOptions => ({ label, click: send(action), ...keyOf(action), ...extra });
   const sep = (): Electron.MenuItemConstructorOptions => ({ type: 'separator' });
+  /** Developer Tools for the page on screen (so a devtools extension's panels, like React's, load with it). */
   const pageDevTools = () => {
     const host = BrowserWindow.getFocusedWindow() ?? mainWindow;
-    if (!host) return;
-    // The page shown in the focused window: the most recently focused webview it hosts.
-    const guest = [...pages].filter(([, p]) => p.host === host.webContents).map(([id]) => allWebContents.fromId(id)).filter((w): w is WebContents => !!w && !w.isDestroyed() && w.isFocused())[0]
-      ?? [...pages].filter(([, p]) => p.host === host.webContents).map(([id]) => allWebContents.fromId(id)).filter((w): w is WebContents => !!w && !w.isDestroyed()).pop();
-    guest?.toggleDevTools();
+    const shown = host === mainWindow && activeTabId() ? allWebContents.fromId(activeTabId()) : null;
+    // Failing that, the page shown in the focused window: the most recently focused webview it hosts.
+    const inWindow = host ? [...pages].filter(([, p]) => p.host === host.webContents).map(([id]) => allWebContents.fromId(id)).filter((w): w is WebContents => !!w && !w.isDestroyed()) : [];
+    const guest = shown && !shown.isDestroyed() ? shown : (inWindow.find((w) => w.isFocused()) ?? inWindow.pop());
+    if (!guest) return;
+    if (guest.isDevToolsOpened()) guest.closeDevTools();
+    else guest.openDevTools({ mode: 'detach', activate: !quiet });
   };
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac

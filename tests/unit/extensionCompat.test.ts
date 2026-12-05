@@ -90,6 +90,17 @@ describe('what only Kite can answer', () => {
     await expect(g.chrome!.identity.getAuthToken({ interactive: true })).rejects.toThrow(/Google Chrome/);
   });
 
+  it('native messaging answers like Chrome without the host: not found, by promise, callback or port', async () => {
+    g.chrome = { runtime: {} };
+    installChromeShims();
+    await expect(g.chrome!.runtime.sendNativeMessage('com.x', {})).rejects.toThrow('Specified native messaging host not found.');
+    const seen = await new Promise((resolve) => g.chrome!.runtime.sendNativeMessage('com.x', {}, () => resolve(g.chrome!.runtime.lastError?.message)));
+    expect(seen).toBe('Specified native messaging host not found.');
+    const port = g.chrome!.runtime.connectNative('com.x');
+    const gone = await new Promise((resolve) => port.onDisconnect.addListener(() => resolve(g.chrome!.runtime.lastError?.message)));
+    expect(gone).toBe('Specified native messaging host not found.');
+  });
+
   it('fires runtime.onInstalled listeners once Kite says why the extension loaded', async () => {
     const fired: unknown[] = [];
     const listeners: ((d: unknown) => void)[] = [];

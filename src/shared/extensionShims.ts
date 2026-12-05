@@ -43,6 +43,23 @@ export function installChromeShims(): string[] {
       }
       return Promise.resolve(result);
     };
+  /** A call that always fails with `message`, by callback (lastError) or promise. */
+  const remoteFail =
+    (message: string) =>
+    (...args: unknown[]) => {
+      const cb = typeof args[args.length - 1] === 'function' ? (args.pop() as Listener) : null;
+      if (!cb) return Promise.reject(new Error(message));
+      queueMicrotask(() => {
+        const rt = chrome.runtime as Record<string, unknown> | undefined;
+        try {
+          if (rt) Object.defineProperty(rt, 'lastError', { configurable: true, get: () => ({ message }) });
+          cb();
+        } finally {
+          if (rt) delete rt.lastError;
+        }
+      });
+      return undefined;
+    };
   const fill = (name: string, api: Record<string, unknown>) => {
     for (const root of roots) {
       let ns = root[name] as Record<string, unknown> | undefined;
@@ -169,6 +186,25 @@ export function installChromeShims(): string[] {
   if (manifest?.action) fill('action', button);
   if (manifest?.browser_action) fill('browserAction', button);
 
+  // Native messaging hosts can't be reached from here: answer the way Chrome does when no host is installed.
+  const noHost = 'Specified native messaging host not found.';
+  fill('runtime', {
+    sendNativeMessage: remoteFail(noHost),
+    connectNative: () => {
+      const disconnected = event();
+      const port = { name: '', postMessage: () => undefined, disconnect: () => undefined, onMessage: event(), onDisconnect: disconnected };
+      queueMicrotask(() => {
+        const rt = chrome.runtime as Record<string, unknown> | undefined;
+        try {
+          if (rt) Object.defineProperty(rt, 'lastError', { configurable: true, get: () => ({ message: noHost }) });
+          disconnected.fire(port);
+        } finally {
+          if (rt) delete rt.lastError;
+        }
+      });
+      return port;
+    },
+  });
   fill('idle', { queryState: call(() => 'active'), setDetectionInterval: () => undefined, onStateChanged: event() });
   fill('declarativeNetRequest', {
     updateDynamicRules: call(),
