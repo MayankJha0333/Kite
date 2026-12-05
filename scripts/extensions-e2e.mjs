@@ -52,14 +52,16 @@ const step = async (rec, name, fn) => {
     rec[name] = (await fn()) ?? 'ok';
   } catch (e) {
     rec[name] = `FAIL: ${String(e.message).split('\n')[0]}`;
+    await win.screenshot({ path: join(OUT, `fail-${rec.key ?? rec.name ?? 'run'}-${name.replace(/\W+/g, '_')}.png`) }).catch(() => undefined);
   }
   console.error(`[${new Date().toISOString().slice(11, 19)}] ${rec.name ?? ''} ${name}: ${String(rec[name]).slice(0, 140)}`);
 };
 
 /** The extension page's own web contents (a pop-up bubble or an options tab): its address, text and a picture of it. */
-const pageProbe = (ms = 2500) =>
-  app.evaluate(async ({ webContents }, wait) => {
-    const wc = webContents.getAllWebContents().find((w) => !w.isDestroyed() && w.getURL().startsWith('chrome-extension://') && !/_generated_background_page|kite-background/.test(w.getURL()));
+const pageProbe = (localId, ms = 2500) =>
+  app.evaluate(async ({ webContents }, [id, wait]) => {
+    const owner = globalThis.__kiteTest.extensions().engineIdOf(id);
+    const wc = webContents.getAllWebContents().find((w) => !w.isDestroyed() && w.getURL().startsWith(`chrome-extension://${owner}/`) && !/_generated_background_page|kite-background/.test(w.getURL()));
     if (!wc) return null;
     await new Promise((r) => setTimeout(r, wait));
     const text = await wc.executeJavaScript('document.body ? document.body.innerText : ""').catch(() => '');
@@ -67,7 +69,7 @@ const pageProbe = (ms = 2500) =>
     // A page that is not on screen (yet) never answers capturePage: give up on the picture after 3 seconds.
     const img = await Promise.race([wc.capturePage().then((i) => i.toPNG().toString('base64')), new Promise((r) => setTimeout(() => r(''), 3000))]).catch(() => '');
     return { url: wc.getURL(), textLength: text.trim().length, textSample: text.trim().slice(0, 160), htmlLength: html, img };
-  }, ms);
+  }, [localId, ms]);
 
 /** Closes any pop-up bubble (a child window showing an extension page) without touching focus. */
 const closeBubbles = () =>
@@ -141,13 +143,24 @@ for (const ext of EXTENSIONS) {
     rec.buttons = await card.locator('button').allInnerTexts();
     await shot(OUT, `${ext.key}-3-card`);
   });
+  // A real page to run them on (the engine tells extensions about tabs, so there must be one).
+  await step(rec, 'onAPage', async () => {
+    if (await win.getByTestId('sheet-close').count()) await win.getByTestId('sheet-close').click();
+    await win.keyboard.press(`${MOD}+t`);
+    await win.getByTestId('cb-input').fill('https://example.com/');
+    await win.getByTestId('cb-input').press('Enter');
+    await win.waitForFunction(() => document.querySelector('.row[data-active]')?.getAttribute('data-title')?.includes('Example'), undefined, { timeout: 30_000 });
+    rec.pageOk = (await sitePage()).some((u) => u.startsWith('https://example.com'));
+  });
   // Its pop-up opens as a bubble under its button; a second look at it as a picture.
   await step(rec, 'popup', async () => {
+    await win.waitForTimeout(600);
+    await openExtensionsPanel();
     const card = win.locator(`[data-testid="ext-${localId}"]`);
     if (!(await card.getByTestId('ext-open').count())) return 'no pop-up';
     await card.getByTestId('ext-open').click();
     await win.waitForTimeout(500);
-    const probe = await pageProbe();
+    const probe = await pageProbe(localId);
     if (!probe) throw new Error('no chrome-extension:// page was loaded');
     const { img, ...rest } = probe;
     rec.popupPage = rest;
@@ -156,12 +169,13 @@ for (const ext of EXTENSIONS) {
   });
   // Its options page opens as a tab of Kite's own.
   await step(rec, 'optionsPage', async () => {
+    await openExtensionsPanel();
     const card = win.locator(`[data-testid="ext-${localId}"]`);
     if (!(await card.getByTestId('ext-options').count())) return 'no options page';
     await card.getByTestId('ext-options').click();
     await win.getByTestId('extensions').waitFor({ state: 'detached', timeout: 5000 });
     rec.tabTitle = await win.locator('.row[data-active]').getAttribute('data-title');
-    const probe = await pageProbe();
+    const probe = await pageProbe(localId);
     if (!probe) throw new Error('no chrome-extension:// page was loaded');
     const { img, ...rest } = probe;
     rec.optionsPage = rest;
@@ -184,14 +198,6 @@ for (const ext of EXTENSIONS) {
     rec.menuSidePanelButton = (await win.getByTestId(`ext-menu-${localId}`).getByTestId('ext-menu-side-panel').count()) === 1;
     await win.keyboard.press('Escape');
     rec.pinned = (await win.getByTestId(`ext-pinned-${localId}`).count()) === 1;
-  });
-  // A real page to run them on (the engine tells extensions about tabs, so there must be one).
-  await step(rec, 'onAPage', async () => {
-    await win.keyboard.press(`${MOD}+t`);
-    await win.getByTestId('cb-input').fill('https://example.com/');
-    await win.getByTestId('cb-input').press('Enter');
-    await win.waitForFunction(() => document.querySelector('.row[data-active]')?.getAttribute('data-title')?.includes('Example'), undefined, { timeout: 30_000 });
-    rec.pageOk = (await sitePage()).some((u) => u.startsWith('https://example.com'));
   });
   // What each extension needs from the engine.
   if (ext.key === 'darkreader')
@@ -226,7 +232,7 @@ for (const ext of EXTENSIONS) {
       const button = win.getByTestId(`ext-pinned-${localId}`);
       await button.click();
       await win.waitForTimeout(800);
-      const probe = await pageProbe(500);
+      const probe = await pageProbe(localId, 500);
       rec.clickShowed = probe ? (probe.url.includes('popup') ? 'popup bubble' : probe.url) : 'no window (onClicked fired, or nothing to do)';
       await closeBubbles();
       const labels = (await rightClickItems(localId))?.labels;
