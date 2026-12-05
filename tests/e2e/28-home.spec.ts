@@ -31,7 +31,7 @@ test.describe('home page', () => {
     expect((await savedState(page)).history.find((h: { url: string }) => h.url.includes('github.com'))?.favicon).toMatch(/^data:image\/svg/);
     // A shortcut typed by hand (never opened): the site is asked for its icon once, and the tile shows it.
     await page.getByTestId('start-add-shortcut').click();
-    await page.getByTestId('shortcut-url').fill('stackoverflow.com');
+    await page.getByTestId('shortcut-url').fill('a-site-kite-ships-no-icon-for.example');
     await page.getByTestId('shortcut-name').fill('SO');
     await page.getByTestId('shortcut-save').click();
     await expect(page.getByTestId('start-favorite').locator('img.site-icon')).toHaveCount(1);
