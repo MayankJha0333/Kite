@@ -3,12 +3,21 @@
 
 import type { OpenRequest } from '@shared/ipc';
 import { openUrl } from './commands';
+import { claudeSpace, inClaudeSpace } from '@shared/spaces';
 import { routeFor } from '@shared/routing';
-import { getS, toast } from './store';
+import { getS, markLoaded, toast } from './store';
 
 export function handleOpenRequest(req: OpenRequest) {
   // Pages may only open web links; the main process also sends an extension's own pages (chrome.tabs.create).
   if (!/^(https?|chrome-extension):\/\//i.test(req.url)) return;
+  // Claude's Space: a tab Claude's tools asked for, or a link one of its pages opened, goes there in the
+  // background and never to the Space or tab the person is looking at.
+  const claude = claudeSpace(getS())?.id;
+  if (claude && (req.spaceId === claude || (req.sourceTabId && inClaudeSpace(getS(), req.sourceTabId)))) {
+    const id = openUrl(req.url, 'background', { spaceId: claude });
+    if (id) markLoaded(id);
+    return;
+  }
   switch (req.disposition) {
     case 'background-tab':
       openUrl(req.url, 'background');
