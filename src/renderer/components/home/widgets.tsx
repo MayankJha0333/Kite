@@ -4,8 +4,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSun, ListChecks, Pause, Play, Plus, RotateCcw, Snowflake, StickyNote, Sun, Timer, Wind, X, type LucideIcon } from 'lucide-react';
 import type { Widget, WeatherReport, WidgetKind } from '@shared/home';
-import { toF, weatherText } from '@shared/home';
+import { toF, updateWidget, weatherText } from '@shared/home';
 import { bridge } from '../../platform';
+import { undoable } from '../../commands';
 
 export interface WidgetProps {
   widget: Widget;
@@ -158,6 +159,8 @@ export function TodoWidget({ data, set, widget }: WidgetProps) {
   const items = useMemo(() => (Array.isArray(data.items) ? (data.items as Todo[]).filter((t) => t && typeof t.text === 'string') : []), [data.items]);
   const [draft, setDraft] = useState('');
   const save = (next: Todo[]) => set({ items: next });
+  // Taking things away offers Undo (as everywhere else).
+  const drop = (label: string, next: Todo[]) => undoable(label, (d) => updateWidget(d.home, widget.id, { items: next }));
   const left = items.filter((t) => !t.done).length;
   return (
     <div className="wg-todo">
@@ -179,14 +182,14 @@ export function TodoWidget({ data, set, widget }: WidgetProps) {
           <li key={t.id} data-done={t.done || undefined} data-testid="wg-todo-item">
             <input type="checkbox" className="checkbox" checked={t.done} aria-label={t.done ? 'Mark not done' : 'Mark done'} onChange={() => save(items.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))} />
             <span className="wg-todo-text">{t.text}</span>
-            <button className="icon-btn small wg-todo-x" aria-label={`Remove “${t.text}”`} onClick={() => save(items.filter((x) => x.id !== t.id))}><X size={14} /></button>
+            <button className="icon-btn small wg-todo-x" aria-label={`Remove “${t.text}”`} onClick={() => drop('Removed a to-do', items.filter((x) => x.id !== t.id))}><X size={14} /></button>
           </li>
         ))}
       </ul>
       {items.length > 0 && (
         <div className="wg-todo-foot">
           <span className="muted">{left} left</span>
-          {items.some((t) => t.done) && <button className="btn small ghost" onClick={() => save(items.filter((t) => !t.done))}>Clear done</button>}
+          {items.some((t) => t.done) && <button className="btn small ghost" onClick={() => drop('Cleared done to-dos', items.filter((t) => !t.done))}>Clear done</button>}
         </div>
       )}
     </div>

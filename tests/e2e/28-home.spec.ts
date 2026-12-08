@@ -159,6 +159,24 @@ test.describe('home page', () => {
     await expect(page.getByTestId('wg-timer')).toHaveAttribute('data-running', 'true');
   });
 
+  test('removing a widget from its own menu offers Undo, and so do the to-do list\'s removals', async ({ page }) => {
+    await openApp(page);
+    await addWidget(page, 'note');
+    await page.locator('textarea[data-testid^="wg-note-"]').fill('Remember the milk');
+    await page.locator('[data-testid^="widget-menu-"]').first().click();
+    await page.getByTestId('widget-remove').click();
+    await expect(page.locator('textarea[data-testid^="wg-note-"]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('textarea[data-testid^="wg-note-"]')).toHaveValue('Remember the milk');
+    await addWidget(page, 'todo');
+    await page.locator('input[data-testid^="wg-todo-input-"]').fill('Pay rent');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: /Remove “Pay rent”/ }).click();
+    await expect(page.getByTestId('wg-todo-item')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByTestId('wg-todo-item')).toHaveCount(1);
+  });
+
   test('the focus timer keeps counting while another page is open', async ({ page }) => {
     await openApp(page);
     await addWidget(page, 'timer');
