@@ -176,7 +176,7 @@ test.describe('Downloads panel', () => {
     await openApp(page);
     await newTab(page, 'https://video.example.com');
     await page.keyboard.press(`${MOD}+Shift+j`);
-    await expect(page.getByTestId('page-media')).toContainText('No downloadable video');
+    await expect(page.getByTestId('page-media')).toContainText('Nothing on this page to save');
     await hooks(page, 't.media = arg', [
       { url: 'https://cdn.example.com/clip.mp4', kind: 'video', mime: 'video/mp4', size: 8_400_000, label: 'clip.mp4' },
       { url: 'https://cdn.example.com/master.m3u8', kind: 'stream', mime: 'application/vnd.apple.mpegurl', size: 0, label: 'master.m3u8' },

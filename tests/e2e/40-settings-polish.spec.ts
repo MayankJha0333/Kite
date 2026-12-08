@@ -219,3 +219,15 @@ test.describe('settings: one search field', () => {
     await expect(page.getByTestId('keys-list').locator('.key-row')).toHaveCount(3);
   });
 });
+
+test.describe('settings: downloads order', () => {
+  test('your downloads come before the media on this page', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await hooks(page, 't.setDownloads(arg)', [{ id: 'dl-1', url: 'https://a.com/f.zip', name: 'f.zip', path: '/tmp/f.zip', kind: 'file', state: 'completed', received: 10, total: 10, speed: 0, startedAt: 1, resumable: false, site: 'a.com' }]);
+    await page.getByTestId('btn-downloads').click();
+    const row = (await page.getByTestId('download-dl-1').boundingBox())!;
+    const media = (await page.getByTestId('page-media').boundingBox())!;
+    expect(row.y).toBeLessThan(media.y);
+  });
+});

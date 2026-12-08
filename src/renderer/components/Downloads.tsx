@@ -148,7 +148,7 @@ function PageMedia() {
         <h3 className="section-label">On this page</h3>
         <button className="btn small ghost" data-testid="media-rescan" onClick={scan}><RotateCw size={12} /> Look again</button>
       </header>
-      {items && items.length === 0 && <p className="muted dl-note">No downloadable video or audio on this page yet. Start playing it, then look again. To save a picture, right-click it and choose Save Image.</p>}
+      {items && items.length === 0 && <p className="muted dl-note">Nothing on this page to save.</p>}
       {items?.map((m) => {
         const v = variants[m.url];
         const MediaIcon = m.kind === 'stream' ? Radio : m.kind === 'audio' ? Music : Film;
@@ -224,7 +224,6 @@ export function DownloadsPanel() {
   return (
     <Sheet title="Downloads" subtitle="Saved to your Downloads folder." testId="downloads" size="small" dock>
       <AddLink />
-      <PageMedia />
       <section className="list-group">
         {(hasPage || done) && (
           <header className="list-head">
@@ -251,6 +250,7 @@ export function DownloadsPanel() {
         {list.length > 0 && shown.length === 0 && <p className="empty" data-testid="downloads-filter-empty"><span>No downloads here. <button className="link" onClick={() => setFilter('all')}>Show all</button></span></p>}
         <div className="dl-list">{shown.map((d) => <Row key={d.id} d={d} />)}</div>
       </section>
+      <PageMedia />
     </Sheet>
   );
 }
