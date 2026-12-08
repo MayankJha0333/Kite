@@ -9,6 +9,12 @@ import { hostOf } from '../shared/url';
 import type { SitePermission } from '../shared/ipc';
 
 const ALWAYS_OK = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'window-management']);
+/** What a camera-or-microphone request asks for, in words. */
+const mediaLabel = (types: readonly string[] | undefined) => {
+  const video = types?.includes('video');
+  const audio = types?.includes('audio');
+  return video && !audio ? 'use your camera' : audio && !video ? 'use your microphone' : 'use your camera and microphone';
+};
 export const PERMISSION_LABELS: Record<string, string> = {
   media: 'use your camera or microphone',
   geolocation: 'know your location',
@@ -85,18 +91,21 @@ export function createPermissions(deps: PermissionDeps) {
     const win = deps.windowFor(wc);
     const opts = {
       type: 'question' as const,
-      buttons: ['Don’t Allow', 'Allow Once', 'Always Allow', 'Always Block'],
+      buttons: ['Don’t Allow', 'Allow'],
       defaultId: 0,
       cancelId: 0,
       message: `Allow ${site} to ${label}?`,
-      detail: '“Always” choices are remembered. You can change them in Settings → Privacy & Security.',
+      detail: 'You can change this later in Settings → Privacy & Security.',
+      checkboxLabel: 'Remember for this site',
+      checkboxChecked: false,
     };
-    const { response } = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
-    if (response === 2 || response === 3) {
-      saved[key] = response === 2;
+    const { response, checkboxChecked } = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+    const allowed = response === 1;
+    if (checkboxChecked) {
+      saved[key] = allowed;
       persist();
-    } else once.set(key, response === 1);
-    return response === 1 || response === 2;
+    } else once.set(key, allowed);
+    return allowed;
   }
 
   /** When each device's macOS alert last showed, so a page that keeps asking doesn't stack alerts. */
@@ -121,11 +130,12 @@ export function createPermissions(deps: PermissionDeps) {
   function attach(ses: Session) {
     ses.setPermissionRequestHandler((wc, permission, callback, details) => {
       if (ALWAYS_OK.has(permission)) return callback(true);
-      const label = PERMISSION_LABELS[permission];
+      const mediaTypes = (details as { mediaTypes?: string[] }).mediaTypes;
+      const label = permission === 'media' ? mediaLabel(mediaTypes) : PERMISSION_LABELS[permission];
       const site = hostOf(details.requestingUrl || wc.getURL());
       // Unknown permissions, "open another app" (handled elsewhere) and pages without a site are refused.
       if (!label || !site) return callback(false);
-      const blocked = blockedByMac(permission, (details as { mediaTypes?: string[] }).mediaTypes);
+      const blocked = blockedByMac(permission, mediaTypes);
       if (blocked) {
         // The site's answer wouldn't help: macOS would still stop the capture. Say where the block is.
         void explainMacBlock(wc, site, blocked).finally(() => callback(false));

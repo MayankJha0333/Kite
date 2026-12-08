@@ -483,15 +483,15 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
 });
 
 test('permissions: “Always Allow” is remembered on disk, listed in Settings, and can be forgotten', async () => {
-  const stub = (response: number) =>
-    app.evaluate(({ dialog }, r) => {
+  const stub = (response: number, remember = false) =>
+    app.evaluate(({ dialog }, [r, c]) => {
       (globalThis as any).asked = 0;
       dialog.showMessageBox = (async () => {
         (globalThis as any).asked++;
-        return { response: r, checkboxChecked: false };
+        return { response: r, checkboxChecked: c };
       }) as any;
-    }, response);
-  await stub(2);
+    }, [response, remember] as const);
+  await stub(1, true); // “Allow”, with “Remember for this site” ticked
   await open(win, url('/perm'));
   await expect(row(win, 'Plain /perm')).toHaveCount(1, { timeout: 15000 });
   const ask = `Notification.requestPermission()`;
