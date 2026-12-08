@@ -83,6 +83,25 @@ test.describe('import from another browser (faked main process)', () => {
   });
 });
 
+test.describe('import from another browser: words', () => {
+  test('it says it is looking, counts in words, and tells what it can bring when nothing is found', async ({ page }) => {
+    await openApp(page);
+    await withApp(page, `window.__found = null; bridge.findBrowsers = () => new Promise((r) => { window.__found = r; }); store.setUi({ panel: 'import-browser' })`);
+    await expect(page.getByTestId('import-browser-looking')).toBeVisible();
+    await page.evaluate(() => (window as any).__found([{ browser: 'chrome', profileDir: 'Default', profileName: 'Person 1', counts: { bookmarks: 1, history: 18234, passwords: 1, cookies: 1840 } }]));
+    await expect(page.getByTestId('import-browser-looking')).toHaveCount(0);
+    await expect(page.getByTestId('import-browser-profile')).toContainText('1 bookmark · 18,234 history pages · 1 password · 1,840 site cookies');
+    await expect(page.getByTestId('import-kind-cookies')).toContainText('Website logins (1,840 cookies)');
+  });
+
+  test('nothing found names the browsers it can bring in', async ({ page }) => {
+    await openApp(page);
+    await withApp(page, `bridge.findBrowsers = async () => []; store.setUi({ panel: 'import-browser' })`);
+    await expect(page.getByTestId('import-browser-none')).toContainText('Safari can’t be imported yet');
+    await expect(page.getByTestId('import-browser-run')).toBeDisabled();
+  });
+});
+
 test.describe('the browser list', () => {
   test('is a radio group that reads as one, and the Arc entry is a styled row under a heading', async ({ page }) => {
     await openApp(page);

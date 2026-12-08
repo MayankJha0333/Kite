@@ -276,7 +276,7 @@ test.describe('Verdict', () => {
     await hooks(page, 't.extensionPreview = arg', { ...preview, verdict: partial });
     await newTab(page, STORE);
     await page.getByTestId('store-bar-add').click();
-    await expect(page.getByTestId('ext-summary')).toHaveText('Read and change data on all websites');
+    await expect(page.getByTestId('ext-summary')).toHaveText('Read and change pages on all websites');
     await expect(page.getByTestId('ext-verdict-callout')).toContainText('Partly works');
     await expect(page.getByTestId('ext-dialog-details')).not.toHaveAttribute('open', '');
     await expect(page.getByTestId('ext-install')).toBeFocused();
