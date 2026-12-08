@@ -29,3 +29,32 @@ test.describe('Extensions page: errors', () => {
     await expect(page.getByTestId('ext-details-error')).toContainText(REASON);
   });
 });
+
+test.describe('Extensions page: a bad link', () => {
+  test('its error sits under the field, not at the top, and typing clears it', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.extensionPreview = arg', 'That isn’t a Chrome Web Store link.');
+    await openExtensions(page);
+    await seed(page, [installed('x-1', 'Dark Pages')]);
+    await page.getByTestId('ext-store-input').fill('nonsense');
+    await page.getByTestId('ext-store-add').click();
+    const err = page.getByTestId('ext-store-error');
+    await expect(err).toContainText('isn’t a Chrome Web Store link');
+    await expect(page.getByTestId('ext-error')).toHaveCount(0);
+    await expect(page.getByTestId('ext-store-input')).toHaveAttribute('aria-invalid', 'true');
+    const [field, text] = await Promise.all([page.getByTestId('ext-store-input').boundingBox(), err.boundingBox()]);
+    expect(text!.y).toBeGreaterThan(field!.y);
+    await page.getByTestId('ext-store-input').fill('nonsense2');
+    await expect(err).toHaveCount(0);
+  });
+
+  test('a failed file pick keeps its error at the top, with Try again', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.extensionPreview = arg', 'That folder has no manifest.');
+    await openExtensions(page);
+    await seed(page, [installed('x-1', 'Dark Pages')]);
+    await page.getByTestId('ext-add-folder').click();
+    await expect(page.getByTestId('ext-error')).toContainText('no manifest');
+    await expect(page.getByTestId('ext-store-error')).toHaveCount(0);
+  });
+});

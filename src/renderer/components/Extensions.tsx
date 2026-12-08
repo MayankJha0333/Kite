@@ -68,6 +68,8 @@ export function ExtensionsPanel() {
   const list = loaded ?? [];
   const install = useExtensionInstall(() => setStore(''));
   const [store, setStore] = useState('');
+  // Where the last ask came from: an error for a typed link belongs under the field, one for a picked file at the top.
+  const [askedBy, setAskedBy] = useState<'link' | 'pick'>('pick');
   const [detail, setDetail] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const shown = list.find((x) => x.id === detail);
@@ -91,10 +93,10 @@ export function ExtensionsPanel() {
             <button className="btn" data-testid="ext-browse-store" onClick={() => visit(STORE_HOME)}><Store size={14} /> Chrome Web Store</button>
             <button className="btn ghost" disabled={checking} data-testid="ext-check-updates" onClick={() => void checkUpdates()}><RefreshCw size={14} /> {checking ? 'Checking…' : 'Check for updates'}</button>
             <span className="ext-toolbar-gap" />
-            <button className="btn ghost" disabled={install.busy} data-testid="ext-add-folder" onClick={() => void install.offer(() => bridge.extensionPick('folder'))}><FolderOpen size={14} /> Load unpacked</button>
-            <button className="btn ghost" disabled={install.busy} data-testid="ext-add-file" onClick={() => void install.offer(() => bridge.extensionPick('file'))}><FileArchive size={14} /> Add from file</button>
+            <button className="btn ghost" disabled={install.busy} data-testid="ext-add-folder" onClick={() => { setAskedBy('pick'); void install.offer(() => bridge.extensionPick('folder')); }}><FolderOpen size={14} /> Load unpacked</button>
+            <button className="btn ghost" disabled={install.busy} data-testid="ext-add-file" onClick={() => { setAskedBy('pick'); void install.offer(() => bridge.extensionPick('file')); }}><FileArchive size={14} /> Add from file</button>
           </div>
-          {install.error && <ExtensionError text={install.error} onRetry={install.retry} />}
+          {install.error && askedBy === 'pick' && <ExtensionError text={install.error} onRetry={install.retry} />}
 
           {!loaded ? (
             <ExtensionSkeleton />
@@ -111,10 +113,11 @@ export function ExtensionsPanel() {
 
           <section className="ext-add" aria-label="Add with a link">
             <h4 className="section-label">Or add with a link</h4>
-            <form className="inline-form" onSubmit={(e) => { e.preventDefault(); if (store.trim()) void install.offer(() => bridge.extensionFromStore(store.trim())); }}>
-              <input className="input" placeholder="Chrome Web Store link or extension ID" aria-label="Chrome Web Store link or extension ID" value={store} data-testid="ext-store-input" onChange={(e) => setStore(e.target.value)} />
+            <form className="inline-form" onSubmit={(e) => { e.preventDefault(); if (store.trim()) { setAskedBy('link'); void install.offer(() => bridge.extensionFromStore(store.trim())); } }}>
+              <input className="input" placeholder="Chrome Web Store link or extension ID" aria-label="Chrome Web Store link or extension ID" value={store} data-testid="ext-store-input" aria-invalid={askedBy === 'link' && !!install.error} aria-describedby="ext-store-error" onChange={(e) => { setStore(e.target.value); install.clearError(); }} />
               <button className="btn primary" disabled={install.busy || !store.trim()} data-testid="ext-store-add">{install.busy ? 'Getting…' : 'Add'}</button>
             </form>
+            {install.error && askedBy === 'link' && <p className="ext-problem" id="ext-store-error" role="alert" data-testid="ext-store-error">{install.error}</p>}
           </section>
 
           <details className="disclosure" data-testid="ext-support">
