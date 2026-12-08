@@ -26,6 +26,22 @@ test.describe('floating video controls (Arc layout)', () => {
     await expect(page.getByTestId('pip-frame')).not.toHaveAttribute('data-shown', /.*/, { timeout: 5000 });
   });
 
+  test('the keyboard sees what it focuses, and Space plays and pauses', async ({ page }) => {
+    await expect(page.getByTestId('pip-frame')).not.toHaveAttribute('data-shown', /.*/, { timeout: 5000 });
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('pip-frame')).toHaveAttribute('data-shown'); // focus brings the controls up
+    await expect(page.locator('.pipd-corner')).toHaveCSS('opacity', '1');
+    await page.getByTestId('pip-frame').focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    expect((await hooks(page)).media).toEqual([{ cmd: 'toggle' }, { cmd: 'skip', by: 10 }, { cmd: 'skip', by: -10 }]);
+    // On a button, Space is that button's own press, not a second toggle.
+    await page.getByTestId('pip-mute').focus();
+    await page.keyboard.press('Space');
+    expect((await hooks(page)).media.at(-1)).toEqual({ cmd: 'mute' });
+  });
+
   test('stay visible while the video is paused', async ({ page }) => {
     await state(page, { paused: true });
     await expect(page.getByTestId('pip-frame')).toHaveAttribute('data-shown');

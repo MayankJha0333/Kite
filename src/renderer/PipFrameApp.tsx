@@ -22,6 +22,8 @@ export function PipFrameApp() {
   const [st, setSt] = useState<PipFrameState>(EMPTY);
   const [awake, setAwake] = useState(false);
   const [scrub, setScrub] = useState<number | null>(null);
+  // Keyboard focus inside the frame keeps its controls on screen, so Tab never lands on one you can't see.
+  const [focusWithin, setFocusWithin] = useState(false);
   const sleepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragging = useRef(false);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -71,7 +73,7 @@ export function PipFrameApp() {
   };
 
   const time = scrub ?? st.t;
-  const shown = awake || st.paused || scrub !== null;
+  const shown = awake || st.paused || scrub !== null || focusWithin;
   const playLabel = st.paused ? 'Play' : 'Pause';
   const PlayIcon = st.paused ? Play : Pause;
   const muteLabel = st.muted ? 'Unmute' : 'Mute';
@@ -131,8 +133,22 @@ export function PipFrameApp() {
       data-size={size}
       data-shown={shown || undefined}
       data-rounded={st.rounded || undefined}
+      tabIndex={-1}
       onMouseMove={wake}
       onMouseLeave={() => setAwake(false)}
+      onFocus={(e) => setFocusWithin(e.target.matches(':focus-visible'))}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocusWithin(false)}
+      onKeyDown={(e) => {
+        const target = e.target as HTMLElement;
+        if (e.metaKey || e.ctrlKey || e.altKey || target.closest('input')) return;
+        if (e.key === ' ' && !target.closest('button')) {
+          e.preventDefault();
+          media({ cmd: 'toggle' });
+        } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && st.d > 0) {
+          e.preventDefault();
+          media({ cmd: 'skip', by: e.key === 'ArrowLeft' ? -10 : 10 });
+        }
+      }}
       onPointerDown={(e) => {
         // Drag anywhere that isn't a control: move the video.
         if ((e.target as HTMLElement).closest('button, input, .pipd-edge')) return;
