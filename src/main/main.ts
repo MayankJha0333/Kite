@@ -51,6 +51,7 @@ import { keychainCipher } from './passwords/keychain';
 import { askMacOwner, cancelMacOwnerPrompt } from './passwords/macAuth';
 import { Vault } from './passwords/vault';
 import { checkForUpdate } from './updates';
+import { pollUntil } from './poll';
 import { isUpdateUrl, type UpdateInfo } from '../shared/updates';
 import { setupClaude } from './claude';
 import { setupBrowserImport } from './browserImport';
@@ -1648,7 +1649,13 @@ function setupIpc() {
     const a = answer as { user?: unknown; pass?: unknown } | null;
     waiting.answer(a && typeof a.user === 'string' && typeof a.pass === 'string' && a.user.length < 1024 && a.pass.length < 4096 ? { user: a.user, pass: a.pass } : null);
   });
-  handle('browser:set-default', () => app.setAsDefaultProtocolClient('http') && app.setAsDefaultProtocolClient('https'));
+  handle('browser:set-default', async () => {
+    if (!(app.setAsDefaultProtocolClient('http') && app.setAsDefaultProtocolClient('https'))) return false;
+    // macOS answers at once but asks the person ("change your default web browser to Kite or keep Safari?"):
+    // only report success once the system really says Kite is the default. No answer in 20 seconds means they kept the other one.
+    if (!isMac || process.env.KITE_TEST) return true;
+    return pollUntil(() => app.isDefaultProtocolClient('https'), 20_000);
+  });
   handle('browser:is-default', () => app.isDefaultProtocolClient('https'));
   handle('app:info', (): AppInfo => ({
     version: app.getVersion(),
