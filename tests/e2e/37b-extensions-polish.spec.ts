@@ -210,3 +210,47 @@ test.describe('keyboard focus keeps its place', () => {
     await expect(page.getByTestId('store-bar-open')).toBeFocused();
   });
 });
+
+test.describe('Extensions page: Escape steps back one level', () => {
+  test('Escape leaves Details, cancels a Remove question, and empties a typed link, each without closing the sheet', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await seed(page, [installed('x-1', 'Dark Pages')]);
+    const card = page.getByTestId('ext-x-1');
+    await card.getByTestId('ext-details').click();
+    await expect(page.getByTestId('ext-details-view')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('ext-details-view')).toHaveCount(0);
+    await expect(page.getByTestId('extensions')).toBeVisible();
+
+    await card.getByTestId('ext-remove').click();
+    await expect(card.getByTestId('ext-remove-confirm')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card.getByTestId('ext-remove-confirm')).toHaveCount(0);
+    await expect(page.getByTestId('extensions')).toBeVisible();
+
+    const input = page.getByTestId('ext-store-input');
+    await input.fill('half typed');
+    await page.keyboard.press('Escape');
+    await expect(input).toHaveValue('');
+    await expect(page.getByTestId('extensions')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('extensions')).toHaveCount(0);
+  });
+});
+
+test.describe('Extensions page: first visit', () => {
+  test('the empty page offers the store once, with one primary button, and no update check', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await seed(page, []);
+    await expect(page.getByTestId('ext-empty')).toBeVisible();
+    await expect(page.getByTestId('ext-browse-store')).toHaveCount(0);
+    await expect(page.getByTestId('ext-check-updates')).toHaveCount(0);
+    await expect(page.getByTestId('ext-open-store')).toBeVisible();
+    await expect(page.getByTestId('ext-store-add')).not.toHaveClass(/primary/);
+    await seed(page, [installed('x-1', 'Dark Pages')]);
+    await expect(page.getByTestId('ext-browse-store')).toBeVisible();
+    await expect(page.getByTestId('ext-store-add')).toHaveClass(/primary/);
+  });
+});
