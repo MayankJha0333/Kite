@@ -21,7 +21,8 @@ import {
   nativeImage,
 } from 'electron';
 import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, extname } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { fetchSuggestions } from './searchSuggestions';
 import { findSiteIcon, type IconFetch } from './siteIcons';
 import { homedir } from 'node:os';
@@ -378,7 +379,11 @@ function createMainWindow(): BrowserWindow {
   // Read early, so the first tabs already name Kite.
   win.webContents.once('dom-ready', () => void hints.learn(win.webContents));
   win.webContents.on('did-finish-load', () => {
-    while (pendingExternal.length) win.webContents.send('external-url', pendingExternal.shift());
+    while (pendingExternal.length) {
+      const url = pendingExternal.shift()!;
+      if (/^file:/i.test(url)) handleExternalUrl(url);
+      else win.webContents.send('external-url', url);
+    }
   });
   // Kite's own UI process died (it should never, but a page can't take it down either way):
   // reload it. Everything is saved to disk, so nothing is lost. Twice in a minute means
@@ -1050,7 +1055,20 @@ function registerGlobalHotkey() {
   }
 }
 
+/** A web address, or a local page the person opened with Kite (see 'open-file'). */
+const isHtmlFile = (p: string) => /^\.(html?|xhtml)$/i.test(extname(p)) && existsSync(p);
 function handleExternalUrl(url: string) {
+  if (/^file:/i.test(url)) {
+    // A local page always opens as a tab in the main window: Little windows only show web addresses.
+    const win = ensureMainWindow();
+    const open = () => {
+      win.webContents.send('open-file', url);
+      present(win);
+    };
+    if (win.webContents.isLoading()) win.webContents.once('did-finish-load', open);
+    else open();
+    return;
+  }
   if (!isWebUrl(url)) return;
   const win = mainWindow;
   if (win && !win.isDestroyed() && !win.webContents.isLoading()) win.webContents.send('external-url', url);
@@ -1807,7 +1825,8 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', (_e, argv) => {
-    const url = argv.find((a) => isWebUrl(a));
+    const file = argv.find((a) => isHtmlFile(a));
+    const url = argv.find((a) => isWebUrl(a)) ?? (file ? pathToFileURL(file).href : undefined);
     if (url) handleExternalUrl(url);
     else ensureMainWindow().focus();
   });
@@ -1815,8 +1834,18 @@ if (!gotLock) {
   // macOS sends links from other apps here (when Kite is the default browser).
   app.on('open-url', (event, url) => {
     event.preventDefault();
+    if (!isWebUrl(url)) return;
     if (app.isReady()) handleExternalUrl(url);
-    else if (isWebUrl(url)) pendingExternal.push(url);
+    else pendingExternal.push(url);
+  });
+
+  // macOS: a saved .html page opened with Kite from Finder, or dropped on its Dock icon.
+  app.on('open-file', (event, path) => {
+    event.preventDefault();
+    if (!isHtmlFile(path)) return;
+    const url = pathToFileURL(path).href;
+    if (app.isReady()) handleExternalUrl(url);
+    else pendingExternal.push(url);
   });
 
   // HTTP sign-in (a router page, an intranet, a staging site). Without this Electron cancels every challenge.
@@ -1874,7 +1903,8 @@ if (!gotLock) {
     buildAppMenu();
     // macOS: floating videos become panels, so they show over other apps (even full-screen ones).
     if (isMac) installVideoPanelHooks(debugLog);
-    const argUrl = process.argv.find((a) => isWebUrl(a));
+    const argFile = process.argv.slice(1).find((a) => isHtmlFile(a));
+    const argUrl = process.argv.find((a) => isWebUrl(a)) ?? (argFile ? pathToFileURL(argFile).href : undefined);
     if (argUrl) pendingExternal.push(argUrl);
     mainWindow = createMainWindow();
     app.on('activate', () => ensureMainWindow());

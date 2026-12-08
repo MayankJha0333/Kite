@@ -29,6 +29,7 @@ function buffered<T>(channel: string) {
 }
 
 const onExternal = buffered<string>('external-url');
+const onOpenFile = buffered<string>('open-file');
 const onLittleToMain = buffered<{ url: string; spaceId: string | null }>('little-to-main');
 const onLittleArchived = buffered<{ url: string; title: string }>('little-archived');
 
@@ -63,6 +64,7 @@ const api: KiteBridge = {
   onOpen: (cb) => listen<OpenRequest>('open-request', cb),
   onOpenSplit: (cb) => listen<{ url: string; sourceTabId: string }>('open-split', cb),
   onExternalUrl: onExternal,
+  onOpenFile,
   onLittleToMain,
   openLittle: (url) => ipcRenderer.send('little:open', url),
   moveLittleToMain: (url, spaceId) => ipcRenderer.send('little:to-main', url, spaceId),

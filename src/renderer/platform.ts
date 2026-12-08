@@ -231,6 +231,7 @@ function makeWebBridge(): KiteBridge {
     onOpen: (cb) => open.on(cb),
     onOpenSplit: (cb) => split.on(cb),
     onExternalUrl: (cb) => external.on(cb),
+    onOpenFile: () => () => undefined,
     onLittleToMain: (cb) => littleToMain.on(cb),
     openLittle: (url) => {
       hooks.littleOpened.push(url);

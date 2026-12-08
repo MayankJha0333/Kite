@@ -192,6 +192,8 @@ export interface KiteBridge {
   onOpen(cb: (req: OpenRequest) => void): () => void;
   onOpenSplit(cb: (v: { url: string; sourceTabId: string }) => void): () => void;
   onExternalUrl(cb: (url: string) => void): () => void;
+  /** A saved page (file: address) opened with Kite from Finder; it opens as a tab. */
+  onOpenFile(cb: (url: string) => void): () => void;
   onLittleToMain(cb: (v: { url: string; spaceId: string | null }) => void): () => void;
   openLittle(url: string): void;
   /** From a little window: hand the page to the main window. */

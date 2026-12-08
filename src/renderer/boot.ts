@@ -64,6 +64,7 @@ export async function boot() {
   bridge.onShortcut((a) => runAction(a));
   bridge.onOpen((req) => handleOpenRequest(req));
   bridge.onExternalUrl((url) => handleExternalUrl(url));
+  bridge.onOpenFile((url) => openUrl(url, 'new'));
   // "Back to tab" on the floating video.
   bridge.onFocusTab((tabId) => {
     if (useKite.getState().s.items[tabId]) selectItem(tabId);

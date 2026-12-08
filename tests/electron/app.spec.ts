@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { launch, startSite, MOD } from './harness';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -481,5 +481,15 @@ test('floating video controls (design D): play/pause, minimize to the mini playe
   await expect.poll(inPip, { timeout: 10000 }).toBe(false);
   expect(await paused()).toBe(true);
   expect(await frameWin('visible')).toBe(false);
+  await app.close();
+});
+
+test('opening a saved .html file with Kite opens it in a tab', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kite-file-'));
+  const file = join(dir, 'saved page.html');
+  writeFileSync(file, '<!doctype html><title>Saved Page</title><h1>Saved</h1>');
+  const { app, win } = await launch();
+  await app.evaluate(({ app: a }, f) => a.emit('open-file', { preventDefault() {} }, f), file);
+  await expect(win.locator('[data-testid^="row-"][data-title="Saved Page"]')).toHaveCount(1, { timeout: 15000 });
   await app.close();
 });
