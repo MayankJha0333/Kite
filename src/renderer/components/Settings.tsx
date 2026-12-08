@@ -665,7 +665,7 @@ function Data() {
   return (
     <>
       <Group title="Backup and import" desc="Everything Kite knows lives in one file on this computer. No account, no server, nothing sent anywhere.">
-        <LinkRow title="Import from Another Browser" desc="Brings bookmarks, tabs, history, passwords, logins, extensions and your search engine from Chrome, Brave, Edge and others." testId="settings-import-browser" onOpen={() => setUi({ panel: 'import-browser' })} />
+        <LinkRow title="Import from another browser" desc="Brings bookmarks, tabs, history, passwords, logins, extensions and your search engine from Chrome, Brave, Edge and others." testId="settings-import-browser" onOpen={() => setUi({ panel: 'import-browser' })} />
         <LinkRow title="Import from Arc" desc="Brings your Spaces, pinned tabs, folders and Favorites." testId="settings-import-arc" onOpen={() => setUi({ panel: 'import' })} />
         <Row title="Back up" desc="Saves one file with all your Spaces, tabs, notes, Boosts and settings.">
           <button className="btn" data-testid="backup-export" onClick={async () => { if (await bridge.exportFile(`kite-backup-${new Date().toISOString().slice(0, 10)}.json`, exportBackup(getS()))) toast('Backup saved'); }}>

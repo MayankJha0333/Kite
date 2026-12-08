@@ -68,7 +68,7 @@ export function RoutingPanel() {
                 toast(ok ? 'Kite is now your default browser' : 'Your system wants to confirm the change. Look for its question, or open System Settings.');
               }}
             >
-              Make Kite the default browser
+              Make default
             </button>
           )}
           <span className="spacer" />
