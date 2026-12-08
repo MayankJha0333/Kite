@@ -169,3 +169,23 @@ test('cancelling the sign-in sheet, or closing the tab behind it, ends the reque
   await app.close();
   auth.close();
 });
+
+test('when macOS has switched the camera off for Kite, a site’s request says where to turn it on', async () => {
+  test.skip(process.platform !== 'darwin', 'macOS privacy settings');
+  const { app, win } = await launch(undefined, [], { KITE_TEST_MEDIA_DENIED: 'camera' });
+  await app.evaluate(({ dialog }) => {
+    (globalThis as any).alerts = [];
+    dialog.showMessageBox = (async (...a: any[]) => {
+      (globalThis as any).alerts.push(a[a.length - 1]);
+      return { response: 1, checkboxChecked: false };
+    }) as any;
+  });
+  await open(win, site.url('/two'));
+  await expect(win.locator('[data-title="Page Two"]')).toHaveCount(1, { timeout: 15000 });
+  const result = await win.locator('webview').first().evaluate((wv: any) => wv.executeJavaScript(`navigator.mediaDevices.getUserMedia({ video: true }).then(() => 'granted', (e) => e.name)`));
+  expect(result).toBe('NotAllowedError');
+  const [alert] = await app.evaluate(() => (globalThis as any).alerts as { message: string; detail: string }[]);
+  expect(alert.message).toBe('macOS isn’t letting Kite use your camera');
+  expect(alert.detail).toContain('Privacy & Security → Camera');
+  await app.close();
+});
