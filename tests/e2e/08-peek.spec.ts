@@ -48,6 +48,17 @@ test.describe('peek', () => {
     await expect(page.getByTestId('peek')).toHaveCount(0);
   });
 
+  test('⌘F while a Peek is open closes it, so the find bar is the thing on screen', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await visibleFrame(page).locator('#external').click({ modifiers: ['Shift'] });
+    await expect(page.getByTestId('peek')).toBeVisible();
+    await page.keyboard.press(`${MOD}+f`);
+    await expect(page.getByTestId('peek')).toHaveCount(0);
+    await expect(page.getByTestId('find-input')).toBeFocused();
+    await expect(page.getByTestId('find-input')).toBeInViewport();
+  });
+
   test('clicking the dimmed background closes Peek', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');

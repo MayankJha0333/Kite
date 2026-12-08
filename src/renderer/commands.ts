@@ -565,7 +565,8 @@ export const actions: Record<string, () => void> = {
   },
   collapseFolders: () => act((d) => setAllFolders(d, d.activeSpaceId, true)),
   expandFolders: () => act((d) => setAllFolders(d, d.activeSpaceId, false)),
-  findInPage: () => setUi({ findOpen: true, findResult: null }),
+  // A Peek would cover the bar, which sits in the page card behind it: close it first.
+  findInPage: () => setUi({ peek: null, findOpen: true, findResult: null }),
   zoomIn: () => surface(activeTabId())?.zoom(1),
   zoomOut: () => surface(activeTabId())?.zoom(-1),
   zoomReset: () => surface(activeTabId())?.zoom('reset'),
