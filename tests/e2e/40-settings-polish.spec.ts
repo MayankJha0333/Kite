@@ -72,3 +72,14 @@ test.describe('settings: privacy lists', () => {
     expect((await page.getByTestId('perm-list').boundingBox())!.height).toBeLessThanOrEqual(321);
   });
 });
+
+test.describe('settings: search engine', () => {
+  test('the custom engine field sits right under its label', async ({ page }) => {
+    await openApp(page);
+    await openSettings(page, 'search');
+    await page.getByTestId('set-engine').selectOption('custom');
+    const title = (await page.getByText('Your own search engine').boundingBox())!;
+    const field = (await page.getByTestId('set-engine-custom').boundingBox())!;
+    expect(field.y - (title.y + title.height)).toBeLessThan(60);
+  });
+});

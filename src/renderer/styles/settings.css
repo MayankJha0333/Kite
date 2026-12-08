@@ -299,6 +299,10 @@
   padding-block: 10px 12px;
 }
 
+.set-row[data-stack] > .set-row-text {
+  flex: none;
+}
+
 /* A setting that depends on the switch above it. */
 .set-row[data-sub] {
   padding-left: 28px;
