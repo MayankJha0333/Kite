@@ -459,6 +459,11 @@ select.input:disabled {
   pointer-events: none;
 }
 
+/* A row that is off is already dimmed as a whole. */
+[data-off] .toggle:disabled {
+  opacity: 1;
+}
+
 /* ==== Slider ================================================================== */
 
 /* A native range input, so arrow keys, Home and End work. The part left of the knob is
@@ -565,6 +570,20 @@ select.input:disabled {
   width: 8px;
   height: 1.5px;
   background: var(--accent-ink);
+}
+
+.checkbox[type='radio'] {
+  border-radius: var(--r-full);
+}
+
+.checkbox[type='radio']:checked::after {
+  width: 6px;
+  height: 6px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--accent-ink);
+  transform: none;
 }
 
 .checkbox:disabled {
@@ -1504,8 +1523,8 @@ select.input:disabled {
   width: 20px;
   height: 20px;
   border-radius: var(--r-xs);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent);
+  background: var(--fill-selected);
+  color: var(--ink-2);
   font-size: var(--fs-micro);
   font-weight: var(--fw-semibold);
   line-height: 1;
@@ -1551,10 +1570,6 @@ select.input:disabled {
   box-shadow: var(--elev-2);
 }
 
-.ext-card[data-pending] {
-  box-shadow: inset 0 0 0 1.5px var(--accent), var(--elev-1);
-}
-
 .ext-card:not([data-enabled]) > :is(.ext-card-desc, .ext-card-status),
 .ext-card:not([data-enabled]) .ext-card-title {
   opacity: 0.55;
@@ -1598,7 +1613,7 @@ select.input:disabled {
 @keyframes ext-fresh {
   0%,
   60% {
-    box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent), var(--elev-1);
+    box-shadow: 0 0 0 4px var(--fill-selected), var(--elev-2);
   }
 }
 
@@ -1617,14 +1632,20 @@ select.input:disabled {
 
 .ext-card-meta {
   display: flex;
-  flex: 1;
-  flex-wrap: wrap;
   gap: 0 6px;
   min-width: 0;
   margin: 0;
   color: var(--ink-3);
   font-size: var(--fs-micro);
   line-height: var(--lh-micro);
+}
+
+.ext-card-title > .ext-card-meta {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ext-card-meta > span + span::before {
@@ -1640,6 +1661,7 @@ select.input:disabled {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 2px;
   margin-top: auto;
 }
@@ -1722,7 +1744,8 @@ select.input:disabled {
   gap: 4px;
   padding: 8px 10px;
   border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: var(--fill-field);
+  box-shadow: inset 0 0 0 1px var(--line);
   font-size: var(--fs-small);
   line-height: var(--lh-small);
 }
@@ -1737,7 +1760,7 @@ select.input:disabled {
 }
 
 .ext-update-title {
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .ext-update-actions {
@@ -1890,7 +1913,6 @@ select.input:disabled {
   box-sizing: border-box;
   overflow: hidden;
   border-radius: 6px;
-  color: #fff;
   font-size: 9px;
   font-weight: var(--fw-semibold, 600);
   line-height: 12px;
@@ -1911,7 +1933,8 @@ select.input:disabled {
   display: flex;
   flex: none;
   flex-direction: column;
-  width: var(--side-panel-w, 360px);
+  width: min(var(--side-panel-w, 360px), 42%);
+  min-width: 240px;
   margin-left: var(--gap);
   overflow: hidden;
   border-radius: var(--radius);

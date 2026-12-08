@@ -217,9 +217,9 @@ export function Segmented<T extends string>({ value, options, onChange, testId, 
   );
 }
 
-export function Toggle({ checked, onChange, testId, label }: { checked: boolean; onChange: (v: boolean) => void; testId?: string; label?: string }) {
+export function Toggle({ checked, onChange, testId, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; testId?: string; label?: string; disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} className="toggle" data-on={checked || undefined} data-testid={testId} onClick={(e) => { e.preventDefault(); playSound('toggle'); onChange(!checked); }}>
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} className="toggle" data-on={checked || undefined} data-testid={testId} onClick={(e) => { e.preventDefault(); playSound('toggle'); onChange(!checked); }}>
       <span className="toggle-knob" />
     </button>
   );
@@ -273,7 +273,7 @@ export function SwitchRow({ title, desc, checked, onChange, testId, label, off, 
         <span className="set-row-title">{title}</span>
         {desc && <span className="set-row-desc">{desc}</span>}
       </span>
-      <Toggle checked={checked} onChange={onChange} testId={testId} label={label ?? (typeof title === 'string' ? title : undefined)} />
+      <Toggle checked={checked} onChange={onChange} testId={testId} label={label ?? (typeof title === 'string' ? title : undefined)} disabled={off} />
     </label>
   );
 }
