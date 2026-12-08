@@ -101,6 +101,23 @@ test.describe('split view', () => {
     await expect(page.getByTestId('pane-0').getByRole('button', { name: /^(Stack top and bottom|Place side by side)$/ })).toHaveCount(1);
   });
 
+  test('the divider takes the keyboard: arrows move it 2%, Enter evens the panes', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await splitWith(page, 'b.com');
+    const sizes = async () => ((Object.values((await savedState(page)).items).find((x: any) => x.kind === 'split') as any).sizes as number[]);
+    const div = page.getByTestId('divider-0');
+    await div.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(async () => (await sizes())[0]).toBeCloseTo(0.48, 2);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => (await sizes())[0]).toBeCloseTo(0.52, 2);
+    await expect(div).toHaveAttribute('aria-valuenow', '52');
+    await page.keyboard.press('Enter');
+    await expect.poll(sizes).toEqual([0.5, 0.5]);
+  });
+
   test('drag a sidebar tab onto the page to split with it', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'one.com');

@@ -404,6 +404,7 @@ body.resizing-v * {
 }
 
 .split-divider:hover::after,
+.split-divider:focus-visible::after,
 body.resizing .split-divider::after {
   opacity: 1;
 }

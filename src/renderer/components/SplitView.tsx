@@ -50,6 +50,8 @@ export function paneStyle(r: Rect): React.CSSProperties {
 
 /** Half of the divider's grab area, in px: the gap between the panes. */
 const DIVIDER_REACH = GAP / 2;
+/** How far an arrow key moves a divider, as a share of the whole split. */
+const DIVIDER_STEP = 0.02;
 
 export function SplitChrome({ split }: { split: SplitItem }) {
   const rects = splitRects(split);
@@ -122,6 +124,21 @@ export function SplitChrome({ split }: { split: SplitItem }) {
             data-testid={`divider-${i}`}
             role="separator"
             aria-orientation={vertical ? 'horizontal' : 'vertical'}
+            aria-label="Resize panes"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(split.sizes.slice(0, i + 1).reduce((a, b) => a + b, 0) * 100)}
+            tabIndex={0}
+            onKeyDown={(e) => {
+              // The arrows along the split move the divider 2%; Enter evens the panes out, as a double-click does.
+              const [less, more] = vertical ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+              const at = split.sizes.slice(0, i + 1).reduce((a, b) => a + b, 0);
+              if (e.key === less) act((d) => moveDivider(d, split.id, i, at - DIVIDER_STEP));
+              else if (e.key === more) act((d) => moveDivider(d, split.id, i, at + DIVIDER_STEP));
+              else if (e.key === 'Enter') act((d) => resetSizes(d, split.id));
+              else return;
+              e.preventDefault();
+            }}
             style={vertical ? { top: edge } : { left: edge }}
             onDoubleClick={() => act((d) => resetSizes(d, split.id))}
             onPointerDown={(e) => {
