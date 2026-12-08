@@ -1904,7 +1904,6 @@ select.input:disabled {
   box-sizing: border-box;
   overflow: hidden;
   border-radius: 6px;
-  color: #fff;
   font-size: 9px;
   font-weight: var(--fw-semibold, 600);
   line-height: 12px;

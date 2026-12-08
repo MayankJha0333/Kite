@@ -14,11 +14,27 @@ export function activate(x: ExtensionInfo, from: Element | null) {
   void clickExtension(x, from);
 }
 
+let swatch: CanvasRenderingContext2D | null | undefined;
+
+/** Black or white, whichever reads better on the badge colour (Chrome does the same when an extension sets no text colour). */
+export function badgeInk(color: string): string {
+  swatch ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  if (!swatch || !color) return '#fff';
+  swatch.clearRect(0, 0, 1, 1);
+  swatch.fillStyle = '#fff';
+  swatch.fillStyle = color;
+  swatch.fillRect(0, 0, 1, 1);
+  const [r, g, b] = swatch.getImageData(0, 0, 1, 1).data;
+  const lin = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const l = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  return (l + 0.05) / 0.05 > 1.05 / (l + 0.05) ? '#000' : '#fff';
+}
+
 /** The badge an extension puts on its button (chrome.action.setBadgeText), with the colour it chose. */
 function Badge({ text, color, id }: { text: string; color: string; id: string }) {
   if (!text) return null;
   return (
-    <span className="ext-badge" data-testid={`ext-badge-${id}`} style={{ background: color }} aria-hidden="true">
+    <span className="ext-badge" data-testid={`ext-badge-${id}`} style={{ background: color, color: badgeInk(color) }} aria-hidden="true">
       {text}
     </span>
   );
@@ -90,12 +106,29 @@ function ExtensionsMenu({ list, pinned, anchor, close }: { list: ExtensionInfo[]
     return () => window.removeEventListener('keydown', key, true);
   }, [close, anchor]);
 
+  // A menu steers with the arrows, like the app's other menus; Tab leaves it, and closes it.
+  const steer = (e: React.KeyboardEvent) => {
+    if (e.key === 'Tab') {
+      // Focus goes back to the puzzle first, so Tab carries on from there.
+      anchor?.focus();
+      return close();
+    }
+    const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
+    e.preventDefault();
+    const items = [...(box.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
+    if (!items.length) return;
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[next].focus();
+  };
+
   const actions = useExtensionActions();
   const togglePin = (id: string) => setPinned(pinned.includes(id) ? pinned.filter((p) => p !== id) : [...pinned, id]);
   return (
     <>
       <div className="site-info-catcher" onMouseDown={close} />
-      <div ref={box} className="ext-menu" role="menu" aria-label="Extensions" data-testid="ext-menu">
+      <div ref={box} className="ext-menu" role="menu" aria-label="Extensions" data-testid="ext-menu" onKeyDown={steer}>
         {list.length === 0 && <p className="muted ext-menu-empty">No extensions are turned on.</p>}
         {list.map((x) => {
           const on = pinned.includes(x.id);

@@ -58,3 +58,44 @@ test.describe('Extensions page: a bad link', () => {
     await expect(page.getByTestId('ext-store-error')).toHaveCount(0);
   });
 });
+
+const actionState = (extensionId: string, over: Record<string, unknown> = {}) => ({ extensionId, tabId: 1, title: '', badgeText: '', badgeColor: '#5f6368', hasAction: true, popup: false, sidePanel: null, ...over });
+
+test.describe('the puzzle menu', () => {
+  test('the arrow keys move through it, Home and End jump, and Tab leaves it closed', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Dark Pages'), installed('x-2', 'Tidy Tabs')]);
+    await page.getByTestId('btn-extensions').click();
+    const menu = page.getByTestId('ext-menu');
+    const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid') + '|' + document.activeElement?.closest('[data-testid^="ext-menu-x"]')?.getAttribute('data-testid'));
+    await expect(menu.getByTestId('ext-menu-x-1').getByTestId('ext-menu-open')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    expect(await focused()).toBe('ext-menu-pin|ext-menu-x-1');
+    await page.keyboard.press('ArrowDown');
+    expect(await focused()).toBe('ext-menu-open|ext-menu-x-2');
+    await page.keyboard.press('End');
+    await expect(menu.getByTestId('ext-menu-manage')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.getByTestId('ext-menu-x-1').getByTestId('ext-menu-open')).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(menu.getByTestId('ext-menu-manage')).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(menu.getByTestId('ext-menu-x-1').getByTestId('ext-menu-open')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(menu).toHaveCount(0);
+  });
+});
+
+test.describe('extension badges', () => {
+  test('the badge text is black on a light colour and white on a dark one', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Tidy Tabs')]);
+    await page.getByTestId('btn-extensions').click();
+    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-pin').click();
+    await page.keyboard.press('Escape');
+    await hooks(page, 't.setExtensionActions(arg)', [actionState('x-1', { badgeText: 'ON', badgeColor: '#fbbc04' })]);
+    await expect(page.getByTestId('ext-badge-x-1')).toHaveCSS('color', 'rgb(0, 0, 0)');
+    await hooks(page, 't.setExtensionActions(arg)', [actionState('x-1', { badgeText: 'ON', badgeColor: '#1a237e' })]);
+    await expect(page.getByTestId('ext-badge-x-1')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  });
+});
