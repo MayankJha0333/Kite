@@ -1928,7 +1928,8 @@ select.input:disabled {
   display: flex;
   flex: none;
   flex-direction: column;
-  width: var(--side-panel-w, 360px);
+  width: min(var(--side-panel-w, 360px), 42%);
+  min-width: 240px;
   margin-left: var(--gap);
   overflow: hidden;
   border-radius: var(--radius);

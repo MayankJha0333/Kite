@@ -135,3 +135,18 @@ test.describe('extension cards keep the accent for its jobs', () => {
     expect(await card.evaluate((e) => getComputedStyle(e).boxShadow)).not.toContain(accent);
   });
 });
+
+test.describe('extension side panel', () => {
+  test('in a narrow window the page keeps more than half of the stage', async ({ page }) => {
+    await page.setViewportSize({ width: 760, height: 560 });
+    await openApp(page);
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Notes Panel')]);
+    await hooks(page, 't.setExtensionActions(arg)', [actionState('x-1', { sidePanel: 'chrome-extension://aaa/panel.html' })]);
+    await page.getByTestId('btn-extensions').click();
+    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-side-panel').click();
+    const panel = (await page.getByTestId('ext-side-panel').boundingBox())!;
+    const card = (await page.getByTestId('page-card').boundingBox())!;
+    expect(panel.width).toBeLessThan(card.width);
+    expect(card.width).toBeGreaterThan(250);
+  });
+});
