@@ -58,6 +58,18 @@ test.describe('little window', () => {
     await expect(page.locator('.empty')).toHaveCount(0); // the shared empty state is a different thing
   });
 
+  test('the highlighted row is what Return opens, including a completion', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'github.com');
+    await page.goto('/?platform=darwin&mode=little');
+    await page.getByTestId('little-input').pressSequentially('gi');
+    await expect(page.getByTestId('little-input')).toHaveValue('github.com');
+    const on = page.locator('[data-testid="little-result"][data-on]');
+    await expect(on).toContainText('github.com');
+    await page.getByTestId('little-input').press('Enter');
+    await expect(page.getByTestId('little-url')).toContainText('github.com');
+  });
+
   test('links inside the little window navigate it; click the address to edit', async ({ page }) => {
     await page.goto('/?platform=darwin&mode=little&url=' + encodeURIComponent('https://read.example/'));
     await page.frameLocator('iframe').locator('#same').click();

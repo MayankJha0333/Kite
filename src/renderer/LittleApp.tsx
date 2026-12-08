@@ -112,8 +112,11 @@ export function LittleApp() {
   const rows = useMemo<Suggestion[]>(() => {
     if (!state || url) return [];
     const q = ic.typed;
-    return suggest(state, q, { limit: 6 }).filter((r) => 'url' in r && r.url).slice(0, 5);
-  }, [state, url, ic.typed]);
+    const found = suggest(state, q, { limit: 6 }).filter((r) => 'url' in r && r.url);
+    // A completion is showing in the field (gi|thub.com): its row comes first, so the highlighted row is what Return opens.
+    if (ic.suffix) return [{ kind: 'open' as const, key: `completion:${ic.shown}`, title: ic.shown, url: ic.shown }, ...found.filter((r) => r.kind !== 'open')].slice(0, 5);
+    return found.slice(0, 5);
+  }, [state, url, ic.typed, ic.suffix, ic.shown]);
   if (!state) return <div className="boot" />;
   const dark = resolveDark(activeSpace(state).theme, systemDark);
   const mode = activeSpace(state).theme.mode;
@@ -152,8 +155,9 @@ export function LittleApp() {
             className="little-search-form no-drag"
             onSubmit={(e) => {
               e.preventDefault();
-              if (ic.typed.trim()) go(ic.shown);
-              else open(rows[sel]);
+              // Return does what the highlighted row says.
+              if (rows[sel]) open(rows[sel]);
+              else go(ic.shown);
             }}
           >
             <input
