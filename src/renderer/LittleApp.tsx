@@ -4,13 +4,14 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { findAction } from '@shared/shortcuts';
-import { ArrowLeft, ArrowRight, Ellipsis, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Ellipsis, Search, X } from 'lucide-react';
 import { loadState } from '@shared/persistence';
 import { completeAddress } from '@shared/autocomplete';
 import { suggest, type Suggestion } from '@shared/commandbar';
 import { normalizeInput, displayUrl, hostOf } from '@shared/url';
 import { activeSpace } from '@shared/tree';
 import type { AppState } from '@shared/types';
+import { LITTLE_ACTIONS, type AuthRequest } from '@shared/ipc';
 import { bridge, isElectron, isMac } from './platform';
 import { themeVars, resolveDark } from './theme';
 import { useSystemDark } from './App';
@@ -23,6 +24,9 @@ import { applyBoostsWith } from './boostRuntime';
 import { useInlineCompletion } from './inlineCompletion';
 import { SFSymbol } from './components/SFSymbol';
 import { LoadError, type Failure } from './components/LoadError';
+import { AuthPrompt } from './components/AuthPrompt';
+import { Toasts } from './components/Toasts';
+import { toast } from './store';
 
 const ID = 'little';
 
@@ -36,6 +40,12 @@ export function LittleApp() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Failure | null>(null);
   const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const [find, setFind] = useState<{ q: string; result: { active: number; total: number } | null } | null>(null);
+  const findField = useRef<HTMLInputElement>(null);
+  // Sites that ask for a name and password: one sheet at a time, the oldest request first.
+  const [signIns, setSignIns] = useState<AuthRequest[]>([]);
   const [editing, setEditing] = useState(start === 'kite://new');
   const field = useRef<HTMLInputElement>(null);
   const stateRef = useRef(state);
@@ -53,29 +63,72 @@ export function LittleApp() {
     void bridge.loadState().then((raw) => setState(loadState(raw)));
   }, []);
 
+  useEffect(() => {
+    const offAsk = bridge.onAuthRequest((r) => setSignIns((q) => [...q, r]));
+    const offGone = bridge.onAuthClosed((id) => setSignIns((q) => q.filter((r) => r.id !== id)));
+    return () => {
+      offAsk();
+      offGone();
+    };
+  }, []);
+
+  // Opening the menu moves focus into it, so the arrow keys work at once (Esc gives it back to the button).
+  useEffect(() => {
+    if (menu) menuRef.current?.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus();
+  }, [menu]);
+
+  const copyLink = () => {
+    void navigator.clipboard?.writeText(url).catch(() => undefined);
+    toast('Copied link');
+  };
+  function closeFind() {
+    surface(ID)?.stopFind();
+    setFind(null);
+    surface(ID)?.focus();
+  }
+
   // A few shortcuts make sense here too (they arrive from the page via the main process, or from this window).
   useEffect(() => {
     const run = (a: string) => {
       if (a === 'closeTab') window.close();
       else if (a === 'commandBar' || a === 'editUrl') setEditing(true);
       else if (a === 'reload') surface(ID)?.reload();
+      else if (a === 'hardReload') surface(ID)?.hardReload();
+      else if (a === 'stopLoading') surface(ID)?.stop();
       else if (a === 'back') surface(ID)?.back();
       else if (a === 'forward') surface(ID)?.forward();
+      else if (!url) return; // the rest need a page
+      else if (a === 'findInPage') {
+        setFind((f) => f ?? { q: '', result: null });
+        requestAnimationFrame(() => {
+          findField.current?.focus();
+          findField.current?.select();
+        });
+      } else if (a === 'zoomIn') surface(ID)?.zoom(1);
+      else if (a === 'zoomOut') surface(ID)?.zoom(-1);
+      else if (a === 'zoomReset') surface(ID)?.zoom('reset');
+      else if (a === 'print') surface(ID)?.print();
+      else if (a === 'copyUrl') copyLink();
+      else if (a === 'savePage') void bridge.savePage(surface(ID)?.webContentsId() ?? -1).then((problem) => problem && toast(problem));
     };
     const off = bridge.onShortcut(run);
     const key = (e: KeyboardEvent) => {
       // Esc backs out one step at a time: the menu, then the address being edited, then the window.
       if (e.key === 'Escape' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (signIns.length) return; // the sign-in sheet closes itself
         e.preventDefault();
         if (dismiss()) return;
-        if (menu) setMenu(false);
-        else if (editing && url) setEditing(false);
+        if (find) closeFind();
+        else if (menu) {
+          setMenu(false);
+          moreRef.current?.focus();
+        } else if (editing && url) setEditing(false);
         else window.close();
         return;
       }
       if (!state) return;
       const a = findAction(e, state.settings.shortcuts, isMac);
-      if (a && ['closeTab', 'commandBar', 'editUrl', 'reload', 'back', 'forward'].includes(a)) {
+      if (a && LITTLE_ACTIONS.has(a)) {
         e.preventDefault();
         run(a);
       }
@@ -85,7 +138,7 @@ export function LittleApp() {
       off();
       window.removeEventListener('keydown', key, true);
     };
-  }, [state, menu, editing, url, dismiss]);
+  }, [state, menu, editing, url, dismiss, find, signIns.length]);
 
   // Little windows archive themselves after sitting unused (Settings → Little window).
   useEffect(() => {
@@ -177,7 +230,7 @@ export function LittleApp() {
                 else if (e.key === 'ArrowUp') (e.preventDefault(), move(-1));
                 else void ic.onKeyDown(e);
               }}
-              placeholder="Search or Enter URL..."
+              placeholder="Search or enter address"
               aria-label="Search or enter address"
               data-testid="little-input"
               spellCheck={false}
@@ -254,13 +307,26 @@ export function LittleApp() {
             Open in Kite
           </button>
           <div className="little-more">
-            <button className="icon-btn" aria-label="More" title="More" aria-haspopup="menu" aria-expanded={menu} data-active={menu || undefined} data-testid="little-open-menu" onClick={() => setMenu((m) => !m)}>
+            <button ref={moreRef} className="icon-btn" aria-label="More" title="More" aria-haspopup="menu" aria-expanded={menu} data-active={menu || undefined} data-testid="little-open-menu" onClick={() => setMenu((m) => !m)}>
               <Ellipsis size={16} />
             </button>
             {menu && (
               <>
                 <div className="little-menu-catcher" onMouseDown={() => setMenu(false)} />
-                <div className="menu little-menu" role="menu">
+                <div
+                  ref={menuRef}
+                  className="menu little-menu"
+                  role="menu"
+                  onKeyDown={(e) => {
+                    // Arrow keys move between the items; Home and End jump to the ends.
+                    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')];
+                    const at = items.indexOf(document.activeElement as HTMLElement);
+                    const to = e.key === 'ArrowDown' ? (at + 1) % items.length : e.key === 'ArrowUp' ? (at - 1 + items.length) % items.length : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : -1;
+                    if (to < 0 || !items.length) return;
+                    e.preventDefault();
+                    items[to].focus();
+                  }}
+                >
                   {state.spaces.map((sp) => (
                     <button key={sp.id} role="menuitem" className="menu-item" disabled={!url} data-testid={`little-space-${sp.name}`} onClick={() => openIn(sp.id)}>
                       <span>Open in {sp.icon} {sp.name}</span>
@@ -270,8 +336,8 @@ export function LittleApp() {
                   <button role="menuitem" className="menu-item" disabled={!url} onClick={pick(() => surface(ID)?.reload())}>
                     <span>Reload</span>
                   </button>
-                  <button role="menuitem" className="menu-item" disabled={!url} data-testid="little-copy" onClick={pick(() => void navigator.clipboard?.writeText(url).catch(() => undefined))}>
-                    <span>Copy link</span>
+                  <button role="menuitem" className="menu-item" disabled={!url} data-testid="little-copy" onClick={pick(copyLink)}>
+                    <span>Copy Link</span>
                   </button>
                   <div className="menu-sep" role="separator" />
                   <button role="menuitem" className="menu-item" onClick={pick(() => window.close())}>
@@ -300,6 +366,7 @@ export function LittleApp() {
                 onLoading={setLoading}
                 onFail={setError}
                 onNav={(back, forward) => setNav({ back, forward })}
+                onFound={(active, total) => setFind((f) => (f ? { ...f, result: { active, total } } : f))}
                 onLink={(_d, u) => go(u)}
                 onOpen={(u) => bridge.moveLittleToMain(u, null)}
                 onReady={(handle, u) => {
@@ -307,6 +374,39 @@ export function LittleApp() {
                   void applyBoostsWith(state, handle, u);
                 }}
               />
+              {find && (
+                <div className="find-bar" data-testid="find-bar" role="search" data-none={!!find.q && find.result?.total === 0 || undefined}>
+                  <label className="search-field">
+                    <Search size={14} aria-hidden="true" />
+                    <input
+                      ref={findField}
+                      value={find.q}
+                      placeholder="Find in page"
+                      aria-label="Find in page"
+                      data-testid="find-input"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        const q = e.target.value;
+                        setFind({ q, result: null });
+                        if (q) surface(ID)?.find(q);
+                        else surface(ID)?.stopFind();
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          surface(ID)?.find(find.q, !e.shiftKey);
+                        }
+                      }}
+                    />
+                    <span className="find-count" data-testid="find-count" aria-live="polite">
+                      {find.q && find.result ? (find.result.total > 0 ? `${find.result.active} of ${find.result.total}` : 'No matches') : ''}
+                    </span>
+                  </label>
+                  <button className="icon-btn" aria-label="Previous match" title="Previous match (⇧↩)" disabled={!find.q} onClick={() => surface(ID)?.find(find.q, false)}><ChevronUp size={16} /></button>
+                  <button className="icon-btn" aria-label="Next match" title="Next match (↩)" disabled={!find.q} onClick={() => surface(ID)?.find(find.q, true)}><ChevronDown size={16} /></button>
+                  <button className="icon-btn" aria-label="Close find" title="Close (esc)" onClick={closeFind}><X size={16} /></button>
+                </div>
+              )}
               {error && <LoadError id={ID} error={error} own={{ httpsOnly: state.settings.httpsOnly, searchEngine: state.settings.searchEngine, canGoBack: nav.back }} />}
             </div>
           ) : (
@@ -317,6 +417,17 @@ export function LittleApp() {
           )}
         </div>
       </main>
+      {signIns[0] && (
+        <AuthPrompt
+          key={signIns[0].id}
+          request={signIns[0]}
+          onAnswer={(a) => {
+            bridge.answerAuth(signIns[0].id, a);
+            setSignIns((q) => q.slice(1));
+          }}
+        />
+      )}
+      <Toasts />
     </div>
   );
 }

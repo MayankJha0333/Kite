@@ -22,7 +22,7 @@ import {
   nativeImage,
 } from 'electron';
 import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, extname } from 'node:path';
+import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fetchSuggestions } from './searchSuggestions';
 import { findSiteIcon, type IconFetch } from './siteIcons';
@@ -33,7 +33,8 @@ import { extensionUrlOwner } from '../shared/extensions';
 import { ARC_TRAFFIC_LIGHTS } from '../shared/arcLayout';
 import { sfSymbol, SYMBOL_SCALES, SYMBOL_WEIGHTS, type SymbolScale, type SymbolWeight } from './sfSymbols';
 import { findAction, toAccelerator } from '../shared/shortcuts';
-import type { OpenRequest } from '../shared/ipc';
+import { LITTLE_ACTIONS, type OpenRequest } from '../shared/ipc';
+import { isHtmlFile, isLocalPage } from './localPage';
 import { findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
 import { createPipFrame } from './pipFrame';
 import { PIP_FRAME_ACTIONS, RESIZE_EDGES, type PipFrameAction, type ResizeEdge } from '../shared/pipFrame';
@@ -752,7 +753,7 @@ function createLittleWindow(url: string): BrowserWindow | null {
   littleTimes = littleTimes.filter((t) => now - t < 5000);
   if (littleTimes.length >= 4) return null;
   littleTimes.push(now);
-  if (url !== 'kite://new' && !isWebUrl(url)) return null;
+  if (url !== 'kite://new' && !isWebUrl(url) && !isLocalPage(url)) return null;
   const blank = url === 'kite://new';
   const win = new BrowserWindow({
     // A blank window is Arc's search box (490 x 329); a page gets room to be read.
@@ -771,9 +772,29 @@ function createLittleWindow(url: string): BrowserWindow | null {
   lockKiteWindow(win);
   littleWindows.add(win);
   win.once('ready-to-show', () => present(win));
+  // Keys pressed in the window itself: what a Little window doesn't handle goes to the main window.
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || (!input.meta && !input.control && !input.alt)) return;
+    const action = findAction({ key: input.key, code: input.code, metaKey: input.meta, ctrlKey: input.control, altKey: input.alt, shiftKey: input.shift }, shortcuts, isMac);
+    if (action && !LITTLE_ACTIONS.has(action)) {
+      event.preventDefault();
+      sendShortcut(win.webContents, action);
+    }
+  });
   win.loadURL(rendererUrl(`?mode=little&url=${encodeURIComponent(url)}`));
   win.on('closed', () => littleWindows.delete(win));
   return win;
+}
+
+/** Deliver a shortcut to the window that shows the page. A Little window passes on what it doesn't handle: the main window comes forward and takes it. */
+function sendShortcut(host: WebContents, action: string) {
+  const win = BrowserWindow.fromWebContents(host);
+  if (win && littleWindows.has(win) && !LITTLE_ACTIONS.has(action)) {
+    sendToMain('shortcut', action);
+    const main = ensureMainWindow();
+    present(main);
+    if (!quiet) main.focus();
+  } else if (!host.isDestroyed()) host.send('shortcut', action);
 }
 
 function ensureMainWindow(): BrowserWindow {
@@ -939,16 +960,10 @@ const signInTried = new Map<string, number>();
 function askToSignIn(wc: WebContents | null | undefined, details: Electron.AuthenticationResponseDetails & { firstAuth?: boolean }, authInfo: Electron.AuthInfo, callback: (user?: string, pass?: string) => void) {
   const cancel = () => callback();
   if (!wc || wc.isDestroyed() || !webPages.has(wc.id)) return cancel();
-  const host = pages.get(wc.id)?.host ?? (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null);
+  // The window that holds the page: known from the page's registration, or (a first load, before it registers) from the page itself.
+  const host = pages.get(wc.id)?.host ?? wc.hostWebContents ?? (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null);
   if (!host || host.isDestroyed()) return cancel();
   const site = authInfo.host + (authInfo.port && ![80, 443].includes(authInfo.port) ? `:${authInfo.port}` : '');
-  if (host !== mainWindow?.webContents) {
-    // A Little window has no sign-in sheet: say why the page can't load.
-    const win = BrowserWindow.fromWebContents(host) ?? undefined;
-    const opts = { type: 'info' as const, message: `${site} needs a name and password`, detail: 'Kite can’t ask for them in this window. Open the page in your main Kite window to sign in.', buttons: ['OK'] };
-    void (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
-    return cancel();
-  }
   const id = `auth-${++signInCount}`;
   const tried = `${wc.id}|${site}|${authInfo.realm}`;
   const retry = details.firstAuth === false || Date.now() - (signInTried.get(tried) ?? 0) < 60_000;
@@ -1049,9 +1064,10 @@ function hardenWebview(contents: WebContents) {
     const host = pages.get(contents.id)?.host;
     if (action && host && !host.isDestroyed()) {
       // Let pages keep their own copy/paste/find etc. — only forward Kite actions.
-      if (action === 'findInPage') return;
+      // A Little window has no menu bar of its own to find with: it takes ⌘F from the page too.
+      if (action === 'findInPage' && !littleWindows.has(BrowserWindow.fromWebContents(host)!)) return;
       event.preventDefault();
-      host.send('shortcut', action);
+      sendShortcut(host, action);
     }
   });
 
@@ -1097,7 +1113,7 @@ function hardenWebview(contents: WebContents) {
       items.push({ label: `Copy ${what} Address`, click: () => copyText(params.srcURL) });
     } else if (params.mediaType === 'video' || params.mediaType === 'audio') {
       // Streamed video (no plain file address): the Downloads panel lists what can be saved.
-      items.push({ label: 'Find Downloadable Video…', click: () => host.send('shortcut', 'downloadsPanel') });
+      items.push({ label: 'Find Downloadable Video…', click: () => sendShortcut(host, 'downloadsPanel') });
     }
     if (items.length && items[items.length - 1].type !== 'separator') items.push({ type: 'separator' });
     // What extensions added with chrome.contextMenus, just above the page's own commands.
@@ -1108,11 +1124,11 @@ function hardenWebview(contents: WebContents) {
       { label: 'Forward', enabled: contents.navigationHistory.canGoForward(), click: () => contents.navigationHistory.goForward() },
       { label: 'Reload', click: () => contents.reload() },
       { type: 'separator' },
-      { label: 'Boost This Site…', click: () => host.send('shortcut', 'boostEditor') },
+      { label: 'Boost This Site…', click: () => sendShortcut(host, 'boostEditor') },
       { label: 'Save Page As…', click: () => void savePage(contents) },
       { label: 'Print…', click: () => contents.print() },
       { type: 'separator' },
-      { label: 'View Page Source', enabled: isWebUrl(contents.getURL()), click: () => host.send('shortcut', 'viewSource') },
+      { label: 'View Page Source', enabled: isWebUrl(contents.getURL()), click: () => sendShortcut(host, 'viewSource') },
       { label: 'Inspect Element', click: () => contents.inspectElement(params.x, params.y) },
     );
     Menu.buildFromTemplate(items).popup();
@@ -1131,7 +1147,6 @@ function registerGlobalHotkey() {
 }
 
 /** A web address, or a local page the person opened with Kite (see 'open-file'). */
-const isHtmlFile = (p: string) => /^\.(html?|xhtml)$/i.test(extname(p)) && existsSync(p);
 function handleExternalUrl(url: string) {
   if (/^file:/i.test(url)) {
     // A local page always opens as a tab in the main window: Little windows only show web addresses.
@@ -1616,7 +1631,7 @@ function setupIpc() {
   });
   on('little:open', (_e, url: string) => void createLittleWindow(url));
   on('little:to-main', (e, url: string, spaceId: string | null) => {
-    if (!isWebUrl(url)) return;
+    if (!isWebUrl(url) && !isLocalPage(url)) return;
     sendToMain('little-to-main', { url, spaceId });
     const win = ensureMainWindow();
     win.show();
@@ -1624,7 +1639,7 @@ function setupIpc() {
     BrowserWindow.fromWebContents(e.sender)?.close();
   });
   on('little:archive', (_e, url: string, title: string) => {
-    if (isWebUrl(url)) sendToMain('little-archived', { url, title: String(title).slice(0, 300) });
+    if (isWebUrl(url) || isLocalPage(url)) sendToMain('little-archived', { url, title: String(title).slice(0, 300) });
   });
   handle('arc:pick', async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender) ?? undefined;
@@ -1743,7 +1758,7 @@ function setupIpc() {
 function buildAppMenu() {
   const send = (action: string) => () => {
     const w = BrowserWindow.getFocusedWindow() ?? mainWindow;
-    w?.webContents.send('shortcut', action);
+    if (w) sendShortcut(w.webContents, action);
   };
   const keyOf = (action: string): Partial<Electron.MenuItemConstructorOptions> => {
     const combo = shortcuts[action] ?? DEFAULT_SHORTCUTS[action] ?? '';

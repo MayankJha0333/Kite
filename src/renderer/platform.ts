@@ -31,6 +31,11 @@ class Emitter<T> {
 export interface TestHooks {
   externalUrl(url: string): void;
   shortcut(action: string): void;
+  /** A site asks for a name and password (the sign-in sheet), and what the sheet answered. */
+  authRequest(req: import('@shared/ipc').AuthRequest): void;
+  authAnswers: { id: string; answer: { user: string; pass: string } | null }[];
+  /** A saved page opened with Kite from Finder. */
+  openFile(url: string): void;
   openRequest(req: OpenRequest): void;
   littleOpened: string[];
   /** Stand in for macOS's native menus: `enabled` makes row menus "pop up" (recorded in `shown`) and pick the leaf labelled `pick`. */
@@ -88,6 +93,8 @@ function makeWebBridge(): KiteBridge {
   const shortcut = new Emitter<string>();
   const open = new Emitter<OpenRequest>();
   const external = new Emitter<string>();
+  const openFile = new Emitter<string>();
+  const authAsk = new Emitter<import('@shared/ipc').AuthRequest>();
   const split = new Emitter<{ url: string; sourceTabId: string }>();
   const littleToMain = new Emitter<{ url: string; spaceId: string | null }>();
   const littleArchived = new Emitter<{ url: string; title: string }>();
@@ -133,6 +140,9 @@ function makeWebBridge(): KiteBridge {
   const hooks: TestHooks = {
     externalUrl: (u) => external.emit(u),
     shortcut: (a) => shortcut.emit(a),
+    authRequest: (r) => authAsk.emit(r),
+    authAnswers: [],
+    openFile: (u) => openFile.emit(u),
     openRequest: (r) => open.emit(r),
     littleOpened: [],
     nativeMenu: { enabled: false, shown: [], pick: null },
@@ -231,7 +241,7 @@ function makeWebBridge(): KiteBridge {
     onOpen: (cb) => open.on(cb),
     onOpenSplit: (cb) => split.on(cb),
     onExternalUrl: (cb) => external.on(cb),
-    onOpenFile: () => () => undefined,
+    onOpenFile: (cb) => openFile.on(cb),
     onLittleToMain: (cb) => littleToMain.on(cb),
     openLittle: (url) => {
       hooks.littleOpened.push(url);
@@ -421,9 +431,9 @@ function makeWebBridge(): KiteBridge {
     onPasswordOffer: () => () => undefined,
     onPasswordOfferClosed: () => () => undefined,
     answerPasswordOffer() {},
-    onAuthRequest: () => () => undefined,
+    onAuthRequest: (cb) => authAsk.on(cb),
     onAuthClosed: () => () => undefined,
-    answerAuth() {},
+    answerAuth: (id, answer) => void hooks.authAnswers.push({ id, answer }),
     onFillPrompt: () => () => undefined,
     onFillPromptClosed: () => () => undefined,
     onFillPromptKey: () => () => undefined,

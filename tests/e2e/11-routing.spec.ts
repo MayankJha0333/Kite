@@ -85,6 +85,21 @@ test.describe('link routing', () => {
     await expect(page.getByTestId('route-row')).toHaveCount(0);
   });
 
+  test('a saved page opens as a tab, or in a little window when a rule says so', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => window.__kiteTest!.openFile('file:///tmp/notes.html'));
+    await expect(todayRows(page)).toHaveCount(1);
+    expect(await page.evaluate(() => window.__kiteTest!.littleOpened)).toEqual([]);
+    await openRouting(page);
+    await page.getByTestId('route-add').click();
+    await page.getByTestId('route-match').selectOption('prefix');
+    await page.getByTestId('route-value').fill('file:///tmp');
+    await page.getByTestId('route-target').selectOption({ label: 'Little window' });
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.__kiteTest!.openFile('file:///tmp/other.html'));
+    expect(await page.evaluate(() => window.__kiteTest!.littleOpened)).toEqual(['file:///tmp/other.html']);
+  });
+
   test('default browser button', async ({ page }) => {
     await openApp(page);
     await openRouting(page);

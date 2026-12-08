@@ -12,6 +12,15 @@ export interface OpenRequest {
   spaceId?: string;
 }
 
+/**
+ * Shortcut and menu actions a Little window handles itself. Any other action reaches the main window
+ * (Settings, History, a new tab…), which comes forward to show it.
+ */
+export const LITTLE_ACTIONS: ReadonlySet<string> = new Set([
+  'closeTab', 'commandBar', 'editUrl', 'reload', 'hardReload', 'stopLoading', 'back', 'forward',
+  'findInPage', 'zoomIn', 'zoomOut', 'zoomReset', 'print', 'copyUrl', 'savePage',
+]);
+
 /** A site (or proxy) asking for a name and password: HTTP Basic, Digest or NTLM sign-in. */
 export interface AuthRequest {
   id: string;

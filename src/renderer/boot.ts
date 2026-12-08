@@ -8,7 +8,7 @@ import type { Settings } from '@shared/types';
 import { bridge, isMac, now } from './platform';
 import { getS, getUi, markLoaded, startAutosave, toast, unload, useKite } from './store';
 import { openUrl, runAction, autoArchiveNow, openInSplit, selectItem, warmPinnedSites } from './commands';
-import { handleOpenRequest, handleExternalUrl } from './routingRuntime';
+import { handleOpenRequest, handleExternalUrl, handleOpenedFile } from './routingRuntime';
 import { startClaude } from './claudeRuntime';
 import { watchBoosts } from './boostRuntime';
 import { startPip } from './pipRuntime';
@@ -75,7 +75,7 @@ export async function boot() {
   bridge.onShortcut((a) => runAction(a));
   bridge.onOpen((req) => handleOpenRequest(req));
   bridge.onExternalUrl((url) => handleExternalUrl(url));
-  bridge.onOpenFile((url) => openUrl(url, 'new'));
+  bridge.onOpenFile((url) => handleOpenedFile(url));
   // "Back to tab" on the floating video.
   bridge.onFocusTab((tabId) => {
     if (useKite.getState().s.items[tabId]) selectItem(tabId);

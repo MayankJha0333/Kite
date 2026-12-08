@@ -215,3 +215,59 @@ test('a link no app can open says so, and one that an app handles names that app
   expect(second.buttons[1]).toMatch(/^Open .+/);
   await app.close();
 });
+
+test('a little window signs in to a site that asks, and Kite-wide menu items open in the main window', async () => {
+  const auth = createServer((req, res) => {
+    const given = /^Basic (.+)$/.exec(req.headers.authorization ?? '');
+    if (given && Buffer.from(given[1], 'base64').toString() === 'kite:s3cret') {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      return res.end('<title>Inside</title><h1>Welcome in</h1>');
+    }
+    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Staging"', 'content-type': 'text/html' });
+    res.end('<title>Nope</title>Denied');
+  });
+  await new Promise<void>((r) => auth.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(auth.address() as { port: number }).port}/`;
+  const { app, win } = await launch();
+  const next = app.waitForEvent('window');
+  await win.keyboard.press(`${MOD}+Alt+n`);
+  const little = await next;
+  await little.waitForSelector('[data-testid=little]');
+  await little.getByTestId('little-input').fill(url);
+  await little.getByTestId('little-input').press('Enter');
+  await expect(little.getByTestId('auth-prompt')).toContainText('Sign in to 127.0.0.1', { timeout: 15000 });
+  await little.getByTestId('auth-user').fill('kite');
+  await little.getByTestId('auth-pass').fill('s3cret');
+  await little.getByTestId('auth-pass').press('Enter');
+  await expect(little.getByTestId('auth-prompt')).toHaveCount(0, { timeout: 15000 });
+  await expect(little.getByTestId('little-url')).toHaveAttribute('title', /Inside/, { timeout: 15000 });
+  // ⌘, is not a little-window action: the main window opens Settings.
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('mode=little'))!;
+    const meta = process.platform === 'darwin';
+    w.webContents.sendInputEvent({ type: 'keyDown', keyCode: ',', modifiers: [meta ? 'meta' : 'control'] });
+  });
+  await expect(win.getByTestId('settings-shortcuts')).toBeVisible({ timeout: 15000 });
+  await app.close();
+  auth.close();
+});
+
+test('a saved page opens in a little window; other files never do', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const dir = mkdtempSync(join(tmpdir(), 'kite-local-'));
+  const page = join(dir, 'saved.html');
+  writeFileSync(page, '<title>Saved Page</title><h1>Saved</h1>');
+  writeFileSync(join(dir, 'notes.txt'), 'plain');
+  const { app, win } = await launch();
+  await win.evaluate((u) => (window as any).kite.openLittle(u), pathToFileURL(join(dir, 'notes.txt')).href);
+  await win.waitForTimeout(500);
+  expect(app.windows().filter((w) => w.url().includes('mode=little'))).toHaveLength(0);
+  const next = app.waitForEvent('window');
+  await win.evaluate((u) => (window as any).kite.openLittle(u), pathToFileURL(page).href);
+  const little = await next;
+  await expect(little.getByTestId('little-url')).toHaveAttribute('title', /Saved Page/, { timeout: 15000 });
+  await app.close();
+});
