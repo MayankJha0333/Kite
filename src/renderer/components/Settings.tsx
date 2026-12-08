@@ -723,7 +723,7 @@ function Data() {
           </div>
         )}
       </Group>
-      {err && <p className="notice danger set-note" role="alert" data-testid="backup-error"><AlertTriangle size={14} /> {err}</p>}
+      {err && <p className="field-error set-note" role="alert" data-testid="backup-error">{err}</p>}
       <Group title="Start over">
         <Row title={confirm ? 'Erase everything in Kite?' : 'Reset Kite'} desc="Removes all Spaces, tabs, notes, Boosts and settings from this computer.">
           {confirm ? (

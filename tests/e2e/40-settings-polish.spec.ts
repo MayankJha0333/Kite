@@ -132,3 +132,14 @@ test.describe('settings: downloads', () => {
     await expect(status).not.toContainText('net::');
   });
 });
+
+test.describe('settings: error style', () => {
+  test('an empty Boost site asks in red text under a field that stays plain', async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press(`${MOD}+Alt+b`);
+    await page.getByTestId('boost-new').click();
+    await expect(page.getByRole('alert')).toHaveText('Type a site, like youtube.com.');
+    expect(await page.getByTestId('boost-new-domain').evaluate((e) => getComputedStyle(e).boxShadow)).not.toContain('194, 48, 43');
+    await expect(page.locator('.notice.danger')).toHaveCount(0);
+  });
+});

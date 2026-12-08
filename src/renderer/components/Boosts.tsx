@@ -196,7 +196,7 @@ export function BoostsList() {
         <input className="input" placeholder="A site to boost, like youtube.com" aria-label="Site to boost" aria-invalid={bad || undefined} aria-describedby={bad ? 'boost-new-problem' : undefined} value={domain} data-testid="boost-new-domain" onChange={(e) => { setDomain(e.target.value); setBad(false); }} />
         <button className="btn primary" data-testid="boost-new"><Plus size={14} /> Add Boost</button>
       </form>
-      {bad && <p className="notice danger" role="alert" id="boost-new-problem">That is not a site address. Type one like news.example.com.</p>}
+      {bad && <p className="field-error" role="alert" id="boost-new-problem">{domain.trim() ? 'That is not a site address. Type one like news.example.com.' : 'Type a site, like youtube.com.'}</p>}
       {boosts.length === 0 && (
         <div className="empty">
           <p>No Boosts yet. Add a site above, or open one and press <span className="keys"><kbd className="kbd">⌘</kbd><kbd className="kbd">⌥</kbd><kbd className="kbd">B</kbd></span>.</p>
