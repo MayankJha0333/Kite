@@ -51,11 +51,24 @@ test.describe('sidebar tabs', () => {
     await openApp(page);
     await newTab(page, 'alpha.com');
     await newTab(page, 'bravo.com');
-    await newTab(page, 'charlie.com');
-    await page.keyboard.press(`${MOD}+w`);
-    await page.keyboard.press(`${MOD}+w`);
+    await page.keyboard.press(`${MOD}+w`); // bravo
+    await page.getByTestId('toast').filter({ hasText: 'Closed “bravo.com”' }).getByText('Undo').click();
+    await expect(todayRows(page)).toHaveCount(2);
     await page.keyboard.press(`${MOD}+w`);
     await expect(todayRows(page)).toHaveCount(0);
+    await page.getByTestId('toast').filter({ hasText: 'Closed “bravo.com”' }).getByText('Undo').click();
+    expect(await activeRowTitle(page)).toBe('bravo.com');
+  });
+
+  test('closing several tabs in a row is one toast that counts them, and Undo brings them all back', async ({ page }) => {
+    await openApp(page);
+    for (const u of ['alpha.com', 'bravo.com', 'charlie.com']) await newTab(page, u);
+    for (let i = 0; i < 3; i++) await page.keyboard.press(`${MOD}+w`);
+    await expect(todayRows(page)).toHaveCount(0);
+    await expect(page.getByTestId('toast')).toHaveCount(1);
+    await expect(page.getByTestId('toast')).toContainText('Closed 3 tabs');
+    await page.getByTestId('toast').getByText('Undo').click();
+    await expect(todayRows(page)).toHaveCount(3);
     // closed in the order charlie, bravo, alpha: the oldest toast names charlie
     await page.getByTestId('toast').filter({ hasText: 'Closed “charlie.com”' }).getByText('Undo').click();
     await expect(todayRows(page)).toHaveCount(1);

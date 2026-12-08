@@ -192,6 +192,20 @@ export function selectItem(id: ID, opts?: { keepSettings?: boolean }) {
   if (it?.kind === 'split') it.panes.forEach(markLoaded);
 }
 
+/** The "Closed …" toast on screen and the items it undoes: closing more while it shows grows it instead of stacking. */
+let closedNow: { text: string; ids: ID[] } | null = null;
+function closedToast(id: ID, title: string) {
+  const showing = closedNow && getUi().toasts.some((t) => t.text === closedNow!.text && !t.leaving);
+  const ids = showing ? [...closedNow!.ids, id] : [id];
+  const text = ids.length === 1 ? `Closed “${title.slice(0, 40)}”` : `Closed ${ids.length} tabs`;
+  if (showing) setUi((u) => ({ toasts: u.toasts.filter((t) => t.text !== closedNow!.text) }));
+  closedNow = { text, ids };
+  toast(text, 'Undo', () => {
+    // Newest first, so the first one closed ends up selected.
+    for (const x of [...ids].reverse()) reopen(x);
+  });
+}
+
 /** Close an item and offer Undo for tabs that really go away. */
 export function closeItemCmd(id: ID) {
   const s = getS();
@@ -202,9 +216,7 @@ export function closeItemCmd(id: ID) {
   act((d) => ops.closeItem(d, id, now()));
   unload(id);
   if (it.kind === 'split') it.panes.forEach(unload);
-  if (!keepsPlace) {
-    toast(`Closed “${ops.displayTitle(it).slice(0, 40)}”`, 'Undo', () => reopen(id));
-  }
+  if (!keepsPlace) closedToast(id, ops.displayTitle(it));
   const next = ops.activeItemId(getS());
   if (next) selectItem(next);
 }
