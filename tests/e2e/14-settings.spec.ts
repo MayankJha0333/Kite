@@ -69,6 +69,14 @@ test.describe('settings: appearance', () => {
     expect(await cssVar(page, '--scale')).toBe('1');
   });
 
+  test('Make default asks the system once and the banner follows the answer', async ({ page }) => {
+    await openApp(page);
+    await openSettings(page);
+    await page.getByTestId('settings-make-default').click();
+    await expect(page.getByTestId('toast').last()).toContainText('Kite is now your default browser');
+    await expect(page.getByTestId('settings-default-browser')).toHaveCount(0);
+  });
+
   test('Settings opens on General; Appearance holds this Space\'s look and the layout for every Space, with the extras closed', async ({ page }) => {
     await openApp(page);
     await openSettings(page);

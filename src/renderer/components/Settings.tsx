@@ -16,7 +16,7 @@ import { bridge, isMac } from '../platform';
 import { Page, Segmented, Group, Row, SwitchRow, SearchField, Slider } from './Sheet';
 import { KiteLogo } from './KiteLogo';
 import { ThemeControls } from './ThemeEditor';
-import { actions, sleepOtherTabs, switchSpaceCmd, undoable } from '../commands';
+import { sleepOtherTabs, switchSpaceCmd, undoable } from '../commands';
 import { playSound } from '../sound';
 import { checkForUpdateNow, openUpdate } from '../updateRuntime';
 
@@ -228,7 +228,13 @@ function DefaultBrowserPrompt() {
         <b>Make Kite your default browser</b>
         <span>Links from Mail, Messages and other apps then open here, in the Space you choose.</span>
       </span>
-      <button className="btn" data-testid="settings-make-default" onClick={() => { actions.setDefaultBrowser?.(); setIsDefault(null); window.setTimeout(() => void bridge.isDefaultBrowser().then(setIsDefault), 600); }}>
+      <button className="btn" data-testid="settings-make-default" onClick={async () => {
+        // The main process answers once the system has (up to 20 s), so what comes back is the truth.
+        setIsDefault(null);
+        const ok = await bridge.setDefaultBrowser().catch(() => false);
+        setIsDefault(!ok ? false : true);
+        toast(ok ? 'Kite is now your default browser' : 'Your system didn’t let Kite become the default browser. You can set it in System Settings.');
+      }}>
         Make default
       </button>
     </div>
