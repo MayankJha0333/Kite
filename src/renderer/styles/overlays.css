@@ -391,6 +391,12 @@
   bottom: calc(var(--gap) + 56px);
 }
 
+/* A sheet's footer buttons sit about 24px above the window edge: the toast stands clear of them
+   (24px of scrim padding, the 56px footer, and a little air). */
+.toasts[data-over='sheet'] {
+  bottom: 92px;
+}
+
 .toast {
   position: relative;
   display: flex;
