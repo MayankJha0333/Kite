@@ -47,6 +47,24 @@ test.describe('sidebar tabs', () => {
     expect(await activeRowTitle(page)).toBe('b.com');
   });
 
+  test('Undo on a Closed toast brings back the tab it names, not the latest one', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'alpha.com');
+    await newTab(page, 'bravo.com');
+    await newTab(page, 'charlie.com');
+    await page.keyboard.press(`${MOD}+w`);
+    await page.keyboard.press(`${MOD}+w`);
+    await page.keyboard.press(`${MOD}+w`);
+    await expect(todayRows(page)).toHaveCount(0);
+    // closed in the order charlie, bravo, alpha: the oldest toast names charlie
+    await page.getByTestId('toast').filter({ hasText: 'Closed “charlie.com”' }).getByText('Undo').click();
+    await expect(todayRows(page)).toHaveCount(1);
+    expect(await activeRowTitle(page)).toBe('charlie.com');
+    // ⌘⇧T still takes the most recent of the rest
+    await page.keyboard.press(`${MOD}+Shift+t`);
+    await expect(todayRows(page).filter({ hasText: 'alpha.com' })).toHaveCount(1);
+  });
+
   test('⌘W closes, ⌘⇧T reopens', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');

@@ -214,9 +214,11 @@ export function closeItem(s: AppState, id: ID, now: number): void {
   if (wasActive) s.activeBySpace[spaceId] = next ?? null;
 }
 
-/** Bring back the most recently closed item. Returns its id. */
-export function reopenClosed(s: AppState, now: number): ID | null {
-  const rec = s.closed.shift() as (AppState['closed'][number] & { panes?: Item[] }) | undefined;
+/** Bring back the most recently closed item, or the one with `itemId`. Returns its id. */
+export function reopenClosed(s: AppState, now: number, itemId?: ID): ID | null {
+  const at = itemId === undefined ? 0 : s.closed.findIndex((r) => r.item.id === itemId);
+  if (at < 0) return null;
+  const rec = s.closed.splice(at, 1)[0] as (AppState['closed'][number] & { panes?: Item[] }) | undefined;
   if (!rec) return null;
   const it = rec.item;
   s.items[it.id] = it;

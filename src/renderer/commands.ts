@@ -203,7 +203,7 @@ export function closeItemCmd(id: ID) {
   unload(id);
   if (it.kind === 'split') it.panes.forEach(unload);
   if (!keepsPlace) {
-    toast(`Closed “${ops.displayTitle(it).slice(0, 40)}”`, 'Undo', () => reopen());
+    toast(`Closed “${ops.displayTitle(it).slice(0, 40)}”`, 'Undo', () => reopen(id));
   }
   const next = ops.activeItemId(getS());
   if (next) selectItem(next);
@@ -254,8 +254,8 @@ export function autoArchiveNow() {
   return n;
 }
 
-export function reopen() {
-  const id = act((d) => ops.reopenClosed(d, now()));
+export function reopen(itemId?: ID) {
+  const id = act((d) => ops.reopenClosed(d, now(), itemId));
   if (id) selectItem(id);
   else toast('Nothing to reopen');
 }
