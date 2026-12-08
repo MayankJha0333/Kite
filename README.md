@@ -52,7 +52,7 @@ steps are for macOS 15 (Sequoia) and later:
 You repeat steps 2 to 5 once after each update, because every new download is checked again.
 
 Kite checks GitHub's list of releases once a day and tells you when a newer version is out
-(Settings → General → Updates, or Help → Check for Updates…); nothing about you or your
+(Settings → General → Updates, or Kite → Check for Updates…); nothing about you or your
 browsing is sent. **Download Update** saves the installer inside Kite and then tells you what
 to do: quit Kite, open the file, and drag Kite to Applications, choosing **Replace**. Kite
 can't replace itself until builds are signed.
