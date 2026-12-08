@@ -465,7 +465,12 @@ function createMainWindow(): BrowserWindow {
     uiCrashes = uiCrashes.filter((t) => now - t < 60_000);
     uiCrashes.push(now);
     if (uiCrashes.length > 2) {
-      dialog.showMessageBox(win, { type: 'error', message: 'Kite keeps crashing', detail: `The window stopped working several times in a row (${details.reason}). Your tabs are saved. Please restart Kite; if it continues, send kite-errors.log from Kite’s data folder (Settings → About).`, buttons: ['Quit'] }).then(() => app.quit());
+      void dialog
+        .showMessageBox(win, { type: 'error', message: 'Kite keeps quitting unexpectedly', detail: 'The window stopped working several times in a row. Your tabs are saved. If it happens again, choose Help → Show Error Log and send kite-errors.log with your report.', buttons: ['Reopen Kite', 'Quit'], defaultId: 0, cancelId: 1 })
+        .then(({ response }) => {
+          if (response === 0) app.relaunch();
+          app.quit();
+        });
       return;
     }
     win.webContents.reload();
