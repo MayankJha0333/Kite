@@ -73,6 +73,16 @@ test.describe('Shields and privacy settings', () => {
     await expect(page.getByTestId('shields-refresh')).toHaveCount(0);
   });
 
+  test('with Shields off in Settings the site switch is disabled and says why', async ({ page }) => {
+    await openApp(page);
+    await openAdblock(page);
+    await page.getByTestId('shields-enabled').click();
+    await newTab(page, 'https://news.example.com');
+    await page.getByTestId('url-security').click();
+    await expect(page.getByTestId('site-info-blocked')).toHaveText('Turned off in Settings');
+    await expect(page.getByTestId('site-info-shields')).toBeDisabled();
+  });
+
   test('address bar: shows how secure the page is, what was blocked, and a per-site switch', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'https://news.example.com');
@@ -95,7 +105,14 @@ test.describe('Shields and privacy settings', () => {
     await expect(page.getByTestId('url-security')).toHaveAttribute('data-level', 'insecure');
     await page.getByTestId('url-security').click();
     await expect(page.getByTestId('site-info-title')).toHaveText('Not secure');
+    // The first press only asks; nothing is erased until the second.
     await page.getByTestId('site-info-clear').click();
+    await expect(page.getByTestId('site-info-clear-confirm')).toBeVisible();
+    expect(await hooks<string[]>(page, 't.calls')).not.toContain('clear:plain.example.org:cookies+storage');
+    await page.getByTestId('site-info-clear-cancel').click();
+    await expect(page.getByTestId('site-info-clear')).toBeVisible();
+    await page.getByTestId('site-info-clear').click();
+    await page.getByTestId('site-info-clear-confirm').click();
     expect(await hooks<string[]>(page, 't.calls')).toContain('clear:plain.example.org:cookies+storage');
   });
 

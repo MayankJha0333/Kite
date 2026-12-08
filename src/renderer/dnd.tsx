@@ -17,7 +17,7 @@ import type { ID } from '@shared/types';
 import type { DropTarget } from '@shared/folders';
 import { canDrop, dropItems } from '@shared/folders';
 import { displayTitle, toggleFolder } from '@shared/ops';
-import { act, getS, getUi, setUi } from './store';
+import { act, getS, getUi, setUi, toast } from './store';
 import { switchSpace } from '@shared/spaces';
 import { visibleRows } from './selection';
 
@@ -142,6 +142,11 @@ function finishDrop(id: ID, group: ID[], t: Target | null) {
   if (moved && group.length > 1) setUi({ selected: [] });
   // Dropped into a closed folder: open it so you can see where it went (Arc does the same).
   if (moved && t.type === 'into') act((d) => toggleFolder(d, t.folderId, false));
+  // Dropped on another Space's icon the tab leaves the list: say where it went, and offer to follow.
+  if (moved && t.type === 'space') {
+    const sp = getS().spaces.find((x) => x.id === t.spaceId);
+    if (sp && sp.id !== getS().activeSpaceId) toast(`Moved to ${sp.name}`, 'Show', () => springSpace(sp.id));
+  }
 }
 
 /** Makes a sidebar row draggable and a drop target. */
@@ -236,8 +241,9 @@ export function useDragRow(id: ID, isFolder: boolean, axis: 'x' | 'y' = 'y') {
       lastX = ev.clientX;
       lastY = ev.clientY;
       if (ghost) {
-        ghost.style.left = `${ev.clientX}px`;
-        ghost.style.top = `${ev.clientY}px`;
+        // Near the window's right or bottom edge the ghost stays inside it, on the pointer's other side.
+        ghost.style.left = `${ev.clientX > innerWidth - 220 ? ev.clientX - ghost.offsetWidth : ev.clientX}px`;
+        ghost.style.top = `${Math.min(ev.clientY, innerHeight - 40)}px`;
       }
       update();
     };

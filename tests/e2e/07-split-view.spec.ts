@@ -26,6 +26,17 @@ async function dragOverPage(page: Page, row: number, x: number, y: number) {
 }
 
 test.describe('split view', () => {
+  test('a Split View row is titled by its pages: no Rename in its menu, and double-click does not offer a field', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'left.com');
+    await splitWith(page, 'right.com');
+    await todayRows(page).first().dblclick();
+    await expect(page.getByTestId('rename-input')).toHaveCount(0);
+    await todayRows(page).first().click({ button: 'right' });
+    await expect(page.getByTestId('menu-split-with').or(page.getByTestId('context-menu')).first()).toBeVisible();
+    await expect(page.getByTestId('menu-rename')).toHaveCount(0);
+  });
+
   test('⌘⇧= opens a page next to the current one', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'left.com');

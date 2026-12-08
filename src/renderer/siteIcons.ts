@@ -3,7 +3,7 @@
 // state so every place that shows the site picks it up, and a miss is not asked again.
 
 import { knownFavicon } from '@shared/icons';
-import { rememberSiteIcon } from '@shared/ops';
+import { rememberSiteIcons } from '@shared/ops';
 import type { AppState } from '@shared/types';
 import { toneOfPixels, type IconTone } from '@shared/iconTone';
 import { hostOf } from '@shared/url';
@@ -15,6 +15,18 @@ const asked = new Set<string>();
 const queue: string[] = [];
 let running = 0;
 const AT_ONCE = 8;
+
+// Icons that arrive close together are written to the state in one go: every write walks all tabs and history.
+const found = new Map<string, string>();
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+const FLUSH_MS = 100;
+
+function flush() {
+  flushTimer = null;
+  const batch = new Map(found);
+  found.clear();
+  useKite.getState().act((d) => rememberSiteIcons(d, batch));
+}
 
 export function lookupSiteIcon(url: string): void {
   const host = hostOf(url);
@@ -44,7 +56,11 @@ function pump() {
     bridge
       .siteIcon(url)
       .then((icon) => {
-        if (icon) useKite.getState().act((d) => rememberSiteIcon(d, url, icon));
+        const host = hostOf(url);
+        if (icon && host) {
+          found.set(host, icon);
+          flushTimer ??= setTimeout(flush, FLUSH_MS);
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -58,6 +74,9 @@ function pump() {
 export function resetSiteIconLookups(): void {
   asked.clear();
   queue.length = 0;
+  found.clear();
+  if (flushTimer) clearTimeout(flushTimer);
+  flushTimer = null;
 }
 
 // ---- tone -------------------------------------------------------------------

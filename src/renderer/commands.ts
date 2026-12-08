@@ -6,7 +6,7 @@ import { partitionForSpace, partitionForTab } from '@shared/profiles';
 import { activeSpace } from '@shared/tree';
 import { locate } from '@shared/tree';
 import type { ID } from '@shared/types';
-import { act, getS, getUi, markLoaded, setUi, toast, unload, useKite } from './store';
+import { act, actWithPatches, applyInverse, getS, getUi, markLoaded, setUi, toast, unload, useKite } from './store';
 import { createFolder, deleteFolder, setAllFolders } from '@shared/folders';
 import { createSpace, inClaudeSpace, nthSpace, stepSpace, switchSpace } from '@shared/spaces';
 import { clearToday, runAutoArchive } from '@shared/archive';
@@ -203,17 +203,18 @@ export function closeItemCmd(id: ID) {
   unload(id);
   if (it.kind === 'split') it.panes.forEach(unload);
   if (!keepsPlace) {
-    toast(`Closed “${ops.displayTitle(it).slice(0, 40)}”`, 'Undo', () => reopen());
+    toast(`Closed “${ops.displayTitle(it).slice(0, 40)}”`, 'Undo', () => reopen(id));
   }
   const next = ops.activeItemId(getS());
   if (next) selectItem(next);
 }
 
-/** Run a change and offer Undo (restores the whole state from before). */
+/** Run a change and offer Undo. Undo reverses only what this change touched, so anything done since stays. */
 export function undoable(label: string, fn: (d: AppState) => void) {
-  const before = getS();
-  act(fn);
-  toast(label, 'Undo', () => useKite.setState({ s: before }));
+  const inverse = actWithPatches(fn);
+  toast(label, 'Undo', () => {
+    if (!applyInverse(inverse)) toast('Couldn’t undo that change');
+  });
 }
 
 export function newFolderCmd(opts: { items?: ID[]; parentId?: ID | null } = {}) {
@@ -253,8 +254,8 @@ export function autoArchiveNow() {
   return n;
 }
 
-export function reopen() {
-  const id = act((d) => ops.reopenClosed(d, now()));
+export function reopen(itemId?: ID) {
+  const id = act((d) => ops.reopenClosed(d, now(), itemId));
   if (id) selectItem(id);
   else toast('Nothing to reopen');
 }
@@ -564,7 +565,8 @@ export const actions: Record<string, () => void> = {
   },
   collapseFolders: () => act((d) => setAllFolders(d, d.activeSpaceId, true)),
   expandFolders: () => act((d) => setAllFolders(d, d.activeSpaceId, false)),
-  findInPage: () => setUi({ findOpen: true, findResult: null }),
+  // A Peek would cover the bar, which sits in the page card behind it: close it first.
+  findInPage: () => setUi({ peek: null, findOpen: true, findResult: null }),
   zoomIn: () => surface(activeTabId())?.zoom(1),
   zoomOut: () => surface(activeTabId())?.zoom(-1),
   zoomReset: () => surface(activeTabId())?.zoom('reset'),

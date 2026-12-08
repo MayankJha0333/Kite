@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts, setShortcut, shortcutConflict, updateSettings, RESERVED, plainError } from '@shared/settings';
 import { DEFAULT_SHORTCUTS } from '@shared/defaults';
+import { DEFAULT_THEME, presetPatch } from '@shared/spaceTheme';
 import { newTab } from '@shared/ops';
 import { themeVars, contrast } from '../../src/renderer/theme';
 import { fresh, run, T0 } from './helpers';
@@ -108,6 +109,22 @@ describe('theme colors', () => {
         const v = themeVars({ colors, mode, intensity: 0.55, grain: true }, s.settings, false);
         expect(contrast(v['--accent'], v['--chrome-mid'])).toBeGreaterThanOrEqual(3);
       }
+    }
+  });
+});
+
+describe('the default Kite look', () => {
+  // Display P3 numbers read as sRGB, which is how the look's inks were measured.
+  const hex = (p3: string) => '#' + p3.replace('display-p3', '').match(/[\d.]+/g)!.slice(0, 3).map((n) => Math.round(Number(n) * 255).toString(16).padStart(2, '0')).join('');
+
+  it('secondary and tertiary text reach 4.5:1 on the raised sheets and the URL pill', () => {
+    const s = fresh();
+    const v = themeVars({ ...DEFAULT_THEME, ...presetPatch('kite') }, s.settings, false);
+    // The URL pill is the lightest paper the inks sit on: the frame with the field fill over it.
+    const pill = '#40384f';
+    for (const paper of [v['--surface-1'], v['--surface-2'], v['--surface-3'], v['--card'], pill]) {
+      expect(contrast(hex(v['--ink-2']), paper)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(hex(v['--ink-3']), paper)).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
