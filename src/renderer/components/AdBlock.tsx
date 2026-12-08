@@ -168,7 +168,7 @@ function Filters({ sh, status, off }: { sh: Shields; status: ShieldsStatus | nul
         const onCount = lists.filter((l) => sh.lists.includes(l.id) || (sh.autoLanguage && auto.has(l.id))).length;
         const isOpen = !!q || open.has(g.id);
         return (
-          <div className="adb-group" key={g.id} data-off={off || undefined} data-testid={`shields-group-${g.id}`}>
+          <fieldset className="adb-group" key={g.id} data-off={off || undefined} disabled={off || undefined} data-testid={`shields-group-${g.id}`}>
             <button className="set-row adb-group-head" aria-expanded={isOpen} onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(g.id)) n.delete(g.id); else n.add(g.id); return n; })}>
               <span className="set-row-text">
                 <span className="set-row-title">{g.name}</span>
@@ -189,11 +189,11 @@ function Filters({ sh, status, off }: { sh: Shields; status: ShieldsStatus | nul
                       <span className="set-row-desc">{l.desc}</span>
                       <span className="set-row-desc adb-meta" data-testid={`shields-list-meta-${l.id}`}>{line}</span>
                     </span>
-                    <Toggle checked={on} onChange={(v) => (viaLang && !v ? toast('Turn off “Use lists for my languages” under Advanced to switch this one off') : toggle(l.id, v))} testId={`shields-list-${l.id}`} label={l.name} />
+                    <Toggle checked={on} onChange={(v) => (viaLang && !v ? toast('Turn off “Use lists for my languages” under Advanced to switch this one off') : toggle(l.id, v))} testId={`shields-list-${l.id}`} label={l.name} disabled={off} />
                   </label>
                 );
               })}
-          </div>
+          </fieldset>
         );
       })}
     </Group>
@@ -216,7 +216,7 @@ function Exceptions({ sh, off }: { sh: Shields; off: boolean }) {
       title={sh.invert ? 'Sites where Shields are on' : 'Exceptions'}
       desc={sh.invert ? 'Turned around: Kite blocks only on these sites and leaves every other site alone.' : 'Sites where nothing is blocked. Use this when blocking breaks a site you trust. Subdomains are included.'}
     >
-      <div className="set-row" data-stack data-off={off || undefined}>
+      <fieldset className="set-row" data-stack data-off={off || undefined} disabled={off || undefined}>
         <form className="inline-form" onSubmit={(e) => { e.preventDefault(); add(); }}>
           <input className="input" aria-label="Site to add" aria-invalid={!!problem || undefined} aria-describedby={problem ? 'allow-problem' : undefined} placeholder="example.com" value={site} data-testid="shields-allow-input" onChange={(e) => { setSite(e.target.value); setProblem(''); }} />
           <button className="btn" data-testid="shields-allow-add">Add</button>
@@ -228,7 +228,7 @@ function Exceptions({ sh, off }: { sh: Shields; off: boolean }) {
           ))}
           {list.length === 0 && <span className="muted">{sh.invert ? 'No sites yet: nothing is blocked anywhere.' : 'None yet.'}</span>}
         </span>
-      </div>
+      </fieldset>
       <SwitchRow title="Block only on the sites I list" desc="Turns the list around: Shields work on these sites and nowhere else." checked={sh.invert} onChange={(v) => setSh({ invert: v })} testId="shields-invert" off={off} />
       {sh.invert && <div className="set-row"><span className="warn" data-testid="shields-invert-note"><AlertTriangle size={12} /> Ads and trackers are only blocked on the sites above.</span></div>}
     </Group>
@@ -289,16 +289,16 @@ function CustomLists({ sh, status, off }: { sh: Shields; status: ShieldsStatus |
   };
   return (
     <Group title="Lists by address" desc="Add any filter list by its address (AdBlock, uBlock or AdGuard syntax).">
-      <div className="set-row" data-stack data-off={off || undefined}>
+      <fieldset className="set-row" data-stack data-off={off || undefined} disabled={off || undefined}>
         <form className="inline-form adb-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
           <input className="input" aria-label="Filter list address" aria-invalid={!!problem || undefined} aria-describedby={problem ? 'custom-list-problem' : undefined} placeholder="https://example.com/list.txt" value={url} data-testid="shields-custom-url" onChange={(e) => { setUrl(e.target.value); setProblem(''); }} />
           <input className="input adb-name" aria-label="Filter list name" placeholder="Name (optional)" value={name} data-testid="shields-custom-name" onChange={(e) => setName(e.target.value)} />
           <button className="btn" data-testid="shields-custom-add"><Plus size={14} /> Add</button>
         </form>
         {problem && <p className="field-error" id="custom-list-problem" role="alert" data-testid="custom-list-problem">{problem}</p>}
-      </div>
+      </fieldset>
       {sh.custom.map((c) => (
-        <div className="set-row" data-sub data-off={off || undefined} key={c.id} data-testid="shields-custom-row">
+        <fieldset className="set-row" data-sub data-off={off || undefined} disabled={off || undefined} key={c.id} data-testid="shields-custom-row">
           <span className="set-row-text">
             <span className="set-row-title">{status?.lists?.[c.id]?.title ?? c.name}</span>
             <span className="set-row-desc adb-url">{c.url}</span>
@@ -306,9 +306,9 @@ function CustomLists({ sh, status, off }: { sh: Shields; status: ShieldsStatus |
           </span>
           <span className="set-row-control">
             <button className="icon-btn small" aria-label={`Remove ${c.name}`} title="Remove" onClick={() => setSh({ custom: sh.custom.filter((x) => x.id !== c.id) })}><Trash2 size={14} /></button>
-            <Toggle checked={c.on} onChange={(v) => setSh({ custom: sh.custom.map((x) => (x.id === c.id ? { ...x, on: v } : x)) })} label={c.name} />
+            <Toggle checked={c.on} onChange={(v) => setSh({ custom: sh.custom.map((x) => (x.id === c.id ? { ...x, on: v } : x)) })} label={c.name} disabled={off} />
           </span>
-        </div>
+        </fieldset>
       ))}
     </Group>
   );

@@ -20,4 +20,17 @@ test.describe('a switch that is off cannot be changed from the keyboard either',
     await toggle.click();
     await expect(toggle).not.toHaveAttribute('aria-checked', before!);
   });
+
+  test('with Shields off, the exception and list-address fields are disabled too', async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press(`${MOD}+Comma`);
+    await page.getByTestId('settings-privacy').click();
+    await expect(page.getByTestId('adblock-page')).toBeVisible();
+    await page.getByTestId('shields-enabled').click();
+    await expect(page.getByTestId('shields-allow-input')).toBeDisabled();
+    await expect(page.getByTestId('shields-allow-add')).toBeDisabled();
+    await expect(page.getByTestId('shields-custom-url')).toBeDisabled();
+    await page.getByTestId('shields-enabled').click();
+    await expect(page.getByTestId('shields-allow-input')).toBeEnabled();
+  });
 });
