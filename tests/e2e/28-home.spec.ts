@@ -79,6 +79,9 @@ test.describe('home page', () => {
     await page.getByText('Size', { exact: true }).hover();
     await page.getByTestId('widget-size-wide').click();
     await expect.poll(async () => (await w.boundingBox())!.width).toBeGreaterThan(before.width + 100);
+    // A wider clock shows a bigger time.
+    const big = await page.getByTestId('wg-clock-time').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    expect(big).toBeGreaterThan(36);
     // Remove.
     await w.locator('[data-testid^="widget-menu-"]').click();
     await page.getByTestId('widget-remove').click();
@@ -140,6 +143,8 @@ test.describe('home page', () => {
     await expect(page.getByTestId('wg-weather-temp')).toHaveText('12°');
     await page.getByTestId('wg-weather-temp').click();
     await expect(page.getByTestId('wg-weather-temp')).toHaveText('54°');
+    // Fahrenheit goes with miles per hour.
+    await expect(page.locator('.wg-weather-wind')).toContainText('mph');
     await expect(page.locator('.wg-weather-day')).toHaveCount(4);
   });
 
@@ -149,6 +154,8 @@ test.describe('home page', () => {
     await page.locator('input[data-testid^="wg-todo-input-"]').fill('Fly the kite');
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('wg-todo-item')).toHaveCount(1);
+    // A long to-do is cut short with an ellipsis, so its full text is the tooltip.
+    await expect(page.locator('.wg-todo-text').first()).toHaveAttribute('title', 'Fly the kite');
     await page.getByRole('checkbox', { name: 'Mark done' }).click();
     await expect(page.getByTestId('wg-todo-item').first()).toHaveAttribute('data-done', 'true');
     await addWidget(page, 'calendar');

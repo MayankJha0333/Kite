@@ -40,7 +40,7 @@ export interface HomeState {
 export const BAR_HINT_USES = 3;
 
 export const WIDGET_KINDS: { id: WidgetKind; name: string; blurb: string; size: WidgetSize }[] = [
-  { id: 'clock', name: 'Clock', blurb: 'Time and date', size: 'small' },
+  { id: 'clock', name: 'Clock', blurb: 'The time', size: 'small' },
   { id: 'weather', name: 'Weather', blurb: 'Now and the next days', size: 'wide' },
   { id: 'note', name: 'Note', blurb: 'Saves as you type', size: 'small' },
   { id: 'todo', name: 'To-do', blurb: 'A short list to tick off', size: 'tall' },

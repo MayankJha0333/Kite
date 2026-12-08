@@ -114,7 +114,7 @@ export function WeatherWidget({ data, set, widget }: WidgetProps) {
             <div className="wg-weather-main">
               <div className="wg-weather-top">
                 <button className="wg-figure" title={unit === 'c' ? 'Show Fahrenheit' : 'Show Celsius'} onClick={() => set({ unit: unit === 'c' ? 'f' : 'c' })} data-testid="wg-weather-temp">{deg(report.current.temp)}</button>
-                <span className="wg-sub wg-weather-wind"><Wind size={12} aria-label="Wind" /> {report.current.wind} km/h</span>
+                <span className="wg-sub wg-weather-wind"><Wind size={12} aria-label="Wind" /> {unit === 'f' ? `${Math.round(report.current.wind * 0.621)} mph` : `${report.current.wind} km/h`}</span>
               </div>
               <div className="wg-sub">{cur!.label}</div>
               <button className="wg-weather-place" title="Change place" onClick={() => set({ place: '' })} data-testid="wg-weather-placename">{report.place}</button>
@@ -181,7 +181,7 @@ export function TodoWidget({ data, set, widget }: WidgetProps) {
         {items.map((t) => (
           <li key={t.id} data-done={t.done || undefined} data-testid="wg-todo-item">
             <input type="checkbox" className="checkbox" checked={t.done} aria-label={t.done ? 'Mark not done' : 'Mark done'} onChange={() => save(items.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))} />
-            <span className="wg-todo-text">{t.text}</span>
+            <span className="wg-todo-text" title={t.text}>{t.text}</span>
             <button className="icon-btn small wg-todo-x" aria-label={`Remove “${t.text}”`} onClick={() => drop('Removed a to-do', items.filter((x) => x.id !== t.id))}><X size={14} /></button>
           </li>
         ))}

@@ -570,6 +570,15 @@
   gap: 2px;
 }
 
+/* A bigger clock gets a bigger time, centred. */
+.widget:is([data-size='wide'], [data-size='large']) .wg-clock {
+  align-items: center;
+}
+
+.widget:is([data-size='wide'], [data-size='large']) .wg-clock .wg-figure {
+  font-size: calc(var(--fs-display) * 1.6);
+}
+
 /* Weather: now on the left, the next days beside it (wide) or under it (large). */
 .wg-weather {
   display: flex;
@@ -748,9 +757,13 @@
   padding: 0;
   overflow-y: auto;
   list-style: none;
+  /* Rows snap into place, so a row is never left cut in half; the fade says there is more below. */
+  scroll-snap-type: y mandatory;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
 }
 
 .wg-todo-list li {
+  scroll-snap-align: start;
   display: flex;
   align-items: center;
   gap: 8px;
