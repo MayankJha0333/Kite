@@ -8,7 +8,7 @@
 
 import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs';
 import { copyFile, open, rename } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { STATE_VERSION } from '../shared/defaults';
 
 const KEEP_DAYS = 7;
@@ -25,8 +25,12 @@ export class Storage {
     mkdirSync(dirname(this.file), { recursive: true });
   }
 
+  /** Set when a file was there but neither it nor its backup could be read (so Kite starts as if new). */
+  unreadable = false;
+
   /** Returns the saved JSON, or the backup if the main file is broken, or null. */
   load(): unknown {
+    const broken: string[] = [];
     for (const f of [this.file, this.backup]) {
       if (!existsSync(f)) continue;
       try {
@@ -39,7 +43,37 @@ export class Storage {
         }
         return data;
       } catch {
+        broken.push(f);
         // fall through to the backup
+      }
+    }
+    if (broken.length) {
+      // Nothing could be read, and the next saves would overwrite what is left: keep a copy of it.
+      this.unreadable = true;
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const stem = basename(this.file).replace(/\.json$/, '');
+      try {
+        copyFileSync(broken[0], join(dirname(this.file), `${stem}.unreadable-${stamp}.json`));
+      } catch {
+        /* best effort */
+      }
+    }
+    return null;
+  }
+
+  /** The newest dated copy in backups/ that can still be read: its day (YYYY-MM-DD) and path. */
+  newestSnapshot(): { date: string; path: string } | null {
+    if (!existsSync(this.snapshots)) return null;
+    const files = readdirSync(this.snapshots)
+      .filter((f) => /^kite-data-\d{4}-\d{2}-\d{2}\.json$/.test(f))
+      .sort()
+      .reverse();
+    for (const f of files) {
+      try {
+        JSON.parse(readFileSync(join(this.snapshots, f), 'utf8'));
+        return { date: f.slice('kite-data-'.length, -'.json'.length), path: join(this.snapshots, f) };
+      } catch {
+        /* that day's copy is broken too */
       }
     }
     return null;

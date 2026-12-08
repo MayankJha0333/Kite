@@ -213,6 +213,9 @@ export interface KiteBridge {
   importBrowserExtensions(browser: BrowserId, profileDir: string): Promise<ImportExtensionsResult>;
   setDefaultBrowser(): Promise<boolean>;
   isDefaultBrowser(): Promise<boolean>;
+  /** After a start where the saved tabs couldn't be read: the day of the newest backup that can be ('' if none), else null. */
+  recoveredState(): Promise<string | null>;
+  revealBackup(): void;
   exportFile(name: string, text: string): Promise<boolean>;
   appInfo(): Promise<AppInfo>;
   /** Ask GitHub whether a newer Kite exists: the update, null when up to date, or a readable problem. */

@@ -1130,6 +1130,12 @@ function setupIpc() {
 
   handle('state:load', () => storage.load());
   handle('state:save', (_e, json: string) => storage.saveAsync(json));
+  // The saved tabs couldn't be read: the day of the newest backup that can be, so the UI can say so.
+  handle('state:recovered', () => (storage.unreadable ? (storage.newestSnapshot()?.date ?? '') : null));
+  on('state:reveal-backup', () => {
+    const snap = storage.unreadable ? storage.newestSnapshot() : null;
+    if (snap) shell.showItemInFolder(snap.path);
+  });
   // Used on quit, when there's no time to wait for an async reply.
   ipcMain.on('state:save-sync', (e, json: string) => {
     if (!fromKite(e)) return void (e.returnValue = false);

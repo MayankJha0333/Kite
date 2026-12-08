@@ -251,6 +251,8 @@ function makeWebBridge(): KiteBridge {
     readDefaultArcFile: async () => (hooks.arcFileText ? { path: '~/Library/Application Support/Arc/StorableSidebar.json', text: hooks.arcFileText } : null),
     setDefaultBrowser: async () => true,
     isDefaultBrowser: async () => false,
+    recoveredState: async () => null,
+    revealBackup() {},
     exportFile: async (name, text) => {
       hooks.exported.push({ name, text });
       return true;

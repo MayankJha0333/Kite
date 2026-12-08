@@ -37,6 +37,8 @@ const api: KiteBridge = {
   isElectron: true,
   platform: process.platform,
   loadState: () => ipcRenderer.invoke('state:load'),
+  recoveredState: () => ipcRenderer.invoke('state:recovered'),
+  revealBackup: () => ipcRenderer.send('state:reveal-backup'),
   saveState: (json) => ipcRenderer.invoke('state:save', json),
   saveStateSync: (json) => ipcRenderer.sendSync('state:save-sync', json) === true,
   registerPage: (id, tabId) => ipcRenderer.send('page:register', id, tabId),
