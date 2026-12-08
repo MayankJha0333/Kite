@@ -113,3 +113,25 @@ test.describe('extension cards', () => {
     await expect(page.getByTestId('ext-x-1').locator('.ext-card-foot .ext-card-meta')).toHaveCount(0);
   });
 });
+
+test.describe('extension cards keep the accent for its jobs', () => {
+  test('the letter tile, the update strip and a pending card carry no accent colour', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await seed(page, [installed('x-1', 'Page Notes', { pendingUpdate: { version: '3.0.0', access: ['Read your browsing history'], sites: [] } })]);
+    const accent = await page.evaluate(() => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--accent)';
+      document.body.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    });
+    const card = page.getByTestId('ext-x-1');
+    const css = (sel: string, prop: string) => card.locator(sel).first().evaluate((e, p) => (getComputedStyle(e) as any)[p] as string, prop);
+    expect(await css('.ext-icon', 'color')).not.toBe(accent);
+    expect(await css('.ext-update-title', 'color')).not.toBe(accent);
+    expect(await css('.ext-update', 'backgroundColor')).not.toContain(accent.replace('rgb(', '').replace(')', ''));
+    expect(await card.evaluate((e) => getComputedStyle(e).boxShadow)).not.toContain(accent);
+  });
+});
