@@ -1000,6 +1000,11 @@ body.resizing .split-divider::after {
   margin: 0 8px 0 -8px;
 }
 
+.site-info-foot > .site-info-confirm {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
 /* ---- a page that didn't load ------------------------------------------------- */
 
 /* One calm layout for every failure: what happened, the likely cause and the way out,

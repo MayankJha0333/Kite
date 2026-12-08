@@ -44,6 +44,8 @@ export function SiteInfo() {
   const [perms, setPerms] = useState<SitePermission[]>([]);
   const [log, setLog] = useState<PageLog | null>(null);
   const [showLog, setShowLog] = useState(false);
+  /** "Clear cookies and site data" has been pressed once: the next press does it. */
+  const [armed, setArmed] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
   const site = siteKey(url);
   const shown = open && !!id;
@@ -52,6 +54,7 @@ export function SiteInfo() {
   useEffect(() => {
     setLog(null);
     setShowLog(false);
+    setArmed(false);
     if (!open || !id) return;
     // The main process only answers for a page this window shows (an unknown id gets an empty log).
     void bridge.shieldsPageLog(surface(id)?.webContentsId() ?? -1).then(setLog);
@@ -116,7 +119,14 @@ export function SiteInfo() {
                   {!shields.enabled ? 'Turned off in Settings' : isAllowedSite(shields, url) ? 'Off for this site' : `${blocked} ad${blocked === 1 ? '' : 's'} and tracker${blocked === 1 ? '' : 's'} blocked`}
                 </span>
               </span>
-              <Toggle checked={on} onChange={(v) => shields.enabled && setShieldsForSite(url, v)} testId="site-info-shields" label="Shields on this site" />
+              {shields.enabled ? (
+                <Toggle checked={on} onChange={(v) => setShieldsForSite(url, v)} testId="site-info-shields" label="Shields on this site" />
+              ) : (
+                // Shields are off for every site (Settings): the switch is there but cannot be turned on from here.
+                <button type="button" role="switch" aria-checked="false" aria-disabled="true" aria-label="Shields on this site" className="toggle" disabled data-testid="site-info-shields">
+                  <span className="toggle-knob" />
+                </button>
+              )}
             </div>
             {on && log && log.hosts.length > 0 && (
               <>
@@ -198,19 +208,31 @@ export function SiteInfo() {
         )}
 
         <section className="site-info-part site-info-foot">
-          {web && (
-            <button
-              className="btn small danger ghost"
-              data-testid="site-info-clear"
-              onClick={async () => {
-                await bridge.clearData({ cookies: true, storage: true, cache: false }, site);
-                setUi({ siteInfo: false });
-                surface(id)?.reload();
-                toast(`Cookies and site data for ${site} erased`);
-              }}
-            >
+          {web && !armed && (
+            <button className="btn small danger ghost" data-testid="site-info-clear" onClick={() => setArmed(true)}>
               Clear cookies and site data
             </button>
+          )}
+          {web && armed && (
+            <>
+              <p className="muted site-info-confirm" role="alert">Sign out of {site} and clear its data?</p>
+              <button
+                className="btn small danger"
+                data-testid="site-info-clear-confirm"
+                autoFocus
+                onClick={async () => {
+                  await bridge.clearData({ cookies: true, storage: true, cache: false }, site);
+                  setUi({ siteInfo: false });
+                  surface(id)?.reload();
+                  toast(`Cookies and site data for ${site} erased`);
+                }}
+              >
+                Clear
+              </button>
+              <button className="btn small ghost" data-testid="site-info-clear-cancel" onClick={() => setArmed(false)}>
+                Cancel
+              </button>
+            </>
           )}
           <button className="btn small ghost" data-testid="site-info-adblock" onClick={() => setUi({ siteInfo: false, panel: 'settings', panelArg: 'adblock' })}>
             Ad blocking settings
