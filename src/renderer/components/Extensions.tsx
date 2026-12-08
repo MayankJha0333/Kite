@@ -1,7 +1,7 @@
 // The Extensions page: the Chrome extensions that run inside Kite, as cards, with what each may do.
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ExternalLink, FileArchive, FolderOpen, RefreshCw, Settings2, Store } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ExternalLink, FileArchive, FolderOpen, RefreshCw, Settings2, Store } from 'lucide-react';
 import { ENGINE_SUPPORT, SOURCE_LABEL, agoText, storeListingUrl, updateSummaryText, type ExtensionInfo, type UpdateSummary } from '@shared/extensions';
 import type { Result } from '@shared/ipc';
 import { bridge } from '../platform';
@@ -32,6 +32,7 @@ function Details({ x, onBack }: { x: ExtensionInfo; onBack: () => void }) {
         </div>
       </div>
       <VerdictCallout verdict={x.verdict} />
+      {x.error && <p className="notice danger" role="note" data-testid="ext-details-error"><AlertTriangle size={14} aria-hidden="true" /> <span>Couldn’t start: {x.error}</span></p>}
       {x.description && <p className="ext-details-desc">{x.description}</p>}
       <ExtensionAccess info={x} />
       <div className="ext-details-actions">

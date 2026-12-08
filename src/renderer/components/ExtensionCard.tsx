@@ -49,7 +49,7 @@ export function ExtensionCard({ x, onDetails, fresh }: { x: ExtensionInfo; onDet
       </div>
       <p className="ext-card-desc">{x.description || (x.sites[0] === 'All websites' ? 'Runs on all websites' : `Runs on ${x.sites.length} site${x.sites.length === 1 ? '' : 's'}`)}</p>
       {x.error ? (
-        <p className="ext-problem" data-testid="ext-problem"><AlertTriangle size={12} aria-hidden="true" /> Couldn’t start: {x.error}</p>
+        <p className="ext-problem" data-testid="ext-problem" title={x.error}><AlertTriangle size={12} aria-hidden="true" /> Couldn’t start. Details has the reason.</p>
       ) : (
         x.verdict && x.verdict.level !== 'works' && <div className="ext-card-status"><VerdictChip verdict={x.verdict} /></div>
       )}
