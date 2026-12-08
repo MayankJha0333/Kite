@@ -50,10 +50,13 @@ const fmtNum = (n: number) => n.toLocaleString();
 
 const warning = (text: React.ReactNode) => <span className="warn"><AlertTriangle size={12} /> {text}</span>;
 
+/** A list's update error in plain words (older saved errors already carry the "Couldn’t update: " lead). */
+const listProblem = (raw: string) => plainError(raw.replace(/^Couldn’t update: /, ''));
+
 function listLine(st: ListStatus | undefined, on: boolean): React.ReactNode {
   if (!on) return null;
   if (!st) return 'Waiting to download';
-  if (st.error && !st.updatedAt) return <span title={st.error}>{warning(`Couldn’t update: ${plainError(st.error)}`)}</span>;
+  if (st.error && !st.updatedAt) return <span title={st.error}>{warning(`Couldn’t update: ${listProblem(st.error)}`)}</span>;
   return (
     <>
       {st.rules ? `${fmtNum(st.rules)} rules` : 'Downloading…'}
@@ -149,7 +152,7 @@ function Filters({ sh, status, off }: { sh: Shields; status: ShieldsStatus | nul
         title={
           <span className="shields-status" data-testid="shields-status">
             {progress}
-            {status?.error && warning(status.error)}
+            {status?.error && <span title={status.error}>{warning(plainError(status.error))}</span>}
           </span>
         }
         desc={sh.enabled && status?.scriptlets === false && status.source === 'full' ? 'Page fixes are waiting for their library to download.' : undefined}

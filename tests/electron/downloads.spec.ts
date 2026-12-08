@@ -5,7 +5,7 @@
 import { test, expect } from '@playwright/test';
 import { createServer, type Server } from 'node:http';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch, MOD } from './harness';
@@ -175,6 +175,19 @@ test('Move to Trash takes a finished file off the disk and out of the list', asy
   expect(problem).toBeNull();
   expect(existsSync(join(dir, 'norange-trash.zip'))).toBe(false);
   expect(await list(win)).toHaveLength(0);
+  await app.close();
+});
+
+test('a finished download whose file is deleted is listed as missing, and opening it says so', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kite-dl-'));
+  const { app, win } = await launch(undefined, [], { KITE_DOWNLOADS: dir, KITE_TEST_QUIET: '1' });
+  await start(win, `${base}/norange-gone.zip`);
+  await expect.poll(async () => (await list(win))[0]?.state, { timeout: 30000 }).toBe('completed');
+  expect((await list(win))[0].missing).toBeFalsy();
+  unlinkSync(join(dir, 'norange-gone.zip'));
+  const [entry] = await list(win);
+  expect(entry.missing).toBe(true);
+  expect(await win.evaluate((x) => (window as any).kite.downloadAction('open', x), entry.id)).toBe('That file was moved or deleted.');
   await app.close();
 });
 
