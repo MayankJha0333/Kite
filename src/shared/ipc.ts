@@ -12,6 +12,19 @@ export interface OpenRequest {
   spaceId?: string;
 }
 
+/** A site (or proxy) asking for a name and password: HTTP Basic, Digest or NTLM sign-in. */
+export interface AuthRequest {
+  id: string;
+  /** The site, or the proxy, asking. */
+  host: string;
+  realm: string;
+  isProxy: boolean;
+  /** False when the name and password would cross the network unprotected (http). */
+  secure: boolean;
+  /** An earlier try was refused. */
+  retry: boolean;
+}
+
 export interface LittleInit {
   url: string;
   windowId: number;
@@ -179,6 +192,8 @@ export interface KiteBridge {
   onOpen(cb: (req: OpenRequest) => void): () => void;
   onOpenSplit(cb: (v: { url: string; sourceTabId: string }) => void): () => void;
   onExternalUrl(cb: (url: string) => void): () => void;
+  /** A saved page (file: address) opened with Kite from Finder; it opens as a tab. */
+  onOpenFile(cb: (url: string) => void): () => void;
   onLittleToMain(cb: (v: { url: string; spaceId: string | null }) => void): () => void;
   openLittle(url: string): void;
   /** From a little window: hand the page to the main window. */
@@ -198,6 +213,9 @@ export interface KiteBridge {
   importBrowserExtensions(browser: BrowserId, profileDir: string): Promise<ImportExtensionsResult>;
   setDefaultBrowser(): Promise<boolean>;
   isDefaultBrowser(): Promise<boolean>;
+  /** After a start where the saved tabs couldn't be read: the day of the newest backup that can be ('' if none), else null. */
+  recoveredState(): Promise<string | null>;
+  revealBackup(): void;
   exportFile(name: string, text: string): Promise<boolean>;
   appInfo(): Promise<AppInfo>;
   /** Ask GitHub whether a newer Kite exists: the update, null when up to date, or a readable problem. */
@@ -334,6 +352,11 @@ export interface KiteBridge {
   onPasswordOffer(cb: (v: import('./passwords').PasswordOffer) => void): () => void;
   onPasswordOfferClosed(cb: (offerId: string) => void): () => void;
   answerPasswordOffer(offerId: string, answer: 'save' | 'never' | 'dismiss'): void;
+  /** A page needs an HTTP sign-in; answer with the name and password, or null to cancel. */
+  onAuthRequest(cb: (req: AuthRequest) => void): () => void;
+  /** The request went away by itself (its tab closed). */
+  onAuthClosed(cb: (id: string) => void): () => void;
+  answerAuth(id: string, answer: { user: string; pass: string } | null): void;
   onFillPrompt(cb: (v: import('./passwords').FillPrompt) => void): () => void;
   onFillPromptClosed(cb: (tabId: string) => void): () => void;
   onFillPromptKey(cb: (v: { tabId: string; key: import('./passwords').FillPromptKey }) => void): () => void;

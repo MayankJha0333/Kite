@@ -81,14 +81,15 @@ const FOCUSABLE = 'button:not(:disabled), summary, a[href], input:not(:disabled)
  */
 export function ExtensionReview({ preview, busy, onCancel, onInstall }: { preview: ExtensionPreview; busy: boolean; onCancel: () => void; onInstall: () => void }) {
   const ref = useRef<HTMLElement>(null);
-  const keep = useRef({ busy, onCancel, onInstall });
-  keep.current = { busy, onCancel, onInstall };
   const level = preview.verdict?.level;
   const futile = level === 'wont-work';
+  const keep = useRef({ busy, onCancel, onInstall, futile });
+  keep.current = { busy, onCancel, onInstall, futile };
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>('[data-testid="ext-install"]')?.focus();
+    // The default button is the one Return presses: Cancel for an extension that won't work, Add for the rest.
+    ref.current?.querySelector<HTMLElement>(keep.current.futile ? '[data-testid="ext-cancel"]' : '[data-testid="ext-install"]')?.focus();
     // Capture phase on the window: this dialog answers first, so Esc does not also close the sheet behind it.
     const key = (e: KeyboardEvent) => {
       const dialog = ref.current;
@@ -100,7 +101,8 @@ export function ExtensionReview({ preview, busy, onCancel, onInstall }: { previe
       } else if (e.key === 'Enter' && !(e.target as HTMLElement).closest('button, summary, a')) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (!keep.current.busy) keep.current.onInstall();
+        if (keep.current.futile) keep.current.onCancel();
+        else if (!keep.current.busy) keep.current.onInstall();
       } else if (e.key === 'Tab') {
         const stops = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
         if (!stops.length) return e.preventDefault();
@@ -115,7 +117,11 @@ export function ExtensionReview({ preview, busy, onCancel, onInstall }: { previe
     window.addEventListener('keydown', key, true);
     return () => {
       window.removeEventListener('keydown', key, true);
-      if (before?.isConnected && before !== document.body) before.focus({ preventScroll: true });
+      if (before?.isConnected && before !== document.body && !(before as HTMLButtonElement).disabled) before.focus({ preventScroll: true });
+      // Asked from the store bar, whose button was disabled while the question was open: its bar is the next stop.
+      else requestAnimationFrame(() => {
+        if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>('[data-testid="store-bar-open"], [data-testid="store-bar-add"]')?.focus({ preventScroll: true });
+      });
     };
   }, []);
 
@@ -137,8 +143,17 @@ export function ExtensionReview({ preview, busy, onCancel, onInstall }: { previe
           <p className="muted ext-dialog-trust">Only add extensions you trust. One that can read every website can see what you type there, passwords included.</p>
         </details>
         <div className="ext-dialog-actions">
-          <button className={`btn${futile ? ' primary' : ''}`} data-testid="ext-cancel" onClick={onCancel}>Cancel</button>
-          <button className={`btn${futile ? '' : ' primary'}`} data-testid="ext-install" disabled={busy} onClick={onInstall}>{futile ? 'Add anyway' : busy ? 'Adding…' : 'Add extension'}</button>
+          {futile ? (
+            <>
+              <button className="btn" data-testid="ext-install" disabled={busy} onClick={onInstall}>Add anyway</button>
+              <button className="btn primary" data-testid="ext-cancel" onClick={onCancel}>Cancel</button>
+            </>
+          ) : (
+            <>
+              <button className="btn" data-testid="ext-cancel" onClick={onCancel}>Cancel</button>
+              <button className="btn primary" data-testid="ext-install" disabled={busy} onClick={onInstall}>{busy ? 'Adding…' : 'Add extension'}</button>
+            </>
+          )}
         </div>
       </section>
     </div>

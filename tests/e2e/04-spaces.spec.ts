@@ -148,7 +148,10 @@ test.describe('spaces', () => {
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 10 });
     await page.mouse.up();
     await expect(todayRows(page)).toHaveCount(0);
-    await spaceBtn(page, 'Work').click();
+    // The tab left the list: the toast says where it went and can follow it.
+    await expect(page.getByTestId('toast')).toContainText('Moved to Work');
+    await page.getByTestId('toast').getByText('Show').click();
+    await expect(page.getByTestId('space-name')).toHaveText('Work');
     await expect(todayRows(page)).toHaveCount(1);
   });
 
@@ -262,5 +265,24 @@ test.describe('Space header and switcher: look', () => {
     await page.keyboard.press('Tab');
     await expect(home).toBeFocused();
     expect(await home.evaluate((el) => [getComputedStyle(el).outlineStyle, getComputedStyle(el).outlineOffset])).toEqual(['solid', '-2px']);
+  });
+
+  test('with many Spaces the one you are in and the plus stay in view, clear of Customize', async ({ page }) => {
+    await openApp(page);
+    for (let i = 0; i < 9; i++) await addSpace(page, `Space ${i}`);
+    const inView = async (el: ReturnType<Page['locator']>) => {
+      const b = (await el.boundingBox())!;
+      const bar = (await page.getByTestId('space-bar').boundingBox())!;
+      return b.x >= bar.x - 1 && b.x + b.width <= bar.x + bar.width + 1;
+    };
+    await expect(page.getByTestId('space-bar')).toHaveAttribute('data-overflow', '');
+    expect(await inView(page.locator('[data-space-dot][data-active]'))).toBe(true);
+    await page.getByTestId('space-bar').locator('[data-space-dot]').first().click();
+    await expect.poll(() => inView(page.locator('[data-space-dot][data-active]'))).toBe(true);
+    await expect(page.getByTestId('btn-new-space')).toBeInViewport();
+    await page.locator('.sb-footer').hover();
+    const bar = (await page.getByTestId('space-bar').boundingBox())!;
+    const cz = (await page.getByTestId('btn-settings').boundingBox())!;
+    expect(cz.x).toBeGreaterThanOrEqual(bar.x + bar.width);
   });
 });

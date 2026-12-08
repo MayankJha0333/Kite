@@ -159,6 +159,36 @@ test.describe('home page', () => {
     await expect(page.getByTestId('wg-timer')).toHaveAttribute('data-running', 'true');
   });
 
+  test('removing a widget from its own menu offers Undo, and so do the to-do list\'s removals', async ({ page }) => {
+    await openApp(page);
+    await addWidget(page, 'note');
+    await page.locator('textarea[data-testid^="wg-note-"]').fill('Remember the milk');
+    await page.locator('[data-testid^="widget-menu-"]').first().click();
+    await page.getByTestId('widget-remove').click();
+    await expect(page.locator('textarea[data-testid^="wg-note-"]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('textarea[data-testid^="wg-note-"]')).toHaveValue('Remember the milk');
+    await addWidget(page, 'todo');
+    await page.locator('input[data-testid^="wg-todo-input-"]').fill('Pay rent');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: /Remove “Pay rent”/ }).click();
+    await expect(page.getByTestId('wg-todo-item')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByTestId('wg-todo-item')).toHaveCount(1);
+  });
+
+  test('the focus timer keeps counting while another page is open', async ({ page }) => {
+    await openApp(page);
+    await addWidget(page, 'timer');
+    await page.getByTestId('wg-timer-start').click();
+    await expect(page.getByTestId('wg-timer')).toHaveAttribute('data-running', 'true');
+    await page.waitForTimeout(1200);
+    await newTab(page, 'example.com');
+    await page.getByTestId('btn-new-tab').click();
+    await expect(page.getByTestId('wg-timer')).toHaveAttribute('data-running', 'true');
+    await expect(page.getByTestId('wg-timer').locator('.wg-figure')).not.toHaveText('25:00');
+  });
+
   test('clicking away from the popover closes it and leaves focus where you clicked', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('start-add-shortcut').click();
@@ -200,6 +230,43 @@ test.describe('home page', () => {
     await page.getByTestId('shortcut-edit').click();
     await page.getByTestId('shortcut-remove-btn').click();
     await expect(page.getByTestId('start-favorite')).toHaveCount(0);
+  });
+
+  test('naming a new site leaves the other Favorites alone, and a name you chose is shown as typed', async ({ page }) => {
+    await openApp(page);
+    const add = async (url: string, name: string) => {
+      await page.getByTestId('start-add-shortcut').click();
+      await page.getByTestId('shortcut-url').fill(url);
+      await page.getByTestId('shortcut-name').fill(name);
+      await page.getByTestId('shortcut-save').click();
+      await expect(page.getByTestId('shortcut-editor')).toHaveCount(0);
+    };
+    await add('bbc.co.uk', '');
+    await add('example.com', 'My Example');
+    const tiles = page.getByTestId('start-favorite');
+    await expect(tiles).toHaveCount(2);
+    // Each stays where it was added, next to the Add tile, and keeps its own name.
+    await expect(tiles.nth(0)).toContainText('Bbc');
+    await expect(tiles.nth(1)).toContainText('My Example');
+    // A long name with a dot in it is the person's, so it is shown whole.
+    await add('github.com', 'Work code v1.2 for the whole team');
+    await expect(tiles.nth(2).locator('.start-tile-name')).toHaveText('Work code v1.2 for the whole team');
+  });
+
+  test('text that is not a web address is refused with a message under the field, not saved as a search', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('start-add-shortcut').click();
+    await page.getByTestId('shortcut-url').fill('not a url at all');
+    await page.getByTestId('shortcut-save').click();
+    await expect(page.getByTestId('shortcut-editor')).toBeVisible();
+    await expect(page.getByTestId('shortcut-error')).toHaveText('Type a web address, like example.com');
+    await expect(page.getByTestId('shortcut-url')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByTestId('start-favorite')).toHaveCount(0);
+    // Typing again clears it, and an address in any script is accepted.
+    await page.getByTestId('shortcut-url').fill('日本語.jp');
+    await expect(page.getByTestId('shortcut-error')).toHaveCount(0);
+    await page.getByTestId('shortcut-save').click();
+    await expect(page.getByTestId('start-favorite')).toHaveCount(1);
   });
 
   test('dragging a sidebar tab onto the favorites grid adds it to Favorites', async ({ page }) => {
@@ -255,6 +322,9 @@ test.describe('home page', () => {
     await closeCustomize(page);
     await expect(page.getByTestId('empty-state')).toHaveAttribute('data-backdrop', 'aurora');
     await expect(page.getByTestId('empty-state')).toHaveAttribute('data-tone', 'dark');
+    // Aurora is too busy for a halo alone: its words sit on a plate (a translucent fill, no blur).
+    await expect(page.getByTestId('empty-state')).toHaveAttribute('data-plate', 'true');
+    await expect(page.locator('.start-sec > .section-label').first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(page.getByTestId('start-bg')).toHaveCSS('background-image', /aurora.*\.jpg/);
     await expect(page.getByTestId('app')).toHaveAttribute('data-backdrop', 'aurora');
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');

@@ -195,15 +195,15 @@ test.describe('settings: tabs, search, keyboard, data', () => {
     await openApp(page);
     await openSettings(page, 'keys');
     const rows = page.getByTestId('keys-list').locator('.key-row');
-    await page.getByTestId('keys-search').fill('zoom');
+    await page.getByTestId('settings-search').fill('zoom');
     await expect(rows).toHaveCount(3);
-    await page.getByTestId('keys-search').fill('⌘R');
+    await page.getByTestId('settings-search').fill('⌘R');
     await expect(rows.first()).toContainText('Reload page');
-    await page.getByTestId('keys-search').fill('no such thing');
-    await expect(page.getByTestId('keys-nomatch')).toBeVisible();
+    await page.getByTestId('settings-search').fill('no such thing');
+    await expect(page.getByTestId('settings-nomatch')).toBeVisible();
     // Esc empties the field first; Settings stays open.
-    await page.getByTestId('keys-search').press('Escape');
-    await expect(page.getByTestId('keys-search')).toHaveValue('');
+    await page.getByTestId('settings-search').press('Escape');
+    await expect(page.getByTestId('settings-search')).toHaveValue('');
     await expect(page.getByTestId('key-btn-reload')).toBeVisible();
   });
 
@@ -259,8 +259,8 @@ test.describe('settings layout and search', () => {
     const tabs = page.locator('.settings-tab');
     await expect(tabs).toHaveCount(5);
     await page.getByTestId('settings-search').fill('cookie');
-    // Cookie notices live in Shields, clearing cookies under your data: both in the Privacy tab.
-    await expect(tabs).toHaveCount(1);
+    // Cookie notices live in Shields, clearing cookies under your data: both in the Privacy tab. A shortcut also clears cookies, so Shortcuts matches too.
+    await expect(tabs).toHaveCount(2);
     await expect(page.getByTestId('settings-privacy')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('[data-section]')).toHaveCount(2);
     await expect(page.locator('[data-hit]')).toContainText('Hide cookie notices');

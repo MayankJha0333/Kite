@@ -11,7 +11,7 @@ import { FIELD, HUE_SPAN, MAX_DOTS, THEME_PRESETS, addedDot, clampUnit, colourAt
 import { BACKDROPS, backdropPatch } from '@shared/backdrops';
 import { backdropUrl } from '../backdrops';
 import { setSpaceTheme } from '@shared/spaces';
-import type { ID, SpaceTheme } from '@shared/types';
+import type { ID, SpaceTheme, ThemeMode } from '@shared/types';
 import { act, toast, useKite } from '../store';
 import { addImage, ImageError, useImageUrl } from '../images';
 import { Segmented, Slider } from './Sheet';
@@ -217,7 +217,7 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
 }
 
 /** Ready-made looks as one grid of gradient tiles: one press sets the colours, strength and light or dark. */
-function Looks({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
+function Looks({ spaceId, theme: t, keepMode }: { spaceId: ID; theme: SpaceTheme; keepMode?: ThemeMode | null }) {
   const preset = presetOf(t);
   const chosen = THEME_PRESETS.findIndex((p) => p.id === preset);
   return (
@@ -243,7 +243,7 @@ function Looks({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
               onClick={(e) => {
                 e.preventDefault();
                 // Calm Air keeps the light or dark you set; the others bring their own.
-                setTheme(spaceId, p.id === 'quiet' ? { ...presetPatch(p.id), mode: t.mode } : presetPatch(p.id));
+                setTheme(spaceId, keepMode ? { ...presetPatch(p.id), mode: keepMode } : p.id === 'quiet' ? { ...presetPatch(p.id), mode: t.mode } : presetPatch(p.id));
               }}
             />
           );
@@ -254,10 +254,10 @@ function Looks({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
 }
 
 /** Kite's pictures, your own, and none. Picking one replaces the colour; the next colour you drag brings it back. */
-function Pictures({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
+function Pictures({ spaceId, theme: t, keepMode }: { spaceId: ID; theme: SpaceTheme; keepMode?: ThemeMode | null }) {
   const [busy, setBusy] = useState(false);
   const photoUrl = useImageUrl(t.photo?.id);
-  const set = (patch: Partial<SpaceTheme>) => setTheme(spaceId, patch);
+  const set = (patch: Partial<SpaceTheme>) => setTheme(spaceId, keepMode ? { ...patch, mode: keepMode } : patch);
   const upload = async (file: File | undefined) => {
     if (!file) return;
     setBusy(true);
@@ -305,7 +305,7 @@ function Pictures({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
 }
 
 /** The two tabs: the colour field with the looks, or the pictures. */
-function Panel({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
+function Panel({ spaceId, theme: t, keepMode }: { spaceId: ID; theme: SpaceTheme; keepMode?: ThemeMode | null }) {
   const [tab, setTab] = useState<'colour' | 'picture'>(hasPicture(t) ? 'picture' : 'colour');
   return (
     <>
@@ -313,11 +313,11 @@ function Panel({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
       {tab === 'colour' ? (
         <>
           <ColourField spaceId={spaceId} theme={t} />
-          <Looks spaceId={spaceId} theme={t} />
+          <Looks spaceId={spaceId} theme={t} keepMode={keepMode} />
         </>
       ) : (
         <>
-          <Pictures spaceId={spaceId} theme={t} />
+          <Pictures spaceId={spaceId} theme={t} keepMode={keepMode} />
         </>
       )}
     </>
@@ -327,11 +327,12 @@ function Panel({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) {
 /**
  * The short version: the two tabs. Used where there is little room or the person has only
  * just arrived (Customize, the first-run look step), both of which have their own Mode.
+ * `keepMode` is a Mode the person already chose: picking a look or picture then leaves it alone.
  */
-export function PresetPicker({ spaceId }: { spaceId: ID }) {
+export function PresetPicker({ spaceId, keepMode }: { spaceId: ID; keepMode?: ThemeMode | null }) {
   const t = useTheme(spaceId);
   if (!t) return null;
-  return <Panel spaceId={spaceId} theme={t} />;
+  return <Panel spaceId={spaceId} theme={t} keepMode={keepMode} />;
 }
 
 /** The editor: the two tabs, then Mode, Intensity and Grain for whichever is open. */

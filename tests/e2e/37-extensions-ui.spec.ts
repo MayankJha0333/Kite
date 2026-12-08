@@ -247,6 +247,19 @@ test.describe('Verdict', () => {
     await expect(page.getByTestId('toast').last()).toContainText('“Dark Pages” installed');
   });
 
+  test('for one that won’t work, Cancel is the default: rightmost, focused, and what Enter presses', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.extensionPreview = arg', { ...preview, verdict: wont });
+    await newTab(page, STORE);
+    await page.getByTestId('store-bar-add').click();
+    await expect(page.getByTestId('ext-cancel')).toBeFocused();
+    const [add, cancel] = await Promise.all([page.getByTestId('ext-install').boundingBox(), page.getByTestId('ext-cancel').boundingBox()]);
+    expect(cancel!.x).toBeGreaterThan(add!.x);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('ext-review')).toHaveCount(0);
+    await expect(page.getByTestId('toast').filter({ hasText: 'installed' })).toHaveCount(0);
+  });
+
   test('one that works keeps the primary “Add extension”', async ({ page }) => {
     await openApp(page);
     await hooks(page, 't.extensionPreview = arg', { ...preview, verdict: works });

@@ -1,13 +1,12 @@
 // The home page's widgets: clock, weather, note, to-do, calendar, focus timer.
 // Each gets its saved data and a `set` that patches it (saved with everything else).
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSun, ListChecks, Pause, Play, Plus, RotateCcw, Snowflake, StickyNote, Sun, Timer, Wind, X, type LucideIcon } from 'lucide-react';
 import type { Widget, WeatherReport, WidgetKind } from '@shared/home';
-import { toF, weatherText } from '@shared/home';
+import { toF, updateWidget, weatherText } from '@shared/home';
 import { bridge } from '../../platform';
-import { toast } from '../../store';
-import { playSound } from '../../sound';
+import { undoable } from '../../commands';
 
 export interface WidgetProps {
   widget: Widget;
@@ -160,6 +159,8 @@ export function TodoWidget({ data, set, widget }: WidgetProps) {
   const items = useMemo(() => (Array.isArray(data.items) ? (data.items as Todo[]).filter((t) => t && typeof t.text === 'string') : []), [data.items]);
   const [draft, setDraft] = useState('');
   const save = (next: Todo[]) => set({ items: next });
+  // Taking things away offers Undo (as everywhere else).
+  const drop = (label: string, next: Todo[]) => undoable(label, (d) => updateWidget(d.home, widget.id, { items: next }));
   const left = items.filter((t) => !t.done).length;
   return (
     <div className="wg-todo">
@@ -181,14 +182,14 @@ export function TodoWidget({ data, set, widget }: WidgetProps) {
           <li key={t.id} data-done={t.done || undefined} data-testid="wg-todo-item">
             <input type="checkbox" className="checkbox" checked={t.done} aria-label={t.done ? 'Mark not done' : 'Mark done'} onChange={() => save(items.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))} />
             <span className="wg-todo-text">{t.text}</span>
-            <button className="icon-btn small wg-todo-x" aria-label={`Remove “${t.text}”`} onClick={() => save(items.filter((x) => x.id !== t.id))}><X size={14} /></button>
+            <button className="icon-btn small wg-todo-x" aria-label={`Remove “${t.text}”`} onClick={() => drop('Removed a to-do', items.filter((x) => x.id !== t.id))}><X size={14} /></button>
           </li>
         ))}
       </ul>
       {items.length > 0 && (
         <div className="wg-todo-foot">
           <span className="muted">{left} left</span>
-          {items.some((t) => t.done) && <button className="btn small ghost" onClick={() => save(items.filter((t) => !t.done))}>Clear done</button>}
+          {items.some((t) => t.done) && <button className="btn small ghost" onClick={() => drop('Cleared done to-dos', items.filter((t) => !t.done))}>Clear done</button>}
         </div>
       )}
     </div>
@@ -227,46 +228,25 @@ export function CalendarWidget({ data, set }: WidgetProps) {
 
 export function TimerWidget({ data, set }: WidgetProps) {
   const minutes = Math.round(num(data.minutes, 25));
-  const [endAt, setEndAt] = useState<number | null>(null);
-  const [left, setLeft] = useState(minutes * 60);
-  const paused = useRef<number | null>(null);
+  // The countdown is saved with the widget (endAt while it runs, pausedLeft while paused), so it
+  // keeps going while another page is open. watchHome (firstRun.ts) rings it when it ends.
+  const endAt = typeof data.endAt === 'number' ? data.endAt : null;
+  const pausedLeft = typeof data.pausedLeft === 'number' ? data.pausedLeft : null;
+  const [, setTick] = useState(0);
   useEffect(() => {
     if (endAt === null) return;
-    const tick = () => {
-      const s = Math.max(0, Math.round((endAt - Date.now()) / 1000));
-      setLeft(s);
-      if (s === 0) {
-        setEndAt(null);
-        playSound('done', true);
-        toast('Time’s up. Take a break.');
-      }
-    };
-    tick();
-    const t = setInterval(tick, 500);
+    const t = setInterval(() => setTick((n) => n + 1), 500);
     return () => clearInterval(t);
   }, [endAt]);
-  useEffect(() => {
-    if (endAt === null && paused.current === null) setLeft(minutes * 60);
-  }, [minutes, endAt]);
   const running = endAt !== null;
-  const start = () => {
-    const secs = paused.current ?? minutes * 60;
-    paused.current = null;
-    setEndAt(Date.now() + secs * 1000);
-  };
-  const pause = () => {
-    paused.current = left;
-    setEndAt(null);
-  };
-  const reset = () => {
-    paused.current = null;
-    setEndAt(null);
-    setLeft(minutes * 60);
-  };
+  const left = running ? Math.max(0, Math.round((endAt - Date.now()) / 1000)) : (pausedLeft ?? minutes * 60);
+  const start = () => set({ endAt: Date.now() + left * 1000, pausedLeft: null });
+  const pause = () => set({ endAt: null, pausedLeft: left });
+  const reset = () => set({ endAt: null, pausedLeft: null });
   const mm = String(Math.floor(left / 60)).padStart(2, '0');
   const ss = String(left % 60).padStart(2, '0');
   const total = minutes * 60;
-  const idle = !running && paused.current === null;
+  const idle = !running && pausedLeft === null;
   return (
     <div className="wg-timer" data-running={running || undefined} data-testid="wg-timer">
       <div className="wg-timer-top">

@@ -1,5 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
+// Another checkout can run this suite at the same time on its own port: KITE_WEB_PORT=5190 npm run test:e2e
+const PORT = Number(process.env.KITE_WEB_PORT) || 5174;
+const BASE = `http://localhost:${PORT}/`;
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 30_000,
@@ -10,14 +14,14 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: [['list']],
   use: {
-    baseURL: 'http://localhost:5174/',
+    baseURL: BASE,
     viewport: { width: 1280, height: 800 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'npx vite --port 5174 --strictPort',
-    url: 'http://localhost:5174/',
+    command: `npx vite --port ${PORT} --strictPort`,
+    url: BASE,
     reuseExistingServer: true,
     timeout: 60_000,
   },

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab, todayRows, activeRowTitle, MOD } from './fixtures';
+import { test, expect, openApp, newTab, todayRows, activeRowTitle, MOD, openLook } from './fixtures';
 
 /** Contrast of an element's text against what is painted behind it: its own fills, on top of `surface`. */
 async function contrastOn(page: Page, selector: string, surface: string) {
@@ -267,5 +267,32 @@ test.describe('command bar', () => {
     await page.getByTestId('cb-input').fill('toggle light');
     await page.keyboard.press('Enter');
     expect(await page.getByTestId('app').getAttribute('data-theme')).not.toBe(first);
+  });
+
+  test('in Light mode the bar is matte paper with dark text; in Dark it keeps Arc\'s blurred dark slab', async ({ page }) => {
+    await openApp(page);
+    const style = () => page.locator('.cb').evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { bg: cs.backgroundColor, blur: cs.backdropFilter, text: getComputedStyle(el.querySelector('.cb-input')!).color, width: el.getBoundingClientRect().width };
+    });
+    await openLook(page);
+    await page.getByTestId('space-mode-dark').click();
+    await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
+    await page.getByTestId('sheet-close').click();
+    await page.keyboard.press(`${MOD}+t`);
+    const dark = await style();
+    expect(dark.blur).toContain('blur');
+    expect(dark.text).toBe('rgb(255, 255, 255)');
+    await page.keyboard.press('Escape');
+    await openLook(page);
+    await page.getByTestId('space-mode-light').click();
+    await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
+    await page.getByTestId('sheet-close').click();
+    await page.keyboard.press(`${MOD}+t`);
+    const light = await style();
+    expect(light.blur).toBe('none');
+    expect(Number(/\d+/.exec(light.bg)![0])).toBeGreaterThan(200); // paper, opaque
+    expect(light.text).not.toBe('rgb(255, 255, 255)');
+    expect(light.width).toBe(dark.width); // same geometry
   });
 });

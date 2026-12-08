@@ -267,7 +267,7 @@ body.resizing-v * {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 2px #3139fb, 0 0 10px rgba(49, 57, 251, 0.45);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
   pointer-events: none;
 }
 
@@ -277,15 +277,15 @@ body.resizing-v * {
   height: 32px;
   padding: 0 8px;
   border-radius: 10px 10px 0 0;
-  /* Arc's dark page colour: the header and a dark page read as one sheet. */
-  background: #222222;
+  background: var(--surface-1);
   color: var(--ink-2);
+  box-shadow: inset 0 -0.5px 0 var(--line);
   pointer-events: auto;
 }
 
 .pane-frame[data-focused] .pane-head {
-  background: #dedef8;
-  color: #1c1c3c;
+  background: color-mix(in srgb, var(--surface-1), var(--ink) 12%);
+  color: var(--ink);
 }
 
 .pane-frame[data-focused] .pane-handle {
@@ -998,6 +998,11 @@ body.resizing .split-divider::after {
 
 .site-info-foot > .btn {
   margin: 0 8px 0 -8px;
+}
+
+.site-info-foot > .site-info-confirm {
+  flex: 1 0 100%;
+  margin: 0;
 }
 
 /* ---- a page that didn't load ------------------------------------------------- */

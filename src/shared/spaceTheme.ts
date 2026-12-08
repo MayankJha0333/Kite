@@ -297,6 +297,32 @@ export function gradientLuma(g: { colors: string[] }): number {
   return g.colors.reduce((s, c) => s + lum(c), 0) / g.colors.length;
 }
 
+/** WCAG relative luminance (0–1) of "#rrggbb": gamma-decoded, so it is what contrast ratios are computed from. */
+const relativeLuminance = (h: string): number => {
+  const n = parseInt(h.slice(1), 16);
+  const lin = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+};
+
+/** Luminance of the page's two inks (dark and light) on the plain Kite palette, which fixes where each starts to win. */
+const INK_DARK = 0.015;
+const INK_LIGHT = 0.95;
+const gradientMean = (g: { colors: string[] }) => g.colors.reduce((s, c) => s + relativeLuminance(c), 0) / g.colors.length;
+
+/**
+ * Which ink reads on a gradient: the one with the better contrast against its average colour (dark ink
+ * above luminance 0.2). The gamma-encoded average this replaces called mid-greens dark.
+ */
+export function gradientTone(g: { colors: string[] }): 'light' | 'dark' {
+  return gradientMean(g) > Math.sqrt((INK_DARK + 0.05) * (INK_LIGHT + 0.05)) - 0.05 ? 'light' : 'dark';
+}
+
+/** True when even the better ink is under 5:1 on the gradient's average colour: words need a plate, not just a halo. */
+export function gradientNeedsPlate(g: { colors: string[] }): boolean {
+  const m = gradientMean(g) + 0.05;
+  return Math.max((INK_LIGHT + 0.05) / m, m / (INK_DARK + 0.05)) < 5;
+}
+
 /**
  * Hues for further Spaces: the default colours turned round the colour wheel, so each Space
  * is told apart. The turns are picked so no accent lands on yellow, which has to be darkened

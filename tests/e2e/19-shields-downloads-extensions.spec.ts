@@ -52,7 +52,7 @@ test.describe('Shields and privacy settings', () => {
     await expect(page.getByTestId('shields-allow-list').locator('.chip')).toHaveText(['example.com ×']);
     await page.getByTestId('shields-allow-input').fill('not a site!');
     await page.getByTestId('shields-allow-add').click();
-    await expect(page.getByTestId('toast').last()).toContainText('example.com');
+    await expect(page.getByTestId('allow-problem')).toContainText('example.com');
     await expect(page.getByTestId('shields-allow-list').locator('.chip')).toHaveCount(1);
     await page.getByLabel('Remove example.com').click();
     await expect(page.getByTestId('shields-allow-list').locator('.chip')).toHaveCount(0);
@@ -71,6 +71,16 @@ test.describe('Shields and privacy settings', () => {
     await page.getByTestId('shields-enabled').click();
     expect(await page.locator('.set-row[data-off]').count()).toBeGreaterThan(before + 5);
     await expect(page.getByTestId('shields-refresh')).toHaveCount(0);
+  });
+
+  test('with Shields off in Settings the site switch is disabled and says why', async ({ page }) => {
+    await openApp(page);
+    await openAdblock(page);
+    await page.getByTestId('shields-enabled').click();
+    await newTab(page, 'https://news.example.com');
+    await page.getByTestId('url-security').click();
+    await expect(page.getByTestId('site-info-blocked')).toHaveText('Turned off in Settings');
+    await expect(page.getByTestId('site-info-shields')).toBeDisabled();
   });
 
   test('address bar: shows how secure the page is, what was blocked, and a per-site switch', async ({ page }) => {
@@ -95,7 +105,14 @@ test.describe('Shields and privacy settings', () => {
     await expect(page.getByTestId('url-security')).toHaveAttribute('data-level', 'insecure');
     await page.getByTestId('url-security').click();
     await expect(page.getByTestId('site-info-title')).toHaveText('Not secure');
+    // The first press only asks; nothing is erased until the second.
     await page.getByTestId('site-info-clear').click();
+    await expect(page.getByTestId('site-info-clear-confirm')).toBeVisible();
+    expect(await hooks<string[]>(page, 't.calls')).not.toContain('clear:plain.example.org:cookies+storage');
+    await page.getByTestId('site-info-clear-cancel').click();
+    await expect(page.getByTestId('site-info-clear')).toBeVisible();
+    await page.getByTestId('site-info-clear').click();
+    await page.getByTestId('site-info-clear-confirm').click();
     expect(await hooks<string[]>(page, 't.calls')).toContain('clear:plain.example.org:cookies+storage');
   });
 
@@ -176,7 +193,7 @@ test.describe('Downloads panel', () => {
     await openApp(page);
     await newTab(page, 'https://video.example.com');
     await page.keyboard.press(`${MOD}+Shift+j`);
-    await expect(page.getByTestId('page-media')).toContainText('No downloadable video');
+    await expect(page.getByTestId('page-media')).toContainText('Nothing on this page to save');
     await hooks(page, 't.media = arg', [
       { url: 'https://cdn.example.com/clip.mp4', kind: 'video', mime: 'video/mp4', size: 8_400_000, label: 'clip.mp4' },
       { url: 'https://cdn.example.com/master.m3u8', kind: 'stream', mime: 'application/vnd.apple.mpegurl', size: 0, label: 'master.m3u8' },

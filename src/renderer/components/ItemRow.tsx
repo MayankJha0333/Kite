@@ -108,7 +108,7 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
       onPointerEnter={() => warmTab(id)}
       onKeyDown={(e) => rowKeys(e, () => selectItem(id))}
       onAuxClick={(e) => e.button === 1 && closeItemCmd(id)}
-      onDoubleClick={(e) => !(e.metaKey || e.ctrlKey || e.shiftKey) && setUi({ renaming: id })}
+      onDoubleClick={(e) => item.kind !== 'split' && !(e.metaKey || e.ctrlKey || e.shiftKey) && setUi({ renaming: id })}
       onContextMenu={(e) => void openRowMenu(e, id, picked)}
       title={item.kind === 'tab' ? `${title}\n${item.url}${awayFromHome ? '\nThis pinned tab has moved on from its page.' : ''}${asleep ? '\nAsleep to save memory. Opens instantly when you click.' : ''}` : title}
     >

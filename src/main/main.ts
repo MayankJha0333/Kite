@@ -11,6 +11,7 @@ import {
   Menu,
   nativeTheme,
   net,
+  screen,
   session,
   shell,
   webContents as allWebContents,
@@ -21,7 +22,8 @@ import {
   nativeImage,
 } from 'electron';
 import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, extname } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { fetchSuggestions } from './searchSuggestions';
 import { findSiteIcon, type IconFetch } from './siteIcons';
 import { homedir } from 'node:os';
@@ -49,7 +51,8 @@ import { keychainCipher } from './passwords/keychain';
 import { askMacOwner, cancelMacOwnerPrompt } from './passwords/macAuth';
 import { Vault } from './passwords/vault';
 import { checkForUpdate } from './updates';
-import { isUpdateUrl } from '../shared/updates';
+import { pollUntil } from './poll';
+import { isUpdateUrl, type UpdateInfo } from '../shared/updates';
 import { setupClaude } from './claude';
 import { setupBrowserImport } from './browserImport';
 import { clientHints } from './clientHints';
@@ -188,7 +191,12 @@ function setupFeatures() {
     session: (partition) => ensureJar(partition),
     window: () => BrowserWindow.getFocusedWindow() ?? mainWindow,
     onChange: (list) => toMain('downloads-state', list),
-    onDone: (entry) => toMain('download-done', entry),
+    onDone: (entry) => {
+      toMain('download-done', entry);
+      const update = updateDownloads.get(entry.url);
+      if (update && entry.state === 'completed') void updateDownloaded(update, entry.path);
+    },
+    trusted: (chain) => chain.some((u) => updateDownloads.has(u)),
     onDownloadOnlyPage: (wc) => {
       // A page that turned into a download never finished loading, so it isn't registered yet: its window finds the tab by page id.
       const host = pages.get(wc.id)?.host ?? wc.hostWebContents;
@@ -355,10 +363,66 @@ function lockKiteWindow(win: BrowserWindow) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 }
 
+/** Where the main window was left: its normal size and place, and whether it was maximized or full screen. */
+interface SavedWindow {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  maximized: boolean;
+  fullscreen: boolean;
+}
+const windowFile = () => join(app.getPath('userData'), 'window.json');
+/** Tests start at the default size, unless one asks to see the window remembered (KITE_TEST_WINDOW_STATE). */
+const remembersWindow = !process.env.KITE_TEST || !!process.env.KITE_TEST_WINDOW_STATE;
+
+/** The saved window, if it still fits on a screen that is connected (at least 100 x 100 of it showing). */
+function readWindowState(): SavedWindow | null {
+  if (!remembersWindow) return null;
+  try {
+    const raw = JSON.parse(readFileSync(windowFile(), 'utf8')) as Partial<SavedWindow>;
+    const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null);
+    const [x, y, width, height] = [n(raw.x), n(raw.y), n(raw.width), n(raw.height)];
+    if (x === null || y === null || width === null || height === null || width < 720 || height < 480 || width > 20000 || height > 20000) return null;
+    const area = screen.getDisplayMatching({ x, y, width, height }).workArea;
+    const shownW = Math.min(x + width, area.x + area.width) - Math.max(x, area.x);
+    const shownH = Math.min(y + height, area.y + area.height) - Math.max(y, area.y);
+    if (shownW < 100 || shownH < 100) return null;
+    return { x, y, width, height, maximized: raw.maximized === true, fullscreen: raw.fullscreen === true };
+  } catch {
+    return null;
+  }
+}
+
+function keepWindowState(win: BrowserWindow) {
+  if (!remembersWindow) return;
+  const save = () => {
+    if (win.isDestroyed()) return;
+    const b = win.getNormalBounds();
+    try {
+      writeFileSync(windowFile(), JSON.stringify({ ...b, maximized: win.isMaximized(), fullscreen: win.isFullScreen() } satisfies SavedWindow));
+    } catch {
+      /* the window is only a convenience */
+    }
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(save, 500);
+  };
+  for (const ev of ['resize', 'move', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'] as const) win.on(ev as 'resize', soon);
+  win.on('close', () => {
+    clearTimeout(timer);
+    save();
+  });
+}
+
 function createMainWindow(): BrowserWindow {
+  const saved = readWindowState();
   const win = new BrowserWindow({
-    width: 1360,
-    height: 880,
+    width: saved?.width ?? 1360,
+    height: saved?.height ?? 880,
+    ...(saved ? { x: saved.x, y: saved.y } : {}),
     minWidth: 720,
     minHeight: 480,
     title: 'Kite',
@@ -370,7 +434,12 @@ function createMainWindow(): BrowserWindow {
     webPreferences: baseWebPreferences(),
   });
   lockKiteWindow(win);
-  win.once('ready-to-show', () => present(win));
+  keepWindowState(win);
+  win.once('ready-to-show', () => {
+    if (saved?.fullscreen) win.setFullScreen(true);
+    else if (saved?.maximized) win.maximize();
+    present(win);
+  });
   win.loadURL(rendererUrl());
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;
@@ -378,7 +447,11 @@ function createMainWindow(): BrowserWindow {
   // Read early, so the first tabs already name Kite.
   win.webContents.once('dom-ready', () => void hints.learn(win.webContents));
   win.webContents.on('did-finish-load', () => {
-    while (pendingExternal.length) win.webContents.send('external-url', pendingExternal.shift());
+    while (pendingExternal.length) {
+      const url = pendingExternal.shift()!;
+      if (/^file:/i.test(url)) handleExternalUrl(url);
+      else win.webContents.send('external-url', url);
+    }
   });
   // Kite's own UI process died (it should never, but a page can't take it down either way):
   // reload it. Everything is saved to disk, so nothing is lost. Twice in a minute means
@@ -662,6 +735,7 @@ const testHooks = process.env.KITE_TEST
       isMac,
       network: () => network,
       downloads: () => downloads,
+      downloadUpdate: (u: UpdateInfo) => downloadUpdate(u),
       extensions: () => extensions,
       engine: () => engine,
       permissions: () => permissions,
@@ -830,19 +904,77 @@ async function capturePage(wc: WebContents, full: boolean): Promise<{ value: { p
 /** Links to other apps (mailto:, zoommtg: …): safe ones open, anything else asks first. */
 const SAFE_SCHEMES = /^(mailto|tel|sms|facetime|facetime-audio|webcal|maps|zoommtg|zoomus|msteams|slack|spotify|tg|whatsapp):/i;
 async function openOutside(url: string, from: WebContents) {
-  if (SAFE_SCHEMES.test(url)) return void shell.openExternal(url).catch(() => undefined);
   const scheme = url.split(':')[0];
   const win = BrowserWindow.fromWebContents(from) ?? mainWindow ?? undefined;
-  const opts = {
-    type: 'question' as const,
-    buttons: ['Cancel', 'Open'],
+  const say = (opts: Electron.MessageBoxOptions) => (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
+  const cantOpen = () =>
+    void say({ type: 'info', message: `Kite can’t open this “${scheme}:” link`, detail: 'No app on this Mac opens links like this. Install the app that made the link, then try again.', buttons: ['OK'] });
+  // macOS can say which app would take the link; none means the click would otherwise do nothing.
+  const appName = app.getApplicationNameForProtocol(url);
+  if (isMac && !appName) return cantOpen();
+  if (SAFE_SCHEMES.test(url)) return void shell.openExternal(url).catch(cantOpen);
+  const name = appName || 'another app';
+  const res = await say({
+    type: 'question',
+    buttons: ['Cancel', appName ? `Open ${appName}` : 'Open'],
     defaultId: 0,
     cancelId: 0,
-    message: `Open “${scheme}:” link in another app?`,
+    message: `Open this link in ${name}?`,
     detail: `A page wants to open:\n${url.slice(0, 300)}\n\nOnly continue if you trust it.`,
+  });
+  if (res.response === 1) shell.openExternal(url).catch(cantOpen);
+}
+
+/** Sign-ins (HTTP Basic, Digest, NTLM, proxy) waiting for an answer, by request id. */
+const signIns = new Map<string, { answer: (v: { user: string; pass: string } | null) => void; host: WebContents }>();
+let signInCount = 0;
+/** When a name and password was last sent to a site's realm from a page (so a second ask means it was refused). */
+const signInTried = new Map<string, number>();
+
+/**
+ * A site or proxy asked for a name and password. Only web pages are answered, through a sheet in the
+ * window that shows the page; everything else (extension pages, Kite's own UI) is cancelled. The typed
+ * password goes straight to Chromium's callback: it is never logged or stored.
+ */
+function askToSignIn(wc: WebContents | null | undefined, details: Electron.AuthenticationResponseDetails & { firstAuth?: boolean }, authInfo: Electron.AuthInfo, callback: (user?: string, pass?: string) => void) {
+  const cancel = () => callback();
+  if (!wc || wc.isDestroyed() || !webPages.has(wc.id)) return cancel();
+  const host = pages.get(wc.id)?.host ?? (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null);
+  if (!host || host.isDestroyed()) return cancel();
+  const site = authInfo.host + (authInfo.port && ![80, 443].includes(authInfo.port) ? `:${authInfo.port}` : '');
+  if (host !== mainWindow?.webContents) {
+    // A Little window has no sign-in sheet: say why the page can't load.
+    const win = BrowserWindow.fromWebContents(host) ?? undefined;
+    const opts = { type: 'info' as const, message: `${site} needs a name and password`, detail: 'Kite can’t ask for them in this window. Open the page in your main Kite window to sign in.', buttons: ['OK'] };
+    void (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
+    return cancel();
+  }
+  const id = `auth-${++signInCount}`;
+  const tried = `${wc.id}|${site}|${authInfo.realm}`;
+  const retry = details.firstAuth === false || Date.now() - (signInTried.get(tried) ?? 0) < 60_000;
+  let done = false;
+  const finish = (v: { user: string; pass: string } | null, tell: boolean) => {
+    if (done) return;
+    done = true;
+    signIns.delete(id);
+    wc.removeListener('destroyed', closed);
+    host.removeListener('destroyed', closed);
+    if (tell && !host.isDestroyed()) host.send('auth-closed', id);
+    if (v) {
+      signInTried.set(tried, Date.now());
+      if (signInTried.size > 100) signInTried.delete(signInTried.keys().next().value!);
+      callback(v.user, v.pass);
+    } else {
+      signInTried.delete(tried);
+      callback();
+    }
   };
-  const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
-  if (res.response === 1) shell.openExternal(url).catch(() => undefined);
+  // The tab (or the window) went away while the sheet was open.
+  const closed = () => finish(null, true);
+  wc.once('destroyed', closed);
+  host.once('destroyed', closed);
+  signIns.set(id, { answer: (v) => finish(v, false), host });
+  host.send('auth-request', { id, host: site, realm: String(authInfo.realm ?? '').slice(0, 200), isProxy: !!authInfo.isProxy, secure: /^https:/i.test(details.url ?? ''), retry });
 }
 
 let popupTimes: number[] = [];
@@ -998,7 +1130,20 @@ function registerGlobalHotkey() {
   }
 }
 
+/** A web address, or a local page the person opened with Kite (see 'open-file'). */
+const isHtmlFile = (p: string) => /^\.(html?|xhtml)$/i.test(extname(p)) && existsSync(p);
 function handleExternalUrl(url: string) {
+  if (/^file:/i.test(url)) {
+    // A local page always opens as a tab in the main window: Little windows only show web addresses.
+    const win = ensureMainWindow();
+    const open = () => {
+      win.webContents.send('open-file', url);
+      present(win);
+    };
+    if (win.webContents.isLoading()) win.webContents.once('did-finish-load', open);
+    else open();
+    return;
+  }
   if (!isWebUrl(url)) return;
   const win = mainWindow;
   if (win && !win.isDestroyed() && !win.webContents.isLoading()) win.webContents.send('external-url', url);
@@ -1060,6 +1205,12 @@ function setupIpc() {
 
   handle('state:load', () => storage.load());
   handle('state:save', (_e, json: string) => storage.saveAsync(json));
+  // The saved tabs couldn't be read: the day of the newest backup that can be, so the UI can say so.
+  handle('state:recovered', () => (storage.unreadable ? (storage.newestSnapshot()?.date ?? '') : null));
+  on('state:reveal-backup', () => {
+    const snap = storage.unreadable ? storage.newestSnapshot() : null;
+    if (snap) shell.showItemInFolder(snap.path);
+  });
   // Used on quit, when there's no time to wait for an async reply.
   ipcMain.on('state:save-sync', (e, json: string) => {
     if (!fromKite(e)) return void (e.returnValue = false);
@@ -1322,7 +1473,7 @@ function setupIpc() {
     return null;
   });
   handle('downloads:act', (_e, action: string, id?: string) =>
-    ['pause', 'resume', 'cancel', 'open', 'reveal', 'remove', 'clear', 'retry'].includes(action) ? downloads.act(action as 'pause', typeof id === 'string' ? id : undefined) : null,
+    ['pause', 'resume', 'cancel', 'open', 'reveal', 'remove', 'clear', 'retry', 'trash'].includes(action) ? downloads.act(action as 'pause', typeof id === 'string' ? id : undefined) : null,
   );
   handle('media:list', async (e, id: number) => {
     const wc = pageOf(e, id);
@@ -1492,7 +1643,19 @@ function setupIpc() {
     return { path: p, text: readFileSync(p, 'utf8') };
   });
   setupBrowserImport(handle, { vault: () => vault, extensions: () => extensions, jar: ensureJar });
-  handle('browser:set-default', () => app.setAsDefaultProtocolClient('http') && app.setAsDefaultProtocolClient('https'));
+  on('auth:answer', (e, id: unknown, answer: unknown) => {
+    const waiting = typeof id === 'string' ? signIns.get(id) : undefined;
+    if (!waiting || waiting.host !== e.sender) return;
+    const a = answer as { user?: unknown; pass?: unknown } | null;
+    waiting.answer(a && typeof a.user === 'string' && typeof a.pass === 'string' && a.user.length < 1024 && a.pass.length < 4096 ? { user: a.user, pass: a.pass } : null);
+  });
+  handle('browser:set-default', async () => {
+    if (!(app.setAsDefaultProtocolClient('http') && app.setAsDefaultProtocolClient('https'))) return false;
+    // macOS answers at once but asks the person ("change your default web browser to Kite or keep Safari?"):
+    // only report success once the system really says Kite is the default. No answer in 20 seconds means they kept the other one.
+    if (!isMac || process.env.KITE_TEST) return true;
+    return pollUntil(() => app.isDefaultProtocolClient('https'), 20_000);
+  });
   handle('browser:is-default', () => app.isDefaultProtocolClient('https'));
   handle('app:info', (): AppInfo => ({
     version: app.getVersion(),
@@ -1508,9 +1671,16 @@ function setupIpc() {
   // Updates: the UI asks (once a day when the setting is on, or from "Check now") and opens
   // the installer's page; only links to a GitHub release are ever opened.
   // Test runs never call out to GitHub.
-  handle('update:check', () => (process.env.KITE_TEST ? { value: null } : checkForUpdate()));
+  handle('update:check', async () => {
+    if (process.env.KITE_TEST) return { value: null };
+    const found = await checkForUpdate();
+    if (!found.error) knownUpdate = found.value ?? null;
+    return found;
+  });
   on('update:open', (_e, url: string) => {
-    if (typeof url === 'string' && isUpdateUrl(url)) void shell.openExternal(url).catch(() => undefined);
+    if (typeof url !== 'string' || !isUpdateUrl(url)) return;
+    if (knownUpdate?.downloadUrl === url) downloadUpdate(knownUpdate);
+    else void shell.openExternal(url).catch(() => undefined);
   });
   on('page:print', (e, id: number) => pageOf(e, id)?.print());
   // "View Page Source": the HTML as the server sent it (not the live DOM), through the Space's cookie jar.
@@ -1544,8 +1714,22 @@ function setupIpc() {
     const safeName = String(name).replace(/[/\\:*?"<>|]+/g, '-').slice(0, 120) || 'kite-export.txt';
     const res = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('downloads'), safeName) });
     if (res.canceled || !res.filePath) return false;
-    writeFileSync(res.filePath, String(text), 'utf8');
-    return true;
+    try {
+      writeFileSync(res.filePath, String(text), 'utf8');
+      return true;
+    } catch (err) {
+      // Say so here: the pages that ask only look at yes or no, and a missing backup must not go unnoticed.
+      errorLog(`export failed: ${(err as Error).message}`);
+      const code = (err as NodeJS.ErrnoException).code;
+      const opts = {
+        type: 'warning' as const,
+        message: `Couldn’t save “${basename(res.filePath)}”`,
+        detail: code === 'ENOSPC' ? 'The disk is full.' : code === 'EACCES' || code === 'EPERM' || code === 'EROFS' ? 'Kite isn’t allowed to write there. Choose another folder.' : 'Kite couldn’t write the file there. Choose another folder.',
+        buttons: ['OK'],
+      };
+      await (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
+      return false;
+    }
   });
 }
 
@@ -1725,21 +1909,54 @@ function buildAppMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+/** The update installers Kite is downloading for the person (by address): they aren't warned about as programs. */
+const updateDownloads = new Map<string, UpdateInfo>();
+/** The newest update a check found, so the UI's "Download Update" can be told apart from opening a web page. */
+let knownUpdate: UpdateInfo | null = null;
+
+/** Fetch the installer inside Kite (a page in a browser tab would only warn about it), then explain what to do. */
+function downloadUpdate(update: UpdateInfo) {
+  if (!update.downloadUrl) return void shell.openExternal(update.pageUrl).catch(() => undefined);
+  updateDownloads.set(update.downloadUrl, update);
+  downloads.downloadLink(ensureJar(PARTITION), update.downloadUrl);
+}
+
+async function updateDownloaded(update: UpdateInfo, path: string) {
+  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  const opts = {
+    type: 'info' as const,
+    message: `Kite ${update.version} is downloaded`,
+    detail: updateSteps(),
+    buttons: ['Show in Finder', 'Later'],
+    defaultId: 0,
+    cancelId: 1,
+  };
+  const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+  if (res.response === 0 && path) shell.showItemInFolder(path);
+}
+
+/** What to do with the installer: the build isn't signed by Apple, so macOS checks it again each time. */
+const updateSteps = () =>
+  isMac
+    ? 'Quit Kite, open the file, and drag Kite to Applications, choosing Replace. macOS will ask you to confirm it once more in System Settings → Privacy & Security.'
+    : 'Quit Kite, then open the file to install the new version.';
+
 /** Help → Check for Updates…: ask now and say what was found, whatever the daily setting is. */
 async function checkForUpdatesFromMenu() {
   const found = await checkForUpdate();
   if (found.error) return void dialog.showMessageBox({ type: 'warning', message: 'Couldn’t check for updates', detail: found.error });
   const update = found.value;
+  knownUpdate = update ?? null;
   if (!update) return void dialog.showMessageBox({ type: 'info', message: 'Kite is up to date', detail: `You have Kite ${app.getVersion()}, the newest version.` });
   const res = await dialog.showMessageBox({
     type: 'info',
     message: `Kite ${update.version} is available`,
-    detail: `You have ${app.getVersion()}.${update.notes ? `\n\n${update.notes}` : ''}`,
-    buttons: ['Download', 'Later'],
+    detail: `You have ${app.getVersion()}. After it downloads: ${updateSteps().replace(/^Quit/, 'quit')}${update.notes ? `\n\n${update.notes}` : ''}`,
+    buttons: ['Download Update', 'Not Now'],
     defaultId: 0,
     cancelId: 1,
   });
-  if (res.response === 0) void shell.openExternal(update.downloadUrl ?? update.pageUrl).catch(() => undefined);
+  if (res.response === 0) downloadUpdate(update);
 }
 
 // ---- app lifecycle -------------------------------------------------------
@@ -1749,7 +1966,8 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', (_e, argv) => {
-    const url = argv.find((a) => isWebUrl(a));
+    const file = argv.find((a) => isHtmlFile(a));
+    const url = argv.find((a) => isWebUrl(a)) ?? (file ? pathToFileURL(file).href : undefined);
     if (url) handleExternalUrl(url);
     else ensureMainWindow().focus();
   });
@@ -1757,8 +1975,24 @@ if (!gotLock) {
   // macOS sends links from other apps here (when Kite is the default browser).
   app.on('open-url', (event, url) => {
     event.preventDefault();
+    if (!isWebUrl(url)) return;
     if (app.isReady()) handleExternalUrl(url);
-    else if (isWebUrl(url)) pendingExternal.push(url);
+    else pendingExternal.push(url);
+  });
+
+  // macOS: a saved .html page opened with Kite from Finder, or dropped on its Dock icon.
+  app.on('open-file', (event, path) => {
+    event.preventDefault();
+    if (!isHtmlFile(path)) return;
+    const url = pathToFileURL(path).href;
+    if (app.isReady()) handleExternalUrl(url);
+    else pendingExternal.push(url);
+  });
+
+  // HTTP sign-in (a router page, an intranet, a staging site). Without this Electron cancels every challenge.
+  app.on('login', (e, wc, details, authInfo, callback) => {
+    e.preventDefault();
+    askToSignIn(wc, details, authInfo, callback);
   });
 
   app.on('web-contents-created', (_e, contents) => {
@@ -1796,7 +2030,12 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     storage = new Storage(app.getPath('userData'));
-    storage.snapshot(); // a dated copy per day, kept for a week
+    try {
+      storage.snapshot(); // a dated copy per day, kept for a week
+    } catch (err) {
+      // A full or read-only disk must not stop the window from opening.
+      errorLog(`snapshot failed: ${(err as Error).message}`);
+    }
     const savedState = storage.load();
     prefs = readPrefs((savedState as { settings?: unknown } | null)?.settings);
     removeOrphanJars(savedState);
@@ -1810,7 +2049,8 @@ if (!gotLock) {
     buildAppMenu();
     // macOS: floating videos become panels, so they show over other apps (even full-screen ones).
     if (isMac) installVideoPanelHooks(debugLog);
-    const argUrl = process.argv.find((a) => isWebUrl(a));
+    const argFile = process.argv.slice(1).find((a) => isHtmlFile(a));
+    const argUrl = process.argv.find((a) => isWebUrl(a)) ?? (argFile ? pathToFileURL(argFile).href : undefined);
     if (argUrl) pendingExternal.push(argUrl);
     mainWindow = createMainWindow();
     app.on('activate', () => ensureMainWindow());
@@ -1828,7 +2068,28 @@ if (!gotLock) {
     if (!isMac) app.quit();
   });
   // A copied password must not outlive Kite on the clipboard; wait (briefly) for that check, then quit.
+  let quitConfirmed = false;
   app.on('before-quit', (e) => {
+    // Quitting with downloads running throws their progress away: ask first, as Safari and Chrome do.
+    const running = process.env.KITE_TEST || quitConfirmed ? 0 : (downloads?.activeCount() ?? 0);
+    if (running) {
+      e.preventDefault();
+      const opts = {
+        type: 'warning' as const,
+        message: running === 1 ? 'A download is in progress. Quit Kite anyway?' : `${running} downloads are in progress. Quit Kite anyway?`,
+        detail: 'Downloads that can be resumed carry on next time you open Kite. Others will have to start again.',
+        buttons: ['Cancel', 'Quit'],
+        defaultId: 0,
+        cancelId: 0,
+      };
+      const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+      const { response } = win ? { response: dialog.showMessageBoxSync(win, opts) } : { response: dialog.showMessageBoxSync(opts) };
+      if (response === 1) {
+        quitConfirmed = true;
+        app.quit();
+      }
+      return;
+    }
     const clearing = passwords?.clearCopiedPassword();
     if (!clearing) return;
     e.preventDefault();

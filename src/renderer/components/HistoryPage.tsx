@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
-import { clearHistorySince, countHistory, deleteHistoryEntry, groupHistory } from '@shared/history';
+import { clearHistorySince, countHistory, deleteHistoryEntry, groupHistory, startOfDay } from '@shared/history';
 import { displayUrl } from '@shared/url';
 import { HOUR, DAY } from '@shared/defaults';
 import { act, setUi, toast, useKite } from '../store';
@@ -13,11 +13,11 @@ import { SearchField, Sheet } from './Sheet';
 import { SiteIcon } from './SiteIcon';
 
 const PAGE = 150;
-const CLEAR_CHOICES: { label: string; ms: number | null }[] = [
-  { label: 'Last hour', ms: HOUR },
-  { label: 'Today', ms: DAY },
-  { label: 'Last 7 days', ms: 7 * DAY },
-  { label: 'Everything', ms: null },
+const CLEAR_CHOICES: { label: string; done: string; ms: number | null }[] = [
+  { label: 'Last hour', done: 'Cleared the last hour of history', ms: HOUR },
+  { label: 'Today', done: 'Cleared today’s history', ms: DAY },
+  { label: 'Last 7 days', done: 'Cleared the last 7 days of history', ms: 7 * DAY },
+  { label: 'Everything', done: 'Cleared all history', ms: null },
 ];
 
 const timeOf = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -31,10 +31,11 @@ export function HistoryPage() {
   const groups = useMemo(() => groupHistory(history, now(), q, limit), [history, q, limit]);
   const shown = groups.reduce((n, g) => n + g.items.length, 0);
 
-  const clear = (ms: number | null) => {
-    const label = CLEAR_CHOICES.find((c) => c.ms === ms)?.label.toLowerCase() ?? '';
+  const clear = (c: (typeof CLEAR_CHOICES)[number]) => {
+    // "Today" is since midnight, not the last 24 hours.
+    const ms = c.ms === DAY ? now() - startOfDay(now()) : c.ms;
     let n = 0;
-    undoable(`Cleared history for ${label}`, (d) => void (n = clearHistorySince(d, now(), ms)));
+    undoable(c.done, (d) => void (n = clearHistorySince(d, now(), ms)));
     setClearing(false);
     if (!n) toast('Nothing to clear');
   };
@@ -52,7 +53,7 @@ export function HistoryPage() {
               <span className="inline-form" data-testid="history-clear-choices">
                 <span className="muted">Clear</span>
                 {CLEAR_CHOICES.map((c) => (
-                  <button key={c.label} className={`btn small${c.ms === null ? ' danger' : ''}`} data-testid={`history-clear-${c.ms ?? 'all'}`} onClick={() => clear(c.ms)}>
+                  <button key={c.label} className={`btn small${c.ms === null ? ' danger' : ''}`} data-testid={`history-clear-${c.ms ?? 'all'}`} onClick={() => clear(c)}>
                     {c.label}
                   </button>
                 ))}
@@ -62,7 +63,7 @@ export function HistoryPage() {
               <button className="btn danger ghost" data-testid="history-clear" onClick={() => setClearing(true)}>Clear history…</button>
             ))}
           <span className="spacer" />
-          <span className="muted" data-testid="history-count">{q ? `${total} ${total === 1 ? 'page matches' : 'pages match'}` : `${total} ${total === 1 ? 'page' : 'pages'}`}</span>
+          {history.length > 0 && <span className="muted" data-testid="history-count">{q ? `${total.toLocaleString()} ${total === 1 ? 'page matches' : 'pages match'}` : `${total.toLocaleString()} ${total === 1 ? 'page' : 'pages'}`}</span>}
         </>
       }
     >

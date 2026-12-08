@@ -12,7 +12,7 @@ import { CornerDownLeft, Plus, Search } from 'lucide-react';
 import { formatShortcut } from '@shared/shortcuts';
 import type { ID, Item } from '@shared/types';
 import * as ops from '@shared/ops';
-import { displayUrl, hostOf, isNewTabUrl, normalizeInput, searchUrl } from '@shared/url';
+import { displayUrl, hostOf, isNewTabUrl, looksLikeUrl, normalizeInput, searchUrl } from '@shared/url';
 import { completeAddress } from '@shared/autocomplete';
 import { wordSuggestions } from '@shared/commandbar';
 import { SEARCH_ENGINES } from '@shared/defaults';
@@ -22,7 +22,7 @@ import { backdropById } from '@shared/backdrops';
 import { activeSpace } from '@shared/tree';
 import { backdropUrl } from '../backdrops';
 import { useImageUrl } from '../images';
-import { gradientLuma } from '@shared/spaceTheme';
+import { gradientNeedsPlate, gradientTone } from '@shared/spaceTheme';
 import { act, getS, setUi, toast, useKite } from '../store';
 import { actions, navigateTab, openUrl, preconnectSoon, selectItem, undoable } from '../commands';
 import { isMac, now } from '../platform';
@@ -36,6 +36,8 @@ import { DropZone } from '../dnd';
 
 const MAX_TILES = 8;
 const MAX_SUGGESTIONS = 6;
+/** A web address in any script (日本語.jp): letters, digits and hyphens in dotted labels. */
+const UNICODE_ADDRESS = /^(https?:\/\/)?[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+(:\d+)?([/?#]\S*)?$/u;
 
 type TabItem = Extract<Item, { kind: 'tab' }>;
 
@@ -54,7 +56,9 @@ export function siteName(url: string, title?: string): string {
   const t = (title ?? '').trim();
   if (t && t.length <= 22 && !/[./:]/.test(t)) return t;
   const parts = host.split('.');
-  const label = parts.length >= 2 ? parts[parts.length - 2] : parts[0] || url;
+  // bbc.co.uk, abc.net.au: the name is the label before the generic second-level one.
+  const generic = parts.length >= 3 && /^[a-z]{2}$/.test(parts[parts.length - 1]) && /^(co|com|org|net|ac|gov|ne|or)$/.test(parts[parts.length - 2]);
+  const label = generic ? parts[parts.length - 3] : parts.length >= 2 ? parts[parts.length - 2] : parts[0] || url;
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -77,7 +81,13 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const theme = useKite((st) => activeSpace(st.s).theme);
   const backdrop = theme.backdrop;
   const [sel, setSel] = useState(-1);
-  const [editing, setEditing] = useState<ShortcutDraft | null>(null);
+  const [editing, setEditingDraft] = useState<ShortcutDraft | null>(null);
+  const [addressError, setAddressError] = useState(false);
+  // Opening, closing or editing the popover clears a stale "not an address" message.
+  const setEditing = (d: ShortcutDraft | null) => {
+    setAddressError(false);
+    setEditingDraft(d);
+  };
   // Customize's "Add to Favorites…" asks for the popover through the UI state; it is taken once.
   const addRequested = useKite((st) => st.ui.addingFavorite);
   useEffect(() => {
@@ -185,8 +195,10 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 
   const saveShortcut = () => {
     if (!editing) return;
-    const url = normalizeInput(editing.url, engine);
-    if (!/^https?:\/\//i.test(url)) return toast('Type a web address, like example.com');
+    const typed = editing.url.trim();
+    if (!looksLikeUrl(typed) && !UNICODE_ADDRESS.test(typed)) return setAddressError(true);
+    const url = looksLikeUrl(typed) ? normalizeInput(typed, engine) : /^https?:\/\//i.test(typed) ? typed : `https://${typed}`;
+    if (!/^https?:\/\//i.test(url)) return setAddressError(true);
     const name = editing.name.trim();
     const saved = act((d) => {
       if (editing.id) {
@@ -199,8 +211,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
           }
         }
       } else {
-        ops.newTab(d, { url, title: name || hostOf(url), now: now(), list: 'favorites', activate: false });
-        const id = d.favorites[d.favorites.length - 1];
+        const id = ops.newTab(d, { url, title: name || hostOf(url), now: now(), list: 'favorites', activate: false, index: d.favorites.length });
         const t = d.items[id];
         if (name && t?.kind === 'tab') t.customTitle = name;
         return id;
@@ -244,18 +255,18 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const builtIn = backdropById(backdrop);
   const photoUrl = useImageUrl(theme.photo?.id);
   const bg = theme.photo
-    ? photoUrl && { id: 'photo', tone: theme.photo.tone, image: `url("${photoUrl}")` }
+    ? photoUrl && { id: 'photo', tone: theme.photo.tone, plate: true, image: `url("${photoUrl}")` }
     : builtIn
-      ? { id: builtIn.id, tone: builtIn.tone, image: `url("${backdropUrl(builtIn.id)}")` }
+      ? { id: builtIn.id, tone: builtIn.tone, plate: !!builtIn.plate, image: `url("${backdropUrl(builtIn.id)}")` }
       : theme.gradient
-        ? { id: 'gradient', tone: gradientLuma(theme.gradient) < 0.42 ? ('dark' as const) : ('light' as const), image: `linear-gradient(${theme.gradient.angle}deg, ${theme.gradient.colors.join(', ')})` }
+        ? { id: 'gradient', tone: gradientTone(theme.gradient), plate: gradientNeedsPlate(theme.gradient), image: `linear-gradient(${theme.gradient.angle}deg, ${theme.gradient.colors.join(', ')})` }
         : null;
   const tone = bg ? bg.tone : undefined;
 
   const barKeys = formatShortcut(sc.commandBar, isMac);
 
   return (
-    <div className="start" data-testid={tabId ? 'start-page' : 'empty-state'} data-backdrop={bg ? bg.id : undefined} data-tone={tone} onContextMenu={pageMenu}>
+    <div className="start" data-testid={tabId ? 'start-page' : 'empty-state'} data-backdrop={bg ? bg.id : undefined} data-tone={tone} data-plate={(bg && bg.plate) || undefined} onContextMenu={pageMenu}>
       {/* The chart's contour lines on the plain page; a Space's picture or gradient takes their place. */}
       {bg ? <div className="start-bg" aria-hidden="true" data-testid="start-bg" style={{ backgroundImage: bg.image }} /> : <div className="contour-field" aria-hidden="true" />}
       <div className="start-scroll">
@@ -353,7 +364,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
             <DropZone zone={{ type: 'end', list: 'favorites', spaceId: null, home: true }} className="start-drop" testId="start-favorites">
               <div className="start-grid" ref={grid}>
                 {favorites.map((f) => (
-                  <Tile key={f.id} id={f.id} url={f.url} title={f.customTitle ?? f.title} favicon={f.favicon} testId="start-favorite" onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
+                  <Tile key={f.id} id={f.id} url={f.url} title={f.title} customTitle={f.customTitle} favicon={f.favicon} testId="start-favorite" onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
                 ))}
                 <button className="start-tile start-tile-add" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
                   <span className="start-tile-plate"><Plus size={18} /></span>
@@ -366,7 +377,11 @@ export function StartPage({ tabId }: { tabId?: ID }) {
               <ShortcutPopover
                 draft={editing}
                 anchor={tileFor(editing.id)}
-                onChange={setEditing}
+                onChange={(d) => {
+                  setAddressError(false);
+                  setEditingDraft(d);
+                }}
+                addressError={addressError}
                 onSave={saveShortcut}
                 onClose={closeEditor}
                 onDismiss={dismissEditor}
@@ -405,8 +420,9 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 }
 
 /** A site as a tile: its icon on a small plate, its name underneath. */
-function Tile({ id, url, title, favicon, testId, onOpen, onMenu }: { id?: ID; url: string; title?: string; favicon?: string; testId: string; onOpen: () => void; onMenu?: (e: React.MouseEvent) => void }) {
-  const name = siteName(url, title);
+function Tile({ id, url, title, customTitle, favicon, testId, onOpen, onMenu }: { id?: ID; url: string; title?: string; customTitle?: string; favicon?: string; testId: string; onOpen: () => void; onMenu?: (e: React.MouseEvent) => void }) {
+  // A name the person chose is shown as typed (the ellipsis handles length); only a site's own title is shortened.
+  const name = customTitle?.trim() || siteName(url, title);
   return (
     <button className="start-tile" data-testid={testId} data-fav-id={id} title={`${name}\n${displayUrl(url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(url)} onContextMenu={onMenu}>
       <span className="start-tile-plate">

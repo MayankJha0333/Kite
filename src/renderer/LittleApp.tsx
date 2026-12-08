@@ -22,6 +22,7 @@ import { SiteIcon } from './components/SiteIcon';
 import { applyBoostsWith } from './boostRuntime';
 import { useInlineCompletion } from './inlineCompletion';
 import { SFSymbol } from './components/SFSymbol';
+import { LoadError, type Failure } from './components/LoadError';
 
 const ID = 'little';
 
@@ -33,6 +34,7 @@ export function LittleApp() {
   const [title, setTitle] = useState('');
   const [nav, setNav] = useState({ back: false, forward: false });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<Failure | null>(null);
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(start === 'kite://new');
   const field = useRef<HTMLInputElement>(null);
@@ -112,8 +114,11 @@ export function LittleApp() {
   const rows = useMemo<Suggestion[]>(() => {
     if (!state || url) return [];
     const q = ic.typed;
-    return suggest(state, q, { limit: 6 }).filter((r) => 'url' in r && r.url).slice(0, 5);
-  }, [state, url, ic.typed]);
+    const found = suggest(state, q, { limit: 6 }).filter((r) => 'url' in r && r.url);
+    // A completion is showing in the field (gi|thub.com): its row comes first, so the highlighted row is what Return opens.
+    if (ic.suffix) return [{ kind: 'open' as const, key: `completion:${ic.shown}`, title: ic.shown, url: ic.shown }, ...found.filter((r) => r.kind !== 'open')].slice(0, 5);
+    return found.slice(0, 5);
+  }, [state, url, ic.typed, ic.suffix, ic.shown]);
   if (!state) return <div className="boot" />;
   const dark = resolveDark(activeSpace(state).theme, systemDark);
   const mode = activeSpace(state).theme.mode;
@@ -152,8 +157,9 @@ export function LittleApp() {
             className="little-search-form no-drag"
             onSubmit={(e) => {
               e.preventDefault();
-              if (ic.typed.trim()) go(ic.shown);
-              else open(rows[sel]);
+              // Return does what the highlighted row says.
+              if (rows[sel]) open(rows[sel]);
+              else go(ic.shown);
             }}
           >
             <input
@@ -292,6 +298,7 @@ export function LittleApp() {
                 onTitle={setTitle}
                 onFavicon={() => undefined}
                 onLoading={setLoading}
+                onFail={setError}
                 onNav={(back, forward) => setNav({ back, forward })}
                 onLink={(_d, u) => go(u)}
                 onOpen={(u) => bridge.moveLittleToMain(u, null)}
@@ -300,6 +307,7 @@ export function LittleApp() {
                   void applyBoostsWith(state, handle, u);
                 }}
               />
+              {error && <LoadError id={ID} error={error} own={{ httpsOnly: state.settings.httpsOnly, searchEngine: state.settings.searchEngine, canGoBack: nav.back }} />}
             </div>
           ) : (
             <div className="little-empty">

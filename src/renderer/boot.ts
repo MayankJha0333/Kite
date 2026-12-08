@@ -6,7 +6,7 @@ import { findAction } from '@shared/shortcuts';
 import * as ops from '@shared/ops';
 import type { Settings } from '@shared/types';
 import { bridge, isMac, now } from './platform';
-import { getS, getUi, markLoaded, startAutosave, unload, useKite } from './store';
+import { getS, getUi, markLoaded, startAutosave, toast, unload, useKite } from './store';
 import { openUrl, runAction, autoArchiveNow, openInSplit, selectItem, warmPinnedSites } from './commands';
 import { handleOpenRequest, handleExternalUrl } from './routingRuntime';
 import { startClaude } from './claudeRuntime';
@@ -37,6 +37,17 @@ export async function boot() {
   booted = true;
   const raw = await bridge.loadState().catch(() => null);
   const state = loadState(raw);
+  // The saved file was broken: say so, and point at the backup, instead of looking like a first launch.
+  void bridge.recoveredState().then((day) => {
+    if (day === null) return;
+    const when = day ? new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) : '';
+    toast(
+      when ? `Kite couldn’t read your saved tabs, so it started fresh. A copy from ${when} is in Kite’s backups. To bring it back, use Settings → Backup and import → Restore.` : 'Kite couldn’t read your saved tabs, so it started fresh.',
+      when ? 'Show Backup' : undefined,
+      when ? () => bridge.revealBackup() : undefined,
+      600_000,
+    );
+  });
   useKite.getState().load(state);
   startAutosave();
   prefetchSiteIcons(state);
@@ -64,6 +75,7 @@ export async function boot() {
   bridge.onShortcut((a) => runAction(a));
   bridge.onOpen((req) => handleOpenRequest(req));
   bridge.onExternalUrl((url) => handleExternalUrl(url));
+  bridge.onOpenFile((url) => openUrl(url, 'new'));
   // "Back to tab" on the floating video.
   bridge.onFocusTab((tabId) => {
     if (useKite.getState().s.items[tabId]) selectItem(tabId);

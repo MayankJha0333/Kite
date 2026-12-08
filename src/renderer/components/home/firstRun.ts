@@ -4,7 +4,8 @@
 
 import { BAR_HINT_USES } from '@shared/home';
 import { firstRunDue, type WelcomeStep } from '@shared/welcome';
-import { act, setUi, useKite } from '../../store';
+import { act, getS, setUi, toast, useKite } from '../../store';
+import { playSound } from '../../sound';
 
 /** The first run was opened by Kite itself at launch (not from the command bar): it may make its entrance. */
 let atLaunch = false;
@@ -33,7 +34,19 @@ export function leaveForImport(step: WelcomeStep, panel: 'import' | 'import-brow
   setUi({ panel });
 }
 
+/** A focus timer that ran out rings and stops, whichever page is showing (its countdown is saved with the widget). */
+function ringFinishedTimers(): void {
+  const done = getS().home.widgets.filter((w) => w.kind === 'timer' && typeof w.data.endAt === 'number' && w.data.endAt <= Date.now());
+  if (!done.length) return;
+  act((d) => {
+    for (const w of d.home.widgets) if (done.some((x) => x.id === w.id)) w.data = { ...w.data, endAt: null, pausedLeft: null };
+  });
+  playSound('done', true);
+  toast('Time’s up. Take a break.');
+}
+
 export function watchHome(): void {
+  window.setInterval(ringFinishedTimers, 1000);
   const start = useKite.getState();
   if (firstRunDue(start.s.home, location.search, navigator.webdriver === true)) {
     // Seen from the moment it is on screen: quitting halfway still counts, so it never comes back by itself.

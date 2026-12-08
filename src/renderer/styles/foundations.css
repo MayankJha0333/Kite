@@ -159,8 +159,8 @@ kbd {
   --ext-bar-h: 36px;
 
   /* state colors: one value each per mode, used only where they carry meaning */
-  --danger: #c2302b;
-  --danger-soft: rgba(194, 48, 43, 0.1);
+  --danger: #b3261e;
+  --danger-soft: rgba(179, 38, 30, 0.1);
   --ok: #1d7a4c;
   --warn: #8f5600;
 

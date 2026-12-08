@@ -2,7 +2,7 @@
 // location, notifications… "Always allow" and "Always block" are remembered in
 // a file and can be reviewed and removed in Settings → Privacy & Security.
 
-import { dialog, type BrowserWindow, type Session, type WebContents } from 'electron';
+import { dialog, shell, systemPreferences, type BrowserWindow, type Session, type WebContents } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hostOf } from '../shared/url';
@@ -30,6 +30,24 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'local-network-access': 'connect to devices on your local network',
   'loopback-network': 'connect to apps on this computer',
 };
+
+type Device = 'camera' | 'microphone';
+
+/**
+ * Which device macOS has switched off for Kite (System Settings → Privacy & Security), if the site asks
+ * for it. Only reads the status: Kite asks macOS for nothing here. Tests set KITE_TEST_MEDIA_DENIED.
+ */
+function blockedByMac(permission: string, mediaTypes: readonly string[] | undefined): Device | null {
+  if (permission !== 'media' || process.platform !== 'darwin') return null;
+  const denied = (kind: Device) => {
+    if (process.env.KITE_TEST && process.env.KITE_TEST_MEDIA_DENIED) return process.env.KITE_TEST_MEDIA_DENIED.split(',').includes(kind);
+    const status = systemPreferences.getMediaAccessStatus(kind);
+    return status === 'denied' || status === 'restricted';
+  };
+  if (mediaTypes?.includes('video') && denied('camera')) return 'camera';
+  if (mediaTypes?.includes('audio') && denied('microphone')) return 'microphone';
+  return null;
+}
 
 export interface PermissionDeps {
   dir: string;
@@ -81,6 +99,25 @@ export function createPermissions(deps: PermissionDeps) {
     return response === 1 || response === 2;
   }
 
+  /** When each device's macOS alert last showed, so a page that keeps asking doesn't stack alerts. */
+  const toldAt = new Map<Device, number>();
+  async function explainMacBlock(wc: WebContents, site: string, device: Device) {
+    if (Date.now() - (toldAt.get(device) ?? 0) < 30_000) return;
+    toldAt.set(device, Date.now());
+    const win = deps.windowFor(wc);
+    const pane = device === 'camera' ? 'Camera' : 'Microphone';
+    const opts = {
+      type: 'warning' as const,
+      message: `macOS isn’t letting Kite use your ${device}`,
+      detail: `To let ${site} use it, turn on Kite in System Settings → Privacy & Security → ${pane}, then reload the page.`,
+      buttons: ['Open System Settings', 'Cancel'],
+      defaultId: 0,
+      cancelId: 1,
+    };
+    const { response } = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+    if (response === 0 && !process.env.KITE_TEST) void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${pane}`).catch(() => undefined);
+  }
+
   function attach(ses: Session) {
     ses.setPermissionRequestHandler((wc, permission, callback, details) => {
       if (ALWAYS_OK.has(permission)) return callback(true);
@@ -88,6 +125,12 @@ export function createPermissions(deps: PermissionDeps) {
       const site = hostOf(details.requestingUrl || wc.getURL());
       // Unknown permissions, "open another app" (handled elsewhere) and pages without a site are refused.
       if (!label || !site) return callback(false);
+      const blocked = blockedByMac(permission, (details as { mediaTypes?: string[] }).mediaTypes);
+      if (blocked) {
+        // The site's answer wouldn't help: macOS would still stop the capture. Say where the block is.
+        void explainMacBlock(wc, site, blocked).finally(() => callback(false));
+        return;
+      }
       const key = `${site}|${permission}`;
       if (key in saved) return callback(saved[key]);
       if (once.has(key)) return callback(once.get(key)!);

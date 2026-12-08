@@ -1,13 +1,16 @@
 // The app's live state. `s` is the saved AppState; `ui` is short-lived screen state.
 
 import { create } from 'zustand';
-import { produce } from 'immer';
+import { applyPatches, enablePatches, produce, produceWithPatches } from 'immer';
 import { createInitialState } from '@shared/defaults';
 import { serialize } from '@shared/persistence';
+import type { Patch } from 'immer';
 import type { AppState, ID } from '@shared/types';
 import { bridge } from './platform';
 import { keepAwake } from '@shared/sleep';
 import { inClaudeSpace } from '@shared/spaces';
+
+enablePatches();
 
 export type Panel = 'settings' | 'archive' | 'history' | 'boosts' | 'boost' | 'routing' | 'import' | 'import-browser' | 'space' | 'shortcuts' | 'downloads' | 'extensions' | 'welcome' | 'customize' | null;
 
@@ -87,6 +90,8 @@ interface Store {
   ui: UiState;
   /** Change saved state. Returns whatever the function returns. */
   act<R>(fn: (d: AppState) => R): R;
+  /** Like `act`, and returns the patches that put back exactly what this change touched. */
+  actWithPatches(fn: (d: AppState) => void): Patch[];
   setUi(patch: Partial<UiState> | ((u: UiState) => Partial<UiState>)): void;
   load(state: AppState): void;
 }
@@ -134,6 +139,13 @@ export const useKite = create<Store>((set, get) => ({
     if (next !== get().s) set({ s: next });
     return out as ReturnType<typeof fn>;
   },
+  actWithPatches(fn) {
+    const [next, , inverse] = produceWithPatches(get().s, (d) => {
+      fn(d as AppState);
+    });
+    if (next !== get().s) set({ s: next });
+    return inverse;
+  },
   setUi(patch) {
     set((st) => {
       const p = typeof patch === 'function' ? patch(st.ui) : patch;
@@ -148,6 +160,16 @@ export const useKite = create<Store>((set, get) => ({
 }));
 
 export const act = <R,>(fn: (d: AppState) => R): R => useKite.getState().act(fn);
+export const actWithPatches = (fn: (d: AppState) => void) => useKite.getState().actWithPatches(fn);
+/** Put back what `inverse` records, leaving every later change alone. False when a later change got in the way. */
+export function applyInverse(inverse: Patch[]): boolean {
+  try {
+    useKite.setState((st) => ({ s: applyPatches(st.s, inverse) }));
+    return true;
+  } catch {
+    return false;
+  }
+}
 export const setUi = (patch: Partial<UiState> | ((u: UiState) => Partial<UiState>)) => useKite.getState().setUi(patch);
 export const getS = () => useKite.getState().s;
 export const getUi = () => useKite.getState().ui;

@@ -299,6 +299,10 @@
   padding-block: 10px 12px;
 }
 
+.set-row[data-stack] > .set-row-text {
+  flex: none;
+}
+
 /* A setting that depends on the switch above it. */
 .set-row[data-sub] {
   padding-left: 28px;
@@ -535,13 +539,35 @@
 }
 
 .perm-row b {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 55%;
+  overflow: hidden;
   font-weight: var(--fw-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .perm-row span {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: 12ch;
+  overflow: hidden;
   color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perm-row .icon-btn {
+  flex: none;
+}
+
+.perm-row + .perm-row {
+  border-top: 1px solid var(--line);
+}
+
+.perm-list {
+  max-height: 320px;
+  overflow-y: auto;
 }
 
 .adb-count {

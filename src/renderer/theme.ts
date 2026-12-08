@@ -77,7 +77,7 @@ const PRESS: Partial<Record<Settings['motionFeel'], { ease: string; ms: number }
  * Arc's dark Space, as measured from Arc 1.172 (Display P3 values): the lavender-tinted ink the
  * sidebar draws text and icons with, from strongest to faintest, and the hairline.
  */
-const ARC_INK = { primary: '#dedffd', secondary: '#9e9da5', tertiary: '#8a8791', quaternary: '#6b6873', icon: '#a6a6ad' } as const;
+const ARC_INK = { primary: '#dedffd', secondary: '#b6b5bc', tertiary: '#a8a6b0', quaternary: '#6b6873', icon: '#a6a6ad' } as const;
 /** Where the four gradient stops sit along the diagonal (the two between are where the window's top-right and bottom-left corners fall at 135°). */
 const ARC_STOPS = [0, 38, 62, 100];
 

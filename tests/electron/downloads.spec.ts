@@ -163,3 +163,45 @@ test('a paused download carries on after Kite restarts', async () => {
   expect(sha(join(dir, 'restart.zip'))).toBe(SHA);
   await again.app.close();
 });
+
+test('Move to Trash takes a finished file off the disk and out of the list', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kite-dl-'));
+  const { app, win } = await launch(undefined, [], { KITE_DOWNLOADS: dir, KITE_TEST_QUIET: '1' });
+  await start(win, `${base}/norange-trash.zip`);
+  await expect.poll(async () => (await list(win))[0]?.state, { timeout: 30000 }).toBe('completed');
+  const [entry] = await list(win);
+  expect(existsSync(join(dir, 'norange-trash.zip'))).toBe(true);
+  const problem = await win.evaluate((x) => (window as any).kite.downloadAction('trash', x), entry.id);
+  expect(problem).toBeNull();
+  expect(existsSync(join(dir, 'norange-trash.zip'))).toBe(false);
+  expect(await list(win)).toHaveLength(0);
+  await app.close();
+});
+
+test('an update installer downloads without the “can run programs” warning, then says what to do next', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kite-dl-'));
+  const { app, win } = await launch(undefined, [], { KITE_DOWNLOADS: dir, KITE_TEST_QUIET: '1' });
+  await app.evaluate(({ dialog }) => {
+    (globalThis as any).warned = 0;
+    (globalThis as any).told = [];
+    dialog.showMessageBoxSync = (() => {
+      (globalThis as any).warned++;
+      return 0;
+    }) as any;
+    dialog.showMessageBox = (async (...a: any[]) => {
+      (globalThis as any).told.push(a[a.length - 1]);
+      return { response: 1, checkboxChecked: false };
+    }) as any;
+  });
+  const downloadUrl = `${base}/Kite-9.9.9-mac-arm64.dmg`;
+  await app.evaluate((_e, u) => (globalThis as any).__kiteTest.downloadUpdate({ version: '9.9.9', pageUrl: 'https://github.com/x/y/releases/latest', downloadUrl: u }), downloadUrl);
+  await expect.poll(async () => (await list(win))[0]?.state, { timeout: 30000 }).toBe('completed');
+  expect(existsSync(join(dir, 'Kite-9.9.9-mac-arm64.dmg'))).toBe(true);
+  expect(await app.evaluate(() => (globalThis as any).warned)).toBe(0);
+  await expect.poll(() => app.evaluate(() => (globalThis as any).told.length)).toBe(1);
+  const [said] = await app.evaluate(() => (globalThis as any).told as { message: string; detail: string; buttons: string[] }[]);
+  expect(said.message).toBe('Kite 9.9.9 is downloaded');
+  expect(said.buttons).toEqual(['Show in Finder', 'Later']);
+  expect(said.detail).toContain('Quit Kite');
+  await app.close();
+});

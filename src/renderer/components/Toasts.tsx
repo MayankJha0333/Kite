@@ -85,9 +85,11 @@ export function Toasts() {
   const sidebar = useKite((st) => (st.s.settings.sidebarCollapsed ? 0 : st.s.settings.sidebarWidth));
   const side = useKite((st) => st.s.settings.sidebarSide);
   const onNote = useKite((st) => st.s.items[activeItemId(st.s) ?? '']?.kind === 'note');
+  // A sheet that dims the window keeps its buttons along the bottom edge, exactly where a toast would land.
+  const onSheet = useKite((st) => !!st.ui.panel && !['settings', 'downloads', 'welcome', 'customize'].includes(st.ui.panel));
   const hidden = useHidden();
   return (
-    <div className="toasts" role="status" aria-live="polite" data-over={onNote ? 'note' : undefined} style={{ left: side === 'left' ? sidebar : 0, right: side === 'right' ? sidebar : 0 }}>
+    <div className="toasts" role="status" aria-live="polite" data-over={onNote ? 'note' : onSheet ? 'sheet' : undefined} style={{ left: side === 'left' ? sidebar : 0, right: side === 'right' ? sidebar : 0 }}>
       {toasts.map((t) => (
         <ToastItem key={t.id} t={t} hidden={hidden} />
       ))}

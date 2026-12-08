@@ -77,6 +77,23 @@ test.describe('folders', () => {
     await expect(page.locator('.folder .folder-children [data-title="a.com"]')).toHaveCount(1);
   });
 
+  test('Undo on a deleted folder keeps what you did while the toast was up', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await todayRows(page).first().click({ button: 'right' });
+    await page.getByTestId('menu-move-folder').click();
+    await page.getByTestId('menu-new-folder-with').click();
+    await page.getByTestId('rename-input').fill('Gone');
+    await page.getByTestId('rename-input').press('Enter');
+    await page.locator('.folder-row').click({ button: 'right' });
+    await page.getByTestId('menu-delete-folder').click();
+    await expect(page.locator('.folder')).toHaveCount(0);
+    await newTab(page, 'later.com');
+    await page.getByTestId('toast').filter({ hasText: 'Deleted' }).getByText('Undo').click();
+    await expect(page.locator('.folder .folder-children [data-title="a.com"]')).toHaveCount(1);
+    await expect(todayRows(page).filter({ hasText: 'later.com' })).toHaveCount(1);
+  });
+
   test('ungroup keeps the tabs', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
