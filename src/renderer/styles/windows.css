@@ -133,11 +133,11 @@
   margin: 0;
 }
 
-/* The blank window, as Arc draws it: 490 x 329, #19181c, a 64 pt search header over a 46 pt row list on a 50 pt pitch. */
+/* The blank window, as Arc draws it: 490 x 329, a 64 pt search header over a 46 pt row list on a 50 pt pitch. Its colours come from the Space, so light and dark both read. */
 .little-blank {
   flex-direction: column;
-  background: #19181c;
-  color: #e9e8ea;
+  background: var(--surface-1);
+  color: var(--ink);
   font-family: var(--arc-font-family);
 }
 .little-blank .grain {
@@ -149,7 +149,7 @@
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  border-bottom: 0.5px solid rgba(255, 255, 255, 0.09);
+  border-bottom: 0.5px solid var(--line);
   margin: 0 10px;
   padding: 0 14px 0 14px;
 }
@@ -166,13 +166,13 @@
   outline: 0 !important;
   box-shadow: none !important;
   background: transparent;
-  color: #fff;
-  caret-color: #3d63ff;
+  color: var(--ink);
+  caret-color: var(--accent);
   font: var(--arc-font-command-input);
   letter-spacing: var(--arc-tracking);
 }
 .little-search-form input::placeholder {
-  color: #8a898c;
+  color: var(--ink-3);
 }
 .little-close {
   flex: none;
@@ -182,7 +182,7 @@
   place-items: center;
   border: 0;
   border-radius: 6px;
-  background: #2c2a2d;
+  background: var(--fill-field);
   cursor: default;
 }
 .little-results {
@@ -200,13 +200,13 @@
   border-radius: 8px;
   font: var(--arc-font-little-row);
   letter-spacing: var(--arc-tracking);
-  color: #e9e8ea;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
 }
 .little-row[data-on] {
-  background: #4348d0;
-  color: #fff;
+  background: var(--fill-selected);
+  color: var(--ink);
 }
 .little-row-icon {
   flex: none;
@@ -227,10 +227,10 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #77767a;
+  color: var(--ink-3);
 }
 .little-row[data-on] .little-row-sub {
-  color: #a2a5f3;
+  color: var(--ink-2);
 }
 
 /* ---- Floating video controls, design D (its own see-through window) ---- */
