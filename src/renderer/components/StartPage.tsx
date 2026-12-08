@@ -22,7 +22,7 @@ import { backdropById } from '@shared/backdrops';
 import { activeSpace } from '@shared/tree';
 import { backdropUrl } from '../backdrops';
 import { useImageUrl } from '../images';
-import { gradientLuma } from '@shared/spaceTheme';
+import { gradientNeedsPlate, gradientTone } from '@shared/spaceTheme';
 import { act, getS, setUi, toast, useKite } from '../store';
 import { actions, navigateTab, openUrl, preconnectSoon, selectItem, undoable } from '../commands';
 import { isMac, now } from '../platform';
@@ -255,18 +255,18 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const builtIn = backdropById(backdrop);
   const photoUrl = useImageUrl(theme.photo?.id);
   const bg = theme.photo
-    ? photoUrl && { id: 'photo', tone: theme.photo.tone, image: `url("${photoUrl}")` }
+    ? photoUrl && { id: 'photo', tone: theme.photo.tone, plate: true, image: `url("${photoUrl}")` }
     : builtIn
-      ? { id: builtIn.id, tone: builtIn.tone, image: `url("${backdropUrl(builtIn.id)}")` }
+      ? { id: builtIn.id, tone: builtIn.tone, plate: !!builtIn.plate, image: `url("${backdropUrl(builtIn.id)}")` }
       : theme.gradient
-        ? { id: 'gradient', tone: gradientLuma(theme.gradient) < 0.42 ? ('dark' as const) : ('light' as const), image: `linear-gradient(${theme.gradient.angle}deg, ${theme.gradient.colors.join(', ')})` }
+        ? { id: 'gradient', tone: gradientTone(theme.gradient), plate: gradientNeedsPlate(theme.gradient), image: `linear-gradient(${theme.gradient.angle}deg, ${theme.gradient.colors.join(', ')})` }
         : null;
   const tone = bg ? bg.tone : undefined;
 
   const barKeys = formatShortcut(sc.commandBar, isMac);
 
   return (
-    <div className="start" data-testid={tabId ? 'start-page' : 'empty-state'} data-backdrop={bg ? bg.id : undefined} data-tone={tone} onContextMenu={pageMenu}>
+    <div className="start" data-testid={tabId ? 'start-page' : 'empty-state'} data-backdrop={bg ? bg.id : undefined} data-tone={tone} data-plate={(bg && bg.plate) || undefined} onContextMenu={pageMenu}>
       {/* The chart's contour lines on the plain page; a Space's picture or gradient takes their place. */}
       {bg ? <div className="start-bg" aria-hidden="true" data-testid="start-bg" style={{ backgroundImage: bg.image }} /> : <div className="contour-field" aria-hidden="true" />}
       <div className="start-scroll">

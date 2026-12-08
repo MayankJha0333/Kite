@@ -388,8 +388,30 @@
 .start[data-tone] :is(.start-greet, .start-date, .start-sec > .section-label, .start-tile, .start-hint) {
   color: var(--pic-ink);
   text-shadow:
-    0 0 12px color-mix(in srgb, var(--pic-halo) 60%, transparent),
-    0 1px 2px color-mix(in srgb, var(--pic-halo) 50%, transparent);
+    0 0 6px color-mix(in srgb, var(--pic-halo) 85%, transparent),
+    0 0 14px color-mix(in srgb, var(--pic-halo) 80%, transparent),
+    0 0 26px color-mix(in srgb, var(--pic-halo) 60%, transparent),
+    0 1px 2px color-mix(in srgb, var(--pic-halo) 70%, transparent);
+}
+
+/* Where the halo is not enough (a mid-tone gradient, a busy or bright photograph) the words sit on a matte
+   plate in the halo's colour instead. No blur: it is a flat, translucent fill, so the picture still shows. */
+.start[data-plate] :is(.start-date, .start-sec > .section-label, .start-tile-name, .start-hint) {
+  width: fit-content;
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--pic-halo) 62%, transparent);
+  text-shadow: none;
+}
+
+.start[data-plate] .start-greet {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--pic-halo) 50%, transparent);
+  text-shadow: none;
 }
 
 .start[data-tone] .start-tile:hover {

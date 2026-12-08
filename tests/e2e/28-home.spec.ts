@@ -322,6 +322,9 @@ test.describe('home page', () => {
     await closeCustomize(page);
     await expect(page.getByTestId('empty-state')).toHaveAttribute('data-backdrop', 'aurora');
     await expect(page.getByTestId('empty-state')).toHaveAttribute('data-tone', 'dark');
+    // Aurora is too busy for a halo alone: its words sit on a plate (a translucent fill, no blur).
+    await expect(page.getByTestId('empty-state')).toHaveAttribute('data-plate', 'true');
+    await expect(page.locator('.start-sec > .section-label').first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(page.getByTestId('start-bg')).toHaveCSS('background-image', /aurora.*\.jpg/);
     await expect(page.getByTestId('app')).toHaveAttribute('data-backdrop', 'aurora');
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');

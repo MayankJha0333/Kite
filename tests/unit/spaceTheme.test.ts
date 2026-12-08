@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CALM_AIR, CALM_AIR_THEME, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, defaultTheme, gradientPatch, pairFromColor, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, PLAIN, FIELD, MAX_DOTS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, pointOf, THEME_PRESETS, presetOf, presetPatch, DEFAULT_VIVID, fieldOf, vividOf } from '@shared/spaceTheme';
+import { CALM_AIR, CALM_AIR_THEME, DEFAULT_THEME, THEME_VERSION, migrateTheme, MODES, defaultTheme, gradientPatch, pairFromColor, photoPatch, sanitizeGradient, sanitizeTheme, starterGradient, PLAIN, FIELD, MAX_DOTS, addedDot, colourAt, dotsOf, dotsPatch, grainOf, grainPatch, nudge, pointOf, THEME_PRESETS, presetOf, presetPatch, DEFAULT_VIVID, fieldOf, vividOf, gradientTone, gradientNeedsPlate } from '@shared/spaceTheme';
 import { hexToHsl, hslToHex } from '@shared/designTokens';
 import { createInitialState } from '@shared/defaults';
 import { loadState } from '@shared/persistence';
@@ -485,5 +485,16 @@ describe('the colour field and its dots', () => {
     expect(themeVars({ ...CALM_AIR_THEME, ...grainPatch(1), mode: 'dark' }, s.settings, false)['--grain-opacity']).toBe('0.2');
     expect(sanitizeTheme({ ...CALM_AIR_THEME, grainAmount: 7 }, CALM_AIR_THEME).grainAmount).toBe(1);
     expect(sanitizeTheme({ ...CALM_AIR_THEME, grainAmount: 'lots' as never }, CALM_AIR_THEME).grainAmount).toBeUndefined();
+  });
+
+  it('picks the ink by relative luminance and asks for a plate where neither ink reaches 5:1', () => {
+    expect(gradientTone({ colors: ['#ffffff', '#f0f0f0'] })).toBe('light');
+    expect(gradientTone({ colors: ['#101820', '#202830'] })).toBe('dark');
+    // The mid-green Forest look: light ink, but only about 4.4:1 against its average colour.
+    const forest = { colors: ['#1f6b5c', '#2f8a5a', '#5a9a3a'] };
+    expect(gradientTone(forest)).toBe('dark');
+    expect(gradientNeedsPlate(forest)).toBe(true);
+    expect(gradientNeedsPlate({ colors: ['#101820', '#202830'] })).toBe(false);
+    expect(gradientNeedsPlate({ colors: ['#ffffff', '#f4f1ec'] })).toBe(false);
   });
 });
