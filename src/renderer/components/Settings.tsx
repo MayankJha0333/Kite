@@ -10,6 +10,7 @@ import { CORNERS, DENSITIES, MARGINS, TEXT_SIZES, cornerOf, marginOf, textSizeOf
 import { formatShortcut, shortcutFromEvent } from '@shared/shortcuts';
 import type { Settings as S } from '@shared/types';
 import { activeSpace } from '@shared/tree';
+import { displayUrl } from '@shared/url';
 import { act, getS, setUi, toast, useKite } from '../store';
 import { bridge, isMac } from '../platform';
 import { Page, Segmented, Group, Row, SwitchRow, SearchField, Slider } from './Sheet';
@@ -495,8 +496,8 @@ function Security() {
           {perms.length === 0 && <p className="muted set-empty">Nothing remembered yet.</p>}
           {perms.map((p) => (
             <div className="perm-row" key={`${p.site}|${p.permission}`} data-allowed={p.allowed || undefined}>
-              <b>{p.site}</b>
-              <span>{p.allowed ? 'may' : 'may not'} {p.label}</span>
+              <b title={p.site}>{displayUrl(p.site)}</b>
+              <span title={`${p.allowed ? 'may' : 'may not'} ${p.label}`}>{p.allowed ? 'may' : 'may not'} {p.label}</span>
               <button className="icon-btn small" aria-label={`Forget the answer for ${p.site}`} title="Forget (the site will ask again)" onClick={() => bridge.forgetPermission(p.site, p.permission)}><Trash2 size={14} /></button>
             </div>
           ))}

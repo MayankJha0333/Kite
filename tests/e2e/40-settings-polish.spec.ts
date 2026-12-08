@@ -7,6 +7,7 @@ async function openSettings(page: Page, section?: string) {
   if (section) await page.getByTestId(`settings-${settingsTab(section)}`).click();
 }
 
+const hooks = <T>(page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a]) => new Function('t', 'arg', `return ${f}`)((window as any).__kiteTest, a), [fn, arg] as const) as Promise<T>;
 const undo = (page: Page) => page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
 
 test.describe('settings: nothing is lost in one click', () => {
@@ -50,5 +51,24 @@ test.describe('settings: nothing is lost in one click', () => {
     await expect(page.getByTestId('boost-row')).toHaveCount(0);
     await undo(page);
     await expect(page.getByTestId('boost-row')).toHaveCount(1);
+  });
+});
+
+test.describe('settings: privacy lists', () => {
+  test('a long site name is cut short, shows as a host, and a long list scrolls', async ({ page }) => {
+    await openApp(page);
+    const longHost = `${'very-long-subdomain-'.repeat(5)}example.com`;
+    const many = Array.from({ length: 60 }, (_, i) => ({ site: `https://site${i}.example.com`, permission: 'notifications', label: 'show notifications', allowed: i % 2 === 0 }));
+    await hooks(page, 't.permissions = arg', [{ site: `https://${longHost}`, permission: 'midi', label: 'use your MIDI devices', allowed: false }, ...many]);
+    await openSettings(page, 'privacy');
+    const first = page.locator('.perm-row').first();
+    await expect(first.locator('b')).toHaveText(longHost);
+    const row = (await first.boundingBox())!;
+    const btn = (await first.getByRole('button').boundingBox())!;
+    const word = (await first.locator('span').boundingBox())!;
+    expect(btn.x + btn.width).toBeLessThanOrEqual(row.x + row.width + 1);
+    expect(word.x + word.width).toBeLessThanOrEqual(btn.x + 1);
+    expect(word.height).toBeLessThan(30);
+    expect((await page.getByTestId('perm-list').boundingBox())!.height).toBeLessThanOrEqual(321);
   });
 });
