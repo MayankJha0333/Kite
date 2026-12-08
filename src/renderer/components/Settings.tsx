@@ -311,7 +311,7 @@ function Links() {
   const routes = useKite((x) => x.s.routes.filter((r) => r.enabled && r.value.trim()).length);
   return (
     <Group title="Links from other apps" desc="Which Space, or a Little window, opens the links you click in Mail, Slack and other apps.">
-      <LinkRow title="Link routing" desc={routes ? `${plural(routes, 'rule')} decide where links open.` : 'Links open in the Space you are in. Add a rule to send some elsewhere.'} testId="settings-open-routing" onOpen={() => setUi({ panel: 'routing' })} />
+      <LinkRow title="Link routing" desc={routes ? `${plural(routes, 'rule')} decide where links open.` : 'Links open in the Space you are in. Add a rule to send some elsewhere.'} testId="settings-open-routing" onOpen={() => setUi({ panel: 'routing', panelArg: 'from-settings' })} />
     </Group>
   );
 }
@@ -653,7 +653,7 @@ function Extensions() {
   return (
     <Group title="Extensions and Boosts">
       <LinkRow title="Extensions" desc="Add, turn off or remove Chrome extensions." testId="settings-open-extensions" onOpen={() => setUi({ panel: 'extensions' })} />
-      <LinkRow title="Boosts" desc={`${plural(boosts, 'Boost')}. Restyle the sites you use, or hide what you never read.`} testId="settings-open-boosts" onOpen={() => setUi({ panel: 'boosts' })} />
+      <LinkRow title="Boosts" desc={`${plural(boosts, 'Boost')}. Restyle the sites you use, or hide what you never read.`} testId="settings-open-boosts" onOpen={() => setUi({ panel: 'boosts', panelArg: 'from-settings' })} />
     </Group>
   );
 }

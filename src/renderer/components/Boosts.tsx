@@ -149,11 +149,14 @@ export function BoostsList() {
   const enabled = useKite((st) => st.s.settings.boostsEnabled);
   const [domain, setDomain] = useState('');
   const [bad, setBad] = useState(false);
+  // Opened from a Settings row: closing goes back to that row.
+  const back = useKite((st) => st.ui.panelArg === 'from-settings');
   return (
     <Sheet
       title="Boosts"
       subtitle="Restyle any site: hide clutter, change the font, add your own CSS."
       testId="boosts-list"
+      onClose={back ? () => setUi({ panel: 'settings', panelArg: 'extensions' }) : undefined}
       footer={
         <>
           <span className="field-inline">

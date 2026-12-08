@@ -23,6 +23,9 @@ export function RoutingPanel() {
   const fallback = useKite((st) => st.s.settings.externalLinksTarget);
   const s = useKite((st) => st.s);
   const [test, setTest] = useState('');
+  // Opened from a Settings row: closing goes back to that row.
+  const back = useKite((st) => st.ui.panelArg === 'from-settings');
+  const toSettings = () => setUi({ panel: 'settings', panelArg: 'links' });
   // Rules whose site box was left empty or malformed when you moved away from it.
   const [bad, setBad] = useState<Set<string>>(new Set());
   const mark = (id: string, on: boolean) => setBad((b) => { const n = new Set(b); if (on) n.add(id); else n.delete(id); return n; });
@@ -48,6 +51,7 @@ export function RoutingPanel() {
       title="Link routing"
       subtitle="Choose where links from other apps, such as Mail, Slack or Notes, open in Kite."
       testId="routing-panel"
+      onClose={back ? toSettings : undefined}
       footer={
         <>
           {isDefault ? (
@@ -68,7 +72,7 @@ export function RoutingPanel() {
             </button>
           )}
           <span className="spacer" />
-          <button className="btn primary" onClick={() => setUi({ panel: null })}>Done</button>
+          <button className="btn primary" onClick={back ? toSettings : () => setUi({ panel: null })}>Done</button>
         </>
       }
     >

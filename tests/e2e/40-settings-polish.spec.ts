@@ -164,3 +164,23 @@ test.describe('settings: link routing input', () => {
     await expect(page.getByTestId('settings-open-routing')).toContainText('Add a rule');
   });
 });
+
+test.describe('settings: drilling in and back', () => {
+  test('Esc and Done in Link routing and Boosts land back in Settings', async ({ page }) => {
+    await openApp(page);
+    await openSettings(page, 'links');
+    await page.getByTestId('settings-open-routing').click();
+    await expect(page.getByTestId('routing-panel')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('routing-panel')).toHaveCount(0);
+    await expect(page.getByTestId('settings-open-routing')).toBeVisible();
+    await page.getByTestId('settings-open-routing').click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByTestId('settings-open-routing')).toBeVisible();
+    await openSettings(page, 'extensions');
+    await page.getByTestId('settings-open-boosts').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('boosts-list')).toHaveCount(0);
+    await expect(page.getByTestId('settings-open-boosts')).toBeVisible();
+  });
+});
