@@ -11,6 +11,7 @@ import { setBoostHook, undoable } from '../commands';
 import { surface } from '../surfaces';
 import { Sheet, Field, Toggle } from './Sheet';
 import { SiteIcon } from './SiteIcon';
+import { Caps } from './Settings';
 
 setBoostHook(() => boostThisSite());
 
@@ -149,6 +150,7 @@ export function BoostsList() {
   const enabled = useKite((st) => st.s.settings.boostsEnabled);
   const [domain, setDomain] = useState('');
   const [bad, setBad] = useState(false);
+  const combo = useKite((st) => st.s.settings.shortcuts.boostEditor ?? '');
   // Opened from a Settings row: closing goes back to that row.
   const back = useKite((st) => st.ui.panelArg === 'from-settings');
   return (
@@ -202,7 +204,7 @@ export function BoostsList() {
       {bad && <p className="field-error" role="alert" id="boost-new-problem">{domain.trim() ? 'That is not a site address. Type one like news.example.com.' : 'Type a site, like youtube.com.'}</p>}
       {boosts.length === 0 && (
         <div className="empty">
-          <p>No Boosts yet. Add a site above, or open one and press <span className="keys"><kbd className="kbd">⌘</kbd><kbd className="kbd">⌥</kbd><kbd className="kbd">B</kbd></span>.</p>
+          <p>No Boosts yet. Add a site above{combo ? <>, or open one and press <Caps combo={combo} /></> : ''}.</p>
         </div>
       )}
       {boosts.length > 0 && (

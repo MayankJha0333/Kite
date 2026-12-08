@@ -198,3 +198,14 @@ test.describe('settings: history and counts', () => {
     await expect(page.getByTestId('history-count')).toHaveCount(0);
   });
 });
+
+test.describe('settings: Boosts hint', () => {
+  test('the empty state shows the real shortcut in Mac order', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await page.keyboard.press(`${MOD}+Alt+b`);
+    await page.getByTestId('boost-delete').click();
+    await expect(page.getByTestId('boosts-list')).toContainText('No Boosts yet');
+    await expect(page.getByTestId('boosts-list').locator('.keys .kbd')).toHaveText(['⌥', '⌘', 'B']);
+  });
+});

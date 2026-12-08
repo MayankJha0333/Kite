@@ -543,7 +543,7 @@ function Security() {
 // ---- Shortcuts ----------------------------------------------------------------------
 
 /** A shortcut as key caps: one per modifier, one for the key. */
-function Caps({ combo }: { combo: string }) {
+export function Caps({ combo }: { combo: string }) {
   const text = formatShortcut(combo, isMac);
   if (!text) return <span className="muted">None</span>;
   let keys: string[];
