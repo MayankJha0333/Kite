@@ -117,7 +117,11 @@ export function ExtensionReview({ preview, busy, onCancel, onInstall }: { previe
     window.addEventListener('keydown', key, true);
     return () => {
       window.removeEventListener('keydown', key, true);
-      if (before?.isConnected && before !== document.body) before.focus({ preventScroll: true });
+      if (before?.isConnected && before !== document.body && !(before as HTMLButtonElement).disabled) before.focus({ preventScroll: true });
+      // Asked from the store bar, whose button was disabled while the question was open: its bar is the next stop.
+      else requestAnimationFrame(() => {
+        if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>('[data-testid="store-bar-open"], [data-testid="store-bar-add"]')?.focus({ preventScroll: true });
+      });
     };
   }, []);
 

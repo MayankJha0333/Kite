@@ -1,7 +1,7 @@
 // An extension's side panel (chrome.sidePanel): the extension's page, docked at the right of the page card.
 // One at a time; the close button, Escape from the header, or the extension being turned off closes it.
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { partitionForTab } from '@shared/profiles';
 import * as ops from '@shared/ops';
@@ -19,6 +19,17 @@ export function ExtensionSidePanel() {
     return partitionForTab(st.s, id ?? '');
   });
   const x = list?.find((e) => e.id === panel?.extensionId);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  const shown = !!panel && !!x?.enabled;
+  // Opening it puts the keyboard on its header; closing it puts the keyboard back on the puzzle.
+  useEffect(() => {
+    if (!shown) return;
+    closeBtn.current?.focus({ preventScroll: true });
+    return () => {
+      const at = document.activeElement;
+      if (!at || at === document.body) document.querySelector<HTMLElement>('[data-testid="btn-extensions"]')?.focus({ preventScroll: true });
+    };
+  }, [shown]);
   const gone = !!panel && !!list && !x?.enabled;
   useEffect(() => {
     if (gone) setUi({ sidePanel: null });
@@ -30,7 +41,7 @@ export function ExtensionSidePanel() {
       <header className="ext-panel-head">
         <ExtIcon name={x.name} icon={x.icon} size="sm" />
         <span className="ext-panel-title">{x.name}</span>
-        <button className="icon-btn small" aria-label="Close side panel" title="Close" data-testid="ext-side-panel-close" onClick={close}>
+        <button ref={closeBtn} className="icon-btn small" aria-label="Close side panel" title="Close" data-testid="ext-side-panel-close" onClick={close}>
           <X size={14} />
         </button>
       </header>

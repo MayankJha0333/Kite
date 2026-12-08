@@ -74,6 +74,16 @@ export function ExtensionsPanel() {
   const [checking, setChecking] = useState(false);
   const shown = list.find((x) => x.id === detail);
   const fresh = useFresh(loaded);
+  // Details takes the keyboard to its Back button; Back returns it to the card's Details button.
+  const cameFrom = useRef<string | null>(null);
+  const shownId = shown?.id;
+  useEffect(() => {
+    if (shownId) document.querySelector<HTMLElement>('[data-testid="ext-details-back"]')?.focus();
+    else if (cameFrom.current) {
+      document.querySelector<HTMLElement>(`[data-testid="ext-${cameFrom.current}"] [data-testid="ext-details"]`)?.focus();
+      cameFrom.current = null;
+    }
+  }, [shownId]);
 
   const checkUpdates = async () => {
     setChecking(true);
@@ -86,7 +96,7 @@ export function ExtensionsPanel() {
     <Sheet title="Extensions" subtitle="Chrome extensions that run inside Kite." testId="extensions" size="large">
       {install.preview && <ExtensionReview preview={install.preview} busy={install.busy} onCancel={install.cancel} onInstall={() => void install.install()} />}
       {shown ? (
-        <Details x={shown} onBack={() => setDetail(null)} />
+        <Details x={shown} onBack={() => { cameFrom.current = shown.id; setDetail(null); }} />
       ) : (
         <>
           <div className="ext-toolbar">

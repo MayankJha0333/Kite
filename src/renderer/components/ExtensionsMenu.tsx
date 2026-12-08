@@ -153,7 +153,7 @@ function ExtensionsMenu({ list, pinned, anchor, close }: { list: ExtensionInfo[]
           );
         })}
         <div className="ext-menu-foot">
-          <button className="menu-item" role="menuitem" data-testid="ext-menu-manage" onClick={() => { close(); setUi({ panel: 'extensions' }); }}>Manage extensions</button>
+          <button className="menu-item" role="menuitem" data-testid="ext-menu-manage" onClick={() => { close(); anchor?.focus(); setUi({ panel: 'extensions' }); }}>Manage extensions</button>
         </div>
       </div>
     </>

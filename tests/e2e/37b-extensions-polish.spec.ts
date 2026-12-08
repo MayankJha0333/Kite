@@ -150,3 +150,65 @@ test.describe('extension side panel', () => {
     expect(card.width).toBeGreaterThan(250);
   });
 });
+
+const focusedId = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName);
+
+test.describe('keyboard focus keeps its place', () => {
+  test('Remove: Keep takes focus when asked, and the trash button gets it back', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await seed(page, [installed('x-1', 'Dark Pages')]);
+    await page.getByTestId('ext-x-1').getByTestId('ext-remove').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('ext-x-1').getByRole('button', { name: 'Keep' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('ext-x-1').getByTestId('ext-remove')).toBeFocused();
+  });
+
+  test('Details focuses Back, and Back returns to that card’s Details button', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await seed(page, [installed('x-1', 'Dark Pages'), installed('x-2', 'Tidy Tabs')]);
+    await page.getByTestId('ext-x-2').getByTestId('ext-details').click();
+    await expect(page.getByTestId('ext-details-back')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('ext-x-2').getByTestId('ext-details')).toBeFocused();
+  });
+
+  test('Manage extensions: closing the page returns to the puzzle', async ({ page }) => {
+    await openApp(page);
+    await seed(page, [installed('x-1', 'Dark Pages')]);
+    await page.getByTestId('btn-extensions').click();
+    await page.getByTestId('ext-menu-manage').click();
+    await expect(page.getByTestId('extensions')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('extensions')).toHaveCount(0);
+    await expect(page.getByTestId('btn-extensions')).toBeFocused();
+  });
+
+  test('the side panel: closing it returns to the puzzle', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Notes Panel')]);
+    await hooks(page, 't.setExtensionActions(arg)', [actionState('x-1', { sidePanel: 'chrome-extension://aaa/panel.html' })]);
+    await page.getByTestId('btn-extensions').click();
+    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-side-panel').click();
+    await expect(page.getByTestId('ext-side-panel-close')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('ext-side-panel')).toHaveCount(0);
+    await expect(page.getByTestId('btn-extensions')).toBeFocused();
+  });
+
+  test('the review from the store bar: cancelling and installing leave focus in the bar', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.extensionPreview = arg', { ...base, token: 'tok1', name: 'Dark Pages', access: [], limits: [] });
+    await page.keyboard.press(`${MOD}+t`);
+    await page.getByTestId('cb-input').fill('https://chromewebstore.google.com/detail/dark-pages/abcdefghijklmnopabcdefghijklmnop');
+    await page.getByTestId('cb-input').press('Enter');
+    await page.getByTestId('store-bar-add').click();
+    await page.getByTestId('ext-cancel').click();
+    await expect(page.getByTestId('store-bar-add')).toBeFocused();
+    await page.getByTestId('store-bar-add').click();
+    await page.getByTestId('ext-install').click();
+    await expect(page.getByTestId('store-bar-open')).toBeFocused();
+  });
+});

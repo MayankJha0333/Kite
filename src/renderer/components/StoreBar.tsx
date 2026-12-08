@@ -38,12 +38,19 @@ function StoreBarFor({ url, id, install }: { url: string; id: string; install: R
   const list = useExtensions();
   const [closed, setClosed] = useState(false);
   const [late, setLate] = useState(false);
+  const have = list?.find((x) => x.storeId === id);
+  // Added: the Add button is gone, so the keyboard moves to Manage instead of falling to the page.
+  const added = !!have;
+  const wasAdded = useRef(added);
+  useEffect(() => {
+    if (added && !wasAdded.current && (!document.activeElement || document.activeElement === document.body)) document.querySelector<HTMLElement>('[data-testid="store-bar-open"]')?.focus({ preventScroll: true });
+    wasAdded.current = added;
+  }, [added]);
   useEffect(() => {
     const t = setTimeout(() => setLate(true), GRACE_MS);
     return () => clearTimeout(t);
   }, []);
   if (closed || !list || !late) return null;
-  const have = list.find((x) => x.storeId === id);
   const { preview, cancel } = install;
   return (
     <div className="ext-bar" data-testid="store-bar" role="region" aria-label="Add this extension to Kite">
