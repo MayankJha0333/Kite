@@ -53,6 +53,23 @@ test('the menu bar lists every part of Kite, with shortcuts, and follows shortcu
     return it ? { accelerator: it.accelerator, enabled: it.enabled } : null;
   }, [menu, label] as const);
   expect(await find('History', 'View History')).toMatchObject({ enabled: true });
+  // Mac-style names: one verb per idea, and Close Window has its own keys.
+  expect(await find('View', 'Reload Without Cache')).toMatchObject({ enabled: true });
+  expect(await find('View', 'Force Refresh the Page')).toBeNull();
+  expect(await find('Tools', 'Show Boosts')).toMatchObject({ enabled: true });
+  if (process.platform === 'darwin') {
+    const [closeWindow, appMenuUpdates, helpUpdates] = await app.evaluate(({ Menu, app: a }) => {
+      const items = Menu.getApplicationMenu()!.items;
+      return [
+        items.find((i) => i.label === 'File')!.submenu!.items.find((i) => i.role === 'close')?.accelerator ?? null,
+        items.find((i) => i.label === a.name)!.submenu!.items.some((i) => i.label === 'Check for Updates…'),
+        items.find((i) => i.role === 'help')!.submenu!.items.some((i) => i.label === 'Check for Updates…'),
+      ];
+    });
+    expect(closeWindow).toBe('Shift+Command+W');
+    expect(appMenuUpdates).toBe(true);
+    expect(helpUpdates).toBe(false);
+  }
   if (process.platform === 'darwin') {
     expect((await find('File', 'New Tab…'))?.accelerator).toBe('CommandOrControl+T');
     // Change a shortcut in Settings: the menu shows the new keys.

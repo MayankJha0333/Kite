@@ -1779,12 +1779,15 @@ function buildAppMenu() {
     if (guest.isDevToolsOpened()) guest.closeDevTools();
     else guest.openDevTools({ mode: 'detach', activate: !quiet });
   };
+  // Mac apps keep this under the app's name; it says so while the question is out (up to 10 seconds).
+  const checkForUpdatesItem: Electron.MenuItemConstructorOptions = { id: 'check-updates', label: 'Check for Updates…', click: () => void checkForUpdatesFromMenu() };
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac
       ? [{
           label: app.name,
           submenu: [
             { role: 'about' as const },
+            checkForUpdatesItem,
             sep(),
             item('Settings…', 'settings'),
             sep(),
@@ -1818,7 +1821,7 @@ function buildAppMenu() {
         item('Import from Another Browser…', 'importBrowser'),
         item('Set as Default Browser', 'setDefaultBrowser'),
         sep(),
-        isMac ? { role: 'close' } : { role: 'quit' },
+        isMac ? { role: 'close', accelerator: 'Shift+Command+W' } : { role: 'quit' },
       ],
     },
     {
@@ -1837,9 +1840,9 @@ function buildAppMenu() {
       label: 'View',
       submenu: [
         item('Reload Page', 'reload'),
-        item('Force Refresh the Page', 'hardReload'),
+        item('Reload Without Cache', 'hardReload'),
         item('Stop Loading', 'stopLoading'),
-        item('Clear Cookies and Refresh', 'clearCookiesRefresh'),
+        item('Clear Cookies and Reload', 'clearCookiesRefresh'),
         item('Clear Cache and Refresh', 'clearCacheRefresh'),
         sep(),
         { label: 'Capture', submenu: [item('Capture', 'capture'), item('Capture Full Page', 'captureFull')] },
@@ -1848,7 +1851,7 @@ function buildAppMenu() {
         item('Zoom Out', 'zoomOut'),
         item('Zoom to Actual Size', 'zoomReset'),
         sep(),
-        item('Toggle Light / Dark Mode', 'toggleTheme'),
+        item('Switch Light / Dark Appearance', 'toggleTheme'),
         item('Show / Hide Sidebar', 'toggleSidebar'),
         item('Add Split View', 'newSplit'),
         item('Separate Split View', 'unsplit'),
@@ -1900,12 +1903,12 @@ function buildAppMenu() {
       label: 'Tools',
       submenu: [
         item('Boost This Site…', 'boostEditor'),
-        item('Boosts', 'boostsPanel'),
+        item('Show Boosts', 'boostsPanel'),
         item('Extensions', 'extensionsPanel'),
         item('Link Routing', 'routingPanel'),
         sep(),
         item('Turn Shields On / Off', 'toggleShields'),
-        item('Privacy & Security', 'privacyPanel'),
+        item('Show Privacy & Security', 'privacyPanel'),
         ...(isMac ? [] : [sep(), item('Settings…', 'settings')]),
       ],
     },
@@ -1914,7 +1917,7 @@ function buildAppMenu() {
       role: 'help',
       submenu: [
         item('Keyboard Shortcuts', 'shortcutsPanel'),
-        { label: 'Check for Updates…', click: () => void checkForUpdatesFromMenu() },
+        ...(isMac ? [] : [checkForUpdatesItem]),
         { label: 'Copy Kite Info', click: () => copyText(`Kite ${app.getVersion()} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · ${process.platform} ${process.arch}`) },
         { label: 'Reveal Kite Data', click: () => shell.showItemInFolder(storage.file) },
         { label: 'Show Error Log', click: () => { const f = join(app.getPath('userData'), 'kite-errors.log'); if (existsSync(f)) shell.showItemInFolder(f); else void dialog.showMessageBox({ type: 'info', message: 'No errors have been logged.', detail: 'Kite writes crashes and unexpected problems to kite-errors.log in its data folder.' }); } },
@@ -1958,7 +1961,20 @@ const updateSteps = () =>
 
 /** Help → Check for Updates…: ask now and say what was found, whatever the daily setting is. */
 async function checkForUpdatesFromMenu() {
-  const found = await checkForUpdate();
+  const item = Menu.getApplicationMenu()?.getMenuItemById('check-updates');
+  if (item) {
+    item.enabled = false;
+    item.label = 'Checking for Updates…';
+  }
+  let found: Awaited<ReturnType<typeof checkForUpdate>>;
+  try {
+    found = await checkForUpdate();
+  } finally {
+    if (item) {
+      item.enabled = true;
+      item.label = 'Check for Updates…';
+    }
+  }
   if (found.error) return void dialog.showMessageBox({ type: 'warning', message: 'Couldn’t check for updates', detail: found.error });
   const update = found.value;
   knownUpdate = update ?? null;
