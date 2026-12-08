@@ -75,7 +75,7 @@ export function AdBlockPage() {
       <Filters sh={sh} status={status} off={off} />
       <Exceptions sh={sh} off={off} />
       <details className="disclosure set-more">
-        <summary data-testid="shields-advanced">Advanced</summary>
+        <summary data-testid="shields-advanced">More Shields options</summary>
         <MoreProtection sh={sh} off={off} />
         <ListOptions sh={sh} status={status} off={off} />
         <CustomLists sh={sh} status={status} off={off} />
