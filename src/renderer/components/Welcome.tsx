@@ -14,6 +14,7 @@ import { archiveAfterFor } from '@shared/archive';
 import { formatShortcut } from '@shared/shortcuts';
 import { setSpaceTheme } from '@shared/spaces';
 import { activeSpace } from '@shared/tree';
+import type { ThemeMode } from '@shared/types';
 import { STARTER_FAVORITES, WELCOME_STEPS, WELCOME_TEXT, forPlatform, isLastStep, setStarterFavorite, sidebarPlaces, starterFavorite, stepFrom, type WelcomeStep } from '@shared/welcome';
 import { browserById, type FoundProfile } from '@shared/browserImport';
 import { bridge, isMac, now } from '../platform';
@@ -264,6 +265,8 @@ function Look() {
   const spaceId = useKite((st) => st.s.activeSpaceId);
   const mode = useKite((st) => activeSpace(st.s).theme.mode);
   const [isDefault, setIsDefault] = useState<boolean | null>(null);
+  // Once Light or Dark is pressed here, a look or picture picked afterwards leaves it as chosen.
+  const [chosenMode, setChosenMode] = useState<ThemeMode | null>(null);
   useEffect(() => {
     void bridge.isDefaultBrowser().then(setIsDefault);
   }, []);
@@ -275,13 +278,17 @@ function Look() {
   return (
     <div className="first-run-body" data-testid="welcome-look">
       <div className="theme-controls" data-testid="welcome-theme">
+        <PresetPicker spaceId={spaceId} keepMode={chosenMode} />
         <section className="te-sec" data-inline>
           <h4 className="te-label">Mode</h4>
           <Segmented
             testId="welcome-mode"
             label="Mode"
             value={mode}
-            onChange={(m) => act((d) => setSpaceTheme(d, spaceId, { mode: m }))}
+            onChange={(m) => {
+              setChosenMode(m);
+              act((d) => setSpaceTheme(d, spaceId, { mode: m }));
+            }}
             options={[
               { value: 'system', label: 'Auto' },
               { value: 'light', label: 'Light' },
@@ -289,7 +296,6 @@ function Look() {
             ]}
           />
         </section>
-        <PresetPicker spaceId={spaceId} />
       </div>
 
       <div className="first-run-default">

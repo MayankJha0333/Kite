@@ -132,6 +132,11 @@ test.describe('first run', () => {
     const before = await page.getByTestId('app').evaluate((el) => getComputedStyle(el).getPropertyValue('--chrome-mid'));
     await page.getByTestId('welcome-theme').getByTestId('preset-forest').click();
     await expect.poll(() => page.getByTestId('app').evaluate((el) => getComputedStyle(el).getPropertyValue('--chrome-mid'))).not.toBe(before);
+    // The Mode just chosen is kept, for a look and for a picture.
+    await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
+    await page.getByTestId('welcome-theme').getByTestId('theme-tab-picture').click();
+    await page.getByTestId('welcome-theme').getByTestId('backdrop-night').click();
+    await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
     await page.getByTestId('welcome-default').click();
     await expect(page.getByTestId('welcome-is-default')).toHaveText('Kite is your default browser');
     await page.getByTestId('welcome-done').click();

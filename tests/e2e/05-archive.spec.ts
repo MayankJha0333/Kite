@@ -70,6 +70,22 @@ test.describe('auto-archive', () => {
 });
 
 test.describe('archive page', () => {
+  test('a toast stands clear of the sheet\'s footer buttons', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 520 }); // short: the sheet runs down to the window's foot
+    await openApp(page);
+    for (const u of ['a.com', 'b.com']) await newTab(page, u);
+    await page.getByTestId('btn-clear-today').click();
+    const toast = page.getByTestId('toast').filter({ hasText: 'Archived 2 tabs' });
+    await expect(toast).toBeVisible();
+    await page.getByTestId('btn-archive').click();
+    const sheet = page.getByTestId('archive-page');
+    await expect(sheet).toBeVisible();
+    await expect(page.locator('.toasts')).toHaveAttribute('data-over', 'sheet');
+    const foot = (await sheet.locator('.sheet-foot').boundingBox())!;
+    const t = (await toast.boundingBox())!;
+    expect(t.y + t.height <= foot.y || t.y >= foot.y + foot.height).toBe(true); // never over the footer
+  });
+
   test('Clear archives all Today tabs, with Undo', async ({ page }) => {
     await openApp(page);
     for (const u of ['a.com', 'b.com', 'c.com']) await newTab(page, u);
