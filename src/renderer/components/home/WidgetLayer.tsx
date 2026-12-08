@@ -4,7 +4,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
-import { CELL_H, CELL_W, COLS, GAP, PITCH_Y, WIDGET_KINDS, columnsFor, layoutWidgets, moveWidget, removeWidget, resizeWidget, updateWidget, type Placed, type Widget, type WidgetSize } from '@shared/home';
+import { CELL_H, CELL_W, COLS, GAP, PITCH_Y, WIDGET_KINDS, columnsFor, layoutWidgets, moveWidget, removeWidget, resizeWidget, sizesFor, updateWidget, type Placed, type Widget, type WidgetSize } from '@shared/home';
 import { act, useKite, type ContextMenuItem } from '../../store';
 import { undoable } from '../../commands';
 import { openMenu } from '../ContextMenu';
@@ -73,7 +73,7 @@ function WidgetFrame({ widget, at, cell, movable, editable, fresh }: { widget: W
       ...own,
       {
         label: 'Size',
-        submenu: (Object.keys(SIZE_LABEL) as WidgetSize[]).map((s) => ({ label: SIZE_LABEL[s], hint: s === widget.size ? '✓' : undefined, testId: `widget-size-${s}`, onSelect: () => act((d) => resizeWidget(d.home, widget.id, s)) })),
+        submenu: sizesFor(widget.kind).map((s) => ({ label: SIZE_LABEL[s], hint: s === widget.size ? '✓' : undefined, testId: `widget-size-${s}`, onSelect: () => act((d) => resizeWidget(d.home, widget.id, s)) })),
       },
       { separator: true, label: '' },
       { label: 'Remove Widget', danger: true, testId: 'widget-remove', onSelect: () => undoable(`Removed ${def.name}`, (d) => void removeWidget(d.home, widget.id)) },

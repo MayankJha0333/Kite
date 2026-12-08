@@ -148,4 +148,14 @@ describe('frequently visited', () => {
     ];
     expect(frequentSites(history, new Set(), 8).map((h) => h.url)).toEqual(['https://plain.example/', 'https://real.example/']);
   });
+
+  it('keeps a calendar at a size that shows a whole month', () => {
+    expect(sanitizeHome({ widgets: [{ id: 'c', kind: 'calendar', size: 'small' }, { id: 'k', kind: 'clock', size: 'wide' }] }).widgets.map((w) => w.size)).toEqual(['tall', 'wide']);
+    const h = defaultHome();
+    h.widgets.push({ id: 'c', kind: 'calendar', x: 0, y: 0, size: 'tall', data: {} });
+    resizeWidget(h, 'c', 'wide');
+    expect(h.widgets[0].size).toBe('tall');
+    resizeWidget(h, 'c', 'large');
+    expect(h.widgets[0].size).toBe('large');
+  });
 });

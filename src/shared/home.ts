@@ -71,6 +71,8 @@ export function defaultHome(): HomeState {
 const MAX_PX = 8000;
 const clampPx = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.max(0, Math.min(MAX_PX, v))) : d);
 const SIZES: WidgetSize[] = ['small', 'wide', 'tall', 'large'];
+/** The sizes a kind of widget can be: a month needs the height of Tall or Large. */
+export const sizesFor = (kind: WidgetKind): WidgetSize[] => (kind === 'calendar' ? ['tall', 'large'] : SIZES);
 
 /** The home page from a saved file. A file is someone already using Kite: unless it says
  *  otherwise, they are past the first run and past the command-bar hint. */
@@ -82,7 +84,7 @@ export function sanitizeHome(raw: unknown): HomeState {
     ? o.widgets
         .filter((w): w is Widget => !!w && typeof w === 'object' && typeof (w as Widget).id === 'string' && WIDGET_KINDS.some((k) => k.id === (w as Widget).kind))
         .slice(0, MAX_WIDGETS)
-        .map((w) => ({ id: w.id, kind: w.kind, x: clampPx(w.x), y: clampPx(w.y), size: SIZES.includes(w.size) ? w.size : WIDGET_KINDS.find((k) => k.id === w.kind)!.size, data: w.data && typeof w.data === 'object' && !Array.isArray(w.data) ? { ...w.data } : {} }))
+        .map((w) => ({ id: w.id, kind: w.kind, x: clampPx(w.x), y: clampPx(w.y), size: sizesFor(w.kind).includes(w.size) ? w.size : WIDGET_KINDS.find((k) => k.id === w.kind)!.size, data: w.data && typeof w.data === 'object' && !Array.isArray(w.data) ? { ...w.data } : {} }))
     : [];
   return {
     widgets,
@@ -192,7 +194,7 @@ export function moveWidget(home: HomeState, id: string, x: number, y: number): v
 
 export function resizeWidget(home: HomeState, id: string, size: WidgetSize): void {
   const w = home.widgets.find((x) => x.id === id);
-  if (!w || !SIZES.includes(size)) return;
+  if (!w || !sizesFor(w.kind).includes(size)) return;
   w.size = size;
   tidyWidgets(home, id);
 }
