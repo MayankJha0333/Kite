@@ -184,3 +184,17 @@ test.describe('settings: drilling in and back', () => {
     await expect(page.getByTestId('settings-open-boosts')).toBeVisible();
   });
 });
+
+test.describe('settings: history and counts', () => {
+  test('clearing Today says so, and an empty History shows no count', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await page.keyboard.press(`${MOD}+Shift+h`);
+    await expect(page.getByTestId('history-count')).toHaveText('1 page');
+    await page.getByTestId('history-clear').click();
+    await page.getByTestId(/history-clear-86400000/).click();
+    await expect(page.getByTestId('toast').last()).toContainText('Cleared today’s history');
+    await expect(page.getByTestId('history-empty')).toBeVisible();
+    await expect(page.getByTestId('history-count')).toHaveCount(0);
+  });
+});

@@ -653,7 +653,7 @@ function Extensions() {
   return (
     <Group title="Extensions and Boosts">
       <LinkRow title="Extensions" desc="Add, turn off or remove Chrome extensions." testId="settings-open-extensions" onOpen={() => setUi({ panel: 'extensions' })} />
-      <LinkRow title="Boosts" desc={`${plural(boosts, 'Boost')}. Restyle the sites you use, or hide what you never read.`} testId="settings-open-boosts" onOpen={() => setUi({ panel: 'boosts', panelArg: 'from-settings' })} />
+      <LinkRow title="Boosts" desc={boosts ? `${plural(boosts, 'Boost')}. Restyle the sites you use, or hide what you never read.` : 'Restyle the sites you use, or hide what you never read.'} testId="settings-open-boosts" onOpen={() => setUi({ panel: 'boosts', panelArg: 'from-settings' })} />
     </Group>
   );
 }
