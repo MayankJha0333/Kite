@@ -35,6 +35,7 @@ import { sfSymbol, SYMBOL_SCALES, SYMBOL_WEIGHTS, type SymbolScale, type SymbolW
 import { findAction, toAccelerator } from '../shared/shortcuts';
 import { LITTLE_ACTIONS, type OpenRequest } from '../shared/ipc';
 import { isHtmlFile, isLocalPage } from './localPage';
+import { hostOf } from '../shared/url';
 import { findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
 import { createPipFrame } from './pipFrame';
 import { PIP_FRAME_ACTIONS, RESIZE_EDGES, type PipFrameAction, type ResizeEdge } from '../shared/pipFrame';
@@ -966,6 +967,36 @@ async function openOutside(url: string, from: WebContents) {
   if (res.response === 1) shell.openExternal(url).catch(cantOpen);
 }
 
+/** A page that stops responding: like Chrome and Safari, ask whether to wait or reload it. */
+function offerWaitOrReload(contents: WebContents) {
+  let hung = false;
+  let asking: AbortController | null = null;
+  contents.on('unresponsive', () => {
+    hung = true;
+    if (asking) return;
+    const host = pages.get(contents.id)?.host;
+    const win = host && BrowserWindow.fromWebContents(host);
+    if (!win || win.isDestroyed()) return;
+    const site = hostOf(contents.getURL()) || 'This page';
+    const stop = (asking = new AbortController());
+    void dialog
+      .showMessageBox(win, { type: 'warning', message: `${site} isn’t responding`, detail: 'You can wait for it to recover, or reload it. Anything you typed there that isn’t saved will be lost.', buttons: ['Wait', 'Reload Page'], defaultId: 0, cancelId: 0, signal: stop.signal })
+      .then(({ response }) => {
+        if (response !== 1 || contents.isDestroyed()) return;
+        if (!hung) return contents.reload();
+        // A stuck renderer can't take a reload: end it, then load the page again in a fresh one.
+        contents.once('render-process-gone', () => setTimeout(() => !contents.isDestroyed() && contents.reload(), 0));
+        contents.forcefullyCrashRenderer();
+      })
+      .catch(() => undefined)
+      .finally(() => (asking = null));
+  });
+  contents.on('responsive', () => {
+    hung = false;
+    asking?.abort();
+  });
+}
+
 /** Sign-ins (HTTP Basic, Digest, NTLM, proxy) waiting for an answer, by request id. */
 const signIns = new Map<string, { answer: (v: { user: string; pass: string } | null) => void; host: WebContents }>();
 let signInCount = 0;
@@ -1863,7 +1894,7 @@ function buildAppMenu() {
         item('Reload Without Cache', 'hardReload'),
         item('Stop Loading', 'stopLoading'),
         item('Clear Cookies and Reload', 'clearCookiesRefresh'),
-        item('Clear Cache and Refresh', 'clearCacheRefresh'),
+        item('Clear Cache and Reload', 'clearCacheRefresh'),
         sep(),
         { label: 'Capture', submenu: [item('Capture', 'capture'), item('Capture Full Page', 'captureFull')] },
         sep(),
@@ -1924,8 +1955,8 @@ function buildAppMenu() {
       submenu: [
         item('Boost This Site…', 'boostEditor'),
         item('Show Boosts', 'boostsPanel'),
-        item('Extensions', 'extensionsPanel'),
-        item('Link Routing', 'routingPanel'),
+        item('Show Extensions', 'extensionsPanel'),
+        item('Show Link Routing', 'routingPanel'),
         sep(),
         item('Turn Shields On / Off', 'toggleShields'),
         item('Show Privacy & Security', 'privacyPanel'),
@@ -2053,6 +2084,7 @@ if (!gotLock) {
       webPages.add(wcId);
       hints.keep(contents, () => void applyScheme(contents));
       network.watchPage(contents);
+      offerWaitOrReload(contents);
       contents.once('destroyed', () => {
         webPages.delete(wcId);
         pages.delete(wcId);

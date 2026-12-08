@@ -288,3 +288,22 @@ test('a saved page opens in a little window; other files never do', async () => 
   await expect(little.getByTestId('little-url')).toHaveAttribute('title', /Saved Page/, { timeout: 15000 });
   await app.close();
 });
+
+test('a page that stops responding offers Wait or Reload Page', async () => {
+  const { app, win } = await launch();
+  await open(win, site.url('/two'));
+  await expect(win.locator('[data-title="Page Two"]')).toHaveCount(1, { timeout: 15000 });
+  await app.evaluate(({ dialog }) => {
+    (globalThis as any).hangAsked = [];
+    dialog.showMessageBox = (async (...a: any[]) => {
+      (globalThis as any).hangAsked.push(a[a.length - 1].message);
+      return { response: 1, checkboxChecked: false };
+    }) as any;
+  });
+  await app.evaluate(({ webContents }) => webContents.getAllWebContents().find((w) => w.getType() === 'webview')!.emit('unresponsive'));
+  await expect.poll(() => app.evaluate(() => (globalThis as any).hangAsked)).toEqual(['127.0.0.1 isn’t responding']);
+  // The stuck page is replaced and loads again.
+  const heading = () => win.locator('webview').first().evaluate((wv: any) => wv.executeJavaScript('document.querySelector("#h").textContent')).catch(() => '');
+  await expect.poll(heading, { timeout: 15000 }).toBe('Two');
+  await app.close();
+});
