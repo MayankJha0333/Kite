@@ -1892,7 +1892,28 @@ if (!gotLock) {
     if (!isMac) app.quit();
   });
   // A copied password must not outlive Kite on the clipboard; wait (briefly) for that check, then quit.
+  let quitConfirmed = false;
   app.on('before-quit', (e) => {
+    // Quitting with downloads running throws their progress away: ask first, as Safari and Chrome do.
+    const running = process.env.KITE_TEST || quitConfirmed ? 0 : (downloads?.activeCount() ?? 0);
+    if (running) {
+      e.preventDefault();
+      const opts = {
+        type: 'warning' as const,
+        message: running === 1 ? 'A download is in progress. Quit Kite anyway?' : `${running} downloads are in progress. Quit Kite anyway?`,
+        detail: 'Downloads that can be resumed carry on next time you open Kite. Others will have to start again.',
+        buttons: ['Cancel', 'Quit'],
+        defaultId: 0,
+        cancelId: 0,
+      };
+      const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+      const { response } = win ? { response: dialog.showMessageBoxSync(win, opts) } : { response: dialog.showMessageBoxSync(opts) };
+      if (response === 1) {
+        quitConfirmed = true;
+        app.quit();
+      }
+      return;
+    }
     const clearing = passwords?.clearCopiedPassword();
     if (!clearing) return;
     e.preventDefault();
