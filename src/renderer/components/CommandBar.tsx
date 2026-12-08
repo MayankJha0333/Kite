@@ -47,7 +47,7 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   print: Printer, savePage: Save, viewSource: Code, zoomIn: ZoomIn, zoomOut: ZoomOut, zoomReset: Search, toggleSidebar: PanelLeft,
   collapseFolders: Folder, expandFolders: Folder, settings: Settings, shortcutsPanel: Keyboard, boostEditor: Zap, boostsPanel: Zap,
   routingPanel: Waypoints, routeSiteHere: Waypoints, downloadsPanel: Download, extensionsPanel: Puzzle, privacyPanel: Shield, toggleShields: Shield,
-  siteInfo: Shield, importArc: Import, customize: SlidersHorizontal, toggleTheme: Moon, findInPage: Search, reload: RotateCw, hardReload: RotateCw,
+  siteInfo: Shield, importArc: Import, importBrowser: Import, customize: SlidersHorizontal, toggleTheme: Moon, findInPage: Search, reload: RotateCw, hardReload: RotateCw,
   stopLoading: X, resetToHome: Undo2, setHomeHere: Pin, resetSpaceTabs: Undo2, togglePinnedSection: Pin, clearCookiesRefresh: Trash2,
   clearCacheRefresh: Trash2, capture: Camera, captureFull: Camera, setDefaultBrowser: Globe, checkUpdates: RefreshCw, popOutVideo: PictureInPicture2,
 };

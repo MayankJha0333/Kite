@@ -1,5 +1,5 @@
 // What the first minute needs outside any one component: starting the first run on a new
-// profile, bringing it back after a side trip to the Arc import, and counting command-bar
+// profile, bringing it back after a side trip to an import, and counting command-bar
 // uses until the start page stops hinting at it. Started once from boot.ts.
 
 import { BAR_HINT_USES } from '@shared/home';
@@ -9,7 +9,7 @@ import { act, setUi, useKite } from '../../store';
 /** The first run was opened by Kite itself at launch (not from the command bar): it may make its entrance. */
 let atLaunch = false;
 /** Where to pick the first run up again once the Arc import closes. */
-let resume: null | { step: WelcomeStep; items: number } = null;
+let resume: null | { step: WelcomeStep; items: number; panel: 'import' | 'import-browser' } = null;
 /** The step the first run opens on next (the first, unless it is coming back from the import). */
 let opensOn: WelcomeStep = 'hello';
 
@@ -27,10 +27,10 @@ export function takeOpeningStep(): WelcomeStep {
   return v;
 }
 
-/** Leave the first run for the Arc import; it comes back when the import closes. */
-export function leaveForImport(step: WelcomeStep): void {
-  resume = { step, items: Object.keys(useKite.getState().s.items).length };
-  setUi({ panel: 'import' });
+/** Leave the first run for an import (Arc's, or another browser's); it comes back when the import closes. */
+export function leaveForImport(step: WelcomeStep, panel: 'import' | 'import-browser' = 'import'): void {
+  resume = { step, items: Object.keys(useKite.getState().s.items).length, panel };
+  setUi({ panel });
 }
 
 export function watchHome(): void {
@@ -45,13 +45,13 @@ export function watchHome(): void {
     // The command bar opened: one more use, until the start page's hint has done its job.
     if (st.ui.commandBar && !prev.ui.commandBar && st.s.home.barUses < BAR_HINT_USES) queueMicrotask(() => act((d) => void (d.home.barUses = Math.min(BAR_HINT_USES, d.home.barUses + 1))));
     if (!resume || st.ui.panel === prev.ui.panel) return;
-    if (prev.ui.panel === 'import' && st.ui.panel === null) {
+    if (prev.ui.panel === resume.panel && st.ui.panel === null) {
       // With their Arc sidebar brought in, the next thing to see is the sidebar itself; otherwise back where they were.
       const imported = Object.keys(st.s.items).length > resume.items;
       opensOn = imported && resume.step === 'hello' ? 'sidebar' : resume.step;
       resume = null;
       queueMicrotask(() => setUi({ panel: 'welcome' }));
-    } else if (st.ui.panel !== 'import') {
+    } else if (st.ui.panel !== resume.panel) {
       resume = null; // they went somewhere else from the import
     }
   });

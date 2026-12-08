@@ -51,6 +51,8 @@ import { Vault } from './passwords/vault';
 import { checkForUpdate } from './updates';
 import { isUpdateUrl } from '../shared/updates';
 import { setupClaude } from './claude';
+import { setupBrowserImport } from './browserImport';
+import { clientHints } from './clientHints';
 import { DEFAULT_PARTITION, isKitePartition, partitionForSpace } from '../shared/profiles';
 import { defaultShields, sanitizeShields, siteKey } from '../shared/shields';
 import type { AppInfo, ClearWhat, NativeMenuItem, Prefs, Result } from '../shared/ipc';
@@ -61,9 +63,10 @@ const isMac = process.platform === 'darwin';
 const devUrl = process.env.KITE_DEV_URL;
 const userDataOverride = process.env.KITE_USER_DATA;
 if (userDataOverride) app.setPath('userData', userDataOverride);
-// Pages see a plain Chrome user agent. The default one names Kite and Electron, and sites that
-// refuse embedded browsers (sign-in pages most of all) turn it away on those words alone.
-app.userAgentFallback = app.userAgentFallback.replace(/\s(?:Kite|kite-browser|Electron)\/\S+/g, '');
+// Pages see Chrome's user agent with Kite named at the end, the way Edge adds Edg/. Not Electron:
+// sites that refuse embedded browsers turn it away on that word. Not Chrome's alone either: Google's
+// sign-in rejects a browser that claims to be Chrome and isn't ("This browser or app may not be secure").
+app.userAgentFallback = `${app.userAgentFallback.replace(/\s(?:Kite|kite-browser|Electron)\/\S+/g, '')} Kite/${app.getVersion()}`;
 // Tests save downloads into a throwaway folder instead of your real Downloads.
 if (process.env.KITE_TEST && process.env.KITE_DOWNLOADS) app.setPath('downloads', process.env.KITE_DOWNLOADS);
 
@@ -131,6 +134,8 @@ async function applyScheme(wc: WebContents): Promise<void> {
 
 /** Every web page Kite shows (webviews and the popups they open), by webContents id. */
 const webPages = new Set<number>();
+/** Pages are told the browser is Kite, built on Chromium (navigator.userAgentData, Sec-CH-UA). */
+const hints = clientHints(() => app.userAgentFallback, (m) => debugLog(m));
 /** The tab the main window shows, and the last website tab shown (Kite's own tab ids), as its UI reports them. */
 let shownTab: string | null = null;
 let shownSite: string | null = null;
@@ -370,6 +375,8 @@ function createMainWindow(): BrowserWindow {
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;
   });
+  // Read early, so the first tabs already name Kite.
+  win.webContents.once('dom-ready', () => void hints.learn(win.webContents));
   win.webContents.on('did-finish-load', () => {
     while (pendingExternal.length) win.webContents.send('external-url', pendingExternal.shift());
   });
@@ -879,6 +886,7 @@ function hardenWebview(contents: WebContents) {
   contents.on('did-create-window', (popup) => {
     guardNavigation(popup.webContents);
     webPages.add(popup.webContents.id);
+    hints.keep(popup.webContents);
     const popupId = popup.webContents.id;
     network.watchPage(popup.webContents);
     popup.webContents.once('destroyed', () => {
@@ -1483,6 +1491,7 @@ function setupIpc() {
     if (!existsSync(p)) return null;
     return { path: p, text: readFileSync(p, 'utf8') };
   });
+  setupBrowserImport(handle, { vault: () => vault, extensions: () => extensions, jar: ensureJar });
   handle('browser:set-default', () => app.setAsDefaultProtocolClient('http') && app.setAsDefaultProtocolClient('https'));
   handle('browser:is-default', () => app.isDefaultProtocolClient('https'));
   handle('app:info', (): AppInfo => ({
@@ -1607,6 +1616,7 @@ function buildAppMenu() {
         item('Print Page…', 'print'),
         sep(),
         item('Import from Arc…', 'importArc'),
+        item('Import from Another Browser…', 'importBrowser'),
         item('Set as Default Browser', 'setDefaultBrowser'),
         sep(),
         isMac ? { role: 'close' } : { role: 'quit' },
@@ -1756,6 +1766,7 @@ if (!gotLock) {
       hardenWebview(contents);
       const wcId = contents.id;
       webPages.add(wcId);
+      hints.keep(contents, () => void applyScheme(contents));
       network.watchPage(contents);
       contents.once('destroyed', () => {
         webPages.delete(wcId);
@@ -1842,7 +1853,7 @@ function browserHeaders(kind: 'page' | 'image'): Record<string, string> {
   return {
     accept: kind === 'page' ? 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' : 'image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5',
     'accept-language': `${app.getLocale() || 'en-US'},en;q=0.8`,
-    'user-agent': app.userAgentFallback.replace(/\s(?:Kite|kite-browser|Electron)\/\S+/g, ''),
+    'user-agent': app.userAgentFallback,
   };
 }
 

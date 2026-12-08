@@ -1,5 +1,7 @@
 // The bridge between the app UI (renderer) and Electron's main process.
 
+import type { BrowserData, BrowserId, FoundProfile, ImportExtensionsResult, ImportKind, ImportSecretsResult } from './browserImport';
+
 export type LinkDisposition = 'navigate' | 'peek' | 'new-tab' | 'background-tab' | 'little';
 
 export interface OpenRequest {
@@ -187,6 +189,13 @@ export interface KiteBridge {
   onLittleArchived(cb: (v: { url: string; title: string }) => void): () => void;
   pickArcFile(): Promise<{ path: string; text: string } | null>;
   readDefaultArcFile(): Promise<{ path: string; text: string } | null>;
+  /** Other browsers' profiles on this computer, with how much of each kind they hold. */
+  findBrowsers(): Promise<FoundProfile[]>;
+  /** What a profile holds that needs no secrets. */
+  readBrowser(browser: BrowserId, profileDir: string, kinds: ImportKind[]): Promise<BrowserData>;
+  /** Saved passwords and logins go straight into Kite's vault and cookie jar `partition`; only counts come back. */
+  importBrowserSecrets(browser: BrowserId, profileDir: string, want: { passwords: boolean; cookies: boolean }, partition: string): Promise<ImportSecretsResult>;
+  importBrowserExtensions(browser: BrowserId, profileDir: string): Promise<ImportExtensionsResult>;
   setDefaultBrowser(): Promise<boolean>;
   isDefaultBrowser(): Promise<boolean>;
   exportFile(name: string, text: string): Promise<boolean>;

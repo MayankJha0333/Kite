@@ -63,6 +63,7 @@ export const ACTION_CATALOG: ActionDef[] = [
   { id: 'siteInfo', title: 'About This Site', keywords: 'security lock certificate permissions cookies' },
   { id: 'claudeSetup', title: 'Set up Claude…', keywords: 'claude ai agent assistant code mcp connect space' },
   { id: 'importArc', title: 'Import from Arc', keywords: 'migrate spaces tabs' },
+  { id: 'importBrowser', title: 'Import from Another Browser', keywords: 'migrate chrome brave edge vivaldi opera bookmarks passwords history cookies extensions switch' },
   { id: 'customize', title: 'Customize Kite', keywords: 'look layout theme appearance sidebar density corners margin motion personalise personalize preset' },
   { id: 'welcome', title: 'Welcome to Kite', keywords: 'tour setup start onboarding theme preset first' },
   { id: 'toggleTheme', title: 'Toggle Light / Dark', keywords: 'theme appearance night' },

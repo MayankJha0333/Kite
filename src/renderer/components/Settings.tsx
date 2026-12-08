@@ -42,7 +42,7 @@ const SECTIONS: SectionDef[] = [
   { id: 'security', label: 'Connection, downloads and your data', words: 'https secure connection gpc global privacy control do not track downloads save accelerate permissions camera microphone location notifications clear browsing data cache cookies history site data' },
   { id: 'keys', label: 'Keyboard shortcuts', words: 'shortcut shortcuts keys hotkey keyboard record' },
   { id: 'extensions', label: 'Extensions and Boosts', words: 'extensions chrome web store boosts restyle hide clutter css' },
-  { id: 'data', label: 'Backup and import', words: 'import arc backup back up restore export reset erase start over data' },
+  { id: 'data', label: 'Backup and import', words: 'import arc browser chrome brave edge bookmarks passwords backup back up restore export reset erase start over data' },
   { id: 'about', label: 'About Kite', words: 'version about credits data folder license' },
 ];
 
@@ -651,6 +651,7 @@ function Data() {
   return (
     <>
       <Group title="Backup and import" desc="Everything Kite knows lives in one file on this computer. No account, no server, nothing sent anywhere.">
+        <LinkRow title="Import from Another Browser" desc="Brings bookmarks, tabs, history, passwords, logins, extensions and your search engine from Chrome, Brave, Edge and others." testId="settings-import-browser" onOpen={() => setUi({ panel: 'import-browser' })} />
         <LinkRow title="Import from Arc" desc="Brings your Spaces, pinned tabs, folders and Favorites." testId="settings-import-arc" onOpen={() => setUi({ panel: 'import' })} />
         <Row title="Back up" desc="Saves one file with all your Spaces, tabs, notes, Boosts and settings.">
           <button className="btn" data-testid="backup-export" onClick={async () => { if (await bridge.exportFile(`kite-backup-${new Date().toISOString().slice(0, 10)}.json`, exportBackup(getS()))) toast('Backup saved'); }}>

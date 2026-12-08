@@ -79,7 +79,7 @@ export class ElectronBrowser implements ClaudeBrowser {
       wc = await this.until(find, 15_000, this.d.onPage);
       if (!wc) throw new ToolError('That tab did not load.');
     }
-    return new Tab(wc, (w) => this.attached.add(w), (w) => this.attached.delete(w));
+    return new Tab(wc, (w) => this.attached.has(w), (w) => this.attached.add(w), (w) => this.attached.delete(w));
   }
 
   open(url: string): Promise<string> {
@@ -123,15 +123,17 @@ export class ElectronBrowser implements ClaudeBrowser {
 class Tab implements TabPage {
   constructor(
     private wc: WebContents,
+    private held: (wc: WebContents) => boolean,
     private mark: (wc: WebContents) => void,
     private unmark: (wc: WebContents) => void,
   ) {}
 
   private attach(): void {
     const dbg = this.wc.debugger;
-    if (dbg.isAttached()) return;
+    if (this.held(this.wc)) return;
+    // Kite keeps every page's debugger attached (its client hints): Claude takes it over, and its detach when done hands it back.
     try {
-      dbg.attach('1.3');
+      if (!dbg.isAttached()) dbg.attach('1.3');
     } catch (err) {
       if (/already attached/i.test((err as Error).message)) throw new ToolError('Something else is using this tab’s debugger (probably DevTools). Close DevTools for this tab and try again.');
       throw err;

@@ -203,34 +203,47 @@ export interface ImportSummary {
   firstSpaceId: ID | null;
 }
 
+export type ImportList = 'pinned' | 'today' | 'favorites';
+
+/** Counters an import keeps while it builds items. */
+export interface ItemCounts {
+  tabs: number;
+  folders: number;
+  notes: number;
+  splits: number;
+}
+
+/** Builds one imported node (and its children) into `s.items`; the caller places the returned id in a list. */
+export function makeItem(s: AppState, n: ArcNode, list: ImportList, o: { now: number; tidy?: boolean }, sum: ItemCounts): ID | null {
+  const id = newId(n.kind);
+  let it: Item;
+  // Imported items start "fresh": Arc's last-used times would trigger auto-archive at once.
+  if (n.kind === 'tab') {
+    const pinnedLike = list !== 'today';
+    const custom = o.tidy && pinnedLike ? tidyTitle(n.title, n.url!) : undefined;
+    it = { id, kind: 'tab', url: n.url!, title: n.title, createdAt: o.now, lastActiveAt: o.now, homeUrl: pinnedLike ? n.url : undefined, customTitle: custom && custom !== n.title ? custom : undefined };
+    sum.tabs++;
+  } else if (n.kind === 'note') {
+    it = { id, kind: 'note', title: n.title, html: '<p><em>Imported from Arc. Arc keeps note text in a separate encrypted store, so only the title came across.</em></p>', createdAt: o.now, updatedAt: o.now, lastActiveAt: o.now };
+    sum.notes++;
+  } else if (n.kind === 'split') {
+    const panes = (n.children ?? []).slice(0, MAX_PANES).map((c) => makeItem(s, c, list, o, sum)).filter((x): x is ID => !!x);
+    if (panes.length < 2) return panes[0] ?? null;
+    it = { id, kind: 'split', panes, orientation: n.orientation ?? 'row', sizes: panes.map(() => 1 / panes.length), focused: 0, createdAt: o.now, lastActiveAt: o.now };
+    sum.splits++;
+  } else {
+    const children = (n.children ?? []).map((c) => makeItem(s, c, 'pinned', o, sum)).filter((x): x is ID => !!x);
+    it = { id, kind: 'folder', title: n.title, children, collapsed: false, createdAt: o.now };
+    sum.folders++;
+  }
+  s.items[id] = it;
+  return id;
+}
+
 /** Add Arc's Spaces and tabs to Kite (never replaces what's already there). */
 export function importArc(s: AppState, data: ArcData, o: ImportOptions): ImportSummary {
   const sum: ImportSummary = { spaces: 0, tabs: 0, folders: 0, notes: 0, splits: 0, favorites: 0, skipped: data.skipped.length, firstSpaceId: null };
-  const make = (n: ArcNode, list: 'pinned' | 'today' | 'favorites'): ID | null => {
-    const id = newId(n.kind);
-    let it: Item;
-    // Imported items start "fresh": Arc's last-used times would trigger auto-archive at once.
-    if (n.kind === 'tab') {
-      const pinnedLike = list !== 'today';
-      const custom = o.tidy && pinnedLike ? tidyTitle(n.title, n.url!) : undefined;
-      it = { id, kind: 'tab', url: n.url!, title: n.title, createdAt: o.now, lastActiveAt: o.now, homeUrl: pinnedLike ? n.url : undefined, customTitle: custom && custom !== n.title ? custom : undefined };
-      sum.tabs++;
-    } else if (n.kind === 'note') {
-      it = { id, kind: 'note', title: n.title, html: '<p><em>Imported from Arc. Arc keeps note text in a separate encrypted store, so only the title came across.</em></p>', createdAt: o.now, updatedAt: o.now, lastActiveAt: o.now };
-      sum.notes++;
-    } else if (n.kind === 'split') {
-      const panes = (n.children ?? []).slice(0, MAX_PANES).map((c) => make(c, list)).filter((x): x is ID => !!x);
-      if (panes.length < 2) return panes[0] ?? null;
-      it = { id, kind: 'split', panes, orientation: n.orientation ?? 'row', sizes: panes.map(() => 1 / panes.length), focused: 0, createdAt: o.now, lastActiveAt: o.now };
-      sum.splits++;
-    } else {
-      const children = (n.children ?? []).map((c) => make(c, 'pinned')).filter((x): x is ID => !!x);
-      it = { id, kind: 'folder', title: n.title, children, collapsed: false, createdAt: o.now };
-      sum.folders++;
-    }
-    s.items[id] = it;
-    return id;
-  };
+  const make = (n: ArcNode, list: ImportList) => makeItem(s, n, list, o, sum);
 
   const wanted = o.spaceIds ? new Set(o.spaceIds) : null;
   data.spaces.forEach((as, i) => {
