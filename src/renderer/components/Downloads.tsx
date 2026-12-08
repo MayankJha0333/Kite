@@ -69,6 +69,10 @@ function Row({ d }: { d: DownloadEntry }) {
   }, [live]);
   const cancel = () => (needsCancelConfirm(d) ? setAsking(true) : void run('cancel', d.id));
   const menu = fileMenu(d);
+  // A long name is cut in the middle, so the file type stays readable.
+  const dot = d.name.lastIndexOf('.');
+  const stem = dot > 0 ? d.name.slice(0, dot) : d.name;
+  const ext = dot > 0 ? d.name.slice(dot) : '';
   if (asking && live) {
     return (
       <div className="list-row dl-row dl-confirm" data-state={d.state} data-testid={`download-${d.id}`} role="alertdialog" aria-label={`Cancel ${d.name}?`}>
@@ -92,7 +96,7 @@ function Row({ d }: { d: DownloadEntry }) {
       <div className="list-row-main">
         <Icon size={16} />
         <span className="list-row-text">
-          <button className="list-row-title dl-name" title={d.state === 'completed' ? `Open ${d.path || d.name}` : d.path || d.url} disabled={d.state !== 'completed'} onClick={() => void run('open', d.id)}>{d.name}</button>
+          <button className="list-row-title dl-name" title={d.state === 'completed' ? `Open ${d.path || d.name}` : d.path || d.url} disabled={d.state !== 'completed'} onClick={() => void run('open', d.id)}><span className="dl-stem">{stem}</span><span className="dl-ext">{ext}</span></button>
           <span className="list-row-meta dl-status" data-testid="download-status" title={d.state === 'failed' ? d.error : undefined}>
             {d.state === 'failed' && <AlertTriangle size={12} aria-hidden="true" />}
             {d.accelerated && <span className="dl-fast" title="Downloaded over several connections at once"><Zap size={12} aria-hidden="true" /> Fast ·</span>} {statusText(d)}

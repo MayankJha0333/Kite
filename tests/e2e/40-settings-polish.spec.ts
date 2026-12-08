@@ -231,3 +231,16 @@ test.describe('settings: downloads order', () => {
     expect(row.y).toBeLessThan(media.y);
   });
 });
+
+test.describe('settings: long download names', () => {
+  test('a long name keeps its file type', async ({ page }) => {
+    await openApp(page);
+    const name = `${'A-very-long-file-name-that-never-seems-to-end-'.repeat(4)}.dmg`;
+    await hooks(page, 't.setDownloads(arg)', [{ id: 'dl-1', url: 'https://a.com/f.dmg', name, path: '/tmp/f.dmg', kind: 'file', state: 'completed', received: 10, total: 10, speed: 0, startedAt: 1, resumable: false, site: 'a.com' }]);
+    await page.getByTestId('btn-downloads').click();
+    const ext = page.getByTestId('download-dl-1').locator('.dl-ext');
+    await expect(ext).toHaveText('.dmg');
+    await expect(ext).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('download-dl-1').locator('.dl-stem')).toHaveCSS('text-overflow', 'ellipsis');
+  });
+});

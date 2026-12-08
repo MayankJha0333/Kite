@@ -1288,6 +1288,22 @@ select.input:disabled {
   cursor: default;
 }
 
+.dl-name {
+  display: flex;
+  min-width: 0;
+}
+
+.dl-stem {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-ext {
+  flex: none;
+}
+
 .dl-name:not(:disabled):hover {
   text-decoration: underline;
   text-underline-offset: 2px;
