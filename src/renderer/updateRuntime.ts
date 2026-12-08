@@ -17,7 +17,7 @@ export const openUpdate = (u: UpdateInfo) => bridge.openUpdate(u.downloadUrl ?? 
 function announce(u: UpdateInfo) {
   if (announced === u.version) return;
   announced = u.version;
-  toast(`Kite ${u.version} is available`, 'Download', () => openUpdate(u), 12_000);
+  toast(`Kite ${u.version} is available`, 'Download Update', () => openUpdate(u), 12_000);
 }
 
 async function checkQuietly() {

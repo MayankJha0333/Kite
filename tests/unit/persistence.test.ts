@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadState, serialize } from '@shared/persistence';
@@ -122,6 +122,28 @@ describe('Storage (disk)', () => {
     st.save('{"version":99,"x":1}');
     st.load();
     expect(existsSync(join(dir, 'kite-data.from-newer-version-99.json'))).toBe(true);
+  });
+
+  it('when neither file can be read, keeps a copy of the broken one and says so; a new profile does not', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kite-'));
+    const fresh = new Storage(dir);
+    expect(fresh.load()).toBeNull();
+    expect(fresh.unreadable).toBe(false);
+    writeFileSync(fresh.file, '{broken main');
+    writeFileSync(fresh.backup, '{broken backup');
+    const st = new Storage(dir);
+    expect(st.load()).toBeNull();
+    expect(st.unreadable).toBe(true);
+    const { readdirSync } = await import('node:fs');
+    const kept = readdirSync(dir).filter((f) => /^kite-data\.unreadable-.*\.json$/.test(f));
+    expect(kept).toHaveLength(1);
+    expect(readFileSync(join(dir, kept[0]), 'utf8')).toBe('{broken main');
+    // The newest backup that still parses is the one offered.
+    mkdirSync(st.snapshots, { recursive: true });
+    writeFileSync(join(st.snapshots, 'kite-data-2026-11-01.json'), '{"v":1}');
+    writeFileSync(join(st.snapshots, 'kite-data-2026-11-02.json'), '{"v":2}');
+    writeFileSync(join(st.snapshots, 'kite-data-2026-11-03.json'), '{broken');
+    expect(st.newestSnapshot()?.date).toBe('2026-11-02');
   });
 
   it('refuses to write invalid JSON', () => {

@@ -231,6 +231,7 @@ function makeWebBridge(): KiteBridge {
     onOpen: (cb) => open.on(cb),
     onOpenSplit: (cb) => split.on(cb),
     onExternalUrl: (cb) => external.on(cb),
+    onOpenFile: () => () => undefined,
     onLittleToMain: (cb) => littleToMain.on(cb),
     openLittle: (url) => {
       hooks.littleOpened.push(url);
@@ -250,6 +251,8 @@ function makeWebBridge(): KiteBridge {
     readDefaultArcFile: async () => (hooks.arcFileText ? { path: '~/Library/Application Support/Arc/StorableSidebar.json', text: hooks.arcFileText } : null),
     setDefaultBrowser: async () => true,
     isDefaultBrowser: async () => false,
+    recoveredState: async () => null,
+    revealBackup() {},
     exportFile: async (name, text) => {
       hooks.exported.push({ name, text });
       return true;
@@ -418,6 +421,9 @@ function makeWebBridge(): KiteBridge {
     onPasswordOffer: () => () => undefined,
     onPasswordOfferClosed: () => () => undefined,
     answerPasswordOffer() {},
+    onAuthRequest: () => () => undefined,
+    onAuthClosed: () => () => undefined,
+    answerAuth() {},
     onFillPrompt: () => () => undefined,
     onFillPromptClosed: () => () => undefined,
     onFillPromptKey: () => () => undefined,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  extForMime, formatBytes, hlsIv, isDangerousFile, isMasterPlaylist, kindForName, mediaKind, nameFromUrl, parseMasterPlaylist, parseMediaPlaylist, progressOf, safeFileName, timeLeft, uniqueName, withExt,
+  extForMime, formatBytes, hlsIv, isDangerousFile, isMasterPlaylist, kindForName, mediaKind, nameFromUrl, parseMasterPlaylist, parseMediaPlaylist, plainError, progressOf, safeFileName, timeLeft, uniqueName, withExt,
 } from '../../src/shared/downloads';
 
 describe('download file names', () => {
@@ -143,5 +143,25 @@ describe('downloads list: filters and cancel confirmation', () => {
     expect(needsCancelConfirm({ state: 'progressing', received: CANCEL_CONFIRM_BYTES - 1 })).toBe(false);
     expect(needsCancelConfirm({ state: 'completed', received: CANCEL_CONFIRM_BYTES * 9 })).toBe(false);
     expect(needsCancelConfirm({ state: 'failed', received: CANCEL_CONFIRM_BYTES * 9 })).toBe(false);
+  });
+});
+
+describe('plainError', () => {
+  it('turns engine and server jargon into something a person can act on', () => {
+    expect(plainError('net::ERR_INTERNET_DISCONNECTED')).toBe('No internet connection');
+    expect(plainError('net::ERR_NAME_NOT_RESOLVED')).toBe('No internet connection');
+    expect(plainError('net::ERR_CONNECTION_RESET')).toBe('The connection dropped');
+    expect(plainError('fetch failed')).toBe('The connection dropped');
+    expect(plainError('net::ERR_TIMED_OUT')).toBe('The site took too long to answer');
+    expect(plainError('example.com answered 404')).toBe('The file isn’t there any more');
+    expect(plainError('example.com answered 403')).toBe('The site refused the download');
+    expect(plainError('example.com answered 401')).toBe('The site refused the download');
+  });
+
+  it('keeps messages that are already plain, and never shows a net:: code', () => {
+    expect(plainError('The list is too large (over 40 MB).')).toBe('The list is too large (over 40 MB).');
+    expect(plainError('net::ERR_SSL_PROTOCOL_ERROR')).toBe('The download failed');
+    expect(plainError('example.com answered 503')).toBe('The site had a problem. Try again later');
+    expect(plainError(undefined)).toBe('The download failed');
   });
 });

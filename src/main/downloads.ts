@@ -6,7 +6,7 @@ import { createDecipheriv } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
-  extForMime, extOf, hlsIv, isDangerousFile, isMasterPlaylist, kindForName, nameFromUrl, parseMasterPlaylist, parseMediaPlaylist, safeFileName, uniqueName, withExt,
+  extForMime, extOf, hlsIv, isDangerousFile, isMasterPlaylist, kindForName, nameFromUrl, parseMasterPlaylist, parseMediaPlaylist, plainError, safeFileName, uniqueName, withExt,
   type DownloadEntry, type HlsVariant, type ImageFormat,
 } from '../shared/downloads';
 import { hostOf } from '../shared/url';
@@ -27,6 +27,8 @@ export interface DownloadDeps {
   window(): BrowserWindow | null;
   onChange(list: DownloadEntry[]): void;
   onDone(entry: DownloadEntry): void;
+  /** Kite's own update installer: a program, but one Kite fetched for the person on purpose, so it isn't warned about. */
+  trusted?(urlChain: string[]): boolean;
   /** A tab whose only "page" was this download (an address typed or opened in a new tab): it can close. */
   onDownloadOnlyPage?(wc: WebContents): void;
   log(msg: string): void;
@@ -96,7 +98,9 @@ export function createDownloads(deps: DownloadDeps) {
   }
 
   function finish(entry: DownloadEntry, state: DownloadEntry['state'], error?: string) {
-    Object.assign(entry, { state, error, speed: 0, endedAt: Date.now() });
+    // Whatever the network layer said is logged; the person sees plain words.
+    if (error) deps.log(`downloads: ${entry.name}: ${error}`);
+    Object.assign(entry, { state, error: error === undefined ? undefined : plainError(error), speed: 0, endedAt: Date.now() });
     if (state === 'completed' && entry.total < entry.received) entry.total = entry.received;
     changed(true);
     if (state === 'completed' || state === 'failed') deps.onDone(entry);
@@ -187,7 +191,7 @@ export function createDownloads(deps: DownloadDeps) {
       const name = safeFileName(opts.name || item.getFilename());
       const site = hostOf(wc?.getURL() ?? '') || hostOf(url);
       // Files that can run code: say so before anything is kept.
-      if (isDangerousFile(name)) {
+      if (isDangerousFile(name) && !deps.trusted?.([url, ...item.getURLChain()])) {
         const win = deps.window();
         const o = {
           type: 'warning' as const,

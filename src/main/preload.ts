@@ -29,6 +29,7 @@ function buffered<T>(channel: string) {
 }
 
 const onExternal = buffered<string>('external-url');
+const onOpenFile = buffered<string>('open-file');
 const onLittleToMain = buffered<{ url: string; spaceId: string | null }>('little-to-main');
 const onLittleArchived = buffered<{ url: string; title: string }>('little-archived');
 
@@ -36,6 +37,8 @@ const api: KiteBridge = {
   isElectron: true,
   platform: process.platform,
   loadState: () => ipcRenderer.invoke('state:load'),
+  recoveredState: () => ipcRenderer.invoke('state:recovered'),
+  revealBackup: () => ipcRenderer.send('state:reveal-backup'),
   saveState: (json) => ipcRenderer.invoke('state:save', json),
   saveStateSync: (json) => ipcRenderer.sendSync('state:save-sync', json) === true,
   registerPage: (id, tabId) => ipcRenderer.send('page:register', id, tabId),
@@ -63,6 +66,7 @@ const api: KiteBridge = {
   onOpen: (cb) => listen<OpenRequest>('open-request', cb),
   onOpenSplit: (cb) => listen<{ url: string; sourceTabId: string }>('open-split', cb),
   onExternalUrl: onExternal,
+  onOpenFile,
   onLittleToMain,
   openLittle: (url) => ipcRenderer.send('little:open', url),
   moveLittleToMain: (url, spaceId) => ipcRenderer.send('little:to-main', url, spaceId),
@@ -157,6 +161,9 @@ const api: KiteBridge = {
   onPasswordOffer: (cb) => listen('password-offer', cb),
   onPasswordOfferClosed: (cb) => listen('password-offer-closed', cb),
   answerPasswordOffer: (offerId, answer) => ipcRenderer.send('passwords:offer-answer', offerId, answer),
+  onAuthRequest: (cb) => listen('auth-request', cb),
+  onAuthClosed: (cb) => listen('auth-closed', cb),
+  answerAuth: (id, answer) => ipcRenderer.send('auth:answer', id, answer),
   onFillPrompt: (cb) => listen('fill-prompt', cb),
   onFillPromptClosed: (cb) => listen('fill-prompt-closed', cb),
   onFillPromptKey: (cb) => listen('fill-prompt-key', cb),

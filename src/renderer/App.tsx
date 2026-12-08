@@ -12,7 +12,9 @@ import { Toasts } from './components/Toasts';
 import { Panels } from './components/Panels';
 import { ZapHint } from './components/Boosts';
 import { bridge, desktopChrome, isMac } from './platform';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import type { AuthRequest } from '@shared/ipc';
+import { AuthPrompt } from './components/AuthPrompt';
 import { useSystemDark } from './systemDark';
 import { pruneImages, useImageUrl } from './images';
 
@@ -44,6 +46,16 @@ function Shell() {
   const onSettings = useKite((st) => st.ui.panel === 'settings' || st.ui.panel === 'shortcuts');
   const customizing = useKite((st) => st.ui.panel === 'customize');
   useEffect(() => bridge.onWindowState((v) => setUi({ fullscreen: v.fullscreen })), []);
+  // Sites that ask for a name and password: one sheet at a time, the oldest request first.
+  const [signIns, setSignIns] = useState<AuthRequest[]>([]);
+  useEffect(() => {
+    const offAsk = bridge.onAuthRequest((r) => setSignIns((q) => [...q, r]));
+    const offGone = bridge.onAuthClosed((id) => setSignIns((q) => q.filter((r) => r.id !== id)));
+    return () => {
+      offAsk();
+      offGone();
+    };
+  }, []);
   // macOS: the window's close/minimise/zoom buttons live in the sidebar's top corner,
   // wherever the sidebar is, and hide with it. No empty band is kept above the page.
   useEffect(() => {
@@ -90,6 +102,16 @@ function Shell() {
       <Stage />
       <CommandBar />
       <Panels />
+      {signIns[0] && (
+        <AuthPrompt
+          key={signIns[0].id}
+          request={signIns[0]}
+          onAnswer={(a) => {
+            bridge.answerAuth(signIns[0].id, a);
+            setSignIns((q) => q.slice(1));
+          }}
+        />
+      )}
       <ZapHint />
       <ContextMenuHost />
       <Toasts />

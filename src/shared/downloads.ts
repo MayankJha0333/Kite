@@ -118,6 +118,19 @@ const DANGEROUS = new Set([
   'sh', 'bash', 'zsh', 'csh', 'run', 'bin', 'deb', 'rpm', 'appimage', 'desktop', 'apk', 'iso', 'img', 'dll', 'sys', 'crx', 'xpi', 'py', 'rb', 'pl',
 ]);
 
+/** An error from the network layer or a server, in words a person can act on (no "net::ERR_…", no "fetch failed"). */
+export function plainError(e?: string): string {
+  const m = String(e ?? '').trim();
+  if (!m) return 'The download failed';
+  if (/INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|NETWORK_CHANGED/.test(m)) return 'No internet connection';
+  if (/CONNECTION_(RESET|CLOSED|ABORTED|REFUSED)|fetch failed/.test(m)) return 'The connection dropped';
+  if (/TIMED_OUT/.test(m)) return 'The site took too long to answer';
+  if (/answered 404/.test(m)) return 'The file isn’t there any more';
+  if (/answered 40[13]/.test(m)) return 'The site refused the download';
+  if (/answered 5\d\d/.test(m)) return 'The site had a problem. Try again later';
+  return m.includes('::') ? 'The download failed' : m;
+}
+
 export function extOf(name: string): string {
   const m = /\.([A-Za-z0-9]{1,10})$/.exec(name.trim());
   return m ? m[1].toLowerCase() : '';

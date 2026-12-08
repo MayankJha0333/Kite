@@ -169,7 +169,7 @@ Laid out after Arc's floating-video controls (names read from Arc 1.171's binary
 
 ## Known limitations
 
-- **Unsigned builds.** There is no Apple Developer ID or Windows code-signing certificate in this repository. macOS users must right-click → Open the first time; Windows SmartScreen will warn. To sign: set `CSC_LINK`/`CSC_KEY_PASSWORD` (and `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` for notarisation) in CI and remove `CSC_IDENTITY_AUTO_DISCOVERY: 'false'` from the workflow.
+- **Unsigned builds.** There is no Apple Developer ID or Windows code-signing certificate in this repository. macOS users must allow it once in System Settings → Privacy & Security → Open Anyway (see the README); Windows SmartScreen will warn. To sign: set `CSC_LINK`/`CSC_KEY_PASSWORD` (and `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` for notarisation) in CI and remove `CSC_IDENTITY_AUTO_DISCOVERY: 'false'` from the workflow.
 - **Updates are offered, not installed.** Kite checks GitHub releases daily (can be switched off) and hands over the installer. Installing in place (`electron-updater`) needs a signed build.
 - **Windows and Linux are built but less exercised.** CI runs the full test suite on all three systems, but the floating-video window (panel level, mouse pass-through) is macOS-only; elsewhere the video simply floats as a normal window. The Linux build target is a directory in CI; AppImage/deb packaging is configured but not yet produced by CI.
 - **Passwords and autofill** are not built in; the system password manager (Passwords on macOS) works in pages.
