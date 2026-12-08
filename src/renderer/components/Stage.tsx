@@ -150,7 +150,7 @@ function dropOnPage(tabId: ID, place: Place | null) {
     }
     return null;
   });
-  if (!done) return toast('Can’t add that to a split view');
+  if (!done) return toast('Can’t add that tab to this Split View');
   const split = useKite.getState().s.items[done];
   if (split?.kind === 'split') split.panes.forEach(markLoaded);
 }

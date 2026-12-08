@@ -175,7 +175,7 @@ export function spaceMenu(id: ID): ContextMenuItem[] {
     { label: sp?.pinnedCollapsed ? 'Expand Pinned Section' : 'Collapse Pinned Section', testId: 'menu-pinned-toggle', onSelect: () => act((d) => togglePinnedSection(d, id)) },
     { label: 'More', testId: 'menu-more', submenu: more },
     { separator: true, label: '' },
-    { label: 'Delete Space…', danger: true, disabled: s.spaces.length <= 1, testId: 'menu-delete-space', onSelect: () => deleteSpaceCmd(id) },
+    { label: 'Delete Space', danger: true, disabled: s.spaces.length <= 1, testId: 'menu-delete-space', onSelect: () => deleteSpaceCmd(id) },
   ];
 }
 
@@ -353,7 +353,18 @@ export function SpaceEditor({ id }: { id: ID }) {
               {e}
             </button>
           ))}
-          <input className="input emoji-input" maxLength={4} placeholder="✎" data-testid="space-icon-input" onChange={(e) => e.target.value && act((d) => updateSpace(d, id, { icon: e.target.value }))} />
+          <input
+            className="input emoji-input"
+            placeholder="✎"
+            data-testid="space-icon-input"
+            onChange={(e) => {
+              // One character as a person sees it: a family or a flag is several code points but one icon.
+              const g = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(e.target.value)][0]?.segment;
+              if (!g) return;
+              e.target.value = g;
+              act((d) => updateSpace(d, id, { icon: g }));
+            }}
+          />
         </div>
       </Field>
 

@@ -77,6 +77,29 @@ test.describe('notes', () => {
     await expect(page.getByTestId('note-body').locator('a')).toHaveAttribute('href', 'https://kite.example/docs');
   });
 
+  test('the link box: Esc and Enter give the caret back to the note, and with nothing selected the address becomes the link', async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press(`${MOD}+Shift+o`);
+    await page.getByTestId('note-body').click();
+    await page.keyboard.type('docs ');
+    await page.getByTestId('tool-link').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('note-link-input')).toHaveCount(0);
+    await expect(page.getByTestId('note-body')).toBeFocused();
+    await page.getByTestId('tool-link').click();
+    await page.getByTestId('note-link-input').fill('kite.example/docs');
+    await page.getByTestId('note-link-input').press('Enter');
+    await expect(page.getByTestId('note-body').locator('a')).toHaveAttribute('href', 'https://kite.example/docs');
+    await expect(page.getByTestId('note-body').locator('a')).toHaveText('kite.example/docs');
+    await expect(page.getByTestId('note-body')).toBeFocused();
+  });
+
+  test('a title too long to fit ends in an ellipsis', async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press(`${MOD}+Shift+o`);
+    await expect(page.getByTestId('note-title')).toHaveCSS('text-overflow', 'ellipsis');
+  });
+
   test('notes keep their content when switching away and back, and after restart', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press(`${MOD}+Shift+o`);

@@ -15,7 +15,7 @@ colors:
   night-surface-1: "#222c34"
   night-surface-2: "#242f38"
   night-surface-3: "#27333d"
-  signal-red: "#c2302b"
+  signal-red: "#b3261e"
   signal-red-night: "#ff6b63"
   secure-green: "#1d7a4c"
   secure-green-night: "#5fd08f"
@@ -170,7 +170,7 @@ A restrained palette: neutrals tinted from the shell's hue, one accent, three st
   field 5–7% of the ink — so every fill carries the shell's hue.
 
 ### State colors
-- **Signal Red** (#c2302b / #ff6b63): destructive text and icons; never a red field.
+- **Signal Red** (#b3261e / #ff6b63): destructive text and icons; never a red field.
 - **Secure Green** (#1d7a4c / #5fd08f): "connection is secure", things done or blocked.
 - **Caution Amber** (#8f5600 / #f2b34a): warnings.
 

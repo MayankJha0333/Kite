@@ -106,6 +106,11 @@ test.describe('spaces', () => {
     await expect(page.locator('.space-header .space-icon')).toHaveText('🚀');
     await page.getByTestId('space-icon-input').fill('Z');
     await expect(page.locator('.space-header .space-icon')).toHaveText('Z');
+    // One character as a person sees it: the first, and a flag stays whole.
+    await page.getByTestId('space-icon-input').fill('ab');
+    await expect(page.locator('.space-header .space-icon')).toHaveText('a');
+    await page.getByTestId('space-icon-input').fill('🇯🇵');
+    await expect(page.locator('.space-header .space-icon')).toHaveText('🇯🇵');
   });
 
   test('⌃1/⌃2 and ⌘⌥→/← switch Spaces', async ({ page }) => {
@@ -243,7 +248,7 @@ test.describe('Space header and switcher: look', () => {
     await openApp(page);
     await page.getByTestId('space-menu').click();
     const top = await page.getByTestId('context-menu').first().locator('[data-testid^="menu-"]').evaluateAll((els) => els.map((e) => e.textContent?.trim()));
-    expect(top).toEqual(['Rename Space', 'Edit Space…', 'New Folder', 'Collapse Pinned Section', 'More', 'Delete Space…']);
+    expect(top).toEqual(['Rename Space', 'Edit Space…', 'New Folder', 'Collapse Pinned Section', 'More', 'Delete Space']);
     await page.getByTestId('menu-more').click();
     for (const id of ['menu-collapse-all', 'menu-expand-all', 'menu-reset-space', 'menu-space-left', 'menu-space-right', 'menu-space-to-folder']) await expect(page.getByTestId(id)).toBeVisible();
     // With only one Space there is nowhere to turn it into a folder.

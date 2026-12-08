@@ -69,23 +69,18 @@ export function LoadError({ id, error, own }: { id: ID; error: Failure; own?: { 
   const title = said.title;
   // HTTPS-only may be why it failed: say what the second button is for.
   const detail = canHttp && kind !== 'secure' ? `${said.detail} If the site has no secure (https) version, you can open it without encryption.` : said.detail;
-  const code = kind === 'crash' ? error.desc || 'crashed' : [error.desc, error.code].filter(Boolean).join(' · ');
+  const code = kind === 'crash' ? (error.desc === 'oom' ? 'Out of memory' : '') : [error.desc, error.code].filter(Boolean).join(' · ');
   const page = () => surface(id);
   return (
     <div className="load-error" data-testid="load-error" data-kind={kind} data-cert={kind === 'cert' || undefined} role="alert">
       <div className="contour-field" aria-hidden="true" />
       <h2>{title}</h2>
       <p>{detail}</p>
-      <p className="load-error-code">{code}</p>
+      {code && <p className="load-error-code">{code}</p>}
       <div className="load-error-actions">
         {kind === 'dns' && (
           <button className="btn" data-testid="load-error-search" onClick={() => page()?.load(searchEngine.replace('%s', encodeURIComponent(site)))}>
-            Search for {site}
-          </button>
-        )}
-        {kind === 'cert' && canGoBack && (
-          <button className="btn primary" data-testid="load-error-back" onClick={() => page()?.back()}>
-            Go back
+            Search the web
           </button>
         )}
         {kind === 'shields' && (
@@ -116,15 +111,20 @@ export function LoadError({ id, error, own }: { id: ID; error: Failure; own?: { 
             Open without encryption
           </button>
         )}
+        <button className={kind === 'cert' ? 'btn' : 'btn primary'} data-testid="load-error-retry" onClick={() => page()?.load(error.url)}>
+          {kind === 'crash' ? 'Reload page' : 'Try again'}
+        </button>
+        {kind === 'cert' && canGoBack && (
+          <button className="btn primary" data-testid="load-error-back" onClick={() => page()?.back()}>
+            Go back
+          </button>
+        )}
         {/* A bad certificate won't fix itself: with nowhere to go back to, closing the tab is the way out. */}
         {kind === 'cert' && !canGoBack && (
           <button className="btn primary" data-testid="load-error-close" onClick={() => (own ? window.close() : closeItemCmd(id))}>
             {own ? 'Close window' : 'Close tab'}
           </button>
         )}
-        <button className={kind === 'cert' ? 'btn' : 'btn primary'} data-testid="load-error-retry" onClick={() => page()?.load(error.url)}>
-          {kind === 'crash' ? 'Reload page' : 'Try again'}
-        </button>
       </div>
     </div>
   );

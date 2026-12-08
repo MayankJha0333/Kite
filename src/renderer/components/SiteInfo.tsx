@@ -129,14 +129,8 @@ export function SiteInfo() {
                   {!shields.enabled ? 'Turned off in Settings' : isAllowedSite(shields, url) ? 'Off for this site' : `${blocked} ad${blocked === 1 ? '' : 's'} and tracker${blocked === 1 ? '' : 's'} blocked`}
                 </span>
               </span>
-              {shields.enabled ? (
-                <Toggle checked={on} onChange={(v) => setShieldsForSite(url, v)} testId="site-info-shields" label="Shields on this site" />
-              ) : (
-                // Shields are off for every site (Settings): the switch is there but cannot be turned on from here.
-                <button type="button" role="switch" aria-checked="false" aria-disabled="true" aria-label="Shields on this site" className="toggle" disabled data-testid="site-info-shields">
-                  <span className="toggle-knob" />
-                </button>
-              )}
+              {/* With Shields off for every site (Settings) the switch shows but cannot be turned on from here. */}
+              <Toggle checked={on} disabled={!shields.enabled} onChange={(v) => setShieldsForSite(url, v)} testId="site-info-shields" label="Shields on this site" />
             </div>
             {on && log && log.hosts.length > 0 && (
               <>

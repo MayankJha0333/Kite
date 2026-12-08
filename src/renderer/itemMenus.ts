@@ -110,7 +110,7 @@ export function itemMenu(id: ID): ContextMenuItem[] {
     const host = /^https?:/i.test(it.url) ? hostOf(it.url) : '';
     const home = s.spaces.find((sp) => sp.id === (loc?.spaceId ?? s.activeSpaceId));
     if (host && home) (s.spaces.length > 1 ? organize : more).push({ label: `Always Open ${host} in ${home.name}`, testId: 'menu-route-here', onSelect: () => routeSiteToSpace(id) });
-    copy.push({ label: 'Copy URL', testId: 'menu-copy-url', onSelect: () => { selectItem(id); void copyActiveUrl(); } });
+    copy.push({ label: 'Copy Link', testId: 'menu-copy-url', onSelect: () => { selectItem(id); void copyActiveUrl(); } });
     more.push(
       { label: 'Copy as Markdown Link', testId: 'menu-copy-md', onSelect: () => void copyActiveMarkdown(id) },
       { label: 'Duplicate', testId: 'menu-duplicate', onSelect: () => { const n = act((d) => ops.duplicateTab(d, id, now())); if (n) selectItem(n); } },
@@ -140,7 +140,7 @@ export function itemMenu(id: ID): ContextMenuItem[] {
 
 /**
  * The row menu as Arc's native menu orders it: Copy Link, then Open in Split View and Move to, then
- * Archive Item. Everything else Kite offers follows after a separator, in its usual order.
+ * Archive. Everything else Kite offers follows after a separator, in its usual order.
  */
 export function arcRowMenu(id: ID, items: ContextMenuItem[]): ContextMenuItem[] {
   const rest = items.filter((x) => !x.separator);
@@ -154,11 +154,11 @@ export function arcRowMenu(id: ID, items: ContextMenuItem[]): ContextMenuItem[] 
   const it = getS().items[id];
   const title = it && 'title' in it ? it.title : '';
   const archive: ContextMenuItem = {
-    label: 'Archive Item',
+    label: it?.kind === 'tab' ? 'Archive Tab' : 'Archive',
     testId: 'menu-archive',
     onSelect: () => undoable(title ? `Archived “${title}”` : 'Archived', (d) => void archiveItem(d, id, now(), 'manual')),
   };
-  return grouped(copy ? [{ ...copy, label: 'Copy Link' }] : [], [split, move].filter((x): x is ContextMenuItem => !!x), [archive], rest);
+  return grouped(copy ? [copy] : [], [split, move].filter((x): x is ContextMenuItem => !!x), [archive], rest);
 }
 
 /** Right-click on a sidebar row: a native menu on macOS, the in-window one elsewhere. */

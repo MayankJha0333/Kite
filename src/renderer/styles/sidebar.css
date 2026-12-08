@@ -560,6 +560,21 @@ body.dragging .pin-slot {
   cursor: default;
 }
 
+/* 24px to hit, the same as every other control in the row. */
+.sb-pin-toggle,
+.space-header .icon-btn.space-more {
+  height: var(--h-sm);
+}
+
+.sb-pin-toggle {
+  min-width: var(--h-sm);
+  justify-content: center;
+}
+
+.space-header .icon-btn.space-more {
+  width: var(--h-sm);
+}
+
 .sb-pin-toggle:hover,
 .sb-clear:hover {
   background-color: var(--fill-hover);

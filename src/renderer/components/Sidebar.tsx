@@ -240,7 +240,7 @@ function UrlPill() {
       aria-label="Address"
       data-testid="url-pill"
       onClick={actions.editUrl}
-      onContextMenu={(e) => tab && openMenu(e, [{ label: 'Copy URL', onSelect: actions.copyUrl }])}
+      onContextMenu={(e) => tab && openMenu(e, [{ label: 'Copy Link', onSelect: actions.copyUrl }])}
       title={tab?.url ?? 'Search or enter address'}
     >
       {tab && warn && siteButton}
@@ -311,15 +311,37 @@ export function IconBtn({ label, onClick, children, testId, disabled, active, re
   );
 }
 
-/** Drag the sidebar's edge to resize it. */
+const SIDEBAR_MIN = 200;
+const SIDEBAR_MAX = 440;
+/** How far an arrow key moves the sidebar's edge, in px. */
+const SIDEBAR_STEP = 8;
+
+/** Drag the sidebar's edge to resize it, or focus it and use the arrow keys. */
 function SidebarResizer() {
   const side = useKite((st) => st.s.settings.sidebarSide);
+  const width = useKite((st) => st.s.settings.sidebarWidth);
+  const setWidth = (w: number) => act((d) => void (d.settings.sidebarWidth = Math.round(Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, w)))));
   return (
     <div
       className="sb-resizer"
       data-testid="sidebar-resizer"
       role="separator"
       aria-orientation="vertical"
+      aria-label="Sidebar width"
+      aria-valuemin={SIDEBAR_MIN}
+      aria-valuemax={SIDEBAR_MAX}
+      aria-valuenow={width}
+      tabIndex={0}
+      onKeyDown={(e) => {
+        // Arrows move the edge the way it points; Enter puts it back, as a double-click does.
+        const grow = side === 'left' ? 'ArrowRight' : 'ArrowLeft';
+        const shrink = side === 'left' ? 'ArrowLeft' : 'ArrowRight';
+        if (e.key === grow) setWidth(width + SIDEBAR_STEP);
+        else if (e.key === shrink) setWidth(width - SIDEBAR_STEP);
+        else if (e.key === 'Enter') setWidth(defaultSettings().sidebarWidth);
+        else return;
+        e.preventDefault();
+      }}
       onPointerDown={(e) => {
         e.preventDefault();
         const startX = e.clientX;
@@ -327,8 +349,7 @@ function SidebarResizer() {
         document.body.classList.add('resizing');
         const move = (ev: PointerEvent) => {
           const dx = (ev.clientX - startX) * (side === 'left' ? 1 : -1);
-          const w = Math.round(Math.max(200, Math.min(440, startW + dx)));
-          act((d) => void (d.settings.sidebarWidth = w));
+          setWidth(startW + dx);
         };
         const up = () => {
           document.body.classList.remove('resizing');
