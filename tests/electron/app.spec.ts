@@ -505,3 +505,25 @@ test('the window comes back at the size and place it was left', async () => {
   expect(b).toMatchObject({ x: 80, y: 90, width: 900, height: 700 });
   await second.app.close();
 });
+
+test('an export that can’t be written says so instead of failing silently', async () => {
+  const { app, win } = await launch();
+  const dir = mkdtempSync(join(tmpdir(), 'kite-export-'));
+  await app.evaluate(({ dialog }, target) => {
+    (globalThis as any).alerts = [];
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath: target })) as any;
+    dialog.showMessageBox = (async (...a: any[]) => {
+      (globalThis as any).alerts.push(a[a.length - 1]);
+      return { response: 0, checkboxChecked: false };
+    }) as any;
+  }, join(dir, 'missing-folder', 'backup.json'));
+  expect(await win.evaluate(() => (window as any).kite.exportFile('backup.json', '{}'))).toBe(false);
+  const [alert] = await app.evaluate(() => (globalThis as any).alerts as { message: string; detail: string }[]);
+  expect(alert.message).toBe('Couldn’t save “backup.json”');
+  expect(alert.detail).toContain('Choose another folder');
+  // And a good path still saves.
+  await app.evaluate(({ dialog }, target) => (dialog.showSaveDialog = (async () => ({ canceled: false, filePath: target })) as any), join(dir, 'ok.json'));
+  expect(await win.evaluate(() => (window as any).kite.exportFile('ok.json', '{"a":1}'))).toBe(true);
+  expect(readFileSync(join(dir, 'ok.json'), 'utf8')).toBe('{"a":1}');
+  await app.close();
+});

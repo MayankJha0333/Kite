@@ -1707,8 +1707,22 @@ function setupIpc() {
     const safeName = String(name).replace(/[/\\:*?"<>|]+/g, '-').slice(0, 120) || 'kite-export.txt';
     const res = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('downloads'), safeName) });
     if (res.canceled || !res.filePath) return false;
-    writeFileSync(res.filePath, String(text), 'utf8');
-    return true;
+    try {
+      writeFileSync(res.filePath, String(text), 'utf8');
+      return true;
+    } catch (err) {
+      // Say so here: the pages that ask only look at yes or no, and a missing backup must not go unnoticed.
+      errorLog(`export failed: ${(err as Error).message}`);
+      const code = (err as NodeJS.ErrnoException).code;
+      const opts = {
+        type: 'warning' as const,
+        message: `Couldn’t save “${basename(res.filePath)}”`,
+        detail: code === 'ENOSPC' ? 'The disk is full.' : code === 'EACCES' || code === 'EPERM' || code === 'EROFS' ? 'Kite isn’t allowed to write there. Choose another folder.' : 'Kite couldn’t write the file there. Choose another folder.',
+        buttons: ['OK'],
+      };
+      await (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
+      return false;
+    }
   });
 }
 
