@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { BROWSERS, browserById, importBrowser, type BrowserData, type FoundProfile, type ImportKind } from '@shared/browserImport';
 import { partitionForSpace } from '@shared/profiles';
+import type { AppState } from '@shared/types';
 import { act, getS, setUi, toast } from '../store';
 import { bridge, now } from '../platform';
+import { undoable } from '../commands';
 import { Sheet } from './Sheet';
 
 const KIND_LABEL: Record<ImportKind, string> = {
@@ -28,6 +30,9 @@ export function ImportBrowser() {
   const [kinds, setKinds] = useState<Set<ImportKind>>(new Set());
   const [progress, setProgress] = useState('');
   const [note, setNote] = useState('');
+  // Closing the sheet does not stop a run: its result is then told in a toast instead of the sheet.
+  const open = useRef(true);
+  useEffect(() => () => { open.current = false; }, []);
 
   const choose = (list: FoundProfile[], i: number) => {
     setPicked(i);
@@ -55,12 +60,19 @@ export function ImportBrowser() {
     const b = browserById(profile.browser)!;
     const chosen = KIND_ORDER.filter((k) => kinds.has(k));
     const parts: string[] = [];
-    let message = '';
+    const problems: string[] = [];
+    const retry = new Set<ImportKind>();
+    // What lives only in the app state can be undone. Passwords, logins and extensions are stored elsewhere, so a run that includes them is not offered Undo.
+    const undoableRun = !kinds.has('passwords') && !kinds.has('cookies') && !kinds.has('extensions');
+    let apply: ((d: AppState) => void) | null = null;
     try {
       setProgress('Reading…');
       const data: BrowserData = await bridge.readBrowser(profile.browser, profile.profileDir, chosen.filter((k) => PLAIN.includes(k)));
       const space = getS().spaces.find((s) => s.id === getS().activeSpaceId)!;
-      const sum = act((d) => importBrowser(d, space.id, data, { now: now(), browserName: b.name, kinds: chosen }));
+      const run1 = (d: AppState) => importBrowser(d, space.id, data, { now: now(), browserName: b.name, kinds: chosen });
+      // An undoable run is counted on a copy first: the real change is made by `undoable`, with its Undo, once the toast is known.
+      const sum = undoableRun ? run1(structuredClone(getS())) : act(run1);
+      if (undoableRun) apply = (d) => void run1(d);
       if (sum.bookmarks) parts.push(plural(sum.bookmarks, 'bookmark'));
       if (sum.tabs) parts.push(plural(sum.tabs, 'tab'));
       if (sum.history) parts.push(`${sum.history} history entries`);
@@ -70,8 +82,11 @@ export function ImportBrowser() {
       if (want.passwords || want.cookies) {
         setProgress('Passwords and logins: macOS may ask you to allow access…');
         const r = await bridge.importBrowserSecrets(profile.browser, profile.profileDir, want, partitionForSpace(space));
-        if ('error' in r) message = r.error === 'keychain_denied' ? `Passwords and logins were skipped because ${b.name}’s key wasn’t allowed. You can run the import again and choose Allow when macOS asks.` : `Passwords and logins were skipped: ${b.name}’s key isn’t available on this Mac.`;
-        else {
+        if ('error' in r) {
+          if (want.passwords) retry.add('passwords');
+          if (want.cookies) retry.add('cookies');
+          problems.push(r.error === 'keychain_denied' ? `Passwords and logins were skipped because ${b.name}’s key wasn’t allowed. Press Import to try just those again, and choose Allow when macOS asks.` : `Passwords and logins were skipped: ${b.name}’s key isn’t available on this Mac.`);
+        } else {
           if (want.passwords) parts.push(plural(r.passwords, 'password'));
           if (want.cookies) parts.push(plural(r.cookies, 'login'));
         }
@@ -80,15 +95,21 @@ export function ImportBrowser() {
         setProgress('Installing extensions…');
         const r = await bridge.importBrowserExtensions(profile.browser, profile.profileDir);
         if (r.installed) parts.push(plural(r.installed, 'extension'));
-        if (r.failed) message ||= `${plural(r.failed, 'extension')} couldn’t be installed.`;
+        if (r.failed) problems.push(`${plural(r.failed, 'extension')} couldn’t be installed.`);
       }
     } catch {
-      message = 'Something went wrong while importing. What was already added is kept.';
+      problems.push('Something went wrong while importing. What was already added is kept.');
     }
     setProgress('');
-    toast(parts.length ? `Imported from ${b.name}: ${parts.join(', ')}` : `Nothing new to import from ${b.name}`);
-    if (message) setNote(message);
-    else setUi({ panel: null });
+    const message = problems.join(' ');
+    const summary = parts.length ? `Imported from ${b.name}: ${parts.join(', ')}` : `Nothing new to import from ${b.name}`;
+    // Only what did not arrive stays ticked, so pressing Import again cannot add the bookmarks and tabs twice.
+    if (problems.length) setKinds(retry);
+    if (!open.current && message) toast(`${summary}. ${message}`, undefined, undefined, 10_000);
+    else if (apply && parts.length) undoable(summary, apply);
+    else toast(summary);
+    if (message && open.current) setNote(message);
+    else if (!message) setUi({ panel: null });
   };
 
   return (
@@ -117,7 +138,7 @@ export function ImportBrowser() {
         <section className="list-group" data-testid="import-browser-list">
           <h3 className="section-label import-found">Found on this computer</h3>
           {found.map((p, i) => (
-            <label key={`${p.browser}/${p.profileDir}`} className="list-row import-space" data-picked={i === picked || undefined} data-testid="import-browser-profile">
+            <label key={`${p.browser}/${p.profileDir}`} className="list-row" data-on={i === picked || undefined} data-testid="import-browser-profile">
               <span className="list-row-main">
                 <input type="radio" className="checkbox" name="import-profile" checked={i === picked} disabled={running} onChange={() => choose(found, i)} />
                 <span className="list-row-text">
@@ -157,11 +178,16 @@ export function ImportBrowser() {
 
       {hasArc && (
         <section className="list-group">
-          <button className="list-row" data-testid="import-arc-sidebar" disabled={running} onClick={() => setUi({ panel: 'import' })}>
-            <span className="list-row-text">
-              <span className="list-row-title">Arc sidebar (Spaces, pinned tabs, folders)</span>
-            </span>
-          </button>
+          <h3 className="section-label import-found">From Arc</h3>
+          <div className="list-row">
+            <button className="list-row-main" data-testid="import-arc-sidebar" disabled={running} onClick={() => setUi({ panel: 'import' })}>
+              <span className="list-row-text">
+                <span className="list-row-title">Spaces, pinned tabs and folders</span>
+                <span className="list-row-meta">Brings Arc’s sidebar in as Spaces</span>
+              </span>
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          </div>
         </section>
       )}
     </Sheet>

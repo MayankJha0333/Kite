@@ -567,6 +567,20 @@ select.input:disabled {
   background: var(--accent-ink);
 }
 
+.checkbox[type='radio'] {
+  border-radius: var(--r-full);
+}
+
+.checkbox[type='radio']:checked::after {
+  width: 6px;
+  height: 6px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--accent-ink);
+  transform: none;
+}
+
 .checkbox:disabled {
   opacity: 0.45;
   pointer-events: none;
