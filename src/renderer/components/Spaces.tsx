@@ -187,6 +187,22 @@ export function SpaceBar() {
   const [reordering, setReordering] = useState<ID | null>(null);
   const justDragged = useRef(false);
 
+  // Fade the edges while the icons overflow, so it is clear there are more to scroll to.
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const mark = () => el.toggleAttribute('data-overflow', el.scrollWidth > el.clientWidth + 1);
+    mark();
+    const ro = new ResizeObserver(mark);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [spaces.length]);
+
+  // The Space you are in is always in view.
+  useEffect(() => {
+    bar.current?.querySelector<HTMLElement>('[data-space-dot][data-active]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [activeId, spaces.length]);
+
   // Arc: drag a Space's icon sideways to reorder Spaces.
   const startReorder = (e: React.PointerEvent, id: ID) => {
     if (e.button !== 0) return;
@@ -249,10 +265,16 @@ export function SpaceBar() {
           </button>
         </DropZone>
       ))}
-      <button className="space-dot" aria-label="New Space" title="New Space" data-testid="btn-new-space" onClick={newSpaceCmd}>
-        <SFSymbol name="plus" size={19} weight="semibold" />
-      </button>
     </div>
+  );
+}
+
+/** Sits at the end of the footer, outside the scrolling Space icons, so it never scrolls away. */
+export function NewSpaceButton() {
+  return (
+    <button className="space-dot" aria-label="New Space" title="New Space" data-testid="btn-new-space" onClick={newSpaceCmd}>
+      <SFSymbol name="plus" size={19} weight="semibold" />
+    </button>
   );
 }
 

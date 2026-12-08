@@ -1047,13 +1047,18 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   justify-content: flex-end;
 }
 
+/* More Spaces than fit: the edges fade, so the icons read as a strip that scrolls. */
+.space-bar[data-overflow] {
+  justify-content: flex-start;
+  mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+}
+
 .space-bar[data-single] .space-dot-wrap {
   display: none;
 }
 
 .sb-footer > .icon-btn[data-testid='btn-settings'] {
-  position: absolute;
-  right: 36px;
+  flex: none;
   opacity: 0;
   transition: opacity 0.1s ease-out;
 }

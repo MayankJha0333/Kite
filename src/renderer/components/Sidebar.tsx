@@ -11,7 +11,7 @@ import { actions, focusStartPage, selectItem } from '../commands';
 import { desktopChrome, isMac } from '../platform';
 import { ItemRow } from './ItemRow';
 import { Favorites } from './Favorites';
-import { SpaceBar, SpaceHeader, useSpaceSwipe } from './Spaces';
+import { NewSpaceButton, SpaceBar, SpaceHeader, useSpaceSwipe } from './Spaces';
 import { useEffect, useRef, useState } from 'react';
 import { useFlip } from '../flip';
 import { formatShortcut } from '@shared/shortcuts';
@@ -178,6 +178,7 @@ export function Sidebar() {
         <IconBtn label="Customize" testId="btn-settings" active={customizing || inSettings} onClick={() => (customizing ? setUi({ panel: null, panelArg: undefined }) : actions.customize())}>
           <SlidersHorizontal size={16} />
         </IconBtn>
+        <NewSpaceButton />
       </footer>
       <SidebarResizer />
     </aside>
