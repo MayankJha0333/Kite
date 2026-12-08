@@ -189,3 +189,29 @@ test('when macOS has switched the camera off for Kite, a site’s request says w
   expect(alert.detail).toContain('Privacy & Security → Camera');
   await app.close();
 });
+
+test('a link no app can open says so, and one that an app handles names that app', async () => {
+  test.skip(process.platform !== 'darwin', 'macOS knows which app handles a scheme');
+  const { app, win } = await launch();
+  await app.evaluate(({ dialog }) => {
+    (globalThis as any).alerts = [];
+    dialog.showMessageBox = (async (...a: any[]) => {
+      (globalThis as any).alerts.push(a[a.length - 1]);
+      return { response: 0, checkboxChecked: false };
+    }) as any;
+  });
+  await open(win, site.url('/two'));
+  await expect(win.locator('[data-title="Page Two"]')).toHaveCount(1, { timeout: 15000 });
+  const go = (u: string) => win.locator('webview').first().evaluate((wv: any, href: string) => wv.executeJavaScript(`location.href = ${JSON.stringify(href)}`), u);
+  await go('zz-kite-nobody://open');
+  await expect.poll(() => app.evaluate(() => (globalThis as any).alerts.length)).toBe(1);
+  const alerts = () => app.evaluate(() => (globalThis as any).alerts as { message: string; buttons: string[] }[]);
+  expect((await alerts())[0].message).toBe('Kite can’t open this “zz-kite-nobody:” link');
+  await go('x-apple.systempreferences:com.apple.preference.security');
+  await expect.poll(() => app.evaluate(() => (globalThis as any).alerts.length)).toBe(2);
+  const second = (await alerts())[1];
+  expect(second.message).toMatch(/^Open this link in .+\?$/);
+  expect(second.buttons[0]).toBe('Cancel');
+  expect(second.buttons[1]).toMatch(/^Open .+/);
+  await app.close();
+});

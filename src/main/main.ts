@@ -903,19 +903,25 @@ async function capturePage(wc: WebContents, full: boolean): Promise<{ value: { p
 /** Links to other apps (mailto:, zoommtg: …): safe ones open, anything else asks first. */
 const SAFE_SCHEMES = /^(mailto|tel|sms|facetime|facetime-audio|webcal|maps|zoommtg|zoomus|msteams|slack|spotify|tg|whatsapp):/i;
 async function openOutside(url: string, from: WebContents) {
-  if (SAFE_SCHEMES.test(url)) return void shell.openExternal(url).catch(() => undefined);
   const scheme = url.split(':')[0];
   const win = BrowserWindow.fromWebContents(from) ?? mainWindow ?? undefined;
-  const opts = {
-    type: 'question' as const,
-    buttons: ['Cancel', 'Open'],
+  const say = (opts: Electron.MessageBoxOptions) => (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
+  const cantOpen = () =>
+    void say({ type: 'info', message: `Kite can’t open this “${scheme}:” link`, detail: 'No app on this Mac opens links like this. Install the app that made the link, then try again.', buttons: ['OK'] });
+  // macOS can say which app would take the link; none means the click would otherwise do nothing.
+  const appName = app.getApplicationNameForProtocol(url);
+  if (isMac && !appName) return cantOpen();
+  if (SAFE_SCHEMES.test(url)) return void shell.openExternal(url).catch(cantOpen);
+  const name = appName || 'another app';
+  const res = await say({
+    type: 'question',
+    buttons: ['Cancel', appName ? `Open ${appName}` : 'Open'],
     defaultId: 0,
     cancelId: 0,
-    message: `Open “${scheme}:” link in another app?`,
+    message: `Open this link in ${name}?`,
     detail: `A page wants to open:\n${url.slice(0, 300)}\n\nOnly continue if you trust it.`,
-  };
-  const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
-  if (res.response === 1) shell.openExternal(url).catch(() => undefined);
+  });
+  if (res.response === 1) shell.openExternal(url).catch(cantOpen);
 }
 
 /** Sign-ins (HTTP Basic, Digest, NTLM, proxy) waiting for an answer, by request id. */
