@@ -226,7 +226,7 @@ export function flushSave(sync = false) {
     .catch(() => {
       // Keep the change marked unsaved and try again shortly.
       failures++;
-      if (failures === 3) toast('Kite couldn’t save your changes. It will keep trying.');
+      if (failures === 3) toast('Kite couldn’t save your changes. Your disk may be full. It will keep trying.');
       saveTimer = setTimeout(() => flushSave(), Math.min(30_000, 1000 * failures));
     });
 }
