@@ -175,7 +175,7 @@ export function spaceMenu(id: ID): ContextMenuItem[] {
     { label: sp?.pinnedCollapsed ? 'Expand Pinned Section' : 'Collapse Pinned Section', testId: 'menu-pinned-toggle', onSelect: () => act((d) => togglePinnedSection(d, id)) },
     { label: 'More', testId: 'menu-more', submenu: more },
     { separator: true, label: '' },
-    { label: 'Delete Space…', danger: true, disabled: s.spaces.length <= 1, testId: 'menu-delete-space', onSelect: () => deleteSpaceCmd(id) },
+    { label: 'Delete Space', danger: true, disabled: s.spaces.length <= 1, testId: 'menu-delete-space', onSelect: () => deleteSpaceCmd(id) },
   ];
 }
 
