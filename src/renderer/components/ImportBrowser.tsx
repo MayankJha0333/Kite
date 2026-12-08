@@ -151,7 +151,7 @@ export function ImportBrowser() {
               </span>
             </label>
           ))}
-          {(kinds.has('passwords') || kinds.has('cookies')) && <p className="muted import-skipped">macOS will ask you to allow Kite to read the other browser’s key, to open its passwords and logins. Nothing is shown or sent anywhere.</p>}
+          {(kinds.has('passwords') || kinds.has('cookies')) && <p className="muted import-skipped">macOS will ask whether “security” can use the other browser’s Safe Storage key. Choose Allow: that is Kite opening its passwords and logins. They stay on this Mac.</p>}
         </section>
       )}
 

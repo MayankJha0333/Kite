@@ -102,12 +102,15 @@
       "icon": "build/icon.png",
       "darkModeSupport": true,
       "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
       "identity": "-",
       "extendInfo": {
         "NSCameraUsageDescription": "Websites you allow can use your camera.",
         "NSMicrophoneUsageDescription": "Websites you allow can use your microphone.",
         "NSLocationUsageDescription": "Websites you allow can use your location.",
-        "NSDownloadsFolderUsageDescription": "Kite saves exports and downloads here."
+        "NSDownloadsFolderUsageDescription": "Kite saves exports and downloads here.",
+        "NSLocalNetworkUsageDescription": "Pages you open can reach devices on your network, like a router or a printer."
       },
       "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
     },
