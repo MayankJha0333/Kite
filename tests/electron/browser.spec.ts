@@ -533,6 +533,7 @@ test('privacy: Global Privacy Control reaches sites, and erasing a site’s data
   expect(await inPage(win, 'document.cookie')).toContain('login=yes');
   await win.getByTestId('url-security').click();
   await win.getByTestId('site-info-clear').click();
+  await win.getByTestId('site-info-clear-confirm').click(); // erasing asks once more
   await expect(win.getByTestId('toast').last()).toContainText('erased');
   await expect.poll(() => inPage(win, 'document.cookie + "|" + localStorage.length').catch(() => 'x'), { timeout: 10000 }).toBe('|0');
 });
