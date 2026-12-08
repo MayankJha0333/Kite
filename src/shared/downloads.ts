@@ -21,6 +21,10 @@ export interface DownloadEntry {
   startedAt: number;
   endedAt?: number;
   error?: string;
+  /** What the engine said, kept for a tooltip ("net::ERR_…"); `error` is the plain version. */
+  rawError?: string;
+  /** Finished, but the file is no longer where it was saved (moved or deleted). Worked out when the list is sent. */
+  missing?: boolean;
   /** Can it be paused and resumed? (Not for converted images or stream downloads.) */
   resumable: boolean;
   /** The site it came from. */
@@ -317,4 +321,12 @@ export function hlsIv(iv: string | null, index: number): Uint8Array {
     n = Math.floor(n / 256);
   }
   return out;
+}
+
+/** Why a download stopped before it finished, from what is true about the folder and the disk (Node's error code, free bytes). */
+export function interruptedReason(folder: { code?: string; free?: number; needed: number }): string {
+  if (folder.code === 'EPERM' || folder.code === 'EACCES') return 'Kite isn’t allowed to save in this folder. Allow it in System Settings → Privacy & Security → Files and Folders.';
+  if (folder.code === 'ENOENT') return 'The folder was moved or deleted.';
+  if (folder.free !== undefined && folder.free < Math.max(folder.needed, 1024 * 1024)) return 'Your disk is full.';
+  return 'The download stopped. Try again.';
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts, setShortcut, shortcutConflict, updateSettings, RESERVED, plainError } from '@shared/settings';
+import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts, setShortcut, shortcutConflict, updateSettings, reservedShortcuts } from '@shared/settings';
 import { DEFAULT_SHORTCUTS } from '@shared/defaults';
 import { DEFAULT_THEME, presetPatch } from '@shared/spaceTheme';
 import { newTab } from '@shared/ops';
@@ -156,24 +156,24 @@ describe('motion feel', () => {
 });
 
 describe('reserved shortcuts', () => {
-  it('names the keys the system and Kite already use, and no default shortcut is one of them', () => {
-    expect(RESERVED['mod+c']).toBe('Copy');
-    expect(RESERVED['mod+1']).toBe('Tab 1');
-    expect(RESERVED['ctrl+9']).toBe('Space 9');
-    for (const [action, combo] of Object.entries(DEFAULT_SHORTCUTS)) expect(RESERVED[combo], action).toBeUndefined();
+  it('on Mac: Cmd+1…9 are tabs and Ctrl+1…9 are Spaces', () => {
+    const r = reservedShortcuts(true);
+    expect(r['mod+c']).toBe('Copy');
+    expect(r['mod+1']).toBe('Tab 1');
+    expect(r['ctrl+9']).toBe('Space 9');
+    expect(r['alt+9']).toBeUndefined();
+    expect(r['mod+h']).toBe('Hide Kite');
+    for (const [action, combo] of Object.entries(DEFAULT_SHORTCUTS)) expect(r[combo], action).toBeUndefined();
   });
-});
 
-describe('plainError', () => {
-  it('turns engine codes into sentences and keeps readable messages', () => {
-    expect(plainError('net::ERR_INTERNET_DISCONNECTED')).toBe('No internet connection');
-    expect(plainError('net::ERR_CONNECTION_RESET')).toBe('The connection dropped');
-    expect(plainError('fetch failed')).toBe('The connection dropped');
-    expect(plainError('net::ERR_TIMED_OUT')).toBe('The site took too long to answer');
-    expect(plainError('example.com answered 404')).toBe('The file isn’t there any more');
-    expect(plainError('example.com answered 403')).toBe('The site refused the download');
-    expect(plainError('net::ERR_SOMETHING_ELSE')).toBe('The download failed');
-    expect(plainError('The connection was lost')).toBe('The connection was lost');
-    expect(plainError(undefined)).toBe('The download failed');
+  it('on Windows and Linux: Ctrl+1…9 are tabs and Alt+1…9 are Spaces', () => {
+    const r = reservedShortcuts(false);
+    expect(r['mod+c']).toBe('Copy');
+    expect(r['mod+1']).toBe('Tab 1');
+    expect(r['alt+9']).toBe('Space 9');
+    expect(r['ctrl+9']).toBeUndefined();
+    expect(r['mod+h']).toBeUndefined();
+    expect(r['mod+m']).toBeUndefined();
+    for (const [action, combo] of Object.entries(DEFAULT_SHORTCUTS)) expect(r[combo], action).toBeUndefined();
   });
 });

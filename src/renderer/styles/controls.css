@@ -1337,6 +1337,11 @@ select.input:disabled {
   color: var(--danger);
 }
 
+/* A finished download whose file is gone: the row reads as past, like a failed one, with no way to open it. */
+.dl-row[data-missing] .list-row-main {
+  opacity: 0.55;
+}
+
 /* The string, on a hairline that shows how far there is to go. Paused, it is no longer in
    flight, so it loses its color. */
 .dl-string,
