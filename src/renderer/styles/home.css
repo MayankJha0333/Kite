@@ -406,12 +406,13 @@
 }
 
 .start[data-plate] .start-greet {
-  width: fit-content;
-  max-width: 100%;
-  padding: 0 8px;
-  border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--pic-halo) 50%, transparent);
-  text-shadow: none;
+  /* The big greeting has no plate: a tighter, denser halo in the same colour carries it instead. */
+  text-shadow:
+    0 0 3px var(--pic-halo),
+    0 0 8px var(--pic-halo),
+    0 0 16px color-mix(in srgb, var(--pic-halo) 90%, transparent),
+    0 0 30px color-mix(in srgb, var(--pic-halo) 75%, transparent),
+    0 1px 3px var(--pic-halo);
 }
 
 .start[data-tone] .start-tile:hover {
