@@ -3,6 +3,7 @@ import { Plus, Trash2, ArrowUp, ArrowDown, ArrowRight, Check } from 'lucide-reac
 import { addRoute, deleteRoute, MATCH_LABELS, moveRoute, routeFor, updateRoute } from '@shared/routing';
 import type { RouteMatchType, RouteTarget } from '@shared/types';
 import { act, setUi, toast, useKite } from '../store';
+import { undoable } from '../commands';
 import { bridge } from '../platform';
 import { Sheet, Field, Segmented, Toggle } from './Sheet';
 
@@ -110,7 +111,7 @@ export function RoutingPanel() {
             <span className="route-btns">
               <button className="icon-btn small" aria-label="Move up" title="Move up" disabled={i === 0} onClick={() => act((d) => moveRoute(d, r.id, -1))}><ArrowUp size={14} /></button>
               <button className="icon-btn small" aria-label="Move down" title="Move down" disabled={i === routes.length - 1} onClick={() => act((d) => moveRoute(d, r.id, 1))}><ArrowDown size={14} /></button>
-              <button className="icon-btn small" aria-label="Delete rule" title="Delete rule" data-testid="route-delete" onClick={() => act((d) => deleteRoute(d, r.id))}><Trash2 size={14} /></button>
+              <button className="icon-btn small" aria-label="Delete rule" title="Delete rule" data-testid="route-delete" onClick={() => undoable('Rule deleted', (d) => deleteRoute(d, r.id))}><Trash2 size={14} /></button>
             </span>
           </div>
         ))}

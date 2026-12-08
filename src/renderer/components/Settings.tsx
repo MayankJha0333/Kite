@@ -15,7 +15,7 @@ import { bridge, isMac } from '../platform';
 import { Page, Segmented, Group, Row, SwitchRow, SearchField, Slider } from './Sheet';
 import { KiteLogo } from './KiteLogo';
 import { ThemeControls } from './ThemeEditor';
-import { actions, sleepOtherTabs, switchSpaceCmd } from '../commands';
+import { actions, sleepOtherTabs, switchSpaceCmd, undoable } from '../commands';
 import { playSound } from '../sound';
 import { checkForUpdateNow, openUpdate } from '../updateRuntime';
 
@@ -431,8 +431,8 @@ function Layout() {
         <Row title="Text size" desc="Kite’s own text. Web pages keep their size.">
           <Segmented testId="set-scale" label="Text size" value={textSizeOf(st.fontScale)} onChange={(id) => set({ fontScale: TEXT_SIZES.find((t) => t.id === id)!.scale })} options={TEXT_SIZES.map((x) => ({ value: x.id, label: x.name }))} />
         </Row>
-        <Row title="Reset layout" desc="Sidebar, density, corners, margin, text size, motion and sound go back to how Kite starts.">
-          <button className="btn" data-testid="set-reset-appearance" onClick={() => { act(resetAppearance); toast('Layout reset'); }}>
+        <Row title="Reset layout" desc="Sidebar, density, corners, margin and text size here, plus motion and sound in General, go back to how Kite starts.">
+          <button className="btn" data-testid="set-reset-appearance" onClick={() => undoable('Layout reset', resetAppearance)}>
             <RotateCcw size={14} /> Reset
           </button>
         </Row>
@@ -511,7 +511,7 @@ function Security() {
       <Group title="Browsing data" desc="Clearing applies to every Space.">
         <Row title="History" desc={`${plural(historyCount, 'page')}. The command bar and the start page suggest from it.`}>
           <button className="btn" data-testid="set-open-history" onClick={() => setUi({ panel: 'history' })}>View</button>
-          <button className="btn" data-testid="set-clear-history" disabled={!historyCount} onClick={() => { act(clearHistory); toast('History cleared'); }}>Clear history</button>
+          <button className="btn" data-testid="set-clear-history" disabled={!historyCount} onClick={() => undoable('History cleared', clearHistory)}>Clear history</button>
         </Row>
         {tick('cookies', 'Cookies', 'Signs you out of sites.')}
         {tick('storage', 'Site data', 'What sites saved on this computer.')}
@@ -614,7 +614,7 @@ function Keys() {
       </p>
       <div className="key-tools">
         <SearchField value={query} onChange={setQuery} placeholder="Search shortcuts" testId="keys-search" />
-        <button className="btn" data-testid="keys-reset-all" onClick={() => { act((d) => resetShortcuts(d)); toast('Shortcuts reset'); }}>
+        <button className="btn" data-testid="keys-reset-all" onClick={() => undoable('Shortcuts reset', (d) => resetShortcuts(d))}>
           <RotateCcw size={14} /> Reset all
         </button>
       </div>

@@ -7,7 +7,7 @@ import { hostOf } from '@shared/url';
 import type { ID } from '@shared/types';
 import { act, getS, setUi, toast, useKite } from '../store';
 import { bridge, now } from '../platform';
-import { setBoostHook } from '../commands';
+import { setBoostHook, undoable } from '../commands';
 import { surface } from '../surfaces';
 import { Sheet, Field, Toggle } from './Sheet';
 import { SiteIcon } from './SiteIcon';
@@ -88,7 +88,7 @@ export function BoostEditor({ id }: { id: ID }) {
       testId="boost-editor"
       footer={
         <>
-          <button className="btn danger ghost" data-testid="boost-delete" onClick={() => { act((d) => deleteBoost(d, id)); setUi({ panel: 'boosts' }); toast(`Deleted the Boost for ${b.domain}`); }}>Delete Boost</button>
+          <button className="btn danger ghost" data-testid="boost-delete" onClick={() => { undoable(`Deleted the Boost for ${b.domain}`, (d) => deleteBoost(d, id)); setUi({ panel: 'boosts' }); }}>Delete Boost</button>
           <span className="spacer" />
           <button className="btn" onClick={() => setUi({ panel: 'boosts' })}>All Boosts</button>
           <button className="btn primary" data-testid="boost-done" onClick={() => setUi({ panel: null })}>Done</button>
