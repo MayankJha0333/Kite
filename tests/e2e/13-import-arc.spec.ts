@@ -34,6 +34,19 @@ test.describe('import from Arc', () => {
     expect(s.spaces.map((x: any) => x.name)).toEqual(['Home', 'Work', 'Arc Space 2']);
   });
 
+  test('the result toast offers Undo, which takes the import back', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate((t) => (window.__kiteTest!.arcFileText = t), ARC);
+    await openImport(page);
+    await page.getByTestId('import-auto').click();
+    await page.getByTestId('import-run').click();
+    const toast = page.getByTestId('toast').filter({ hasText: 'Imported 2 Spaces' });
+    await toast.getByRole('button', { name: 'Undo' }).click();
+    const s = await savedState(page);
+    expect(s.spaces.map((x: any) => x.name)).toEqual(['Home']);
+    expect(s.favorites).toEqual([]);
+  });
+
   test('choose a file, pick only some Spaces, skip Favorites', async ({ page }) => {
     await openApp(page);
     await openImport(page);

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { countNodes, importArc, parseArc, type ArcData } from '@shared/arcImport';
-import { act, setUi, toast } from '../store';
+import { getS, setUi } from '../store';
 import { bridge, isElectron, now } from '../platform';
-import { switchSpaceCmd } from '../commands';
+import { switchSpaceCmd, undoable } from '../commands';
 import { Sheet, Toggle } from './Sheet';
 
 export function ImportArc() {
@@ -34,10 +34,15 @@ export function ImportArc() {
 
   const run = () => {
     if (!data) return;
-    const sum = act((d) => importArc(d, data, { now: now(), spaceIds: [...chosen], includeFavorites: favs, tidy: true }));
+    const opts = { now: now(), spaceIds: [...chosen], includeFavorites: favs, tidy: true };
+    // Counted on a copy first, so the toast can name what is added and carry the Undo for it.
+    const sum = importArc(structuredClone(getS()), data, opts);
+    let firstSpaceId: string | null | undefined;
+    undoable(`Imported ${sum.spaces} Space${sum.spaces === 1 ? '' : 's'}, ${sum.tabs} tabs, ${sum.folders} folders${sum.favorites ? `, ${sum.favorites} favorites` : ''}`, (d) => {
+      firstSpaceId = importArc(d, data, opts).firstSpaceId;
+    });
     setUi({ panel: null });
-    if (sum.firstSpaceId) switchSpaceCmd(sum.firstSpaceId);
-    toast(`Imported ${sum.spaces} Space${sum.spaces === 1 ? '' : 's'}, ${sum.tabs} tabs, ${sum.folders} folders${sum.favorites ? `, ${sum.favorites} favorites` : ''}`);
+    if (firstSpaceId) switchSpaceCmd(firstSpaceId);
   };
 
   return (
