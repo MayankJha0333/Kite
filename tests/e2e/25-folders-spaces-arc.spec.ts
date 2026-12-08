@@ -54,6 +54,20 @@ test.describe('drop into folders like Arc', () => {
     await expect(todayRows(page)).toHaveCount(0);
   });
 
+  test('an empty nested folder\'s hint lines up with where its tabs would sit', async ({ page }) => {
+    await openApp(page);
+    const outer = await newFolder(page, 'Outer');
+    const inner = await newFolder(page, 'Inner');
+    await drag(page, inner.locator('.folder-row').first(), await point(outer.locator('.folder-row').first()));
+    const nested = outer.locator('.folder-children .folder-empty');
+    await expect(nested).toHaveCount(1);
+    const top = (await outer.locator('.folder-row').first().boundingBox())!;
+    const hint = (await nested.boundingBox())!;
+    const text = await nested.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+    expect(text).toBe(50); // 34 for a top-level folder, one more level in
+    expect(hint.x).toBeGreaterThanOrEqual(top.x);
+  });
+
   test('anywhere on a folder row (not just a thin middle band) drops inside it, and the folder lights up', async ({ page }) => {
     await openApp(page);
     const folder = await newFolder(page, 'Work');
