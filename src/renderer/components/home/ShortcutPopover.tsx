@@ -18,11 +18,13 @@ interface Props {
   /** Closes without taking focus back, for a click that landed somewhere else. */
   onDismiss: () => void;
   onRemove?: () => void;
+  /** The address is not one: say so under the field. */
+  addressError?: boolean;
 }
 
 const WIDTH = 296;
 
-export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onDismiss, onRemove }: Props) {
+export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onDismiss, onRemove, addressError }: Props) {
   const box = useRef<HTMLFormElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
 
@@ -65,7 +67,12 @@ export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onDi
     >
       <label className="shortcut-pop-field">
         <span>Address</span>
-        <input className="input" placeholder="example.com" autoFocus autoComplete="off" spellCheck={false} value={draft.url} data-testid="shortcut-url" onChange={(e) => onChange({ ...draft, url: e.target.value })} />
+        <input className="input" placeholder="example.com" autoFocus autoComplete="off" spellCheck={false} value={draft.url} data-testid="shortcut-url" aria-invalid={addressError || undefined} aria-describedby={addressError ? 'shortcut-url-error' : undefined} onChange={(e) => onChange({ ...draft, url: e.target.value })} />
+        {addressError && (
+          <p className="shortcut-pop-error" id="shortcut-url-error" role="alert" data-testid="shortcut-error">
+            Type a web address, like example.com
+          </p>
+        )}
       </label>
       <label className="shortcut-pop-field">
         <span>Name</span>

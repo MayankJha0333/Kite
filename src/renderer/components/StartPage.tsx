@@ -12,7 +12,7 @@ import { CornerDownLeft, Plus, Search } from 'lucide-react';
 import { formatShortcut } from '@shared/shortcuts';
 import type { ID, Item } from '@shared/types';
 import * as ops from '@shared/ops';
-import { displayUrl, hostOf, isNewTabUrl, normalizeInput, searchUrl } from '@shared/url';
+import { displayUrl, hostOf, isNewTabUrl, looksLikeUrl, normalizeInput, searchUrl } from '@shared/url';
 import { completeAddress } from '@shared/autocomplete';
 import { wordSuggestions } from '@shared/commandbar';
 import { SEARCH_ENGINES } from '@shared/defaults';
@@ -36,6 +36,8 @@ import { DropZone } from '../dnd';
 
 const MAX_TILES = 8;
 const MAX_SUGGESTIONS = 6;
+/** A web address in any script (日本語.jp): letters, digits and hyphens in dotted labels. */
+const UNICODE_ADDRESS = /^(https?:\/\/)?[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+(:\d+)?([/?#]\S*)?$/u;
 
 type TabItem = Extract<Item, { kind: 'tab' }>;
 
@@ -79,7 +81,13 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const theme = useKite((st) => activeSpace(st.s).theme);
   const backdrop = theme.backdrop;
   const [sel, setSel] = useState(-1);
-  const [editing, setEditing] = useState<ShortcutDraft | null>(null);
+  const [editing, setEditingDraft] = useState<ShortcutDraft | null>(null);
+  const [addressError, setAddressError] = useState(false);
+  // Opening, closing or editing the popover clears a stale "not an address" message.
+  const setEditing = (d: ShortcutDraft | null) => {
+    setAddressError(false);
+    setEditingDraft(d);
+  };
   // Customize's "Add to Favorites…" asks for the popover through the UI state; it is taken once.
   const addRequested = useKite((st) => st.ui.addingFavorite);
   useEffect(() => {
@@ -187,8 +195,10 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 
   const saveShortcut = () => {
     if (!editing) return;
-    const url = normalizeInput(editing.url, engine);
-    if (!/^https?:\/\//i.test(url)) return toast('Type a web address, like example.com');
+    const typed = editing.url.trim();
+    if (!looksLikeUrl(typed) && !UNICODE_ADDRESS.test(typed)) return setAddressError(true);
+    const url = looksLikeUrl(typed) ? normalizeInput(typed, engine) : /^https?:\/\//i.test(typed) ? typed : `https://${typed}`;
+    if (!/^https?:\/\//i.test(url)) return setAddressError(true);
     const name = editing.name.trim();
     const saved = act((d) => {
       if (editing.id) {
@@ -367,7 +377,11 @@ export function StartPage({ tabId }: { tabId?: ID }) {
               <ShortcutPopover
                 draft={editing}
                 anchor={tileFor(editing.id)}
-                onChange={setEditing}
+                onChange={(d) => {
+                  setAddressError(false);
+                  setEditingDraft(d);
+                }}
+                addressError={addressError}
                 onSave={saveShortcut}
                 onClose={closeEditor}
                 onDismiss={dismissEditor}

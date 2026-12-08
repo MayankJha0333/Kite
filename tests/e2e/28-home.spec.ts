@@ -223,6 +223,22 @@ test.describe('home page', () => {
     await expect(tiles.nth(2).locator('.start-tile-name')).toHaveText('Work code v1.2 for the whole team');
   });
 
+  test('text that is not a web address is refused with a message under the field, not saved as a search', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('start-add-shortcut').click();
+    await page.getByTestId('shortcut-url').fill('not a url at all');
+    await page.getByTestId('shortcut-save').click();
+    await expect(page.getByTestId('shortcut-editor')).toBeVisible();
+    await expect(page.getByTestId('shortcut-error')).toHaveText('Type a web address, like example.com');
+    await expect(page.getByTestId('shortcut-url')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByTestId('start-favorite')).toHaveCount(0);
+    // Typing again clears it, and an address in any script is accepted.
+    await page.getByTestId('shortcut-url').fill('日本語.jp');
+    await expect(page.getByTestId('shortcut-error')).toHaveCount(0);
+    await page.getByTestId('shortcut-save').click();
+    await expect(page.getByTestId('start-favorite')).toHaveCount(1);
+  });
+
   test('dragging a sidebar tab onto the favorites grid adds it to Favorites', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
