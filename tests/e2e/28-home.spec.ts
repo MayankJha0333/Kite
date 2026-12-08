@@ -202,6 +202,27 @@ test.describe('home page', () => {
     await expect(page.getByTestId('start-favorite')).toHaveCount(0);
   });
 
+  test('naming a new site leaves the other Favorites alone, and a name you chose is shown as typed', async ({ page }) => {
+    await openApp(page);
+    const add = async (url: string, name: string) => {
+      await page.getByTestId('start-add-shortcut').click();
+      await page.getByTestId('shortcut-url').fill(url);
+      await page.getByTestId('shortcut-name').fill(name);
+      await page.getByTestId('shortcut-save').click();
+      await expect(page.getByTestId('shortcut-editor')).toHaveCount(0);
+    };
+    await add('bbc.co.uk', '');
+    await add('example.com', 'My Example');
+    const tiles = page.getByTestId('start-favorite');
+    await expect(tiles).toHaveCount(2);
+    // Each stays where it was added, next to the Add tile, and keeps its own name.
+    await expect(tiles.nth(0)).toContainText('Bbc');
+    await expect(tiles.nth(1)).toContainText('My Example');
+    // A long name with a dot in it is the person's, so it is shown whole.
+    await add('github.com', 'Work code v1.2 for the whole team');
+    await expect(tiles.nth(2).locator('.start-tile-name')).toHaveText('Work code v1.2 for the whole team');
+  });
+
   test('dragging a sidebar tab onto the favorites grid adds it to Favorites', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');

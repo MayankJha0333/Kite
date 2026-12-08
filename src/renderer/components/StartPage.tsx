@@ -54,7 +54,9 @@ export function siteName(url: string, title?: string): string {
   const t = (title ?? '').trim();
   if (t && t.length <= 22 && !/[./:]/.test(t)) return t;
   const parts = host.split('.');
-  const label = parts.length >= 2 ? parts[parts.length - 2] : parts[0] || url;
+  // bbc.co.uk, abc.net.au: the name is the label before the generic second-level one.
+  const generic = parts.length >= 3 && /^[a-z]{2}$/.test(parts[parts.length - 1]) && /^(co|com|org|net|ac|gov|ne|or)$/.test(parts[parts.length - 2]);
+  const label = generic ? parts[parts.length - 3] : parts.length >= 2 ? parts[parts.length - 2] : parts[0] || url;
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -199,8 +201,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
           }
         }
       } else {
-        ops.newTab(d, { url, title: name || hostOf(url), now: now(), list: 'favorites', activate: false });
-        const id = d.favorites[d.favorites.length - 1];
+        const id = ops.newTab(d, { url, title: name || hostOf(url), now: now(), list: 'favorites', activate: false, index: d.favorites.length });
         const t = d.items[id];
         if (name && t?.kind === 'tab') t.customTitle = name;
         return id;
@@ -353,7 +354,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
             <DropZone zone={{ type: 'end', list: 'favorites', spaceId: null, home: true }} className="start-drop" testId="start-favorites">
               <div className="start-grid" ref={grid}>
                 {favorites.map((f) => (
-                  <Tile key={f.id} id={f.id} url={f.url} title={f.customTitle ?? f.title} favicon={f.favicon} testId="start-favorite" onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
+                  <Tile key={f.id} id={f.id} url={f.url} title={f.title} customTitle={f.customTitle} favicon={f.favicon} testId="start-favorite" onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
                 ))}
                 <button className="start-tile start-tile-add" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
                   <span className="start-tile-plate"><Plus size={18} /></span>
@@ -405,8 +406,9 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 }
 
 /** A site as a tile: its icon on a small plate, its name underneath. */
-function Tile({ id, url, title, favicon, testId, onOpen, onMenu }: { id?: ID; url: string; title?: string; favicon?: string; testId: string; onOpen: () => void; onMenu?: (e: React.MouseEvent) => void }) {
-  const name = siteName(url, title);
+function Tile({ id, url, title, customTitle, favicon, testId, onOpen, onMenu }: { id?: ID; url: string; title?: string; customTitle?: string; favicon?: string; testId: string; onOpen: () => void; onMenu?: (e: React.MouseEvent) => void }) {
+  // A name the person chose is shown as typed (the ellipsis handles length); only a site's own title is shortened.
+  const name = customTitle?.trim() || siteName(url, title);
   return (
     <button className="start-tile" data-testid={testId} data-fav-id={id} title={`${name}\n${displayUrl(url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(url)} onContextMenu={onMenu}>
       <span className="start-tile-plate">
