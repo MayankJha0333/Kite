@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  extForMime, formatBytes, hlsIv, isDangerousFile, isMasterPlaylist, kindForName, mediaKind, nameFromUrl, parseMasterPlaylist, parseMediaPlaylist, plainError, progressOf, safeFileName, timeLeft, uniqueName, withExt,
+  extForMime, formatBytes, hlsIv, isDangerousFile, isMasterPlaylist, kindForName, mediaKind, nameFromUrl, parseMasterPlaylist, interruptedReason, parseMediaPlaylist, plainError, progressOf, safeFileName, timeLeft, uniqueName, withExt,
 } from '../../src/shared/downloads';
 
 describe('download file names', () => {
@@ -159,9 +159,22 @@ describe('plainError', () => {
   });
 
   it('keeps messages that are already plain, and never shows a net:: code', () => {
+    expect(plainError('The connection was lost')).toBe('The connection was lost');
     expect(plainError('The list is too large (over 40 MB).')).toBe('The list is too large (over 40 MB).');
     expect(plainError('net::ERR_SSL_PROTOCOL_ERROR')).toBe('The download failed');
     expect(plainError('example.com answered 503')).toBe('The site had a problem. Try again later');
     expect(plainError(undefined)).toBe('The download failed');
+  });
+});
+
+describe('interruptedReason', () => {
+  it('blames the folder or the disk when that is the cause, not the connection', () => {
+    expect(interruptedReason({ code: 'EACCES', needed: 0 })).toMatch(/isn’t allowed to save/);
+    expect(interruptedReason({ code: 'EPERM', needed: 0 })).toMatch(/Privacy & Security/);
+    expect(interruptedReason({ code: 'ENOENT', needed: 0 })).toBe('The folder was moved or deleted.');
+    expect(interruptedReason({ free: 10 * 1024 * 1024, needed: 50 * 1024 * 1024 })).toBe('Your disk is full.');
+    expect(interruptedReason({ free: 100, needed: 0 })).toBe('Your disk is full.');
+    expect(interruptedReason({ free: 10 * 1024 ** 3, needed: 50 * 1024 * 1024 })).toBe('The download stopped. Try again.');
+    expect(interruptedReason({ needed: 0 })).toBe('The download stopped. Try again.');
   });
 });

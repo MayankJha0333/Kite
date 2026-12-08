@@ -4,12 +4,12 @@ import * as ops from '@shared/ops';
 import { hostOf, isNewTabUrl, looksLikeUrl, NEW_TAB_URL, normalizeInput, sourceUrlFor } from '@shared/url';
 import { partitionForSpace, partitionForTab } from '@shared/profiles';
 import { activeSpace } from '@shared/tree';
-import { locate } from '@shared/tree';
+import { isBlankTab, locate } from '@shared/tree';
 import type { ID } from '@shared/types';
 import { act, actWithPatches, applyInverse, getS, getUi, markLoaded, setUi, toast, unload, useKite } from './store';
 import { createFolder, deleteFolder, setAllFolders } from '@shared/folders';
 import { createSpace, inClaudeSpace, nthSpace, stepSpace, switchSpace } from '@shared/spaces';
-import { clearToday, runAutoArchive } from '@shared/archive';
+import { archiveItem, runAutoArchive } from '@shared/archive';
 import * as split from '@shared/split';
 import { createNote } from '@shared/notes';
 import { onSpringSpace, onStageDrop } from './dnd';
@@ -135,7 +135,7 @@ export function openInSplit(url: string): ID | null {
 /** Combine a sidebar tab with what's showing (drag onto the page, or menu). */
 export function splitWithCmd(tabId: ID) {
   const r = act((d) => split.splitWith(d, tabId, now()));
-  if (!r) return toast('Can’t add that to a split view');
+  if (!r) return toast('Can’t add that tab to this Split View');
   const it = getS().items[r];
   if (it?.kind === 'split') it.panes.forEach(markLoaded);
 }
@@ -192,6 +192,20 @@ export function selectItem(id: ID, opts?: { keepSettings?: boolean }) {
   if (it?.kind === 'split') it.panes.forEach(markLoaded);
 }
 
+/** The "Closed …" toast on screen and the items it undoes: closing more while it shows grows it instead of stacking. */
+let closedNow: { text: string; ids: ID[] } | null = null;
+function closedToast(id: ID, title: string) {
+  const showing = closedNow && getUi().toasts.some((t) => t.text === closedNow!.text && !t.leaving);
+  const ids = showing ? [...closedNow!.ids, id] : [id];
+  const text = ids.length === 1 ? `Closed “${title.slice(0, 40)}”` : `Closed ${ids.length} tabs`;
+  if (showing) setUi((u) => ({ toasts: u.toasts.filter((t) => t.text !== closedNow!.text) }));
+  closedNow = { text, ids };
+  toast(text, 'Undo', () => {
+    // Newest first, so the first one closed ends up selected.
+    for (const x of [...ids].reverse()) reopen(x);
+  });
+}
+
 /** Close an item and offer Undo for tabs that really go away. */
 export function closeItemCmd(id: ID) {
   const s = getS();
@@ -202,9 +216,7 @@ export function closeItemCmd(id: ID) {
   act((d) => ops.closeItem(d, id, now()));
   unload(id);
   if (it.kind === 'split') it.panes.forEach(unload);
-  if (!keepsPlace) {
-    toast(`Closed “${ops.displayTitle(it).slice(0, 40)}”`, 'Undo', () => reopen(id));
-  }
+  if (!keepsPlace) closedToast(id, ops.displayTitle(it));
   const next = ops.activeItemId(getS());
   if (next) selectItem(next);
 }
@@ -375,7 +387,7 @@ export function routeSiteToSpace(tabId?: ID) {
 /** Ask now whether a newer Kite exists, and say what was found. */
 export async function checkUpdatesCmd() {
   const { text, update } = await checkForUpdateNow();
-  if (update) toast(text, 'Download', () => openUpdate(update), 12_000);
+  if (update) toast(text, 'Download Update', () => openUpdate(update), 12_000);
   else toast(text);
 }
 
@@ -523,10 +535,12 @@ export const actions: Record<string, () => void> = {
   },
   clearToday: () => {
     const sp = getS().activeSpaceId;
-    const n = getS().spaces.find((x) => x.id === sp)?.today.length ?? 0;
+    // The blank New Tab is not a page: it is not counted and stays where it is.
+    const ids = (getS().spaces.find((x) => x.id === sp)?.today ?? []).filter((id) => !isBlankTab(getS().items[id]));
+    const n = ids.length;
     if (!n) return;
     const loaded = getUi().loaded;
-    undoable(`Archived ${n} tab${n === 1 ? '' : 's'}`, (d) => void clearToday(d, sp, now()));
+    undoable(`Archived ${n} tab${n === 1 ? '' : 's'}`, (d) => ids.forEach((id) => archiveItem(d, id, now(), 'cleared')));
     setUi({ loaded: loaded.filter((id) => getS().items[id]) });
   },
   runAutoArchive: () => autoArchiveNow(),

@@ -20,6 +20,15 @@ async function startPlain(page: import('@playwright/test').Page) {
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 test.describe('colour field', () => {
+  test('the default look shows at most three dots, so none hides another', async ({ page }) => {
+    await openApp(page);
+    await openLook(page);
+    await page.getByTestId('colour-field').scrollIntoViewIfNeeded();
+    const n = await page.locator('[data-testid^="colour-dot-"]').count();
+    expect(n).toBeGreaterThan(1);
+    expect(n).toBeLessThanOrEqual(3);
+  });
+
   test('dragging the dot changes the sidebar and the Space theme as it moves', async ({ page }) => {
     await openApp(page);
     await openLook(page);

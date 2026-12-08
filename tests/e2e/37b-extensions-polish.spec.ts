@@ -149,6 +149,19 @@ test.describe('extension side panel', () => {
     expect(panel.width).toBeLessThan(card.width);
     expect(card.width).toBeGreaterThan(250);
   });
+
+  test('Escape from its header closes it, with an exit first', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Notes Panel')]);
+    await hooks(page, 't.setExtensionActions(arg)', [actionState('x-1', { sidePanel: 'chrome-extension://aaa/panel.html' })]);
+    await page.getByTestId('btn-extensions').click();
+    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-side-panel').click();
+    const panel = page.getByTestId('ext-side-panel');
+    await expect(page.getByTestId('ext-side-panel-close')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveAttribute('data-leaving', 'true');
+    await expect(panel).toHaveCount(0);
+  });
 });
 
 test.describe('keyboard focus keeps its place', () => {
@@ -208,5 +221,89 @@ test.describe('keyboard focus keeps its place', () => {
     await page.getByTestId('store-bar-add').click();
     await page.getByTestId('ext-install').click();
     await expect(page.getByTestId('store-bar-open')).toBeFocused();
+  });
+});
+
+test.describe('Extensions page: Escape steps back one level', () => {
+  test('Escape leaves Details, cancels a Remove question, and empties a typed link, each without closing the sheet', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await seed(page, [installed('x-1', 'Dark Pages')]);
+    const card = page.getByTestId('ext-x-1');
+    await card.getByTestId('ext-details').click();
+    await expect(page.getByTestId('ext-details-view')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('ext-details-view')).toHaveCount(0);
+    await expect(page.getByTestId('extensions')).toBeVisible();
+
+    await card.getByTestId('ext-remove').click();
+    await expect(card.getByTestId('ext-remove-confirm')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card.getByTestId('ext-remove-confirm')).toHaveCount(0);
+    await expect(page.getByTestId('extensions')).toBeVisible();
+
+    const input = page.getByTestId('ext-store-input');
+    await input.fill('half typed');
+    await page.keyboard.press('Escape');
+    await expect(input).toHaveValue('');
+    await expect(page.getByTestId('extensions')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('extensions')).toHaveCount(0);
+  });
+});
+
+test.describe('Extensions page: first visit', () => {
+  test('the empty page offers the store once, with one primary button, and no update check', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await seed(page, []);
+    await expect(page.getByTestId('ext-empty')).toBeVisible();
+    await expect(page.getByTestId('ext-browse-store')).toHaveCount(0);
+    await expect(page.getByTestId('ext-check-updates')).toHaveCount(0);
+    await expect(page.getByTestId('ext-open-store')).toBeVisible();
+    await expect(page.getByTestId('ext-store-add')).not.toHaveClass(/primary/);
+    await seed(page, [installed('x-1', 'Dark Pages')]);
+    await expect(page.getByTestId('ext-browse-store')).toBeVisible();
+    await expect(page.getByTestId('ext-store-add')).toHaveClass(/primary/);
+  });
+});
+
+test.describe('the puzzle menu follows the menu rules', () => {
+  test('it opens without animation, rows are 24px with a hover, and it fades out before it goes', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Dark Pages')]);
+    await page.getByTestId('btn-extensions').click();
+    const menu = page.getByTestId('ext-menu');
+    await expect(menu).toBeVisible();
+    expect(await menu.evaluate((el) => el.getAnimations().length)).toBe(0);
+    const h = (sel: string) => menu.locator(sel).first().evaluate((el) => el.getBoundingClientRect().height);
+    expect(await h('.ext-menu-main')).toBe(24);
+    expect(await h('[data-testid=ext-menu-manage]')).toBe(24);
+    const manage = menu.getByTestId('ext-menu-manage');
+    const rest = await manage.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await manage.hover();
+    await expect.poll(() => manage.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(rest);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveAttribute('data-leaving', 'true');
+    await expect(menu).toHaveCount(0);
+  });
+});
+
+test.describe('a turned-off extension', () => {
+  test('its description stays readable: the ink-3 colour, not a faded one', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await seed(page, [installed('x-1', 'Dark Pages', { enabled: false })]);
+    const desc = page.getByTestId('ext-x-1').locator('.ext-card-desc');
+    expect(await desc.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    const [own, ink3] = await desc.evaluate((el) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--ink-3)';
+      el.appendChild(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return [getComputedStyle(el).color, c];
+    });
+    expect(own).toBe(ink3);
   });
 });

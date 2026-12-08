@@ -85,3 +85,29 @@ test.describe('import from Arc', () => {
     await expect(page.frameLocator('.surface-slot[data-visible] iframe').locator('#title')).toHaveText('github.com/my-org');
   });
 });
+
+test.describe('import from Arc: small things', () => {
+  test('the words next to the Favorites switch click it, and a failed find drops the old preview', async ({ page }) => {
+    await openApp(page);
+    await openImport(page);
+    await page.getByTestId('import-file').setInputFiles({ name: 'arc.json', mimeType: 'application/json', buffer: Buffer.from(ARC) });
+    await expect(page.getByTestId('import-preview')).toBeVisible();
+    const favs = page.getByTestId('import-favs');
+    await expect(favs).toHaveAttribute('aria-checked', 'true');
+    await page.getByText('Include Favorites (', { exact: false }).click({ position: { x: 4, y: 4 } });
+    await expect(favs).toHaveAttribute('aria-checked', 'false');
+    await page.evaluate(() => (window.__kiteTest!.arcFileText = null));
+    await page.getByTestId('import-auto').click();
+    await expect(page.getByTestId('import-error')).toBeVisible();
+    await expect(page.getByTestId('import-preview')).toHaveCount(0);
+  });
+
+  test('the toast counts in words: singular, zero parts skipped', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate((t) => (window.__kiteTest!.arcFileText = t), ARC);
+    await openImport(page);
+    await page.getByTestId('import-auto').click();
+    await page.getByTestId('import-run').click();
+    await expect(page.getByTestId('toast').filter({ hasText: 'Imported 2 Spaces' })).not.toContainText(' 0 ');
+  });
+});

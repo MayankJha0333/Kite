@@ -3,6 +3,7 @@ import type { ID } from '@shared/types';
 import { storeListingUrl } from '@shared/extensions';
 import { bridge } from '../platform';
 import { closeItemCmd, openUrl } from '../commands';
+import { setUi } from '../store';
 import type { stoppedExtensionOf } from '../extensions';
 
 type Stopped = NonNullable<ReturnType<typeof stoppedExtensionOf>>;
@@ -42,6 +43,11 @@ export function ExtensionNotice({ id, stopped }: { id: ID; stopped: Stopped }) {
             }}
           >
             Turn on
+          </button>
+        )}
+        {stopped.state === 'failed' && (
+          <button className="btn" data-testid="ext-notice-manage" onClick={() => setUi({ panel: 'extensions' })}>
+            Manage extensions
           </button>
         )}
         {close}

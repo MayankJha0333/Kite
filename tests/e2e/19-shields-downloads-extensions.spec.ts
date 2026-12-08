@@ -160,6 +160,31 @@ test.describe('Downloads panel', () => {
     await expect(page.getByTestId('downloads-empty')).toBeVisible();
   });
 
+  test('a finished file that was moved or deleted is dimmed, cannot be opened, and a failure keeps its raw text in a tooltip', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.setDownloads(arg)', [
+      entry({ id: 'dl-1', name: 'gone.zip', state: 'completed', received: 3_000_000, total: 3_000_000, missing: true }),
+      entry({ id: 'dl-2', name: 'here.zip', state: 'completed', received: 3_000_000, total: 3_000_000 }),
+      entry({ id: 'dl-3', name: 'bad.mp4', kind: 'video', state: 'failed', error: 'The connection dropped', rawError: 'net::ERR_CONNECTION_RESET' }),
+    ]);
+    await page.keyboard.press(`${MOD}+Shift+j`);
+    const gone = page.getByTestId('download-dl-1');
+    await expect(gone).toHaveAttribute('data-missing', 'true');
+    await expect(gone.getByTestId('download-status')).toContainText('Moved or deleted');
+    await expect(gone.getByTestId('download-reveal')).toHaveCount(0);
+    await expect(gone.locator('.dl-name')).toBeDisabled();
+    await expect(page.getByTestId('download-dl-2')).not.toHaveAttribute('data-missing', /.*/);
+    await expect(page.getByTestId('download-dl-3').getByTestId('download-status')).toHaveAttribute('title', 'net::ERR_CONNECTION_RESET');
+    // Moving a file to the Trash says so.
+    await page.getByTestId('download-dl-2').getByTestId('download-more').click();
+    await page.getByRole('menuitem', { name: 'Move to Trash' }).click();
+    await expect(page.getByTestId('toast').last()).toContainText('Moved to Trash');
+    await gone.getByTestId('download-more').click();
+    await expect(page.getByRole('menuitem', { name: 'Open', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: 'Show in Folder' })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: 'Remove from List' })).toBeVisible();
+  });
+
   test('Downloads sits at the side without blocking the window, and shows progress as the string', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'https://example.com');

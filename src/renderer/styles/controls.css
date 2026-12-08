@@ -1337,6 +1337,11 @@ select.input:disabled {
   color: var(--danger);
 }
 
+/* A finished download whose file is gone: the row reads as past, like a failed one, with no way to open it. */
+.dl-row[data-missing] .list-row-main {
+  opacity: 0.55;
+}
+
 /* The string, on a hairline that shows how far there is to go. Paused, it is no longer in
    flight, so it loses its color. */
 .dl-string,
@@ -1590,8 +1595,12 @@ select.input:disabled {
   box-shadow: var(--elev-2);
 }
 
-.ext-card:not([data-enabled]) > :is(.ext-card-desc, .ext-card-status),
-.ext-card:not([data-enabled]) .ext-card-title {
+.ext-card:not([data-enabled]) > .ext-card-desc {
+  color: var(--ink-3);
+}
+
+.ext-card:not([data-enabled]) .ext-card-head > .ext-icon,
+.ext-card:not([data-enabled]) .ext-card-title > h3 > .muted {
   opacity: 0.55;
 }
 
@@ -1964,6 +1973,11 @@ select.input:disabled {
   animation: arrive var(--t-pop) var(--ease-out);
 }
 
+.ext-panel[data-leaving] {
+  animation: leave var(--t-exit) var(--ease-out) forwards;
+  pointer-events: none;
+}
+
 .ext-panel-head {
   display: flex;
   align-items: center;
@@ -2025,7 +2039,21 @@ select.input:disabled {
   border-radius: var(--r-lg);
   background: var(--surface-2);
   box-shadow: var(--elev-2);
-  animation: arrive var(--t-pop) var(--ease-out);
+  transition: opacity var(--t-fast) var(--ease-out);
+}
+
+.ext-menu[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ext-menu .ext-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.ext-menu .menu-item:hover {
+  background: var(--fill-hover);
 }
 
 .ext-menu-row {
@@ -2040,7 +2068,7 @@ select.input:disabled {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: var(--h-lg);
+  height: var(--h-sm);
   padding: 0 6px;
   border: 0;
   border-radius: var(--r-xs);

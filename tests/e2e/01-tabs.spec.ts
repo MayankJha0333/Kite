@@ -51,18 +51,25 @@ test.describe('sidebar tabs', () => {
     await openApp(page);
     await newTab(page, 'alpha.com');
     await newTab(page, 'bravo.com');
-    await newTab(page, 'charlie.com');
+    await page.keyboard.press(`${MOD}+w`); // bravo
+    await page.getByTestId('toast').filter({ hasText: 'Closed “bravo.com”' }).getByText('Undo').click();
+    await expect(todayRows(page)).toHaveCount(2);
     await page.keyboard.press(`${MOD}+w`);
-    await page.keyboard.press(`${MOD}+w`);
-    await page.keyboard.press(`${MOD}+w`);
-    await expect(todayRows(page)).toHaveCount(0);
-    // closed in the order charlie, bravo, alpha: the oldest toast names charlie
-    await page.getByTestId('toast').filter({ hasText: 'Closed “charlie.com”' }).getByText('Undo').click();
     await expect(todayRows(page)).toHaveCount(1);
+    await page.getByTestId('toast').filter({ hasText: 'Closed “bravo.com”' }).getByText('Undo').click();
+    expect(await activeRowTitle(page)).toBe('bravo.com');
+  });
+
+  test('closing several tabs in a row is one toast that counts them, and Undo brings them all back', async ({ page }) => {
+    await openApp(page);
+    for (const u of ['alpha.com', 'bravo.com', 'charlie.com']) await newTab(page, u);
+    for (let i = 0; i < 3; i++) await page.keyboard.press(`${MOD}+w`);
+    await expect(todayRows(page)).toHaveCount(0);
+    await expect(page.getByTestId('toast')).toHaveCount(1);
+    await expect(page.getByTestId('toast')).toContainText('Closed 3 tabs');
+    await page.getByTestId('toast').getByText('Undo').click();
+    await expect(todayRows(page)).toHaveCount(3);
     expect(await activeRowTitle(page)).toBe('charlie.com');
-    // ⌘⇧T still takes the most recent of the rest
-    await page.keyboard.press(`${MOD}+Shift+t`);
-    await expect(todayRows(page).filter({ hasText: 'alpha.com' })).toHaveCount(1);
   });
 
   test('⌘W closes, ⌘⇧T reopens', async ({ page }) => {
@@ -202,6 +209,21 @@ test.describe('sidebar tabs', () => {
     await handle.dblclick();
     const w2 = await page.getByTestId('sidebar').evaluate((el) => el.getBoundingClientRect().width);
     expect(Math.round(w2)).toBe(228);
+  });
+
+  test('the sidebar edge takes the keyboard: arrows move it 8px, Enter resets it', async ({ page }) => {
+    await openApp(page);
+    const handle = page.getByTestId('sidebar-resizer');
+    const width = () => page.getByTestId('sidebar').evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    await handle.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    expect(await width()).toBe(228 + 16);
+    await expect(handle).toHaveAttribute('aria-valuenow', '244');
+    await page.keyboard.press('ArrowLeft');
+    expect(await width()).toBe(228 + 8);
+    await page.keyboard.press('Enter');
+    expect(await width()).toBe(228);
   });
 
   test('find bar opens with ⌘F and closes with Escape', async ({ page }) => {

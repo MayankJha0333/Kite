@@ -136,7 +136,7 @@ test.describe('sidebar menus', () => {
 
   test('the tab menu is short: open, organize, copy, close, and the rest under More', async ({ page }) => {
     await openTabMenu(page);
-    expect(await labels(page)).toEqual(['Open in Split View', 'Pin', 'Add to Favorites', 'Move to Folder', 'Copy URL', 'More', 'Close']);
+    expect(await labels(page)).toEqual(['Open in Split View', 'Pin', 'Add to Favorites', 'Move to Folder', 'Copy Link', 'More', 'Close']);
     await page.getByTestId('menu-more').hover();
     await expect(page.getByTestId('context-submenu')).toBeVisible();
     expect(await labels(page, 'context-submenu')).toEqual(['Always Open a.com in Home', 'Copy as Markdown Link', 'Duplicate', 'Rename', 'Put to Sleep']);

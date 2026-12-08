@@ -64,7 +64,7 @@ export function ExtensionCard({ x, onDetails, fresh }: { x: ExtensionInfo; onDet
       )}
       {x.pendingUpdate && <UpdateStrip x={x} update={x.pendingUpdate} />}
       {removing ? (
-        <div className="ext-confirm" role="alertdialog" aria-label={`Remove ${x.name}?`}>
+        <div className="ext-confirm" role="alertdialog" aria-label={`Remove ${x.name}?`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setRemoving(false); } }}>
           <span className="muted">Remove “{x.name}” and everything it has saved?</span>
           <button ref={keepRef} className="btn small" onClick={() => setRemoving(false)}>Keep</button>
           <button className="btn small danger" data-testid="ext-remove-confirm" onClick={async () => { await bridge.extensionRemove(x.id); toast(`“${x.name}” removed, with its data`); }}>Remove</button>

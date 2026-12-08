@@ -83,17 +83,6 @@
   flex: none;
 }
 
-.cb-info {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: color(display-p3 0.1 0.1 0.1);
-  color: rgb(255 255 255 / 0.45);
-}
-
 .cb-list {
   flex: 0 1 auto;
   min-height: 0;
@@ -240,11 +229,6 @@
 
 .app[data-theme='light'] .cb-input-row {
   border-bottom-color: var(--line);
-}
-
-.app[data-theme='light'] .cb-info {
-  background: var(--fill-field);
-  color: var(--ink-3);
 }
 
 .app[data-theme='light'] .cb-row:not([data-on]) {

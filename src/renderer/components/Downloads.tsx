@@ -4,10 +4,9 @@
 import { useEffect, useState } from 'react';
 import { Download, FileDown, Film, FolderOpen, Image, MoreHorizontal, Music, Pause, Play, RotateCw, X, AlertTriangle, Radio, Zap } from 'lucide-react';
 import * as ops from '@shared/ops';
-import { DOWNLOAD_FILTERS, downloadCounts, filterDownloads, formatBytes, needsCancelConfirm, progressOf, timeLeft, type DownloadEntry, type DownloadFilter, type HlsVariant, type MediaItem } from '@shared/downloads';
-import { plainError } from '@shared/settings';
+import { DOWNLOAD_FILTERS, downloadCounts, filterDownloads, formatBytes, needsCancelConfirm, plainError, progressOf, timeLeft, type DownloadEntry, type DownloadFilter, type HlsVariant, type MediaItem } from '@shared/downloads';
 import { bridge } from '../platform';
-import { toast, useKite, type ContextMenuItem } from '../store';
+import { setUi, toast, useKite, type ContextMenuItem } from '../store';
 import { openMenu } from './ContextMenu';
 import { surface } from '../surfaces';
 import { activeSpace } from '@shared/tree';
@@ -17,7 +16,7 @@ import { Segmented, Sheet } from './Sheet';
 const ICON = { file: FileDown, image: Image, video: Film, audio: Music } as const;
 
 function statusText(d: DownloadEntry): string {
-  if (d.state === 'completed') return `${formatBytes(d.received)} · ${d.site}`;
+  if (d.state === 'completed') return d.missing ? `Moved or deleted · ${d.site}` : `${formatBytes(d.received)} · ${d.site}`;
   if (d.state === 'cancelled') return 'Cancelled';
   if (d.state === 'failed') return d.error ? plainError(d.error) : 'Failed';
   const size = d.total ? `${formatBytes(d.received)} of ${formatBytes(d.total)}` : formatBytes(d.received);
@@ -29,6 +28,7 @@ function statusText(d: DownloadEntry): string {
 async function run(action: Parameters<typeof bridge.downloadAction>[0], id?: string) {
   const problem = await bridge.downloadAction(action, id);
   if (problem) toast(problem);
+  else if (action === 'trash') toast('Moved to Trash');
 }
 
 /** What you can do with one download, for the “More” button and right-click. */
@@ -47,14 +47,14 @@ function fileMenu(d: DownloadEntry): ContextMenuItem[] {
     toast(problem ?? 'Download started');
   };
   const items: ContextMenuItem[] = [];
-  if (d.state === 'completed') {
+  if (d.state === 'completed' && !d.missing) {
     items.push({ label: 'Open', onSelect: () => void run('open', d.id) });
     items.push({ label: 'Show in Folder', onSelect: () => void run('reveal', d.id) });
   }
   if (/^https?:/i.test(d.url)) items.push({ label: 'Copy Download Link', onSelect: () => void copy() });
   if (!live && /^https?:/i.test(d.url)) items.push({ label: 'Download Again', onSelect: () => void again() });
   if (!live) items.push({ label: '', separator: true }, { label: 'Remove from List', onSelect: () => void run('remove', d.id) });
-  if (d.state === 'completed') items.push({ label: 'Move to Trash', danger: true, onSelect: () => void run('trash', d.id) });
+  if (d.state === 'completed' && !d.missing) items.push({ label: 'Move to Trash', danger: true, onSelect: () => void run('trash', d.id) });
   return items;
 }
 
@@ -92,12 +92,12 @@ function Row({ d }: { d: DownloadEntry }) {
     );
   }
   return (
-    <div className="list-row dl-row" data-state={d.state} data-testid={`download-${d.id}`} onContextMenu={(e) => menu.length > 0 && openMenu(e, menu)}>
+    <div className="list-row dl-row" data-state={d.state} data-missing={d.missing || undefined} data-testid={`download-${d.id}`} onContextMenu={(e) => menu.length > 0 && openMenu(e, menu)}>
       <div className="list-row-main">
         <Icon size={16} />
         <span className="list-row-text">
-          <button className="list-row-title dl-name" title={d.state === 'completed' ? `Open ${d.path || d.name}` : d.path || d.url} disabled={d.state !== 'completed'} onClick={() => void run('open', d.id)}><span className="dl-stem">{stem}</span><span className="dl-ext">{ext}</span></button>
-          <span className="list-row-meta dl-status" data-testid="download-status" title={d.state === 'failed' ? d.error : undefined}>
+          <button className="list-row-title dl-name" title={d.state === 'completed' && !d.missing ? `Open ${d.path || d.name}` : d.path || d.url} disabled={d.state !== 'completed' || d.missing} onClick={() => void run('open', d.id)}><span className="dl-stem">{stem}</span><span className="dl-ext">{ext}</span></button>
+          <span className="list-row-meta dl-status" data-testid="download-status" title={d.state === 'failed' ? d.rawError ?? d.error : undefined}>
             {d.state === 'failed' && <AlertTriangle size={12} aria-hidden="true" />}
             {d.accelerated && <span className="dl-fast" title="Downloaded over several connections at once"><Zap size={12} aria-hidden="true" /> Fast ·</span>} {statusText(d)}
           </span>
@@ -109,7 +109,7 @@ function Row({ d }: { d: DownloadEntry }) {
         {d.state === 'paused' && d.resumable && <button className="icon-btn small" aria-label="Resume" title="Resume" data-testid="download-resume" onClick={() => void run('resume', d.id)}><Play size={14} /></button>}
         {live && <button className="icon-btn small" aria-label="Cancel" title="Cancel" data-testid="download-cancel" onClick={cancel}><X size={14} /></button>}
         {(d.state === 'failed' || d.state === 'cancelled') && <button className="icon-btn small" aria-label="Try again" title={d.accelerated && d.state === 'failed' ? 'Try again, from where it stopped' : 'Download again'} data-testid="download-retry" onClick={() => void run('retry', d.id)}><RotateCw size={14} /></button>}
-        {d.state === 'completed' && <button className="icon-btn small" aria-label="Show in folder" title="Show in folder" data-testid="download-reveal" onClick={() => void run('reveal', d.id)}><FolderOpen size={14} /></button>}
+        {d.state === 'completed' && !d.missing && <button className="icon-btn small" aria-label="Show in folder" title="Show in folder" data-testid="download-reveal" onClick={() => void run('reveal', d.id)}><FolderOpen size={14} /></button>}
         {!live && <button className="icon-btn small" aria-label="Remove from list" title="Remove from list (keeps the file)" data-testid="download-remove" onClick={() => void run('remove', d.id)}><X size={14} /></button>}
         {menu.length > 0 && <button className="icon-btn small" aria-label={`More actions for ${d.name}`} title="More" aria-haspopup="menu" data-testid="download-more" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() }, menu); }}><MoreHorizontal size={14} /></button>}
       </div>
@@ -223,6 +223,13 @@ export function DownloadsPanel() {
   const hasPage = useKite((st) => !!ops.activeTab(st.s));
   const done = list.some((d) => d.state !== 'progressing' && d.state !== 'paused');
   const [filter, setFilter] = useState<DownloadFilter>('all');
+  // A file can be moved or deleted while Kite is open: look again on opening and when the window is back in front.
+  useEffect(() => {
+    const look = () => void bridge.downloads().then((downloads) => setUi({ downloads }));
+    look();
+    window.addEventListener('focus', look);
+    return () => window.removeEventListener('focus', look);
+  }, []);
   const counts = downloadCounts(list);
   const shown = filterDownloads(list, filter);
   return (

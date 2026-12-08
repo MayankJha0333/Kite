@@ -86,6 +86,16 @@ test.describe('archive page', () => {
     expect(t.y + t.height <= foot.y || t.y >= foot.y + foot.height).toBe(true); // never over the footer
   });
 
+  test('Clear counts the tabs you can see: the blank New Tab is neither counted nor archived', async ({ page }) => {
+    await openApp(page);
+    for (const u of ['a.com', 'b.com']) await newTab(page, u);
+    await page.getByTestId('btn-new-tab').click(); // the blank tab, hidden from the list
+    await page.getByTestId('btn-clear-today').click();
+    await expect(page.getByTestId('toast').filter({ hasText: 'Archived 2 tabs' })).toHaveCount(1);
+    await page.getByTestId('btn-archive').click();
+    await expect(page.getByTestId('archive-page').locator('[data-testid^="archive-row"]')).toHaveCount(2);
+  });
+
   test('Clear archives all Today tabs, with Undo', async ({ page }) => {
     await openApp(page);
     for (const u of ['a.com', 'b.com', 'c.com']) await newTab(page, u);

@@ -258,11 +258,18 @@ export function nudge(p: FieldPoint, key: string, by: number): FieldPoint {
   return { x: clampUnit(p.x + dx), y: clampUnit(p.y + dy) };
 }
 
-/** Most dots you can add; a gradient from elsewhere (four colours) keeps all of its own. */
+/** Most dots the picker shows. */
 export const MAX_DOTS = 3;
 
-/** The dots a theme shows: its gradient's colours, or its one colour. */
-export const dotsOf = (t: Pick<SpaceTheme, 'colors' | 'gradient'>): string[] => (t.gradient ? [...t.gradient.colors] : [t.colors[0]]);
+/**
+ * The dots a theme shows: its gradient's colours, or its one colour. A gradient with more stops than
+ * the picker allows (the default look has four) shows its first, middle and last, so they never stack.
+ */
+export const dotsOf = (t: Pick<SpaceTheme, 'colors' | 'gradient'>): string[] => {
+  if (!t.gradient) return [t.colors[0]];
+  const c = t.gradient.colors;
+  return c.length > MAX_DOTS ? [c[0], c[Math.floor(c.length / 2)], c[c.length - 1]] : [...c];
+};
 
 /**
  * What a row of dots sets on a theme. One dot is a plain colour (with its companion

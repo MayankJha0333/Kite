@@ -69,6 +69,15 @@ describe('spaces', () => {
     expect(s.spaces[0].name).toBe('Life');
   });
 
+  it('keeps a combined emoji icon whole', () => {
+    let s = fresh();
+    const id = s.spaces[0].id;
+    [s] = run(s, (d) => updateSpace(d, id, { icon: '👨‍👩‍👧‍👦' }));
+    expect(s.spaces[0].icon).toBe('👨‍👩‍👧‍👦');
+    [s] = run(s, (d) => updateSpace(d, id, { icon: '🇮🇳🇯🇵🇫🇷' }));
+    expect(s.spaces[0].icon).toBe('🇮🇳🇯🇵');
+  });
+
   it('updates theme and clamps intensity', () => {
     let s = fresh();
     const id = s.spaces[0].id;

@@ -264,6 +264,9 @@ html.pip-frame-doc #root {
   background: rgba(0, 0, 0, 0.02);
   cursor: grab;
 }
+.pipd:focus {
+  outline: none;
+}
 .pipd[data-rounded] {
   border-radius: 10px;
 }
@@ -441,8 +444,8 @@ html.pip-frame-doc #root {
   display: grid;
   place-items: center;
   padding-top: 1px;
-  font-size: 7.5px;
-  font-weight: 700;
+  font-size: 9px;
+  font-weight: 600;
 }
 .pipd-play:hover,
 .pipd-skip:hover {
@@ -501,10 +504,8 @@ html.pip-frame-doc #root {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .pipd-live::before {
   content: '';

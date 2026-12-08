@@ -22,7 +22,7 @@ import {
   nativeImage,
 } from 'electron';
 import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, extname } from 'node:path';
+import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fetchSuggestions } from './searchSuggestions';
 import { findSiteIcon, type IconFetch } from './siteIcons';
@@ -33,7 +33,9 @@ import { extensionUrlOwner } from '../shared/extensions';
 import { ARC_TRAFFIC_LIGHTS } from '../shared/arcLayout';
 import { sfSymbol, SYMBOL_SCALES, SYMBOL_WEIGHTS, type SymbolScale, type SymbolWeight } from './sfSymbols';
 import { findAction, toAccelerator } from '../shared/shortcuts';
-import type { OpenRequest } from '../shared/ipc';
+import { LITTLE_ACTIONS, type OpenRequest } from '../shared/ipc';
+import { isHtmlFile, isLocalPage } from './localPage';
+import { hostOf } from '../shared/url';
 import { findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
 import { createPipFrame } from './pipFrame';
 import { PIP_FRAME_ACTIONS, RESIZE_EDGES, type PipFrameAction, type ResizeEdge } from '../shared/pipFrame';
@@ -464,7 +466,12 @@ function createMainWindow(): BrowserWindow {
     uiCrashes = uiCrashes.filter((t) => now - t < 60_000);
     uiCrashes.push(now);
     if (uiCrashes.length > 2) {
-      dialog.showMessageBox(win, { type: 'error', message: 'Kite keeps crashing', detail: `The window stopped working several times in a row (${details.reason}). Your tabs are saved. Please restart Kite; if it continues, send kite-errors.log from Kite’s data folder (Settings → About).`, buttons: ['Quit'] }).then(() => app.quit());
+      void dialog
+        .showMessageBox(win, { type: 'error', message: 'Kite keeps quitting unexpectedly', detail: 'The window stopped working several times in a row. Your tabs are saved. If it happens again, choose Help → Show Error Log and send kite-errors.log with your report.', buttons: ['Reopen Kite', 'Quit'], defaultId: 0, cancelId: 1 })
+        .then(({ response }) => {
+          if (response === 0) app.relaunch();
+          app.quit();
+        });
       return;
     }
     win.webContents.reload();
@@ -752,7 +759,7 @@ function createLittleWindow(url: string): BrowserWindow | null {
   littleTimes = littleTimes.filter((t) => now - t < 5000);
   if (littleTimes.length >= 4) return null;
   littleTimes.push(now);
-  if (url !== 'kite://new' && !isWebUrl(url)) return null;
+  if (url !== 'kite://new' && !isWebUrl(url) && !isLocalPage(url)) return null;
   const blank = url === 'kite://new';
   const win = new BrowserWindow({
     // A blank window is Arc's search box (490 x 329); a page gets room to be read.
@@ -771,9 +778,29 @@ function createLittleWindow(url: string): BrowserWindow | null {
   lockKiteWindow(win);
   littleWindows.add(win);
   win.once('ready-to-show', () => present(win));
+  // Keys pressed in the window itself: what a Little window doesn't handle goes to the main window.
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || (!input.meta && !input.control && !input.alt)) return;
+    const action = findAction({ key: input.key, code: input.code, metaKey: input.meta, ctrlKey: input.control, altKey: input.alt, shiftKey: input.shift }, shortcuts, isMac);
+    if (action && !LITTLE_ACTIONS.has(action)) {
+      event.preventDefault();
+      sendShortcut(win.webContents, action);
+    }
+  });
   win.loadURL(rendererUrl(`?mode=little&url=${encodeURIComponent(url)}`));
   win.on('closed', () => littleWindows.delete(win));
   return win;
+}
+
+/** Deliver a shortcut to the window that shows the page. A Little window passes on what it doesn't handle: the main window comes forward and takes it. */
+function sendShortcut(host: WebContents, action: string) {
+  const win = BrowserWindow.fromWebContents(host);
+  if (win && littleWindows.has(win) && !LITTLE_ACTIONS.has(action)) {
+    sendToMain('shortcut', action);
+    const main = ensureMainWindow();
+    present(main);
+    if (!quiet) main.focus();
+  } else if (!host.isDestroyed()) host.send('shortcut', action);
 }
 
 function ensureMainWindow(): BrowserWindow {
@@ -816,6 +843,21 @@ function sendOpen(host: WebContents, req: OpenRequest) {
   host.send('open-request', req);
 }
 
+/** An alert over the window that shows the page, for a failure the person should hear about. */
+function tellProblem(host: WebContents, message: string) {
+  const win = BrowserWindow.fromWebContents(host) ?? mainWindow ?? undefined;
+  const opts = { type: 'warning' as const, message, buttons: ['OK'] };
+  void (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
+}
+
+/** Why a file couldn't be written, in words a person can act on (the system's own text goes to the error log). */
+function plainWriteError(err: unknown): string {
+  const code = (err as NodeJS.ErrnoException).code;
+  if (code === 'ENOSPC') return 'The disk is full.';
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') return 'Kite isn’t allowed to save there. Choose another folder.';
+  return 'Choose another folder and try again.';
+}
+
 /** "Save Page As…": a complete web page (HTML plus the files it needs) where you choose. */
 async function savePage(wc: WebContents): Promise<string | null> {
   if (wc.isDestroyed()) return 'That page is gone.';
@@ -831,7 +873,7 @@ async function savePage(wc: WebContents): Promise<string | null> {
     return null;
   } catch (err) {
     errorLog(`save page failed: ${(err as Error).message}`);
-    return `Couldn’t save the page: ${(err as Error).message}`;
+    return `Couldn’t save the page. ${plainWriteError(err)}`;
   }
 }
 
@@ -876,7 +918,7 @@ async function capturePage(wc: WebContents, full: boolean): Promise<{ value: { p
     }
   } catch (err) {
     errorLog(`capture failed: ${(err as Error).message}`);
-    return { error: `Couldn’t capture the page: ${(err as Error).message}` };
+    return { error: 'Couldn’t capture the page. Try again.' };
   }
   if (img.isEmpty()) return { error: 'Nothing to capture yet. Let the page finish loading.' };
   const title = (wc.getTitle() || 'page').replace(/[/\\:*?"<>|]+/g, '-').trim().slice(0, 80) || 'page';
@@ -889,7 +931,7 @@ async function capturePage(wc: WebContents, full: boolean): Promise<{ value: { p
   try {
     writeFileSync(path, png);
   } catch (err) {
-    return { error: `Couldn’t save the capture: ${(err as Error).message}` };
+    return { error: `Couldn’t save the capture. ${plainWriteError(err)}` };
   }
   // The picture is saved by now, so a clipboard that refuses it doesn’t make the capture fail.
   try {
@@ -925,6 +967,36 @@ async function openOutside(url: string, from: WebContents) {
   if (res.response === 1) shell.openExternal(url).catch(cantOpen);
 }
 
+/** A page that stops responding: like Chrome and Safari, ask whether to wait or reload it. */
+function offerWaitOrReload(contents: WebContents) {
+  let hung = false;
+  let asking: AbortController | null = null;
+  contents.on('unresponsive', () => {
+    hung = true;
+    if (asking) return;
+    const host = pages.get(contents.id)?.host;
+    const win = host && BrowserWindow.fromWebContents(host);
+    if (!win || win.isDestroyed()) return;
+    const site = hostOf(contents.getURL()) || 'This page';
+    const stop = (asking = new AbortController());
+    void dialog
+      .showMessageBox(win, { type: 'warning', message: `${site} isn’t responding`, detail: 'You can wait for it to recover, or reload it. Anything you typed there that isn’t saved will be lost.', buttons: ['Wait', 'Reload Page'], defaultId: 0, cancelId: 0, signal: stop.signal })
+      .then(({ response }) => {
+        if (response !== 1 || contents.isDestroyed()) return;
+        if (!hung) return contents.reload();
+        // A stuck renderer can't take a reload: end it, then load the page again in a fresh one.
+        contents.once('render-process-gone', () => setTimeout(() => !contents.isDestroyed() && contents.reload(), 0));
+        contents.forcefullyCrashRenderer();
+      })
+      .catch(() => undefined)
+      .finally(() => (asking = null));
+  });
+  contents.on('responsive', () => {
+    hung = false;
+    asking?.abort();
+  });
+}
+
 /** Sign-ins (HTTP Basic, Digest, NTLM, proxy) waiting for an answer, by request id. */
 const signIns = new Map<string, { answer: (v: { user: string; pass: string } | null) => void; host: WebContents }>();
 let signInCount = 0;
@@ -939,16 +1011,10 @@ const signInTried = new Map<string, number>();
 function askToSignIn(wc: WebContents | null | undefined, details: Electron.AuthenticationResponseDetails & { firstAuth?: boolean }, authInfo: Electron.AuthInfo, callback: (user?: string, pass?: string) => void) {
   const cancel = () => callback();
   if (!wc || wc.isDestroyed() || !webPages.has(wc.id)) return cancel();
-  const host = pages.get(wc.id)?.host ?? (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null);
+  // The window that holds the page: known from the page's registration, or (a first load, before it registers) from the page itself.
+  const host = pages.get(wc.id)?.host ?? wc.hostWebContents ?? (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null);
   if (!host || host.isDestroyed()) return cancel();
   const site = authInfo.host + (authInfo.port && ![80, 443].includes(authInfo.port) ? `:${authInfo.port}` : '');
-  if (host !== mainWindow?.webContents) {
-    // A Little window has no sign-in sheet: say why the page can't load.
-    const win = BrowserWindow.fromWebContents(host) ?? undefined;
-    const opts = { type: 'info' as const, message: `${site} needs a name and password`, detail: 'Kite can’t ask for them in this window. Open the page in your main Kite window to sign in.', buttons: ['OK'] };
-    void (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
-    return cancel();
-  }
   const id = `auth-${++signInCount}`;
   const tried = `${wc.id}|${site}|${authInfo.realm}`;
   const retry = details.firstAuth === false || Date.now() - (signInTried.get(tried) ?? 0) < 60_000;
@@ -1049,9 +1115,10 @@ function hardenWebview(contents: WebContents) {
     const host = pages.get(contents.id)?.host;
     if (action && host && !host.isDestroyed()) {
       // Let pages keep their own copy/paste/find etc. — only forward Kite actions.
-      if (action === 'findInPage') return;
+      // A Little window has no menu bar of its own to find with: it takes ⌘F from the page too.
+      if (action === 'findInPage' && !littleWindows.has(BrowserWindow.fromWebContents(host)!)) return;
       event.preventDefault();
-      host.send('shortcut', action);
+      sendShortcut(host, action);
     }
   });
 
@@ -1097,7 +1164,7 @@ function hardenWebview(contents: WebContents) {
       items.push({ label: `Copy ${what} Address`, click: () => copyText(params.srcURL) });
     } else if (params.mediaType === 'video' || params.mediaType === 'audio') {
       // Streamed video (no plain file address): the Downloads panel lists what can be saved.
-      items.push({ label: 'Find Downloadable Video…', click: () => host.send('shortcut', 'downloadsPanel') });
+      items.push({ label: 'Find Downloadable Video…', click: () => sendShortcut(host, 'downloadsPanel') });
     }
     if (items.length && items[items.length - 1].type !== 'separator') items.push({ type: 'separator' });
     // What extensions added with chrome.contextMenus, just above the page's own commands.
@@ -1108,11 +1175,11 @@ function hardenWebview(contents: WebContents) {
       { label: 'Forward', enabled: contents.navigationHistory.canGoForward(), click: () => contents.navigationHistory.goForward() },
       { label: 'Reload', click: () => contents.reload() },
       { type: 'separator' },
-      { label: 'Boost This Site…', click: () => host.send('shortcut', 'boostEditor') },
-      { label: 'Save Page As…', click: () => void savePage(contents) },
+      { label: 'Boost This Site…', click: () => sendShortcut(host, 'boostEditor') },
+      { label: 'Save Page As…', click: () => void savePage(contents).then((problem) => problem && tellProblem(host, problem)) },
       { label: 'Print…', click: () => contents.print() },
       { type: 'separator' },
-      { label: 'View Page Source', enabled: isWebUrl(contents.getURL()), click: () => host.send('shortcut', 'viewSource') },
+      { label: 'View Page Source', enabled: isWebUrl(contents.getURL()), click: () => sendShortcut(host, 'viewSource') },
       { label: 'Inspect Element', click: () => contents.inspectElement(params.x, params.y) },
     );
     Menu.buildFromTemplate(items).popup();
@@ -1131,7 +1198,6 @@ function registerGlobalHotkey() {
 }
 
 /** A web address, or a local page the person opened with Kite (see 'open-file'). */
-const isHtmlFile = (p: string) => /^\.(html?|xhtml)$/i.test(extname(p)) && existsSync(p);
 function handleExternalUrl(url: string) {
   if (/^file:/i.test(url)) {
     // A local page always opens as a tab in the main window: Little windows only show web addresses.
@@ -1616,7 +1682,7 @@ function setupIpc() {
   });
   on('little:open', (_e, url: string) => void createLittleWindow(url));
   on('little:to-main', (e, url: string, spaceId: string | null) => {
-    if (!isWebUrl(url)) return;
+    if (!isWebUrl(url) && !isLocalPage(url)) return;
     sendToMain('little-to-main', { url, spaceId });
     const win = ensureMainWindow();
     win.show();
@@ -1624,7 +1690,7 @@ function setupIpc() {
     BrowserWindow.fromWebContents(e.sender)?.close();
   });
   on('little:archive', (_e, url: string, title: string) => {
-    if (isWebUrl(url)) sendToMain('little-archived', { url, title: String(title).slice(0, 300) });
+    if (isWebUrl(url) || isLocalPage(url)) sendToMain('little-archived', { url, title: String(title).slice(0, 300) });
   });
   handle('arc:pick', async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender) ?? undefined;
@@ -1743,7 +1809,7 @@ function setupIpc() {
 function buildAppMenu() {
   const send = (action: string) => () => {
     const w = BrowserWindow.getFocusedWindow() ?? mainWindow;
-    w?.webContents.send('shortcut', action);
+    if (w) sendShortcut(w.webContents, action);
   };
   const keyOf = (action: string): Partial<Electron.MenuItemConstructorOptions> => {
     const combo = shortcuts[action] ?? DEFAULT_SHORTCUTS[action] ?? '';
@@ -1764,12 +1830,15 @@ function buildAppMenu() {
     if (guest.isDevToolsOpened()) guest.closeDevTools();
     else guest.openDevTools({ mode: 'detach', activate: !quiet });
   };
+  // Mac apps keep this under the app's name; it says so while the question is out (up to 10 seconds).
+  const checkForUpdatesItem: Electron.MenuItemConstructorOptions = { id: 'check-updates', label: 'Check for Updates…', click: () => void checkForUpdatesFromMenu() };
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac
       ? [{
           label: app.name,
           submenu: [
             { role: 'about' as const },
+            checkForUpdatesItem,
             sep(),
             item('Settings…', 'settings'),
             sep(),
@@ -1803,7 +1872,7 @@ function buildAppMenu() {
         item('Import from Another Browser…', 'importBrowser'),
         item('Set as Default Browser', 'setDefaultBrowser'),
         sep(),
-        isMac ? { role: 'close' } : { role: 'quit' },
+        isMac ? { role: 'close', accelerator: 'Shift+Command+W' } : { role: 'quit' },
       ],
     },
     {
@@ -1822,10 +1891,10 @@ function buildAppMenu() {
       label: 'View',
       submenu: [
         item('Reload Page', 'reload'),
-        item('Force Refresh the Page', 'hardReload'),
+        item('Reload Without Cache', 'hardReload'),
         item('Stop Loading', 'stopLoading'),
-        item('Clear Cookies and Refresh', 'clearCookiesRefresh'),
-        item('Clear Cache and Refresh', 'clearCacheRefresh'),
+        item('Clear Cookies and Reload', 'clearCookiesRefresh'),
+        item('Clear Cache and Reload', 'clearCacheRefresh'),
         sep(),
         { label: 'Capture', submenu: [item('Capture', 'capture'), item('Capture Full Page', 'captureFull')] },
         sep(),
@@ -1833,7 +1902,7 @@ function buildAppMenu() {
         item('Zoom Out', 'zoomOut'),
         item('Zoom to Actual Size', 'zoomReset'),
         sep(),
-        item('Toggle Light / Dark Mode', 'toggleTheme'),
+        item('Switch Light / Dark Appearance', 'toggleTheme'),
         item('Show / Hide Sidebar', 'toggleSidebar'),
         item('Add Split View', 'newSplit'),
         item('Separate Split View', 'unsplit'),
@@ -1885,12 +1954,12 @@ function buildAppMenu() {
       label: 'Tools',
       submenu: [
         item('Boost This Site…', 'boostEditor'),
-        item('Boosts', 'boostsPanel'),
-        item('Extensions', 'extensionsPanel'),
-        item('Link Routing', 'routingPanel'),
+        item('Show Boosts', 'boostsPanel'),
+        item('Show Extensions', 'extensionsPanel'),
+        item('Show Link Routing', 'routingPanel'),
         sep(),
         item('Turn Shields On / Off', 'toggleShields'),
-        item('Privacy & Security', 'privacyPanel'),
+        item('Show Privacy & Security', 'privacyPanel'),
         ...(isMac ? [] : [sep(), item('Settings…', 'settings')]),
       ],
     },
@@ -1899,7 +1968,7 @@ function buildAppMenu() {
       role: 'help',
       submenu: [
         item('Keyboard Shortcuts', 'shortcutsPanel'),
-        { label: 'Check for Updates…', click: () => void checkForUpdatesFromMenu() },
+        ...(isMac ? [] : [checkForUpdatesItem]),
         { label: 'Copy Kite Info', click: () => copyText(`Kite ${app.getVersion()} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · ${process.platform} ${process.arch}`) },
         { label: 'Reveal Kite Data', click: () => shell.showItemInFolder(storage.file) },
         { label: 'Show Error Log', click: () => { const f = join(app.getPath('userData'), 'kite-errors.log'); if (existsSync(f)) shell.showItemInFolder(f); else void dialog.showMessageBox({ type: 'info', message: 'No errors have been logged.', detail: 'Kite writes crashes and unexpected problems to kite-errors.log in its data folder.' }); } },
@@ -1943,7 +2012,20 @@ const updateSteps = () =>
 
 /** Help → Check for Updates…: ask now and say what was found, whatever the daily setting is. */
 async function checkForUpdatesFromMenu() {
-  const found = await checkForUpdate();
+  const item = Menu.getApplicationMenu()?.getMenuItemById('check-updates');
+  if (item) {
+    item.enabled = false;
+    item.label = 'Checking for Updates…';
+  }
+  let found: Awaited<ReturnType<typeof checkForUpdate>>;
+  try {
+    found = await checkForUpdate();
+  } finally {
+    if (item) {
+      item.enabled = true;
+      item.label = 'Check for Updates…';
+    }
+  }
   if (found.error) return void dialog.showMessageBox({ type: 'warning', message: 'Couldn’t check for updates', detail: found.error });
   const update = found.value;
   knownUpdate = update ?? null;
@@ -2002,6 +2084,7 @@ if (!gotLock) {
       webPages.add(wcId);
       hints.keep(contents, () => void applyScheme(contents));
       network.watchPage(contents);
+      offerWaitOrReload(contents);
       contents.once('destroyed', () => {
         webPages.delete(wcId);
         pages.delete(wcId);

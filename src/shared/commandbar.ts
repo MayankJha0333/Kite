@@ -349,12 +349,20 @@ export function wordRows(searchEngine: string, typed: string, words: readonly st
 /**
  * The first row is what the box shows once a completion is inline: the open tab or the history
  * page at exactly that address (so Enter switches there instead of making a duplicate), or else
- * "Open" that address. The rest of the list is what was typed.
+ * "Open" that address. The rest of the list is what was typed. When the completion is only
+ * history, an open tab on that site (or one of its subdomains) goes first instead, so Enter
+ * switches to it rather than opening a duplicate; the completion stays in the box.
  */
 export function withInlineCompletion(results: Suggestion[], shown: string, searchEngine: string): Suggestion[] {
   const wanted = shown.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '').toLowerCase();
   const sameAddress = (r: Suggestion) => (r.kind === 'tab' || r.kind === 'history') && displayUrl(r.url).toLowerCase() === wanted;
+  const wantedHost = hostOf(`https://${wanted}`);
+  const sameSite = (r: Suggestion) => {
+    const h = r.kind === 'tab' ? hostOf(r.url) : '';
+    return !!wantedHost && (h === wantedHost || h.endsWith(`.${wantedHost}`));
+  };
   const there = results.find((r) => r.kind === 'tab' && sameAddress(r)) ?? results.find(sameAddress);
-  const first: Suggestion = there ?? { kind: 'open', key: 'open', title: shown, url: normalizeInput(shown, searchEngine) };
-  return [first, ...results.filter((r) => r !== there && r.kind !== 'open')];
+  const first0 = there?.kind === 'tab' ? there : (results.find(sameSite) ?? there);
+  const first: Suggestion = first0 ?? { kind: 'open', key: 'open', title: shown, url: normalizeInput(shown, searchEngine) };
+  return [first, ...results.filter((r) => r !== first0 && r.kind !== 'open')];
 }

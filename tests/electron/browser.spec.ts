@@ -483,15 +483,15 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
 });
 
 test('permissions: “Always Allow” is remembered on disk, listed in Settings, and can be forgotten', async () => {
-  const stub = (response: number) =>
-    app.evaluate(({ dialog }, r) => {
+  const stub = (response: number, remember = false) =>
+    app.evaluate(({ dialog }, [r, c]) => {
       (globalThis as any).asked = 0;
       dialog.showMessageBox = (async () => {
         (globalThis as any).asked++;
-        return { response: r, checkboxChecked: false };
+        return { response: r, checkboxChecked: c };
       }) as any;
-    }, response);
-  await stub(2);
+    }, [response, remember] as const);
+  await stub(1, true); // “Allow”, with “Remember for this site” ticked
   await open(win, url('/perm'));
   await expect(row(win, 'Plain /perm')).toHaveCount(1, { timeout: 15000 });
   const ask = `Notification.requestPermission()`;
@@ -533,6 +533,7 @@ test('privacy: Global Privacy Control reaches sites, and erasing a site’s data
   expect(await inPage(win, 'document.cookie')).toContain('login=yes');
   await win.getByTestId('url-security').click();
   await win.getByTestId('site-info-clear').click();
+  await win.getByTestId('site-info-clear-confirm').click(); // erasing asks once more
   await expect(win.getByTestId('toast').last()).toContainText('erased');
   await expect.poll(() => inPage(win, 'document.cookie + "|" + localStorage.length').catch(() => 'x'), { timeout: 10000 }).toBe('|0');
 });

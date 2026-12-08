@@ -45,7 +45,7 @@ test.describe('little window', () => {
     // The window is drawn from the same tokens as the main one.
     expect(await little.evaluate((el) => getComputedStyle(el).getPropertyValue('--thread-w').trim())).toBe('2px');
     await page.getByTestId('little-open-menu').click();
-    await expect(page.getByRole('menuitem')).toHaveText([/^Open in .+/, 'Reload', 'Copy link', /^Close window/]);
+    await expect(page.getByRole('menuitem')).toHaveText([/^Open in .+/, 'Reload', 'Copy Link', /^Close window/]);
     await page.keyboard.press('Escape'); // Esc backs out of the menu first
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(little).toBeVisible();
@@ -53,7 +53,7 @@ test.describe('little window', () => {
 
   test('with nothing open it is a search box over a list of places to go (Arc\'s Little window)', async ({ page }) => {
     await page.goto('/?platform=darwin&mode=little');
-    await expect(page.getByTestId('little-input')).toHaveAttribute('placeholder', 'Search or Enter URL...');
+    await expect(page.getByTestId('little-input')).toHaveAttribute('placeholder', 'Search or enter address');
     await expect(page.getByTestId('little-results')).toBeVisible();
     await expect(page.locator('.empty')).toHaveCount(0); // the shared empty state is a different thing
   });
@@ -93,5 +93,57 @@ test.describe('little window', () => {
     await page.evaluate(() => window.__kiteTest!.littleArchived('https://brief.example/', 'Brief look'));
     await page.keyboard.press(`${MOD}+y`);
     await expect(page.getByTestId('archive-row')).toHaveAttribute('data-title', 'Brief look');
+  });
+
+  test('the page actions work in a little window: find, zoom, print, copy link, save', async ({ page }) => {
+    await page.goto('/?platform=darwin&mode=little&url=' + encodeURIComponent('https://read.example/story'));
+    await expect(page.getByTestId('little-url')).toContainText('read.example');
+    await page.evaluate(() => window.__kiteTest!.shortcut('findInPage'));
+    await expect(page.getByTestId('find-bar')).toBeVisible();
+    await expect(page.getByTestId('find-input')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('find-bar')).toHaveCount(0);
+    await expect(page.getByTestId('little')).toBeVisible(); // Esc closed the bar, not the window
+    await page.evaluate(() => {
+      window.__kiteTest!.shortcut('zoomIn');
+      window.__kiteTest!.shortcut('print');
+      window.__kiteTest!.shortcut('copyUrl');
+    });
+    await expect(page.getByText('Copied link')).toBeVisible();
+    expect(await page.evaluate(() => window.__kiteTest!.calls)).toContain('print');
+  });
+
+  test('a site that asks for a name and password gets the sign-in sheet in a little window', async ({ page }) => {
+    await page.goto('/?platform=darwin&mode=little&url=' + encodeURIComponent('https://read.example/story'));
+    await expect(page.getByTestId('little-url')).toContainText('read.example');
+    await page.evaluate(() => window.__kiteTest!.authRequest({ id: 'auth-1', host: 'router.local', realm: 'Admin', isProxy: false, secure: true, retry: false }));
+    await expect(page.getByTestId('auth-prompt')).toContainText('Sign in to router.local');
+    await page.getByTestId('auth-user').fill('kite');
+    await page.getByTestId('auth-pass').fill('pw');
+    await page.getByTestId('auth-submit').click();
+    await expect(page.getByTestId('auth-prompt')).toHaveCount(0);
+    expect(await page.evaluate(() => window.__kiteTest!.authAnswers)).toEqual([{ id: 'auth-1', answer: { user: 'kite', pass: 'pw' } }]);
+  });
+
+  test('the menu takes the arrow keys', async ({ page }) => {
+    await page.goto('/?platform=darwin&mode=little&url=' + encodeURIComponent('https://read.example/story'));
+    await page.getByTestId('little-open-menu').click();
+    const items = page.getByRole('menuitem');
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(items.nth(1)).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await expect(items.last()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('little-open-menu')).toBeFocused();
+  });
+
+  test('a saved page can open in a little window, but a page can never ask for one', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => window.__kiteTest!.openRequest({ url: 'file:///tmp/a.html', disposition: 'new-tab', sourceTabId: null }));
+    await page.evaluate(() => window.__kiteTest!.openRequest({ url: 'file:///tmp/b.html', disposition: 'little', sourceTabId: null }));
+    expect(await page.evaluate(() => window.__kiteTest!.littleOpened)).toEqual(['file:///tmp/b.html']);
+    await expect(todayRows(page)).toHaveCount(0);
   });
 });

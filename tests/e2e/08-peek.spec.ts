@@ -79,14 +79,26 @@ test.describe('peek', () => {
       await expect(page.getByTestId(id)).toHaveAttribute('title', /.+/);
     }
     await expect(page.locator('.peek-actions button')).toHaveCount(3);
+    // The exit is brief and a loaded machine can skip past it between two polls, so a recorder watches for it instead.
+    await page.evaluate(() => {
+      const w = window as unknown as { __peekLeft: number };
+      w.__peekLeft = 0;
+      new MutationObserver(() => {
+        if (document.querySelector('.peek-scrim[data-leaving]')) w.__peekLeft++;
+      }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-leaving'] });
+    });
+    const exits = () => page.evaluate(() => (window as unknown as { __peekLeft: number }).__peekLeft);
     await page.getByTestId('peek-close').click();
     await expect(page.getByTestId('peek')).toHaveCount(0);
-    await expect(page.locator('.peek-scrim[data-leaving]')).toHaveCount(1); // still drawn, on its way out
+    await expect.poll(exits).toBeGreaterThan(0); // it was still drawn, on its way out
     await expect(page.locator('.peek-scrim')).toHaveCount(0);
     await page.getByTestId('toast').getByText('Reopen').click();
     await expect(page.getByTestId('peek')).toBeVisible();
+    await expect(page.getByTestId('toast').getByText('Reopen')).toHaveCount(0); // no offer to reopen over an open Peek
+    const before = await exits();
     await page.keyboard.press('Escape');
-    expect(await page.locator('.peek-scrim').count()).toBe(0); // from the keyboard: no exit to wait for
+    await expect(page.locator('.peek-scrim')).toHaveCount(0);
+    expect(await exits()).toBe(before); // from the keyboard: it never played an exit
   });
 
   test('Open turns the Peek into a tab', async ({ page }) => {

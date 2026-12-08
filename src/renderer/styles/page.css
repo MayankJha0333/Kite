@@ -281,6 +281,14 @@ body.resizing-v * {
   color: var(--ink-2);
   box-shadow: inset 0 -0.5px 0 var(--line);
   pointer-events: auto;
+  container-type: inline-size;
+}
+
+/* A narrow pane keeps Back and the address; Forward and Reload give way. */
+@container (max-width: 160px) {
+  .pane-nav:not(.pane-end) .pane-btn:not(:first-child) {
+    display: none;
+  }
 }
 
 .pane-frame[data-focused] .pane-head {
@@ -396,6 +404,7 @@ body.resizing-v * {
 }
 
 .split-divider:hover::after,
+.split-divider:focus-visible::after,
 body.resizing .split-divider::after {
   opacity: 1;
 }
@@ -630,6 +639,7 @@ body.resizing .split-divider::after {
   font-size: var(--fs-display);
   line-height: var(--lh-display);
   font-weight: var(--fw-semibold);
+  text-overflow: ellipsis;
 }
 
 .note-title::placeholder {

@@ -1,5 +1,5 @@
 // Sidebar rows open a native menu on macOS, in Arc's order: Copy Link, then Open in Split View and
-// Move to, then Archive Item, then the rest of Kite's actions. The test stands in for the native
+// Move to, then Archive Tab, then the rest of Kite's actions. The test stands in for the native
 // menu (the page cannot see an NSMenu) and reads the template that would be shown.
 
 import type { Page } from '@playwright/test';
@@ -19,16 +19,16 @@ test.describe('native sidebar row menu', () => {
     await page.locator('[data-testid=today-list] [data-testid^=row-]').last().click({ button: 'right' });
     await expect.poll(async () => (await shown(page)).length).toBe(1);
     const labels = (await shown(page))[0].map((i) => (i.separator ? '—' : i.label));
-    expect(labels.slice(0, 7)).toEqual(['Copy Link', '—', 'Open in Split View', '—', 'Archive Item', '—', 'Pin']);
+    expect(labels.slice(0, 7)).toEqual(['Copy Link', '—', 'Open in Split View', '—', 'Archive Tab', '—', 'Pin']);
     // The in-window menu did not open as well.
     await expect(page.getByTestId('context-menu')).toHaveCount(0);
   });
 
-  test('choosing Archive Item archives the tab', async ({ page }) => {
+  test('choosing Archive Tab archives the tab', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
     await newTab(page, 'b.com');
-    await arm(page, 'Archive Item');
+    await arm(page, 'Archive Tab');
     const rows = page.locator('[data-testid=today-list] [data-testid^=row-]');
     const before = await rows.count();
     await rows.first().click({ button: 'right' });

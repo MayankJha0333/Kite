@@ -153,7 +153,7 @@ test.describe('a page that did not load', () => {
     let err = await fail(page, -105, 'ERR_NAME_NOT_RESOLVED');
     await expect(err.locator('h2')).toHaveText('Can’t find example.com');
     await expect(err.locator('.load-error-code')).toHaveText('ERR_NAME_NOT_RESOLVED · -105');
-    await expect(err.getByTestId('load-error-search')).toHaveText('Search for example.com');
+    await expect(err.getByTestId('load-error-search')).toHaveText('Search the web');
     await expect(err.getByTestId('load-error-retry')).toHaveText('Try again');
     for (const [code, desc, title] of [
       [-106, 'ERR_INTERNET_DISCONNECTED', 'You’re offline'],
@@ -168,6 +168,10 @@ test.describe('a page that did not load', () => {
       await expect(err.getByRole('button')).toHaveCount(code === -106 || code === -1000 ? 1 : 2);
     }
     await expect(err.getByTestId('load-error-retry')).toHaveText('Reload page');
+    // A crash's raw word means nothing to a person: no code line, and an out-of-memory crash says so in words.
+    await expect(err.locator('.load-error-code')).toHaveCount(0);
+    err = await fail(page, -1000, 'oom');
+    await expect(err.locator('.load-error-code')).toHaveText('Out of memory');
     // One layout for all of them: on the contour field, with the sentence at the title size.
     await expect(err.locator('.contour-field')).toHaveCount(1);
     await expect(err.locator('h2')).toHaveCSS('font-size', '20px');
@@ -180,8 +184,8 @@ test.describe('a page that did not load', () => {
     let err = await fail(page, -202, 'ERR_CERT_AUTHORITY_INVALID');
     await expect(err.locator('h2')).toHaveText('The connection to example.com isn’t private');
     await expect(err).toContainText('no way to skip this check');
-    // With nowhere to go back to, closing the tab is the way out; trying again stays, second.
-    await expect(err.getByRole('button')).toHaveText(['Close tab', 'Try again']);
+    // With nowhere to go back to, closing the tab is the way out; the primary action sits last, on the right.
+    await expect(err.getByRole('button')).toHaveText(['Try again', 'Close tab']);
     await expect(err.getByTestId('load-error-close')).toHaveClass(/primary/);
     await expect(err.getByTestId('load-error-http')).toHaveCount(0);
     // HTTPS-only (on by default) asked for https and the site has none: the plain page is offered, with the warning.

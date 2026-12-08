@@ -3,10 +3,10 @@
 
 import { app, BrowserWindow, dialog, nativeImage, shell, type DownloadItem, type Session, type WebContents } from 'electron';
 import { createDecipheriv } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, createWriteStream, existsSync, mkdirSync, readFileSync, statfsSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
-  extForMime, extOf, hlsIv, isDangerousFile, isMasterPlaylist, kindForName, nameFromUrl, parseMasterPlaylist, parseMediaPlaylist, plainError, safeFileName, uniqueName, withExt,
+  extForMime, extOf, hlsIv, interruptedReason, isDangerousFile, isMasterPlaylist, kindForName, nameFromUrl, parseMasterPlaylist, parseMediaPlaylist, plainError, safeFileName, uniqueName, withExt,
   type DownloadEntry, type HlsVariant, type ImageFormat,
 } from '../shared/downloads';
 import { hostOf } from '../shared/url';
@@ -68,6 +68,30 @@ export function createDownloads(deps: DownloadDeps) {
   const newId = () => `dl-${Date.now().toString(36)}-${++seq}`;
   const folder = () => app.getPath('downloads');
 
+  /** The list as the window sees it: a finished download whose file has gone is marked missing. */
+  function view(): DownloadEntry[] {
+    return list.map((d) => (d.state === 'completed' && d.path && !existsSync(d.path) ? { ...d, missing: true } : d));
+  }
+
+  /** Why a download was interrupted: the folder or the disk, when that is the cause. */
+  function whyInterrupted(entry: DownloadEntry): string {
+    const dir = dirname(entry.path || join(folder(), 'x'));
+    let code: string | undefined;
+    try {
+      accessSync(dir, constants.W_OK);
+    } catch (err) {
+      code = (err as NodeJS.ErrnoException).code;
+    }
+    let free: number | undefined;
+    try {
+      const st = statfsSync(dir);
+      free = st.bavail * st.bsize;
+    } catch {
+      /* unknown: don't blame the disk */
+    }
+    return interruptedReason({ code, free, needed: entry.total > 0 ? Math.max(entry.total - entry.received, 0) : 0 });
+  }
+
   function changed(now = false) {
     if (!saveTimer)
       saveTimer = setTimeout(() => {
@@ -81,12 +105,12 @@ export function createDownloads(deps: DownloadDeps) {
     if (now) {
       if (pushTimer) clearTimeout(pushTimer);
       pushTimer = null;
-      return deps.onChange(list);
+      return deps.onChange(view());
     }
     if (!pushTimer)
       pushTimer = setTimeout(() => {
         pushTimer = null;
-        deps.onChange(list);
+        deps.onChange(view());
       }, 250);
   }
 
@@ -100,7 +124,7 @@ export function createDownloads(deps: DownloadDeps) {
   function finish(entry: DownloadEntry, state: DownloadEntry['state'], error?: string) {
     // Whatever the network layer said is logged; the person sees plain words.
     if (error) deps.log(`downloads: ${entry.name}: ${error}`);
-    Object.assign(entry, { state, error: error === undefined ? undefined : plainError(error), speed: 0, endedAt: Date.now() });
+    Object.assign(entry, { state, error: error === undefined ? undefined : plainError(error), rawError: error, speed: 0, endedAt: Date.now() });
     if (state === 'completed' && entry.total < entry.received) entry.total = entry.received;
     changed(true);
     if (state === 'completed' || state === 'failed') deps.onDone(entry);
@@ -237,7 +261,7 @@ export function createDownloads(deps: DownloadDeps) {
           list = list.filter((d) => d !== entry);
           return changed(true);
         }
-        finish(entry, state === 'completed' ? 'completed' : state === 'cancelled' ? 'cancelled' : 'failed', state === 'interrupted' ? 'The connection was lost' : undefined);
+        finish(entry, state === 'completed' ? 'completed' : state === 'cancelled' ? 'cancelled' : 'failed', state === 'interrupted' ? whyInterrupted(entry) : undefined);
       });
     });
   }
@@ -465,7 +489,7 @@ export function createDownloads(deps: DownloadDeps) {
   return {
     attach,
     downloadLink,
-    list: () => list,
+    list: view,
     act,
     downloadUrl,
     saveImage,

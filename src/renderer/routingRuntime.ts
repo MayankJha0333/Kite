@@ -9,7 +9,8 @@ import { getS, markLoaded, toast } from './store';
 
 export function handleOpenRequest(req: OpenRequest) {
   // Pages may only open web links; the main process also sends an extension's own pages (chrome.tabs.create).
-  if (!/^(https?|chrome-extension):\/\//i.test(req.url)) return;
+  // A saved page (file:) is only ever opened by Kite itself, in a Little window; the main process checks it.
+  if (!/^(https?|chrome-extension):\/\//i.test(req.url) && !(req.disposition === 'little' && /^file:\/\//i.test(req.url))) return;
   // Claude's Space: a tab Claude's tools asked for, or a link one of its pages opened, goes there in the
   // background and never to the Space or tab the person is looking at.
   const claude = claudeSpace(getS())?.id;
@@ -48,4 +49,10 @@ export function handleExternalUrl(url: string) {
     return;
   }
   openUrl(url, 'new');
+}
+
+/** A saved page was opened with Kite from Finder: a tab, unless a routing rule sends it to a Little window. */
+export function handleOpenedFile(url: string) {
+  const { target, rule } = routeFor(getS(), url);
+  openUrl(url, rule && target.type === 'little' ? 'little' : 'new');
 }

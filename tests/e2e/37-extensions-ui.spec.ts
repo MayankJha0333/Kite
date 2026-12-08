@@ -229,6 +229,8 @@ test.describe('Verdict', () => {
     await expect(chip('x-2')).toHaveText('Partly works');
     await expect(chip('x-3')).toHaveText('Won’t work in Kite');
     await expect(chip('x-3')).toHaveAttribute('title', /Shields already block ads/);
+    // Not only on hover: the reason is the chip's accessible name too.
+    await expect(chip('x-3')).toHaveAttribute('aria-label', /Won’t work in Kite: .*Shields already block ads/);
     await page.getByTestId('ext-x-3').getByTestId('ext-details').click();
     await expect(page.getByTestId('ext-verdict-callout')).toContainText('Shields already block ads');
   });
@@ -276,7 +278,7 @@ test.describe('Verdict', () => {
     await hooks(page, 't.extensionPreview = arg', { ...preview, verdict: partial });
     await newTab(page, STORE);
     await page.getByTestId('store-bar-add').click();
-    await expect(page.getByTestId('ext-summary')).toHaveText('Read and change data on all websites');
+    await expect(page.getByTestId('ext-summary')).toHaveText('Read and change pages on all websites');
     await expect(page.getByTestId('ext-verdict-callout')).toContainText('Partly works');
     await expect(page.getByTestId('ext-dialog-details')).not.toHaveAttribute('open', '');
     await expect(page.getByTestId('ext-install')).toBeFocused();
@@ -413,6 +415,17 @@ test.describe('Extension pages open as tabs', () => {
     await expect(slotPage(page)).toBeVisible();
     // It is the same tab, still on its options page.
     expect(JSON.stringify(await savedState(page))).toContain('chrome-extension://abcdefghijklmnopabcdefghijklmnop/options.html');
+  });
+
+  test('failed to start: the tab offers Manage extensions as well as Close tab', async ({ page }) => {
+    await openApp(page);
+    await seedRunning(page);
+    await openOptions(page);
+    await hooks(page, 't.extensionPages = arg', {});
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Dark Pages', { error: 'Manifest is broken' })]);
+    await expect(page.getByTestId('ext-notice')).toHaveAttribute('data-state', 'failed');
+    await page.getByTestId('ext-notice-manage').click();
+    await expect(page.getByTestId('extensions')).toBeVisible();
   });
 
   test('turned off: Close tab closes it', async ({ page }) => {

@@ -53,6 +53,13 @@ test.describe('command bar', () => {
     await expect(page.getByTestId('command-bar')).toHaveCount(0);
   });
 
+  test('a web address in any script opens the site instead of searching', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, '日本語.jp');
+    await expect(page.getByTestId('url-pill')).toContainText('xn--wgv71a119e.jp'); // the address bar shows the host in its punycode form
+    await expect(page.getByTestId('url-pill')).not.toContainText('google');
+  });
+
   test('typing a site name finds the open tab and switches to it instead of opening a duplicate', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'github.com');
@@ -205,7 +212,7 @@ test.describe('command bar', () => {
     await page.getByTestId('cb-input').fill('check for updates');
     await page.keyboard.press('Enter');
     const found = page.getByTestId('toast').filter({ hasText: 'Kite 9.9.9 is available.' });
-    await found.getByRole('button', { name: 'Download' }).click();
+    await found.getByRole('button', { name: 'Download Update' }).click();
     expect(await page.evaluate(() => (window as any).__kiteTest.calls)).toContain('openUpdate:https://example.com/Kite.dmg');
   });
 
