@@ -462,6 +462,10 @@ describe('the colour field and its dots', () => {
     const three = dotsPatch(['#2b3a67', '#a83a8a', '#f6c9b0'], base);
     expect(three.gradient).toEqual({ colors: ['#2b3a67', '#a83a8a', '#f6c9b0'], angle: 45 });
     expect(dotsOf({ ...CALM_AIR_THEME, ...three })).toEqual(['#2b3a67', '#a83a8a', '#f6c9b0']);
+    // A four-stop gradient (the default look) shows at most MAX_DOTS dots: first, middle, last.
+    const four = { gradient: { colors: ['#111111', '#222222', '#333333', '#444444'], angle: 135 } };
+    expect(dotsOf({ ...CALM_AIR_THEME, ...four })).toEqual(['#111111', '#333333', '#444444']);
+    expect(dotsOf(DEFAULT_THEME).length).toBeLessThanOrEqual(MAX_DOTS);
     expect(dotsPatch(['#2b3a67', '#a83a8a'], CALM_AIR_THEME).gradient?.angle).toBe(160);
     expect(MAX_DOTS).toBe(3);
   });
