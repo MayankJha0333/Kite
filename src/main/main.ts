@@ -50,7 +50,7 @@ import { keychainCipher } from './passwords/keychain';
 import { askMacOwner, cancelMacOwnerPrompt } from './passwords/macAuth';
 import { Vault } from './passwords/vault';
 import { checkForUpdate } from './updates';
-import { isUpdateUrl } from '../shared/updates';
+import { isUpdateUrl, type UpdateInfo } from '../shared/updates';
 import { setupClaude } from './claude';
 import { setupBrowserImport } from './browserImport';
 import { clientHints } from './clientHints';
@@ -189,7 +189,12 @@ function setupFeatures() {
     session: (partition) => ensureJar(partition),
     window: () => BrowserWindow.getFocusedWindow() ?? mainWindow,
     onChange: (list) => toMain('downloads-state', list),
-    onDone: (entry) => toMain('download-done', entry),
+    onDone: (entry) => {
+      toMain('download-done', entry);
+      const update = updateDownloads.get(entry.url);
+      if (update && entry.state === 'completed') void updateDownloaded(update, entry.path);
+    },
+    trusted: (chain) => chain.some((u) => updateDownloads.has(u)),
     onDownloadOnlyPage: (wc) => {
       // A page that turned into a download never finished loading, so it isn't registered yet: its window finds the tab by page id.
       const host = pages.get(wc.id)?.host ?? wc.hostWebContents;
@@ -667,6 +672,7 @@ const testHooks = process.env.KITE_TEST
       isMac,
       network: () => network,
       downloads: () => downloads,
+      downloadUpdate: (u: UpdateInfo) => downloadUpdate(u),
       extensions: () => extensions,
       engine: () => engine,
       permissions: () => permissions,
@@ -1590,9 +1596,16 @@ function setupIpc() {
   // Updates: the UI asks (once a day when the setting is on, or from "Check now") and opens
   // the installer's page; only links to a GitHub release are ever opened.
   // Test runs never call out to GitHub.
-  handle('update:check', () => (process.env.KITE_TEST ? { value: null } : checkForUpdate()));
+  handle('update:check', async () => {
+    if (process.env.KITE_TEST) return { value: null };
+    const found = await checkForUpdate();
+    if (!found.error) knownUpdate = found.value ?? null;
+    return found;
+  });
   on('update:open', (_e, url: string) => {
-    if (typeof url === 'string' && isUpdateUrl(url)) void shell.openExternal(url).catch(() => undefined);
+    if (typeof url !== 'string' || !isUpdateUrl(url)) return;
+    if (knownUpdate?.downloadUrl === url) downloadUpdate(knownUpdate);
+    else void shell.openExternal(url).catch(() => undefined);
   });
   on('page:print', (e, id: number) => pageOf(e, id)?.print());
   // "View Page Source": the HTML as the server sent it (not the live DOM), through the Space's cookie jar.
@@ -1807,21 +1820,54 @@ function buildAppMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+/** The update installers Kite is downloading for the person (by address): they aren't warned about as programs. */
+const updateDownloads = new Map<string, UpdateInfo>();
+/** The newest update a check found, so the UI's "Download Update" can be told apart from opening a web page. */
+let knownUpdate: UpdateInfo | null = null;
+
+/** Fetch the installer inside Kite (a page in a browser tab would only warn about it), then explain what to do. */
+function downloadUpdate(update: UpdateInfo) {
+  if (!update.downloadUrl) return void shell.openExternal(update.pageUrl).catch(() => undefined);
+  updateDownloads.set(update.downloadUrl, update);
+  downloads.downloadLink(ensureJar(PARTITION), update.downloadUrl);
+}
+
+async function updateDownloaded(update: UpdateInfo, path: string) {
+  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  const opts = {
+    type: 'info' as const,
+    message: `Kite ${update.version} is downloaded`,
+    detail: updateSteps(),
+    buttons: ['Show in Finder', 'Later'],
+    defaultId: 0,
+    cancelId: 1,
+  };
+  const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+  if (res.response === 0 && path) shell.showItemInFolder(path);
+}
+
+/** What to do with the installer: the build isn't signed by Apple, so macOS checks it again each time. */
+const updateSteps = () =>
+  isMac
+    ? 'Quit Kite, open the file, and drag Kite to Applications, choosing Replace. macOS will ask you to confirm it once more in System Settings → Privacy & Security.'
+    : 'Quit Kite, then open the file to install the new version.';
+
 /** Help → Check for Updates…: ask now and say what was found, whatever the daily setting is. */
 async function checkForUpdatesFromMenu() {
   const found = await checkForUpdate();
   if (found.error) return void dialog.showMessageBox({ type: 'warning', message: 'Couldn’t check for updates', detail: found.error });
   const update = found.value;
+  knownUpdate = update ?? null;
   if (!update) return void dialog.showMessageBox({ type: 'info', message: 'Kite is up to date', detail: `You have Kite ${app.getVersion()}, the newest version.` });
   const res = await dialog.showMessageBox({
     type: 'info',
     message: `Kite ${update.version} is available`,
-    detail: `You have ${app.getVersion()}.${update.notes ? `\n\n${update.notes}` : ''}`,
-    buttons: ['Download', 'Later'],
+    detail: `You have ${app.getVersion()}. After it downloads: ${updateSteps().replace(/^Quit/, 'quit')}${update.notes ? `\n\n${update.notes}` : ''}`,
+    buttons: ['Download Update', 'Not Now'],
     defaultId: 0,
     cancelId: 1,
   });
-  if (res.response === 0) void shell.openExternal(update.downloadUrl ?? update.pageUrl).catch(() => undefined);
+  if (res.response === 0) downloadUpdate(update);
 }
 
 // ---- app lifecycle -------------------------------------------------------

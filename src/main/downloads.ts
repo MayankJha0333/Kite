@@ -27,6 +27,8 @@ export interface DownloadDeps {
   window(): BrowserWindow | null;
   onChange(list: DownloadEntry[]): void;
   onDone(entry: DownloadEntry): void;
+  /** Kite's own update installer: a program, but one Kite fetched for the person on purpose, so it isn't warned about. */
+  trusted?(urlChain: string[]): boolean;
   /** A tab whose only "page" was this download (an address typed or opened in a new tab): it can close. */
   onDownloadOnlyPage?(wc: WebContents): void;
   log(msg: string): void;
@@ -187,7 +189,7 @@ export function createDownloads(deps: DownloadDeps) {
       const name = safeFileName(opts.name || item.getFilename());
       const site = hostOf(wc?.getURL() ?? '') || hostOf(url);
       // Files that can run code: say so before anything is kept.
-      if (isDangerousFile(name)) {
+      if (isDangerousFile(name) && !deps.trusted?.([url, ...item.getURLChain()])) {
         const win = deps.window();
         const o = {
           type: 'warning' as const,
