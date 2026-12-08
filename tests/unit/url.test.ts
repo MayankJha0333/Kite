@@ -14,12 +14,16 @@ describe('looksLikeUrl / normalizeInput', () => {
     ['192.168.1.4', 'http://192.168.1.4'],
     ['about:blank', 'about:blank'],
     ['kite://settings', 'kite://settings'],
+    ['日本語.jp', 'https://日本語.jp'],
+    ['пример.рф/путь', 'https://пример.рф/путь'],
+    ['münchen.de:8080', 'https://münchen.de:8080'],
+    ['भारत.भारत', 'https://भारत.भारत'],
   ])('treats %s as an address', (input, out) => {
     expect(looksLikeUrl(input)).toBe(true);
     expect(normalizeInput(input, DDG)).toBe(out);
   });
 
-  it.each(['hello world', 'what is a kite', 'react', 'node.js tutorial', 'c++'])('treats "%s" as a search', (input) => {
+  it.each(['hello world', 'what is a kite', 'react', 'node.js tutorial', 'c++', '日本語', 'こんにちは。', 'привет', 'café', '日本語 東京', 'a.1', '日本語.'])('treats "%s" as a search', (input) => {
     expect(normalizeInput(input, DDG)).toBe(`https://duckduckgo.com/?q=${encodeURIComponent(input)}`);
   });
 

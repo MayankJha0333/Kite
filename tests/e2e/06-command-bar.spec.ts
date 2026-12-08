@@ -53,6 +53,13 @@ test.describe('command bar', () => {
     await expect(page.getByTestId('command-bar')).toHaveCount(0);
   });
 
+  test('a web address in any script opens the site instead of searching', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, '日本語.jp');
+    await expect(page.getByTestId('url-pill')).toContainText('xn--wgv71a119e.jp'); // the address bar shows the host in its punycode form
+    await expect(page.getByTestId('url-pill')).not.toContainText('google');
+  });
+
   test('typing a site name finds the open tab and switches to it instead of opening a duplicate', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'github.com');

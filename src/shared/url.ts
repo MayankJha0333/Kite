@@ -3,7 +3,8 @@
 const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
 const LOCAL_RE = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)(:\d+)?(\/.*)?$/i;
 const IP_RE = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/.*)?$/;
-const DOMAIN_RE = /^([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?([/?#].*)?$/i;
+/** Dotted labels in any script (日本語.jp, пример.рф): letters, marks, digits and hyphens, then a top level of two or more letters. */
+const DOMAIN_RE = /^([\p{L}\p{M}\p{N}-]+\.)+[\p{L}\p{M}]{2,}(:\d+)?([/?#].*)?$/iu;
 
 /** True if the text looks like an address rather than a search. */
 export function looksLikeUrl(input: string): boolean {

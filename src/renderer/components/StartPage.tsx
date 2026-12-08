@@ -36,8 +36,6 @@ import { DropZone } from '../dnd';
 
 const MAX_TILES = 8;
 const MAX_SUGGESTIONS = 6;
-/** A web address in any script (日本語.jp): letters, digits and hyphens in dotted labels. */
-const UNICODE_ADDRESS = /^(https?:\/\/)?[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+(:\d+)?([/?#]\S*)?$/u;
 
 type TabItem = Extract<Item, { kind: 'tab' }>;
 
@@ -196,8 +194,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const saveShortcut = () => {
     if (!editing) return;
     const typed = editing.url.trim();
-    if (!looksLikeUrl(typed) && !UNICODE_ADDRESS.test(typed)) return setAddressError(true);
-    const url = looksLikeUrl(typed) ? normalizeInput(typed, engine) : /^https?:\/\//i.test(typed) ? typed : `https://${typed}`;
+    if (!looksLikeUrl(typed)) return setAddressError(true);
+    const url = normalizeInput(typed, engine);
     if (!/^https?:\/\//i.test(url)) return setAddressError(true);
     const name = editing.name.trim();
     const saved = act((d) => {
