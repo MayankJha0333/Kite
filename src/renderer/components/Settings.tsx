@@ -80,17 +80,17 @@ export function resolveSettings(arg: string | undefined): { tab: Tab; section: S
 }
 
 /** Sections whose name or contents match what you typed. */
-export function matchSections(query: string): Section[] {
+export function matchSections(query: string, shortcutText = ''): Section[] {
   const q = query.trim().toLowerCase();
   if (!q) return SECTIONS.map((x) => x.id);
   const parts = q.split(/\s+/);
   return SECTIONS.filter((x) => {
-    const hay = `${x.label} ${x.words}`.toLowerCase();
+    const hay = `${x.label} ${x.words} ${x.id === 'keys' ? shortcutText : ''}`.toLowerCase();
     return parts.every((p) => hay.includes(p));
   }).map((x) => x.id);
 }
 
-const RENDER: Record<Section, () => React.ReactNode> = {
+const RENDER: Record<Section, (query: string) => React.ReactNode> = {
   claude: () => <ClaudeSection />,
   search: () => <SearchEngine />,
   links: () => <Links />,
@@ -101,7 +101,7 @@ const RENDER: Record<Section, () => React.ReactNode> = {
   layout: () => <Layout />,
   adblock: () => <AdBlockPage />,
   security: () => <Security />,
-  keys: () => <Keys />,
+  keys: (q) => <Keys query={q} />,
   extensions: () => <Extensions />,
   data: () => <Data />,
   about: () => <About />,
@@ -118,7 +118,10 @@ export function SettingsPanel() {
   const setTab = (id: Tab) => setUi({ panel: 'settings', panelArg: id });
   const [query, setQuery] = useState('');
   const q = query.trim();
-  const shown = useMemo(() => matchSections(query), [query]);
+  const shortcuts = useKite((x) => x.s.settings.shortcuts);
+  // Searching also finds a shortcut by its action or its keys, so the Shortcuts tab can be filtered from here.
+  const shortcutText = useMemo(() => Object.keys(DEFAULT_SHORTCUTS).map((a) => `${SHORTCUT_LABELS[a] ?? a} ${formatShortcut(shortcuts[a] ?? '', isMac)}`).join(' '), [shortcuts]);
+  const shown = useMemo(() => matchSections(query, shortcutText), [query, shortcutText]);
   const tabs = TABS.filter((t) => t.sections.some((x) => shown.includes(x)));
   const def = TABS.find((t) => t.id === tab)!;
   const sections = def.sections.filter((x) => shown.includes(x));
@@ -196,7 +199,7 @@ export function SettingsPanel() {
               {tab === 'general' && !q && <DefaultBrowserPrompt />}
               {sections.map((id) => (
                 <section className="settings-section" key={id} data-section={id} aria-label={sectionDef(id).label}>
-                  {RENDER[id]()}
+                  {RENDER[id](q)}
                 </section>
               ))}
             </div>
@@ -615,30 +618,27 @@ function Recorder({ action }: { action: string }) {
   );
 }
 
-function Keys() {
-  const [query, setQuery] = useState('');
+function Keys({ query }: { query: string }) {
   const shortcuts = useKite((x) => x.s.settings.shortcuts);
   const q = query.trim().toLowerCase();
   const all = Object.keys(DEFAULT_SHORTCUTS);
-  const shown = q ? all.filter((a) => `${SHORTCUT_LABELS[a] ?? a} ${formatShortcut(shortcuts[a] ?? '', isMac)}`.toLowerCase().includes(q)) : all;
+  const found = q ? all.filter((a) => `${SHORTCUT_LABELS[a] ?? a} ${formatShortcut(shortcuts[a] ?? '', isMac)}`.toLowerCase().includes(q)) : all;
+  // A word that names the section itself ("shortcuts") is not a filter on the rows.
+  const shown = found.length ? found : all;
   return (
     <>
       <p className="set-group-desc">
         Press Record, then the new keys. <kbd className="kbd">⌫</kbd> removes a shortcut and <kbd className="kbd">esc</kbd> cancels.
       </p>
       <div className="key-tools">
-        <SearchField value={query} onChange={setQuery} placeholder="Search shortcuts" testId="keys-search" />
+        <span className="spacer" />
         <button className="btn" data-testid="keys-reset-all" onClick={() => undoable('Shortcuts reset', (d) => resetShortcuts(d))}>
           <RotateCcw size={14} /> Reset all
         </button>
       </div>
-      {shown.length === 0 ? (
-        <div className="empty" data-testid="keys-nomatch"><p>No shortcut matches “{query.trim()}”.</p></div>
-      ) : (
-        <div className="set-card key-list" data-testid="keys-list">
-          {shown.map((a) => <Recorder key={a} action={a} />)}
-        </div>
-      )}
+      <div className="set-card key-list" data-testid="keys-list">
+        {shown.map((a) => <Recorder key={a} action={a} />)}
+      </div>
       <p className="muted set-note">
         “{SHORTCUT_LABELS.littleWindow}” also works while Kite is in the background. {isMac ? '⌘1–⌘9 jump to tabs and ⌃1–⌃9 to Spaces.' : 'Ctrl+1–9 jump to tabs and Alt+1–9 to Spaces.'}
       </p>

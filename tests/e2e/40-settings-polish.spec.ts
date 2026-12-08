@@ -209,3 +209,13 @@ test.describe('settings: Boosts hint', () => {
     await expect(page.getByTestId('boosts-list').locator('.keys .kbd')).toHaveText(['⌥', '⌘', 'B']);
   });
 });
+
+test.describe('settings: one search field', () => {
+  test('Shortcuts has no second search box; the Settings search filters the list', async ({ page }) => {
+    await openApp(page);
+    await openSettings(page, 'keys');
+    await expect(page.getByRole('searchbox')).toHaveCount(1);
+    await page.getByTestId('settings-search').fill('zoom');
+    await expect(page.getByTestId('keys-list').locator('.key-row')).toHaveCount(3);
+  });
+});
