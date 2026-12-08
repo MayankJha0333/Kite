@@ -221,6 +221,52 @@
   display: none;
 }
 
+/* Light mode: the same geometry on paper instead of a dark slab. Matte, no blur; the selected row stays white on the accent. */
+.app[data-theme='light'] .cb {
+  border-color: var(--line);
+  background: var(--surface-2);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--elev-3);
+}
+
+.app[data-theme='light'] .cb-input {
+  color: var(--ink);
+}
+
+.app[data-theme='light'] .cb-input::placeholder {
+  color: var(--ink-3);
+}
+
+.app[data-theme='light'] .cb-input-row {
+  border-bottom-color: var(--line);
+}
+
+.app[data-theme='light'] .cb-info {
+  background: var(--fill-field);
+  color: var(--ink-3);
+}
+
+.app[data-theme='light'] .cb-row:not([data-on]) {
+  color: var(--ink);
+}
+
+.app[data-theme='light'] .cb-row:not([data-on]):hover {
+  background: var(--fill-hover);
+}
+
+.app[data-theme='light'] .cb-row:not([data-on]) :is(.cb-row-icon, .cb-row-meta) {
+  color: var(--ink-2);
+}
+
+.app[data-theme='light'] .cb-row:not([data-on]) .cb-row-sub {
+  color: var(--ink-3);
+}
+
+.app[data-theme='light'] .cb-row:not([data-on]) .cb-go {
+  background: var(--fill-field);
+}
+
 /* ---- menus ----------------------------------------------------------------
    Drawn to the measure of a macOS menu, so these and the native page menu read as one
    app. A menu is there in one frame; it fades only as it goes. */
