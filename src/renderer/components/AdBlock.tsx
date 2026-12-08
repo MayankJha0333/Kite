@@ -201,11 +201,12 @@ function Filters({ sh, status, off }: { sh: Shields; status: ShieldsStatus | nul
 
 function Exceptions({ sh, off }: { sh: Shields; off: boolean }) {
   const [site, setSite] = useState('');
+  const [problem, setProblem] = useState('');
   const key = sh.invert ? 'only' : 'allow';
   const list = sh[key];
   const add = () => {
     const k = siteKey(site);
-    if (!k) return toast('Type a site like example.com');
+    if (!k) return setProblem('Type a site, like example.com.');
     setSh({ [key]: [...list.filter((x) => x !== k), k].sort() } as Partial<Shields>);
     setSite('');
   };
@@ -216,9 +217,10 @@ function Exceptions({ sh, off }: { sh: Shields; off: boolean }) {
     >
       <div className="set-row" data-stack data-off={off || undefined}>
         <form className="inline-form" onSubmit={(e) => { e.preventDefault(); add(); }}>
-          <input className="input" aria-label="Site to add" placeholder="example.com" value={site} data-testid="shields-allow-input" onChange={(e) => setSite(e.target.value)} />
+          <input className="input" aria-label="Site to add" aria-invalid={!!problem || undefined} aria-describedby={problem ? 'allow-problem' : undefined} placeholder="example.com" value={site} data-testid="shields-allow-input" onChange={(e) => { setSite(e.target.value); setProblem(''); }} />
           <button className="btn" data-testid="shields-allow-add">Add</button>
         </form>
+        {problem && <p className="field-error" id="allow-problem" role="alert" data-testid="allow-problem">{problem}</p>}
         <span className="chip-list" data-testid="shields-allow-list">
           {list.map((a) => (
             <span className="chip" key={a}>{a} <button aria-label={`Remove ${a}`} onClick={(e) => { e.preventDefault(); setSh({ [key]: list.filter((x) => x !== a) } as Partial<Shields>); }}>×</button></span>
@@ -271,11 +273,13 @@ function ListOptions({ sh, status, off }: { sh: Shields; status: ShieldsStatus |
 function CustomLists({ sh, status, off }: { sh: Shields; status: ShieldsStatus | null; off: boolean }) {
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
+  const [problem, setProblem] = useState('');
   const add = () => {
     const u = listUrl(url);
-    if (!u) return toast('Type the full address of a filter list, starting with https://');
-    if (sh.custom.some((c) => c.url === u)) return toast('That list is already added');
-    if (sh.custom.length >= MAX_CUSTOM_LISTS) return toast(`You can add up to ${MAX_CUSTOM_LISTS} lists`);
+    if (!u) return setProblem('Type the full address of a filter list, starting with https://');
+    if (sh.custom.some((c) => c.url === u)) return setProblem('That list is already added.');
+    if (sh.custom.length >= MAX_CUSTOM_LISTS) return setProblem(`You can add up to ${MAX_CUSTOM_LISTS} lists.`);
+    setProblem('');
     const id = `c-${Date.now().toString(36)}`;
     setSh({ custom: [...sh.custom, { id, url: u, name: name.trim() || new URL(u).hostname, on: true }] });
     setUrl('');
@@ -286,10 +290,11 @@ function CustomLists({ sh, status, off }: { sh: Shields; status: ShieldsStatus |
     <Group title="Lists by address" desc="Add any filter list by its address (AdBlock, uBlock or AdGuard syntax).">
       <div className="set-row" data-stack data-off={off || undefined}>
         <form className="inline-form adb-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
-          <input className="input" aria-label="Filter list address" placeholder="https://example.com/list.txt" value={url} data-testid="shields-custom-url" onChange={(e) => setUrl(e.target.value)} />
+          <input className="input" aria-label="Filter list address" aria-invalid={!!problem || undefined} aria-describedby={problem ? 'custom-list-problem' : undefined} placeholder="https://example.com/list.txt" value={url} data-testid="shields-custom-url" onChange={(e) => { setUrl(e.target.value); setProblem(''); }} />
           <input className="input adb-name" aria-label="Filter list name" placeholder="Name (optional)" value={name} data-testid="shields-custom-name" onChange={(e) => setName(e.target.value)} />
           <button className="btn" data-testid="shields-custom-add"><Plus size={14} /> Add</button>
         </form>
+        {problem && <p className="field-error" id="custom-list-problem" role="alert" data-testid="custom-list-problem">{problem}</p>}
       </div>
       {sh.custom.map((c) => (
         <div className="set-row" data-sub data-off={off || undefined} key={c.id} data-testid="shields-custom-row">

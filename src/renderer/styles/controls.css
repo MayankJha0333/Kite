@@ -1037,6 +1037,14 @@ select.input:disabled {
   color: var(--danger);
 }
 
+/* What is wrong with a field, in plain red text under it. The field itself stays as it is. */
+.field-error {
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
 /* A question the panel answers only when asked: a closed line of text that opens. */
 .disclosure > summary {
   width: fit-content;

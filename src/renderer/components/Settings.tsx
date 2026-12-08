@@ -268,6 +268,7 @@ function SearchEngine() {
   const [tpl, setTpl] = useState(custom ? st.searchEngine : '');
   // The box for your own engine shows only once you pick "Custom…".
   const [ownEngine, setOwnEngine] = useState(custom);
+  const [problem, setProblem] = useState('');
   return (
     <Group title="Search">
       <Row title="Search engine" desc="Where the words you type in the address bar are sent.">
@@ -288,10 +289,17 @@ function SearchEngine() {
       </Row>
       {ownEngine && (
         <Row title="Your own search engine" desc="A full https:// address with %s where the words go." stack>
-          <form className="inline-form" onSubmit={(e) => { e.preventDefault(); set({ searchEngine: tpl, searchEngineChosen: true }); toast(getS().settings.searchEngine === tpl ? 'Search engine saved' : 'Use a full https:// address with %s where the words go'); }}>
-            <input className="input" aria-label="Custom search address" placeholder="https://example.com/search?q=%s" value={tpl} data-testid="set-engine-custom" onChange={(e) => setTpl(e.target.value)} />
+          <form className="inline-form" onSubmit={(e) => {
+            e.preventDefault();
+            set({ searchEngine: tpl, searchEngineChosen: true });
+            const ok = getS().settings.searchEngine === tpl;
+            setProblem(ok ? '' : 'Use a full https:// address with %s where the words go.');
+            if (ok) toast('Search engine saved');
+          }}>
+            <input className="input" aria-label="Custom search address" aria-invalid={!!problem || undefined} aria-describedby={problem ? 'engine-problem' : undefined} placeholder="https://example.com/search?q=%s" value={tpl} data-testid="set-engine-custom" onChange={(e) => { setTpl(e.target.value); setProblem(''); }} />
             <button className="btn">Use</button>
           </form>
+          {problem && <p className="field-error" id="engine-problem" role="alert" data-testid="engine-problem">{problem}</p>}
         </Row>
       )}
       <SwitchRow title="Search suggestions" desc="Sends what you type in the address bar to your search engine." checked={st.searchSuggestions} onChange={(v) => set({ searchSuggestions: v })} testId="set-suggestions" />

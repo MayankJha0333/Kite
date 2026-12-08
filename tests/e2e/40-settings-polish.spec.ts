@@ -96,3 +96,28 @@ test.describe('settings: shortcuts', () => {
     await expect(page.getByTestId('key-btn-reopenClosed')).toHaveText('Record');
   });
 });
+
+test.describe('settings: typing mistakes show next to the field', () => {
+  test('custom engine, Exceptions and Lists by address explain themselves under the field', async ({ page }) => {
+    await openApp(page);
+    await openSettings(page, 'search');
+    await page.getByTestId('set-engine').selectOption('custom');
+    await page.getByTestId('set-engine-custom').fill('nope');
+    await page.getByTestId('set-engine-custom').press('Enter');
+    await expect(page.getByTestId('engine-problem')).toContainText('https://');
+    await expect(page.getByTestId('set-engine-custom')).toHaveAttribute('aria-invalid', 'true');
+    await page.getByTestId('set-engine-custom').fill('https://x.example/?q=%s');
+    await expect(page.getByTestId('engine-problem')).toHaveCount(0);
+    await page.getByTestId('set-engine-custom').press('Enter');
+    await expect(page.getByTestId('toast').last()).toContainText('saved');
+
+    await openSettings(page, 'privacy');
+    await page.getByTestId('shields-allow-input').fill('   ');
+    await page.getByTestId('shields-allow-add').click();
+    await expect(page.getByTestId('allow-problem')).toContainText('Type a site');
+    await page.getByTestId('shields-advanced').click();
+    await page.getByTestId('shields-custom-url').fill('ftp://nope');
+    await page.getByTestId('shields-custom-add').click();
+    await expect(page.getByTestId('custom-list-problem')).toContainText('https://');
+  });
+});
