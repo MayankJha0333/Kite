@@ -163,3 +163,17 @@ test('a paused download carries on after Kite restarts', async () => {
   expect(sha(join(dir, 'restart.zip'))).toBe(SHA);
   await again.app.close();
 });
+
+test('Move to Trash takes a finished file off the disk and out of the list', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kite-dl-'));
+  const { app, win } = await launch(undefined, [], { KITE_DOWNLOADS: dir, KITE_TEST_QUIET: '1' });
+  await start(win, `${base}/norange-trash.zip`);
+  await expect.poll(async () => (await list(win))[0]?.state, { timeout: 30000 }).toBe('completed');
+  const [entry] = await list(win);
+  expect(existsSync(join(dir, 'norange-trash.zip'))).toBe(true);
+  const problem = await win.evaluate((x) => (window as any).kite.downloadAction('trash', x), entry.id);
+  expect(problem).toBeNull();
+  expect(existsSync(join(dir, 'norange-trash.zip'))).toBe(false);
+  expect(await list(win)).toHaveLength(0);
+  await app.close();
+});

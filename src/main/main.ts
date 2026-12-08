@@ -1322,7 +1322,7 @@ function setupIpc() {
     return null;
   });
   handle('downloads:act', (_e, action: string, id?: string) =>
-    ['pause', 'resume', 'cancel', 'open', 'reveal', 'remove', 'clear', 'retry'].includes(action) ? downloads.act(action as 'pause', typeof id === 'string' ? id : undefined) : null,
+    ['pause', 'resume', 'cancel', 'open', 'reveal', 'remove', 'clear', 'retry', 'trash'].includes(action) ? downloads.act(action as 'pause', typeof id === 'string' ? id : undefined) : null,
   );
   handle('media:list', async (e, id: number) => {
     const wc = pageOf(e, id);
