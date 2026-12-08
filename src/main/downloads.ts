@@ -6,7 +6,7 @@ import { createDecipheriv } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
-  extForMime, extOf, hlsIv, isDangerousFile, isMasterPlaylist, kindForName, nameFromUrl, parseMasterPlaylist, parseMediaPlaylist, safeFileName, uniqueName, withExt,
+  extForMime, extOf, hlsIv, isDangerousFile, isMasterPlaylist, kindForName, nameFromUrl, parseMasterPlaylist, parseMediaPlaylist, plainError, safeFileName, uniqueName, withExt,
   type DownloadEntry, type HlsVariant, type ImageFormat,
 } from '../shared/downloads';
 import { hostOf } from '../shared/url';
@@ -98,7 +98,9 @@ export function createDownloads(deps: DownloadDeps) {
   }
 
   function finish(entry: DownloadEntry, state: DownloadEntry['state'], error?: string) {
-    Object.assign(entry, { state, error, speed: 0, endedAt: Date.now() });
+    // Whatever the network layer said is logged; the person sees plain words.
+    if (error) deps.log(`downloads: ${entry.name}: ${error}`);
+    Object.assign(entry, { state, error: error === undefined ? undefined : plainError(error), speed: 0, endedAt: Date.now() });
     if (state === 'completed' && entry.total < entry.received) entry.total = entry.received;
     changed(true);
     if (state === 'completed' || state === 'failed') deps.onDone(entry);

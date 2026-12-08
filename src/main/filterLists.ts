@@ -14,6 +14,7 @@ import { Worker } from 'node:worker_threads';
 import { ENGINE_VERSION } from '@ghostery/adblocker';
 import { BUILTIN_FILTERS, BUILTIN_PARAMS, hashString, RESOURCES_URL, type ListSource } from '../shared/shields';
 import type { ListStatus } from '../shared/ipc';
+import { plainError } from '../shared/downloads';
 import type { BuildJob, BuildResult } from './shieldsWorker';
 
 const MAX_BYTES = 40 * 1024 * 1024;
@@ -105,7 +106,7 @@ export function createFilterLists(deps: ListDeps) {
     } catch (err) {
       const prev = meta[src.id];
       // Keep an older copy if there is one; just remember that updating failed.
-      meta[src.id] = { url: src.url, updatedAt: prev?.url === src.url ? prev.updatedAt : 0, rules: prev?.url === src.url ? prev.rules : 0, title: prev?.title, error: (err as Error).message, checkedAt: Date.now() };
+      meta[src.id] = { url: src.url, updatedAt: prev?.url === src.url ? prev.updatedAt : 0, rules: prev?.url === src.url ? prev.rules : 0, title: prev?.title, error: `Couldn’t update: ${plainError((err as Error).message)}`, checkedAt: Date.now() };
       deps.log(`shields: ${src.id}: ${(err as Error).message}`);
     }
   }
@@ -137,7 +138,7 @@ export function createFilterLists(deps: ListDeps) {
             writeAtomic(resourcesFile, text);
             meta.__resources = { url: RESOURCES_URL, updatedAt: Date.now(), rules: 0, checkedAt: Date.now() };
           } catch (err) {
-            meta.__resources = { ...(meta.__resources ?? { url: RESOURCES_URL, updatedAt: 0, rules: 0 }), error: (err as Error).message, checkedAt: Date.now() };
+            meta.__resources = { ...(meta.__resources ?? { url: RESOURCES_URL, updatedAt: 0, rules: 0 }), error: `Couldn’t update: ${plainError((err as Error).message)}`, checkedAt: Date.now() };
           }
         })(),
       );
