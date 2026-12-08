@@ -12,7 +12,7 @@ export function VerdictChip({ verdict }: { verdict?: ExtensionVerdict }) {
   if (!verdict) return null;
   const Icon = VERDICT_ICON[verdict.level];
   return (
-    <span className="verdict-chip" data-level={verdict.level} data-testid="ext-verdict" title={verdict.reason}>
+    <span className="verdict-chip" data-level={verdict.level} data-testid="ext-verdict" title={verdict.reason} role="img" aria-label={`${VERDICT_LABEL[verdict.level]}: ${verdict.reason}`}>
       <Icon size={12} aria-hidden="true" /> {VERDICT_LABEL[verdict.level]}
     </span>
   );

@@ -1590,8 +1590,12 @@ select.input:disabled {
   box-shadow: var(--elev-2);
 }
 
-.ext-card:not([data-enabled]) > :is(.ext-card-desc, .ext-card-status),
-.ext-card:not([data-enabled]) .ext-card-title {
+.ext-card:not([data-enabled]) > .ext-card-desc {
+  color: var(--ink-3);
+}
+
+.ext-card:not([data-enabled]) .ext-card-head > .ext-icon,
+.ext-card:not([data-enabled]) .ext-card-title > h3 > .muted {
   opacity: 0.55;
 }
 

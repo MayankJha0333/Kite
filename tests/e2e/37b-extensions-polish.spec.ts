@@ -288,3 +288,22 @@ test.describe('the puzzle menu follows the menu rules', () => {
     await expect(menu).toHaveCount(0);
   });
 });
+
+test.describe('a turned-off extension', () => {
+  test('its description stays readable: the ink-3 colour, not a faded one', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await seed(page, [installed('x-1', 'Dark Pages', { enabled: false })]);
+    const desc = page.getByTestId('ext-x-1').locator('.ext-card-desc');
+    expect(await desc.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    const [own, ink3] = await desc.evaluate((el) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--ink-3)';
+      el.appendChild(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return [getComputedStyle(el).color, c];
+    });
+    expect(own).toBe(ink3);
+  });
+});
