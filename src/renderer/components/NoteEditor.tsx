@@ -148,11 +148,21 @@ function Toolbar({ editor, children }: { editor: Editor; children?: React.ReactN
           onSubmit={(e) => {
             e.preventDefault();
             const v = href.trim();
-            if (v) c().setLink({ href: /^[a-z]+:/i.test(v) ? v : `https://${v}` }).run();
+            if (v) {
+              const href = /^[a-z]+:/i.test(v) ? v : `https://${v}`;
+              // With nothing selected there is no text to link: the address becomes the link.
+              if (editor.state.selection.empty) c().insertContent({ type: 'text', text: v, marks: [{ type: 'link', attrs: { href } }] }).run();
+              else c().setLink({ href }).run();
+            }
             setLinking(false);
+            editor.commands.focus(); // the caret goes back to the note
           }}
         >
-          <input autoFocus className="input" placeholder="Paste a link and press Enter" value={href} data-testid="note-link-input" onChange={(e) => setHref(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setLinking(false)} onBlur={() => setLinking(false)} />
+          <input autoFocus className="input" placeholder="Paste a link and press Enter" value={href} data-testid="note-link-input" onChange={(e) => setHref(e.target.value)} onKeyDown={(e) => {
+              if (e.key !== 'Escape') return;
+              setLinking(false);
+              editor.commands.focus();
+            }} onBlur={() => setLinking(false)} />
         </form>
       )}
       <span className="spacer" />

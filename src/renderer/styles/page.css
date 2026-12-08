@@ -639,6 +639,7 @@ body.resizing .split-divider::after {
   font-size: var(--fs-display);
   line-height: var(--lh-display);
   font-weight: var(--fw-semibold);
+  text-overflow: ellipsis;
 }
 
 .note-title::placeholder {
