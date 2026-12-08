@@ -54,7 +54,7 @@ export function ArchivePage() {
               <button className="btn danger ghost" data-testid="archive-clear" onClick={() => setConfirm(true)}>Clear Archive…</button>
             ))}
           <span className="spacer" />
-          <span className="muted">{archive.length} {archive.length === 1 ? 'page' : 'pages'}</span>
+          {archive.length > 0 && <span className="muted" data-testid="archive-count">{archive.length.toLocaleString()} {archive.length === 1 ? 'item' : 'items'}</span>}
         </>
       }
     >

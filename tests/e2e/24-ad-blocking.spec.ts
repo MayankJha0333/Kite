@@ -47,7 +47,7 @@ test.describe('Settings → Ad blocking', () => {
     await openAdblock(page);
     await page.getByTestId('shields-custom-url').fill('not a url');
     await page.getByTestId('shields-custom-add').click();
-    await expect(page.getByTestId('toast').last()).toContainText('https://');
+    await expect(page.getByTestId('custom-list-problem')).toContainText('https://');
     await page.getByTestId('shields-custom-url').fill('https://lists.example.org/my-list.txt');
     await page.getByTestId('shields-custom-name').fill('My list');
     await page.getByTestId('shields-custom-add').click();
@@ -55,7 +55,7 @@ test.describe('Settings → Ad blocking', () => {
     await expect.poll(async () => (await shields(page)).custom).toEqual([expect.objectContaining({ url: 'https://lists.example.org/my-list.txt', name: 'My list', on: true })]);
     await page.getByTestId('shields-custom-url').fill('https://lists.example.org/my-list.txt');
     await page.getByTestId('shields-custom-add').click();
-    await expect(page.getByTestId('toast').last()).toContainText('already');
+    await expect(page.getByTestId('custom-list-problem')).toContainText('already');
     await page.getByTestId('shields-custom-row').getByRole('switch').click();
     await expect.poll(async () => (await shields(page)).custom[0].on).toBe(false);
     await page.getByLabel('Remove My list').click();

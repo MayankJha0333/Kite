@@ -5,17 +5,18 @@ import type { UpdateInfo } from '@shared/updates';
 import { AdBlockPage } from './AdBlock';
 import { ClaudeSection } from './ClaudeSettings';
 import { ARCHIVE_CHOICES, SEARCH_ENGINES, SHORTCUT_LABELS, DEFAULT_SHORTCUTS, createInitialState } from '@shared/defaults';
-import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts, setShortcut, shortcutConflict, updateSettings, LIMITS, type BackupInfo } from '@shared/settings';
+import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts, setShortcut, shortcutConflict, updateSettings, RESERVED, LIMITS, type BackupInfo } from '@shared/settings';
 import { CORNERS, DENSITIES, MARGINS, TEXT_SIZES, cornerOf, marginOf, textSizeOf } from '@shared/customize';
 import { formatShortcut, shortcutFromEvent } from '@shared/shortcuts';
 import type { Settings as S } from '@shared/types';
 import { activeSpace } from '@shared/tree';
+import { displayUrl } from '@shared/url';
 import { act, getS, setUi, toast, useKite } from '../store';
 import { bridge, isMac } from '../platform';
 import { Page, Segmented, Group, Row, SwitchRow, SearchField, Slider } from './Sheet';
 import { KiteLogo } from './KiteLogo';
 import { ThemeControls } from './ThemeEditor';
-import { actions, sleepOtherTabs, switchSpaceCmd } from '../commands';
+import { actions, sleepOtherTabs, switchSpaceCmd, undoable } from '../commands';
 import { playSound } from '../sound';
 import { checkForUpdateNow, openUpdate } from '../updateRuntime';
 
@@ -79,17 +80,17 @@ export function resolveSettings(arg: string | undefined): { tab: Tab; section: S
 }
 
 /** Sections whose name or contents match what you typed. */
-export function matchSections(query: string): Section[] {
+export function matchSections(query: string, shortcutText = ''): Section[] {
   const q = query.trim().toLowerCase();
   if (!q) return SECTIONS.map((x) => x.id);
   const parts = q.split(/\s+/);
   return SECTIONS.filter((x) => {
-    const hay = `${x.label} ${x.words}`.toLowerCase();
+    const hay = `${x.label} ${x.words} ${x.id === 'keys' ? shortcutText : ''}`.toLowerCase();
     return parts.every((p) => hay.includes(p));
   }).map((x) => x.id);
 }
 
-const RENDER: Record<Section, () => React.ReactNode> = {
+const RENDER: Record<Section, (query: string) => React.ReactNode> = {
   claude: () => <ClaudeSection />,
   search: () => <SearchEngine />,
   links: () => <Links />,
@@ -100,7 +101,7 @@ const RENDER: Record<Section, () => React.ReactNode> = {
   layout: () => <Layout />,
   adblock: () => <AdBlockPage />,
   security: () => <Security />,
-  keys: () => <Keys />,
+  keys: (q) => <Keys query={q} />,
   extensions: () => <Extensions />,
   data: () => <Data />,
   about: () => <About />,
@@ -117,7 +118,10 @@ export function SettingsPanel() {
   const setTab = (id: Tab) => setUi({ panel: 'settings', panelArg: id });
   const [query, setQuery] = useState('');
   const q = query.trim();
-  const shown = useMemo(() => matchSections(query), [query]);
+  const shortcuts = useKite((x) => x.s.settings.shortcuts);
+  // Searching also finds a shortcut by its action or its keys, so the Shortcuts tab can be filtered from here.
+  const shortcutText = useMemo(() => Object.keys(DEFAULT_SHORTCUTS).map((a) => `${SHORTCUT_LABELS[a] ?? a} ${formatShortcut(shortcuts[a] ?? '', isMac)}`).join(' '), [shortcuts]);
+  const shown = useMemo(() => matchSections(query, shortcutText), [query, shortcutText]);
   const tabs = TABS.filter((t) => t.sections.some((x) => shown.includes(x)));
   const def = TABS.find((t) => t.id === tab)!;
   const sections = def.sections.filter((x) => shown.includes(x));
@@ -195,7 +199,7 @@ export function SettingsPanel() {
               {tab === 'general' && !q && <DefaultBrowserPrompt />}
               {sections.map((id) => (
                 <section className="settings-section" key={id} data-section={id} aria-label={sectionDef(id).label}>
-                  {RENDER[id]()}
+                  {RENDER[id](q)}
                 </section>
               ))}
             </div>
@@ -267,6 +271,7 @@ function SearchEngine() {
   const [tpl, setTpl] = useState(custom ? st.searchEngine : '');
   // The box for your own engine shows only once you pick "Custom…".
   const [ownEngine, setOwnEngine] = useState(custom);
+  const [problem, setProblem] = useState('');
   return (
     <Group title="Search">
       <Row title="Search engine" desc="Where the words you type in the address bar are sent.">
@@ -287,10 +292,17 @@ function SearchEngine() {
       </Row>
       {ownEngine && (
         <Row title="Your own search engine" desc="A full https:// address with %s where the words go." stack>
-          <form className="inline-form" onSubmit={(e) => { e.preventDefault(); set({ searchEngine: tpl, searchEngineChosen: true }); toast(getS().settings.searchEngine === tpl ? 'Search engine saved' : 'Use a full https:// address with %s where the words go'); }}>
-            <input className="input" aria-label="Custom search address" placeholder="https://example.com/search?q=%s" value={tpl} data-testid="set-engine-custom" onChange={(e) => setTpl(e.target.value)} />
+          <form className="inline-form" onSubmit={(e) => {
+            e.preventDefault();
+            set({ searchEngine: tpl, searchEngineChosen: true });
+            const ok = getS().settings.searchEngine === tpl;
+            setProblem(ok ? '' : 'Use a full https:// address with %s where the words go.');
+            if (ok) toast('Search engine saved');
+          }}>
+            <input className="input" aria-label="Custom search address" aria-invalid={!!problem || undefined} aria-describedby={problem ? 'engine-problem' : undefined} placeholder="https://example.com/search?q=%s" value={tpl} data-testid="set-engine-custom" onChange={(e) => { setTpl(e.target.value); setProblem(''); }} />
             <button className="btn">Use</button>
           </form>
+          {problem && <p className="field-error" id="engine-problem" role="alert" data-testid="engine-problem">{problem}</p>}
         </Row>
       )}
       <SwitchRow title="Search suggestions" desc="Sends what you type in the address bar to your search engine." checked={st.searchSuggestions} onChange={(v) => set({ searchSuggestions: v })} testId="set-suggestions" />
@@ -299,10 +311,10 @@ function SearchEngine() {
 }
 
 function Links() {
-  const routes = useKite((x) => x.s.routes.length);
+  const routes = useKite((x) => x.s.routes.filter((r) => r.enabled && r.value.trim()).length);
   return (
     <Group title="Links from other apps" desc="Which Space, or a Little window, opens the links you click in Mail, Slack and other apps.">
-      <LinkRow title="Link routing" desc={routes ? `${plural(routes, 'rule')} decide where links open.` : 'Links open in the Space you are in. Add a rule to send some elsewhere.'} testId="settings-open-routing" onOpen={() => setUi({ panel: 'routing' })} />
+      <LinkRow title="Link routing" desc={routes ? `${plural(routes, 'rule')} decide where links open.` : 'Links open in the Space you are in. Add a rule to send some elsewhere.'} testId="settings-open-routing" onOpen={() => setUi({ panel: 'routing', panelArg: 'from-settings' })} />
     </Group>
   );
 }
@@ -431,8 +443,8 @@ function Layout() {
         <Row title="Text size" desc="Kite’s own text. Web pages keep their size.">
           <Segmented testId="set-scale" label="Text size" value={textSizeOf(st.fontScale)} onChange={(id) => set({ fontScale: TEXT_SIZES.find((t) => t.id === id)!.scale })} options={TEXT_SIZES.map((x) => ({ value: x.id, label: x.name }))} />
         </Row>
-        <Row title="Reset layout" desc="Sidebar, density, corners, margin, text size, motion and sound go back to how Kite starts.">
-          <button className="btn" data-testid="set-reset-appearance" onClick={() => { act(resetAppearance); toast('Layout reset'); }}>
+        <Row title="Reset layout" desc="Sidebar, density, corners, margin and text size here, plus motion and sound in General, go back to how Kite starts.">
+          <button className="btn" data-testid="set-reset-appearance" onClick={() => undoable('Layout reset', resetAppearance)}>
             <RotateCcw size={14} /> Reset
           </button>
         </Row>
@@ -495,8 +507,8 @@ function Security() {
           {perms.length === 0 && <p className="muted set-empty">Nothing remembered yet.</p>}
           {perms.map((p) => (
             <div className="perm-row" key={`${p.site}|${p.permission}`} data-allowed={p.allowed || undefined}>
-              <b>{p.site}</b>
-              <span>{p.allowed ? 'may' : 'may not'} {p.label}</span>
+              <b title={p.site}>{displayUrl(p.site)}</b>
+              <span title={`${p.allowed ? 'may' : 'may not'} ${p.label}`}>{p.allowed ? 'may' : 'may not'} {p.label}</span>
               <button className="icon-btn small" aria-label={`Forget the answer for ${p.site}`} title="Forget (the site will ask again)" onClick={() => bridge.forgetPermission(p.site, p.permission)}><Trash2 size={14} /></button>
             </div>
           ))}
@@ -511,7 +523,7 @@ function Security() {
       <Group title="Browsing data" desc="Clearing applies to every Space.">
         <Row title="History" desc={`${plural(historyCount, 'page')}. The command bar and the start page suggest from it.`}>
           <button className="btn" data-testid="set-open-history" onClick={() => setUi({ panel: 'history' })}>View</button>
-          <button className="btn" data-testid="set-clear-history" disabled={!historyCount} onClick={() => { act(clearHistory); toast('History cleared'); }}>Clear history</button>
+          <button className="btn" data-testid="set-clear-history" disabled={!historyCount} onClick={() => undoable('History cleared', clearHistory)}>Clear history</button>
         </Row>
         {tick('cookies', 'Cookies', 'Signs you out of sites.')}
         {tick('storage', 'Site data', 'What sites saved on this computer.')}
@@ -534,7 +546,7 @@ function Security() {
 // ---- Shortcuts ----------------------------------------------------------------------
 
 /** A shortcut as key caps: one per modifier, one for the key. */
-function Caps({ combo }: { combo: string }) {
+export function Caps({ combo }: { combo: string }) {
   const text = formatShortcut(combo, isMac);
   if (!text) return <span className="muted">None</span>;
   let keys: string[];
@@ -585,6 +597,11 @@ function Recorder({ action }: { action: string }) {
           }
           const sc = shortcutFromEvent(e, isMac);
           if (!sc) return;
+          if (RESERVED[sc]) {
+            setRec(false);
+            setTaken({ combo, text: `${formatShortcut(sc, isMac)} is ${RESERVED[sc]}. Choose other keys.` });
+            return;
+          }
           const other = shortcutConflict(getS(), action, sc);
           act((d) => void setShortcut(d, action, sc));
           setRec(false);
@@ -601,30 +618,27 @@ function Recorder({ action }: { action: string }) {
   );
 }
 
-function Keys() {
-  const [query, setQuery] = useState('');
+function Keys({ query }: { query: string }) {
   const shortcuts = useKite((x) => x.s.settings.shortcuts);
   const q = query.trim().toLowerCase();
   const all = Object.keys(DEFAULT_SHORTCUTS);
-  const shown = q ? all.filter((a) => `${SHORTCUT_LABELS[a] ?? a} ${formatShortcut(shortcuts[a] ?? '', isMac)}`.toLowerCase().includes(q)) : all;
+  const found = q ? all.filter((a) => `${SHORTCUT_LABELS[a] ?? a} ${formatShortcut(shortcuts[a] ?? '', isMac)}`.toLowerCase().includes(q)) : all;
+  // A word that names the section itself ("shortcuts") is not a filter on the rows.
+  const shown = found.length ? found : all;
   return (
     <>
       <p className="set-group-desc">
         Press Record, then the new keys. <kbd className="kbd">⌫</kbd> removes a shortcut and <kbd className="kbd">esc</kbd> cancels.
       </p>
       <div className="key-tools">
-        <SearchField value={query} onChange={setQuery} placeholder="Search shortcuts" testId="keys-search" />
-        <button className="btn" data-testid="keys-reset-all" onClick={() => { act((d) => resetShortcuts(d)); toast('Shortcuts reset'); }}>
+        <span className="spacer" />
+        <button className="btn" data-testid="keys-reset-all" onClick={() => undoable('Shortcuts reset', (d) => resetShortcuts(d))}>
           <RotateCcw size={14} /> Reset all
         </button>
       </div>
-      {shown.length === 0 ? (
-        <div className="empty" data-testid="keys-nomatch"><p>No shortcut matches “{query.trim()}”.</p></div>
-      ) : (
-        <div className="set-card key-list" data-testid="keys-list">
-          {shown.map((a) => <Recorder key={a} action={a} />)}
-        </div>
-      )}
+      <div className="set-card key-list" data-testid="keys-list">
+        {shown.map((a) => <Recorder key={a} action={a} />)}
+      </div>
       <p className="muted set-note">
         “{SHORTCUT_LABELS.littleWindow}” also works while Kite is in the background. {isMac ? '⌘1–⌘9 jump to tabs and ⌃1–⌃9 to Spaces.' : 'Ctrl+1–9 jump to tabs and Alt+1–9 to Spaces.'}
       </p>
@@ -639,7 +653,7 @@ function Extensions() {
   return (
     <Group title="Extensions and Boosts">
       <LinkRow title="Extensions" desc="Add, turn off or remove Chrome extensions." testId="settings-open-extensions" onOpen={() => setUi({ panel: 'extensions' })} />
-      <LinkRow title="Boosts" desc={`${plural(boosts, 'Boost')}. Restyle the sites you use, or hide what you never read.`} testId="settings-open-boosts" onOpen={() => setUi({ panel: 'boosts' })} />
+      <LinkRow title="Boosts" desc={boosts ? `${plural(boosts, 'Boost')}. Restyle the sites you use, or hide what you never read.` : 'Restyle the sites you use, or hide what you never read.'} testId="settings-open-boosts" onOpen={() => setUi({ panel: 'boosts', panelArg: 'from-settings' })} />
     </Group>
   );
 }
@@ -651,7 +665,7 @@ function Data() {
   return (
     <>
       <Group title="Backup and import" desc="Everything Kite knows lives in one file on this computer. No account, no server, nothing sent anywhere.">
-        <LinkRow title="Import from Another Browser" desc="Brings bookmarks, tabs, history, passwords, logins, extensions and your search engine from Chrome, Brave, Edge and others." testId="settings-import-browser" onOpen={() => setUi({ panel: 'import-browser' })} />
+        <LinkRow title="Import from another browser" desc="Brings bookmarks, tabs, history, passwords, logins, extensions and your search engine from Chrome, Brave, Edge and others." testId="settings-import-browser" onOpen={() => setUi({ panel: 'import-browser' })} />
         <LinkRow title="Import from Arc" desc="Brings your Spaces, pinned tabs, folders and Favorites." testId="settings-import-arc" onOpen={() => setUi({ panel: 'import' })} />
         <Row title="Back up" desc="Saves one file with all your Spaces, tabs, notes, Boosts and settings.">
           <button className="btn" data-testid="backup-export" onClick={async () => { if (await bridge.exportFile(`kite-backup-${new Date().toISOString().slice(0, 10)}.json`, exportBackup(getS()))) toast('Backup saved'); }}>
@@ -709,7 +723,7 @@ function Data() {
           </div>
         )}
       </Group>
-      {err && <p className="notice danger set-note" role="alert" data-testid="backup-error"><AlertTriangle size={14} /> {err}</p>}
+      {err && <p className="field-error set-note" role="alert" data-testid="backup-error">{err}</p>}
       <Group title="Start over">
         <Row title={confirm ? 'Erase everything in Kite?' : 'Reset Kite'} desc="Removes all Spaces, tabs, notes, Boosts and settings from this computer.">
           {confirm ? (

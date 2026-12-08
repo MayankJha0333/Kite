@@ -7,10 +7,11 @@ import { hostOf } from '@shared/url';
 import type { ID } from '@shared/types';
 import { act, getS, setUi, toast, useKite } from '../store';
 import { bridge, now } from '../platform';
-import { setBoostHook } from '../commands';
+import { setBoostHook, undoable } from '../commands';
 import { surface } from '../surfaces';
 import { Sheet, Field, Toggle } from './Sheet';
 import { SiteIcon } from './SiteIcon';
+import { Caps } from './Settings';
 
 setBoostHook(() => boostThisSite());
 
@@ -88,7 +89,7 @@ export function BoostEditor({ id }: { id: ID }) {
       testId="boost-editor"
       footer={
         <>
-          <button className="btn danger ghost" data-testid="boost-delete" onClick={() => { act((d) => deleteBoost(d, id)); setUi({ panel: 'boosts' }); toast(`Deleted the Boost for ${b.domain}`); }}>Delete Boost</button>
+          <button className="btn danger ghost" data-testid="boost-delete" onClick={() => { undoable(`Deleted the Boost for ${b.domain}`, (d) => deleteBoost(d, id)); setUi({ panel: 'boosts' }); }}>Delete Boost</button>
           <span className="spacer" />
           <button className="btn" onClick={() => setUi({ panel: 'boosts' })}>All Boosts</button>
           <button className="btn primary" data-testid="boost-done" onClick={() => setUi({ panel: null })}>Done</button>
@@ -149,11 +150,15 @@ export function BoostsList() {
   const enabled = useKite((st) => st.s.settings.boostsEnabled);
   const [domain, setDomain] = useState('');
   const [bad, setBad] = useState(false);
+  const combo = useKite((st) => st.s.settings.shortcuts.boostEditor ?? '');
+  // Opened from a Settings row: closing goes back to that row.
+  const back = useKite((st) => st.ui.panelArg === 'from-settings');
   return (
     <Sheet
       title="Boosts"
       subtitle="Restyle any site: hide clutter, change the font, add your own CSS."
       testId="boosts-list"
+      onClose={back ? () => setUi({ panel: 'settings', panelArg: 'extensions' }) : undefined}
       footer={
         <>
           <span className="field-inline">
@@ -196,10 +201,10 @@ export function BoostsList() {
         <input className="input" placeholder="A site to boost, like youtube.com" aria-label="Site to boost" aria-invalid={bad || undefined} aria-describedby={bad ? 'boost-new-problem' : undefined} value={domain} data-testid="boost-new-domain" onChange={(e) => { setDomain(e.target.value); setBad(false); }} />
         <button className="btn primary" data-testid="boost-new"><Plus size={14} /> Add Boost</button>
       </form>
-      {bad && <p className="notice danger" role="alert" id="boost-new-problem">That is not a site address. Type one like news.example.com.</p>}
+      {bad && <p className="field-error" role="alert" id="boost-new-problem">{domain.trim() ? 'That is not a site address. Type one like news.example.com.' : 'Type a site, like youtube.com.'}</p>}
       {boosts.length === 0 && (
         <div className="empty">
-          <p>No Boosts yet. Add a site above, or open one and press <span className="keys"><kbd className="kbd">⌘</kbd><kbd className="kbd">⌥</kbd><kbd className="kbd">B</kbd></span>.</p>
+          <p>No Boosts yet. Add a site above{combo ? <>, or open one and press <Caps combo={combo} /></> : ''}.</p>
         </div>
       )}
       {boosts.length > 0 && (

@@ -52,7 +52,7 @@ test.describe('Shields and privacy settings', () => {
     await expect(page.getByTestId('shields-allow-list').locator('.chip')).toHaveText(['example.com ×']);
     await page.getByTestId('shields-allow-input').fill('not a site!');
     await page.getByTestId('shields-allow-add').click();
-    await expect(page.getByTestId('toast').last()).toContainText('example.com');
+    await expect(page.getByTestId('allow-problem')).toContainText('example.com');
     await expect(page.getByTestId('shields-allow-list').locator('.chip')).toHaveCount(1);
     await page.getByLabel('Remove example.com').click();
     await expect(page.getByTestId('shields-allow-list').locator('.chip')).toHaveCount(0);
@@ -176,7 +176,7 @@ test.describe('Downloads panel', () => {
     await openApp(page);
     await newTab(page, 'https://video.example.com');
     await page.keyboard.press(`${MOD}+Shift+j`);
-    await expect(page.getByTestId('page-media')).toContainText('No downloadable video');
+    await expect(page.getByTestId('page-media')).toContainText('Nothing on this page to save');
     await hooks(page, 't.media = arg', [
       { url: 'https://cdn.example.com/clip.mp4', kind: 'video', mime: 'video/mp4', size: 8_400_000, label: 'clip.mp4' },
       { url: 'https://cdn.example.com/master.m3u8', kind: 'stream', mime: 'application/vnd.apple.mpegurl', size: 0, label: 'master.m3u8' },

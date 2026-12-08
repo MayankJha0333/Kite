@@ -190,10 +190,6 @@
   outline-offset: 0;
 }
 
-.input[aria-invalid='true'] {
-  box-shadow: inset 0 0 0 1px var(--danger);
-}
-
 .input[aria-invalid='true']:focus-visible {
   outline-color: var(--danger);
 }
@@ -1056,6 +1052,14 @@ select.input:disabled {
   color: var(--danger);
 }
 
+/* What is wrong with a field, in plain red text under it. The field itself stays as it is. */
+.field-error {
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
 /* A question the panel answers only when asked: a closed line of text that opens. */
 .disclosure > summary {
   width: fit-content;
@@ -1301,6 +1305,22 @@ select.input:disabled {
   font-family: inherit;
   text-align: left;
   cursor: default;
+}
+
+.dl-name {
+  display: flex;
+  min-width: 0;
+}
+
+.dl-stem {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-ext {
+  flex: none;
 }
 
 .dl-name:not(:disabled):hover {
