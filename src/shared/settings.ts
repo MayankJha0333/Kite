@@ -45,6 +45,20 @@ export function resetAppearance(s: AppState): void {
   for (const k of keys) (s.settings as unknown as Record<string, unknown>)[k] = d[k];
 }
 
+/** Keys the system or Kite itself already uses, and what they do. The recorder refuses them. */
+export const RESERVED: Record<string, string> = {
+  'mod+c': 'Copy',
+  'mod+v': 'Paste',
+  'mod+x': 'Cut',
+  'mod+z': 'Undo',
+  'mod+shift+z': 'Redo',
+  'mod+a': 'Select All',
+  'mod+q': 'Quit Kite',
+  'mod+h': 'Hide Kite',
+  'mod+m': 'Minimize',
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [[`mod+${n}`, `Tab ${n}`], [`ctrl+${n}`, `Space ${n}`]])),
+};
+
 /** Which other action already uses this shortcut (or null). */
 export function shortcutConflict(s: AppState, action: string, combo: string): string | null {
   if (!combo) return null;

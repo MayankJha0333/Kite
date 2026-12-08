@@ -83,3 +83,16 @@ test.describe('settings: search engine', () => {
     expect(field.y - (title.y + title.height)).toBeLessThan(60);
   });
 });
+
+test.describe('settings: shortcuts', () => {
+  test('the recorder refuses keys the system already uses', async ({ page }) => {
+    await openApp(page);
+    await openSettings(page, 'keys');
+    const before = await page.getByTestId('key-caps-reopenClosed').textContent();
+    await page.getByTestId('key-btn-reopenClosed').click();
+    await page.keyboard.press(`${MOD}+c`);
+    await expect(page.getByTestId('key-warn')).toContainText('is Copy');
+    await expect(page.getByTestId('key-caps-reopenClosed')).toHaveText(before!);
+    await expect(page.getByTestId('key-btn-reopenClosed')).toHaveText('Record');
+  });
+});
