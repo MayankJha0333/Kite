@@ -6,7 +6,7 @@ import { partitionForSpace, partitionForTab } from '@shared/profiles';
 import { activeSpace } from '@shared/tree';
 import { locate } from '@shared/tree';
 import type { ID } from '@shared/types';
-import { act, getS, getUi, markLoaded, setUi, toast, unload, useKite } from './store';
+import { act, actWithPatches, applyInverse, getS, getUi, markLoaded, setUi, toast, unload, useKite } from './store';
 import { createFolder, deleteFolder, setAllFolders } from '@shared/folders';
 import { createSpace, inClaudeSpace, nthSpace, stepSpace, switchSpace } from '@shared/spaces';
 import { clearToday, runAutoArchive } from '@shared/archive';
@@ -209,11 +209,12 @@ export function closeItemCmd(id: ID) {
   if (next) selectItem(next);
 }
 
-/** Run a change and offer Undo (restores the whole state from before). */
+/** Run a change and offer Undo. Undo reverses only what this change touched, so anything done since stays. */
 export function undoable(label: string, fn: (d: AppState) => void) {
-  const before = getS();
-  act(fn);
-  toast(label, 'Undo', () => useKite.setState({ s: before }));
+  const inverse = actWithPatches(fn);
+  toast(label, 'Undo', () => {
+    if (!applyInverse(inverse)) toast('Couldn’t undo that change');
+  });
 }
 
 export function newFolderCmd(opts: { items?: ID[]; parentId?: ID | null } = {}) {
