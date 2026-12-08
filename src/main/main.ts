@@ -837,6 +837,21 @@ function sendOpen(host: WebContents, req: OpenRequest) {
   host.send('open-request', req);
 }
 
+/** An alert over the window that shows the page, for a failure the person should hear about. */
+function tellProblem(host: WebContents, message: string) {
+  const win = BrowserWindow.fromWebContents(host) ?? mainWindow ?? undefined;
+  const opts = { type: 'warning' as const, message, buttons: ['OK'] };
+  void (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
+}
+
+/** Why a file couldn't be written, in words a person can act on (the system's own text goes to the error log). */
+function plainWriteError(err: unknown): string {
+  const code = (err as NodeJS.ErrnoException).code;
+  if (code === 'ENOSPC') return 'The disk is full.';
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') return 'Kite isn’t allowed to save there. Choose another folder.';
+  return 'Choose another folder and try again.';
+}
+
 /** "Save Page As…": a complete web page (HTML plus the files it needs) where you choose. */
 async function savePage(wc: WebContents): Promise<string | null> {
   if (wc.isDestroyed()) return 'That page is gone.';
@@ -852,7 +867,7 @@ async function savePage(wc: WebContents): Promise<string | null> {
     return null;
   } catch (err) {
     errorLog(`save page failed: ${(err as Error).message}`);
-    return `Couldn’t save the page: ${(err as Error).message}`;
+    return `Couldn’t save the page. ${plainWriteError(err)}`;
   }
 }
 
@@ -897,7 +912,7 @@ async function capturePage(wc: WebContents, full: boolean): Promise<{ value: { p
     }
   } catch (err) {
     errorLog(`capture failed: ${(err as Error).message}`);
-    return { error: `Couldn’t capture the page: ${(err as Error).message}` };
+    return { error: 'Couldn’t capture the page. Try again.' };
   }
   if (img.isEmpty()) return { error: 'Nothing to capture yet. Let the page finish loading.' };
   const title = (wc.getTitle() || 'page').replace(/[/\\:*?"<>|]+/g, '-').trim().slice(0, 80) || 'page';
@@ -910,7 +925,7 @@ async function capturePage(wc: WebContents, full: boolean): Promise<{ value: { p
   try {
     writeFileSync(path, png);
   } catch (err) {
-    return { error: `Couldn’t save the capture: ${(err as Error).message}` };
+    return { error: `Couldn’t save the capture. ${plainWriteError(err)}` };
   }
   // The picture is saved by now, so a clipboard that refuses it doesn’t make the capture fail.
   try {
@@ -1125,7 +1140,7 @@ function hardenWebview(contents: WebContents) {
       { label: 'Reload', click: () => contents.reload() },
       { type: 'separator' },
       { label: 'Boost This Site…', click: () => sendShortcut(host, 'boostEditor') },
-      { label: 'Save Page As…', click: () => void savePage(contents) },
+      { label: 'Save Page As…', click: () => void savePage(contents).then((problem) => problem && tellProblem(host, problem)) },
       { label: 'Print…', click: () => contents.print() },
       { type: 'separator' },
       { label: 'View Page Source', enabled: isWebUrl(contents.getURL()), click: () => sendShortcut(host, 'viewSource') },
