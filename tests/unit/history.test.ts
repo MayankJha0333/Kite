@@ -88,6 +88,29 @@ describe('site icons', () => {
   });
 });
 
+describe('rememberSiteIcons', () => {
+  it('stamps several sites in one pass, leaves icons that exist, and ignores hosts it was not given', async () => {
+    const { createInitialState } = await import('@shared/defaults');
+    const { newTab, rememberSiteIcons, recordVisit } = await import('@shared/ops');
+    const s = createInitialState();
+    const a = newTab(s, { url: 'https://a.example/x', now: 1 });
+    const b = newTab(s, { url: 'https://b.example', now: 2 });
+    const c = newTab(s, { url: 'https://c.example', now: 3 });
+    recordVisit(s, 'https://a.example/old', 'A', 4);
+    recordVisit(s, 'https://b.example/old', 'B', 5);
+    recordVisit(s, 'https://c.example/old', 'C', 6);
+    (s.items[b] as { favicon?: string }).favicon = 'data:own';
+    rememberSiteIcons(s, new Map([['a.example', 'icon-a'], ['b.example', 'icon-b']]));
+    const fav = (id: string) => (s.items[id] as { favicon?: string }).favicon;
+    expect(fav(a)).toBe('icon-a');
+    expect(fav(b)).toBe('data:own');
+    expect(fav(c)).toBeUndefined();
+    expect(s.history.find((h) => h.url === 'https://a.example/old')?.favicon).toBe('icon-a');
+    expect(s.history.find((h) => h.url === 'https://b.example/old')?.favicon).toBe('icon-b');
+    expect(s.history.find((h) => h.url === 'https://c.example/old')?.favicon).toBeUndefined();
+  });
+});
+
 describe('iconFromHtml', () => {
   it('picks the declared icon, preferring SVG and larger sizes, and resolves it against the page', async () => {
     const { iconFromHtml } = await import('@shared/siteIcon');

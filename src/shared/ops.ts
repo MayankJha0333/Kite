@@ -115,12 +115,25 @@ export function updateTab(s: AppState, id: ID, patch: Partial<Pick<TabItem, 'url
   if (patch.favicon) rememberFavicon(s, t.url, patch.favicon);
 }
 
-/** An icon found for a site (not reported by a page): give it to every tab and history entry of that site that has none. */
+/** Icons found for sites (not reported by a page), by host: give each to every tab and history entry of that site that has none. One pass over the state, however many icons arrive. */
+export function rememberSiteIcons(s: AppState, byHost: Map<string, string>): void {
+  if (!byHost.size) return;
+  for (const it of Object.values(s.items)) {
+    if (it.kind !== 'tab' || it.favicon) continue;
+    const icon = byHost.get(hostOf(it.url) ?? '');
+    if (icon) it.favicon = icon;
+  }
+  for (const h of s.history) {
+    if (h.favicon) continue;
+    const icon = byHost.get(hostOf(h.url) ?? '');
+    if (icon) h.favicon = icon;
+  }
+}
+
+/** An icon found for one site. */
 export function rememberSiteIcon(s: AppState, url: string, favicon: string): void {
   const host = hostOf(url);
-  if (!host) return;
-  for (const it of Object.values(s.items)) if (it.kind === 'tab' && !it.favicon && hostOf(it.url) === host) it.favicon = favicon;
-  for (const h of s.history) if (!h.favicon && hostOf(h.url) === host) h.favicon = favicon;
+  if (host) rememberSiteIcons(s, new Map([[host, favicon]]));
 }
 
 /** Keep a site's icon on its history entries (the page's own, or the site's for entries that have none). */
