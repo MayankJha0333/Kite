@@ -134,8 +134,12 @@
   color: inherit;
 }
 
+.cb-row[data-on] .cb-row-meta {
+  color: #fff;
+}
+
 .cb-row[data-on] .cb-row-sub {
-  color: rgb(255 255 255 / 0.6);
+  color: rgb(255 255 255 / 0.8);
 }
 
 .cb-row-icon {
@@ -174,7 +178,8 @@
 
 .cb-row-sub {
   flex: 1 1 0;
-  color: rgb(255 255 255 / 0.33);
+  /* 0.55 keeps an address at 4.5:1 or better on the bar, even over a white page. */
+  color: rgb(255 255 255 / 0.55);
   font: var(--arc-font-command-row);
 }
 
@@ -196,7 +201,7 @@
   align-items: center;
   gap: 9px;
   margin-left: auto;
-  color: rgb(255 255 255 / 0.45);
+  color: rgb(255 255 255 / 0.6);
   font: var(--arc-font-command-action);
   white-space: nowrap;
 }
