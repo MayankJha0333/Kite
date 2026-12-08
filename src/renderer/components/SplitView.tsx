@@ -105,16 +105,8 @@ export function SplitChrome({ split }: { split: SplitItem }) {
                   </button>
                 </div>
               </div>
-              <div className="pane-nav pane-end">
-                {focused && (
-                  <button className="pane-btn" aria-label="Stack or place side by side" onClick={() => act((d) => setOrientation(d, split.id, vertical ? 'row' : 'column'))}>
-                    <SFSymbol name="square.split.2x1" size={14} weight="medium" />
-                  </button>
-                )}
-                <button className="pane-btn" aria-label="Close pane" onClick={() => closeItemCmd(id)}>
-                  <SFSymbol name="xmark" size={14} weight="medium" />
-                </button>
-              </div>
+              {/* Balances the buttons on the left so the address stays centered. */}
+              <div className="pane-nav pane-end" aria-hidden="true" />
             </div>
           </div>
         );

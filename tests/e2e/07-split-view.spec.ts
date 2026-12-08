@@ -92,6 +92,15 @@ test.describe('split view', () => {
     expect(split2.sizes).toEqual([0.5, 0.5]);
   });
 
+  test('a pane header has one Close and one way to flip the split', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await splitWith(page, 'b.com');
+    await page.getByTestId('pane-handle-0').hover();
+    await expect(page.getByTestId('pane-0').getByRole('button', { name: 'Close pane' })).toHaveCount(1);
+    await expect(page.getByTestId('pane-0').getByRole('button', { name: /^(Stack top and bottom|Place side by side)$/ })).toHaveCount(1);
+  });
+
   test('drag a sidebar tab onto the page to split with it', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'one.com');
