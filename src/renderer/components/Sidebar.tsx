@@ -217,9 +217,9 @@ function UrlPill() {
   // Anything less than secure keeps its warning up front.
   const warn = level === 'insecure' || level === 'broken';
   const siteButton = (
-    <span
+    <button
+      type="button"
       className="url-sec"
-      role="button"
       aria-label="About this site"
       title="About this site"
       data-level={level}
@@ -231,34 +231,39 @@ function UrlPill() {
       }}
     >
       {warn ? <SecurityIcon level={level} /> : <Info size={14} className="url-lock" />}
-    </span>
+    </button>
   );
   return (
-    <button
+    <div
       className="url-pill"
+      role="group"
+      aria-label="Address"
       data-testid="url-pill"
       onClick={actions.editUrl}
       onContextMenu={(e) => tab && openMenu(e, [{ label: 'Copy URL', onSelect: actions.copyUrl }])}
       title={tab?.url ?? 'Search or enter address'}
     >
-      {!tab && <Search size={14} className="url-lock" />}
       {tab && warn && siteButton}
-      <UrlText url={tab?.url ?? null} remembered={tab?.extension} />
+      {/* The address is the one real button to edit it with; a click anywhere else on the pill does the same. */}
+      <button type="button" className="url-text-btn">
+        {!tab && <Search size={14} className="url-lock" />}
+        <UrlText url={tab?.url ?? null} remembered={tab?.extension} />
+      </button>
       {tab && blocked > 0 && (
-        <span className="url-shield" role="button" aria-label={`${blocked} blocked on this page`} title={`${blocked} blocked on this page`} data-testid="url-blocked" onClick={(e) => { e.stopPropagation(); actions.siteInfo(); }}>
+        <button type="button" className="url-shield" aria-label={`${blocked} blocked on this page`} title={`${blocked} blocked on this page`} data-testid="url-blocked" onClick={(e) => { e.stopPropagation(); actions.siteInfo(); }}>
           <ShieldCheck size={12} />
           <span className="badge">{blocked > 99 ? '99+' : blocked}</span>
-        </span>
+        </button>
       )}
       {tab && zoom !== 100 && (
-        <span className="url-shield url-zoom" role="button" title="Zoomed · click for actual size" data-testid="url-zoom" onClick={(e) => { e.stopPropagation(); actions.zoomReset(); }}>
+        <button type="button" className="url-shield url-zoom" aria-label={`Zoomed to ${zoom}%. Back to actual size`} title="Zoomed · click for actual size" data-testid="url-zoom" onClick={(e) => { e.stopPropagation(); actions.zoomReset(); }}>
           <span className="badge">{zoom}%</span>
-        </span>
+        </button>
       )}
       {boosted && (
-        <span
+        <button
+          type="button"
           className="url-boost"
-          role="button"
           aria-label="A Boost is changing this site"
           title="A Boost is changing this site"
           data-testid="url-boost"
@@ -268,10 +273,10 @@ function UrlPill() {
           }}
         >
           <Wand2 size={14} />
-        </span>
+        </button>
       )}
       {tab && !warn && siteButton}
-    </button>
+    </div>
   );
 }
 

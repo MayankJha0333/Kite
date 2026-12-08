@@ -210,6 +210,39 @@
   flex: none;
 }
 
+/* The address itself: a real button inside the pill, filling it, so the keyboard can reach it. */
+.url-text-btn {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: inherit;
+}
+
+/* The buttons inside the pill keep the chips' own look (they were spans). */
+button.url-sec,
+button.url-shield,
+button.url-boost {
+  border: 0;
+  background: none;
+  font: inherit;
+}
+
+button.url-sec,
+button.url-boost {
+  padding: 0;
+}
+
 .url-text {
   flex: 1;
   min-width: 0;

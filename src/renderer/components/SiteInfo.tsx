@@ -64,13 +64,23 @@ export function SiteInfo() {
     if (!open) return;
     void bridge.permissions().then(setPerms);
     const off = bridge.onPermissions(setPerms);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setUi({ siteInfo: false });
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setUi({ siteInfo: false });
+      // Back where it came from, for the keyboard.
+      document.querySelector<HTMLElement>('[data-testid="url-security"]')?.focus();
+    };
     window.addEventListener('keydown', key);
     return () => {
       off();
       window.removeEventListener('keydown', key);
     };
   }, [open]);
+
+  // Opened from the keyboard, focus moves into the popover.
+  useEffect(() => {
+    if (shown) box.current?.querySelector<HTMLElement>('button, [href], summary')?.focus();
+  }, [shown]);
 
   // It hangs under the address field it was opened from and grows from the button that
   // opened it. (Without a field to hang from, e.g. opened from the command bar with the
