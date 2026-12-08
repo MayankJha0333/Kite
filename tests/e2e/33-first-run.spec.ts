@@ -189,7 +189,7 @@ test.describe('first run', () => {
     await expect(page.getByTestId('welcome')).toHaveAttribute('data-entrance', 'true');
     // Only opacity and a short rise; the string is drawn by scaling.
     const moving = await page.getByTestId('welcome').evaluate((el) => [...new Set(el.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName))].sort());
-    expect(moving.every((n) => ['first-run-rise', 'first-run-draw'].includes(n))).toBe(true);
+    expect(moving.every((n) => ['first-run-rise', 'first-run-draw', 'fade-in'].includes(n))).toBe(true);
     await page.getByTestId('welcome-next').click();
     // Moving between steps starts nothing.
     expect(await page.getByTestId('welcome').evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
@@ -220,6 +220,8 @@ test.describe('first run', () => {
       await page.setViewportSize(viewport);
       await firstLaunch(page);
       for (let i = 0; i < 3; i++) {
+        // The footer is sticky, so a tall step is checked scrolled to its end, where nothing is tucked under it.
+        await page.locator('.first-run-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight; });
         await expectTidy(page, '[data-testid=welcome]', `first run, step ${i + 1}`);
         if (viewport.width >= 1000) {
           // One screen: nothing to scroll to.
@@ -229,6 +231,20 @@ test.describe('first run', () => {
       }
     });
   }
+
+  test('the main button is at the same place on every step and stays in view in a small window', async ({ page }) => {
+    await page.setViewportSize({ width: 760, height: 560 });
+    await firstLaunch(page);
+    const ys: number[] = [];
+    for (const id of ['welcome-next', 'welcome-next', 'welcome-done']) {
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => 0))));
+      const box = (await page.getByTestId(id).boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(560);
+      ys.push(Math.round(box.y));
+      if (id === 'welcome-next') await page.getByTestId(id).click();
+    }
+    expect(ys).toEqual([ys[0], ys[0], ys[0]]);
+  });
 });
 
 /** The saved state once the app has had something to save (a new profile is not written until it changes). */

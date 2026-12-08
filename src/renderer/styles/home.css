@@ -920,8 +920,9 @@
   flex-direction: column;
   align-items: flex-start;
   width: min(560px, calc(100% - 64px));
+  min-height: 100%;
   margin: 0 auto;
-  padding: clamp(24px, 9vh, 96px) 0 32px;
+  padding: clamp(24px, 9vh, 96px) 0 0;
 }
 
 /* The looks as two short rows, so the step still fits one screen. */
@@ -1143,7 +1144,12 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  margin-top: 28px;
+  /* The buttons sit at the foot of the window on every step, and stay in view when a step is taller than it. */
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: 12px 0 16px;
+  background: linear-gradient(to bottom, transparent, var(--chrome-mid) 12px);
 }
 
 .first-run-progress {
@@ -1189,6 +1195,8 @@
 
 .first-run[data-entrance] .first-run-foot {
   animation-delay: calc(160ms * var(--speed, 1));
+  /* A fade only: the footer is pinned to the window's foot, so a rise would add scrollable overflow. */
+  animation-name: fade-in;
 }
 
 .first-run[data-entrance] .first-run-string {
