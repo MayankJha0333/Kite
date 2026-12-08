@@ -11,6 +11,7 @@ import {
   Menu,
   nativeTheme,
   net,
+  screen,
   session,
   shell,
   webContents as allWebContents,
@@ -361,10 +362,66 @@ function lockKiteWindow(win: BrowserWindow) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 }
 
+/** Where the main window was left: its normal size and place, and whether it was maximized or full screen. */
+interface SavedWindow {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  maximized: boolean;
+  fullscreen: boolean;
+}
+const windowFile = () => join(app.getPath('userData'), 'window.json');
+/** Tests start at the default size, unless one asks to see the window remembered (KITE_TEST_WINDOW_STATE). */
+const remembersWindow = !process.env.KITE_TEST || !!process.env.KITE_TEST_WINDOW_STATE;
+
+/** The saved window, if it still fits on a screen that is connected (at least 100 x 100 of it showing). */
+function readWindowState(): SavedWindow | null {
+  if (!remembersWindow) return null;
+  try {
+    const raw = JSON.parse(readFileSync(windowFile(), 'utf8')) as Partial<SavedWindow>;
+    const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null);
+    const [x, y, width, height] = [n(raw.x), n(raw.y), n(raw.width), n(raw.height)];
+    if (x === null || y === null || width === null || height === null || width < 720 || height < 480 || width > 20000 || height > 20000) return null;
+    const area = screen.getDisplayMatching({ x, y, width, height }).workArea;
+    const shownW = Math.min(x + width, area.x + area.width) - Math.max(x, area.x);
+    const shownH = Math.min(y + height, area.y + area.height) - Math.max(y, area.y);
+    if (shownW < 100 || shownH < 100) return null;
+    return { x, y, width, height, maximized: raw.maximized === true, fullscreen: raw.fullscreen === true };
+  } catch {
+    return null;
+  }
+}
+
+function keepWindowState(win: BrowserWindow) {
+  if (!remembersWindow) return;
+  const save = () => {
+    if (win.isDestroyed()) return;
+    const b = win.getNormalBounds();
+    try {
+      writeFileSync(windowFile(), JSON.stringify({ ...b, maximized: win.isMaximized(), fullscreen: win.isFullScreen() } satisfies SavedWindow));
+    } catch {
+      /* the window is only a convenience */
+    }
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(save, 500);
+  };
+  for (const ev of ['resize', 'move', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'] as const) win.on(ev as 'resize', soon);
+  win.on('close', () => {
+    clearTimeout(timer);
+    save();
+  });
+}
+
 function createMainWindow(): BrowserWindow {
+  const saved = readWindowState();
   const win = new BrowserWindow({
-    width: 1360,
-    height: 880,
+    width: saved?.width ?? 1360,
+    height: saved?.height ?? 880,
+    ...(saved ? { x: saved.x, y: saved.y } : {}),
     minWidth: 720,
     minHeight: 480,
     title: 'Kite',
@@ -376,7 +433,12 @@ function createMainWindow(): BrowserWindow {
     webPreferences: baseWebPreferences(),
   });
   lockKiteWindow(win);
-  win.once('ready-to-show', () => present(win));
+  keepWindowState(win);
+  win.once('ready-to-show', () => {
+    if (saved?.fullscreen) win.setFullScreen(true);
+    else if (saved?.maximized) win.maximize();
+    present(win);
+  });
   win.loadURL(rendererUrl());
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;

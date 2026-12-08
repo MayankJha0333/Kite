@@ -493,3 +493,15 @@ test('opening a saved .html file with Kite opens it in a tab', async () => {
   await expect(win.locator('[data-testid^="row-"][data-title="Saved Page"]')).toHaveCount(1, { timeout: 15000 });
   await app.close();
 });
+
+test('the window comes back at the size and place it was left', async () => {
+  const env = { KITE_TEST_WINDOW_STATE: '1' };
+  const first = await launch(undefined, [], env);
+  await first.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 80, y: 90, width: 900, height: 700 }));
+  await first.win.waitForTimeout(800);
+  await first.app.close();
+  const second = await launch(first.userData, [], env);
+  const b = await second.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
+  expect(b).toMatchObject({ x: 80, y: 90, width: 900, height: 700 });
+  await second.app.close();
+});
