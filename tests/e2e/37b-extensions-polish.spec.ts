@@ -151,8 +151,6 @@ test.describe('extension side panel', () => {
   });
 });
 
-const focusedId = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName);
-
 test.describe('keyboard focus keeps its place', () => {
   test('Remove: Keep takes focus when asked, and the trash button gets it back', async ({ page }) => {
     await openApp(page);

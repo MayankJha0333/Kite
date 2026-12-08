@@ -459,6 +459,11 @@ select.input:disabled {
   pointer-events: none;
 }
 
+/* A row that is off is already dimmed as a whole. */
+[data-off] .toggle:disabled {
+  opacity: 1;
+}
+
 /* ==== Slider ================================================================== */
 
 /* A native range input, so arrow keys, Home and End work. The part left of the knob is
