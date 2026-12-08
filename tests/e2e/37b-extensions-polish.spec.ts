@@ -254,3 +254,24 @@ test.describe('Extensions page: first visit', () => {
     await expect(page.getByTestId('ext-store-add')).toHaveClass(/primary/);
   });
 });
+
+test.describe('the puzzle menu follows the menu rules', () => {
+  test('it opens without animation, rows are 24px with a hover, and it fades out before it goes', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Dark Pages')]);
+    await page.getByTestId('btn-extensions').click();
+    const menu = page.getByTestId('ext-menu');
+    await expect(menu).toBeVisible();
+    expect(await menu.evaluate((el) => el.getAnimations().length)).toBe(0);
+    const h = (sel: string) => menu.locator(sel).first().evaluate((el) => el.getBoundingClientRect().height);
+    expect(await h('.ext-menu-main')).toBe(24);
+    expect(await h('[data-testid=ext-menu-manage]')).toBe(24);
+    const manage = menu.getByTestId('ext-menu-manage');
+    const rest = await manage.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await manage.hover();
+    await expect.poll(() => manage.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(rest);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveAttribute('data-leaving', 'true');
+    await expect(menu).toHaveCount(0);
+  });
+});

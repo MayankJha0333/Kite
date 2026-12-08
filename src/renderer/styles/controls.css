@@ -2025,7 +2025,21 @@ select.input:disabled {
   border-radius: var(--r-lg);
   background: var(--surface-2);
   box-shadow: var(--elev-2);
-  animation: arrive var(--t-pop) var(--ease-out);
+  transition: opacity var(--t-fast) var(--ease-out);
+}
+
+.ext-menu[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ext-menu .ext-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.ext-menu .menu-item:hover {
+  background: var(--fill-hover);
 }
 
 .ext-menu-row {
@@ -2040,7 +2054,7 @@ select.input:disabled {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: var(--h-lg);
+  height: var(--h-sm);
   padding: 0 6px;
   border: 0;
   border-radius: var(--r-xs);
