@@ -39,7 +39,7 @@ export function updateSpace(s: AppState, id: ID, patch: { name?: string; icon?: 
   const sp = s.spaces.find((x) => x.id === id);
   if (!sp) return;
   if (patch.name !== undefined && patch.name.trim()) sp.name = patch.name.trim();
-  if (patch.icon !== undefined && patch.icon.trim()) sp.icon = [...patch.icon.trim()].slice(0, 2).join('');
+  if (patch.icon !== undefined && patch.icon.trim()) sp.icon = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(patch.icon.trim())].slice(0, 2).map((g) => g.segment).join('');
   if (patch.isolated !== undefined) sp.isolated = patch.isolated || undefined;
   if ('archiveAfterMs' in patch) sp.archiveAfterMs = patch.archiveAfterMs;
 }
