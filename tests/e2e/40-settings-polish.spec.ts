@@ -143,3 +143,24 @@ test.describe('settings: error style', () => {
     await expect(page.locator('.notice.danger')).toHaveCount(0);
   });
 });
+
+test.describe('settings: link routing input', () => {
+  test('an empty or malformed site is flagged and not counted in Settings', async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press('Meta+t');
+    await page.getByTestId('cb-input').fill('link routing');
+    await page.keyboard.press('Enter');
+    await page.getByTestId('route-add').click();
+    await page.getByTestId('route-value').focus();
+    await page.getByTestId('route-test').focus();
+    await expect(page.getByTestId('route-problem')).toContainText('Type a site');
+    await page.getByTestId('route-value').fill('spotify.com');
+    await expect(page.getByTestId('route-problem')).toHaveCount(0);
+    await page.getByTestId('route-value').fill('');
+    await page.getByTestId('route-test').focus();
+    await expect(page.getByTestId('route-problem')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Done' }).click();
+    await openSettings(page, 'links');
+    await expect(page.getByTestId('settings-open-routing')).toContainText('Add a rule');
+  });
+});

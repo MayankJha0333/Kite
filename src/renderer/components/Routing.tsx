@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, Trash2, ArrowUp, ArrowDown, ArrowRight, Check } from 'lucide-react';
 import { addRoute, deleteRoute, MATCH_LABELS, moveRoute, routeFor, updateRoute } from '@shared/routing';
+import { siteKey } from '@shared/shields';
 import type { RouteMatchType, RouteTarget } from '@shared/types';
 import { act, setUi, toast, useKite } from '../store';
 import { undoable } from '../commands';
@@ -22,6 +23,9 @@ export function RoutingPanel() {
   const fallback = useKite((st) => st.s.settings.externalLinksTarget);
   const s = useKite((st) => st.s);
   const [test, setTest] = useState('');
+  // Rules whose site box was left empty or malformed when you moved away from it.
+  const [bad, setBad] = useState<Set<string>>(new Set());
+  const mark = (id: string, on: boolean) => setBad((b) => { const n = new Set(b); if (on) n.add(id); else n.delete(id); return n; });
   const [isDefault, setIsDefault] = useState<boolean | null>(null);
   useEffect(() => {
     void bridge.isDefaultBrowser().then(setIsDefault);
@@ -92,13 +96,14 @@ export function RoutingPanel() {
           </div>
         )}
         {routes.map((r, i) => (
-          <div key={r.id} className="route-row" data-testid="route-row" data-enabled={r.enabled || undefined}>
+          <div key={r.id}>
+          <div className="route-row" data-testid="route-row" data-enabled={r.enabled || undefined}>
             <select className="select" aria-label="How to match" value={r.matchType} data-testid="route-match" onChange={(e) => act((d) => updateRoute(d, r.id, { matchType: e.target.value as RouteMatchType }))}>
               {Object.entries(MATCH_LABELS).map(([k, v]) => (
                 <option key={k} value={k}>{v}</option>
               ))}
             </select>
-            <input className="input" aria-label="What to match" placeholder={r.matchType === 'host' ? 'spotify.com' : r.matchType === 'contains' ? 'meet.google' : 'github.com/my-team'} value={r.value} data-testid="route-value" onChange={(e) => act((d) => updateRoute(d, r.id, { value: e.target.value }))} />
+            <input className="input" aria-label="What to match" placeholder={r.matchType === 'host' ? 'e.g. spotify.com' : r.matchType === 'contains' ? 'e.g. meet.google' : 'e.g. github.com/my-team'} value={r.value} data-testid="route-value" aria-invalid={bad.has(r.id) || undefined} aria-describedby={bad.has(r.id) ? `route-problem-${r.id}` : undefined} onBlur={() => mark(r.id, r.matchType === 'host' && !siteKey(r.value))} onChange={(e) => { mark(r.id, false); act((d) => updateRoute(d, r.id, { value: e.target.value })); }} />
             <ArrowRight size={14} className="route-arrow" aria-label="opens in" />
             <select className="select" aria-label="Where it opens" value={targetValue(r.target)} data-testid="route-target" onChange={(e) => act((d) => updateRoute(d, r.id, { target: parseTarget(e.target.value) }))}>
               {spaces.map((sp) => (
@@ -113,6 +118,8 @@ export function RoutingPanel() {
               <button className="icon-btn small" aria-label="Move down" title="Move down" disabled={i === routes.length - 1} onClick={() => act((d) => moveRoute(d, r.id, 1))}><ArrowDown size={14} /></button>
               <button className="icon-btn small" aria-label="Delete rule" title="Delete rule" data-testid="route-delete" onClick={() => undoable('Rule deleted', (d) => deleteRoute(d, r.id))}><Trash2 size={14} /></button>
             </span>
+          </div>
+          {bad.has(r.id) && <p className="field-error" id={`route-problem-${r.id}`} role="alert" data-testid="route-problem">Type a site, like spotify.com</p>}
           </div>
         ))}
         <div className="route-add">

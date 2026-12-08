@@ -308,7 +308,7 @@ function SearchEngine() {
 }
 
 function Links() {
-  const routes = useKite((x) => x.s.routes.length);
+  const routes = useKite((x) => x.s.routes.filter((r) => r.enabled && r.value.trim()).length);
   return (
     <Group title="Links from other apps" desc="Which Space, or a Little window, opens the links you click in Mail, Slack and other apps.">
       <LinkRow title="Link routing" desc={routes ? `${plural(routes, 'rule')} decide where links open.` : 'Links open in the Space you are in. Add a rule to send some elsewhere.'} testId="settings-open-routing" onOpen={() => setUi({ panel: 'routing' })} />
