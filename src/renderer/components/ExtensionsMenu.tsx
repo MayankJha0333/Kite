@@ -1,7 +1,7 @@
 // The puzzle button in the sidebar's top toolbar: a menu of the extensions that are on, with a pin for each,
 // and the pinned ones as buttons of their own beside it.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PanelRight, Pin, PinOff, Puzzle } from 'lucide-react';
 import { VERDICT_LABEL, type ExtensionInfo } from '@shared/extensions';
 import { updateSettings } from '@shared/settings';
@@ -82,8 +82,19 @@ export function ExtensionsButtons() {
   );
 }
 
-function ExtensionsMenu({ list, pinned, anchor, close }: { list: ExtensionInfo[]; pinned: string[]; anchor: HTMLElement | null; close: () => void }) {
+function ExtensionsMenu({ list, pinned, anchor, close: gone }: { list: ExtensionInfo[]; pinned: string[]; anchor: HTMLElement | null; close: () => void }) {
   const box = useRef<HTMLDivElement>(null);
+  // Like every menu: there in one frame, and it fades (--t-fast) as it goes.
+  const [leaving, setLeaving] = useState(false);
+  const leave = useRef(false);
+  const close = useCallback(() => {
+    if (leave.current) return;
+    leave.current = true;
+    const ms = box.current ? parseFloat(getComputedStyle(box.current).transitionDuration) * 1000 : 0;
+    if (!(ms > 0)) return gone();
+    setLeaving(true);
+    setTimeout(gone, ms);
+  }, [gone]);
   // It opens downward from the button, inside the window.
   useLayoutEffect(() => {
     const el = box.current;
@@ -97,7 +108,7 @@ function ExtensionsMenu({ list, pinned, anchor, close }: { list: ExtensionInfo[]
   }, [anchor]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || leave.current) return;
       e.stopPropagation();
       close();
       anchor?.focus();
@@ -128,7 +139,7 @@ function ExtensionsMenu({ list, pinned, anchor, close }: { list: ExtensionInfo[]
   return (
     <>
       <div className="site-info-catcher" onMouseDown={close} />
-      <div ref={box} className="ext-menu" role="menu" aria-label="Extensions" data-testid="ext-menu" onKeyDown={steer}>
+      <div ref={box} className="ext-menu" role="menu" aria-label="Extensions" data-leaving={leaving || undefined} data-testid="ext-menu" onKeyDown={steer}>
         {list.length === 0 && <p className="muted ext-menu-empty">No extensions are turned on.</p>}
         {list.map((x) => {
           const on = pinned.includes(x.id);

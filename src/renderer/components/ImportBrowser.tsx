@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
-import { BROWSERS, browserById, importBrowser, type BrowserData, type FoundProfile, type ImportKind } from '@shared/browserImport';
+import { BROWSERS, browserById, count, importBrowser, type BrowserData, type FoundProfile, type ImportKind } from '@shared/browserImport';
 import { partitionForSpace } from '@shared/profiles';
 import type { AppState } from '@shared/types';
 import { act, getS, setUi, toast } from '../store';
@@ -13,7 +13,7 @@ const KIND_LABEL: Record<ImportKind, string> = {
   tabs: 'Open tabs',
   history: 'History',
   passwords: 'Saved passwords',
-  cookies: 'Website logins (cookies)',
+  cookies: 'Website logins',
   extensions: 'Extensions',
   search: 'Search engine',
 };
@@ -21,7 +21,17 @@ const KIND_ORDER = Object.keys(KIND_LABEL) as ImportKind[];
 const PLAIN: ImportKind[] = ['bookmarks', 'tabs', 'history', 'search'];
 
 const offered = (p: FoundProfile): ImportKind[] => KIND_ORDER.filter((k) => (p.counts[k] ?? 0) > 0);
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n: number, word: string) => count(n, word, `${word}s`);
+/** What each kind is called with a number in front of it. */
+const WORDS: Record<ImportKind, [string, string]> = {
+  bookmarks: ['bookmark', 'bookmarks'],
+  tabs: ['open tab', 'open tabs'],
+  history: ['history page', 'history pages'],
+  passwords: ['password', 'passwords'],
+  cookies: ['site cookie', 'site cookies'],
+  extensions: ['extension', 'extensions'],
+  search: ['search engine', 'search engines'],
+};
 
 export function ImportBrowser() {
   const [found, setFound] = useState<FoundProfile[] | null>(null);
@@ -75,7 +85,7 @@ export function ImportBrowser() {
       if (undoableRun) apply = (d) => void run1(d);
       if (sum.bookmarks) parts.push(plural(sum.bookmarks, 'bookmark'));
       if (sum.tabs) parts.push(plural(sum.tabs, 'tab'));
-      if (sum.history) parts.push(`${sum.history} history entries`);
+      if (sum.history) parts.push(count(sum.history, 'history page', 'history pages'));
       if (sum.search) parts.push(`search engine ${sum.search}`);
 
       const want = { passwords: kinds.has('passwords'), cookies: kinds.has('cookies') };
@@ -88,7 +98,7 @@ export function ImportBrowser() {
           problems.push(r.error === 'keychain_denied' ? `Passwords and logins were skipped because ${b.name}’s key wasn’t allowed. Press Import to try just those again, and choose Allow when macOS asks.` : `Passwords and logins were skipped: ${b.name}’s key isn’t available on this Mac.`);
         } else {
           if (want.passwords) parts.push(plural(r.passwords, 'password'));
-          if (want.cookies) parts.push(plural(r.cookies, 'login'));
+          if (want.cookies) parts.push(plural(r.cookies, 'cookie'));
         }
       }
       if (kinds.has('extensions')) {
@@ -105,11 +115,16 @@ export function ImportBrowser() {
     const summary = parts.length ? `Imported from ${b.name}: ${parts.join(', ')}` : `Nothing new to import from ${b.name}`;
     // Only what did not arrive stays ticked, so pressing Import again cannot add the bookmarks and tabs twice.
     if (problems.length) setKinds(retry);
-    if (!open.current && message) toast(`${summary}. ${message}`, undefined, undefined, 10_000);
+    if (message && open.current) {
+      // The sheet stays open: tell the result in its note. A toast would sit on the Import button the note asks you to press.
+      if (apply) act(apply);
+      setNote(`${summary}. ${message}`);
+      return;
+    }
+    if (message) toast(`${summary}. ${message}`, undefined, undefined, 10_000);
     else if (apply && parts.length) undoable(summary, apply);
     else toast(summary);
-    if (message && open.current) setNote(message);
-    else if (!message) setUi({ panel: null });
+    if (!message) setUi({ panel: null });
   };
 
   return (
@@ -132,7 +147,8 @@ export function ImportBrowser() {
           <AlertTriangle size={14} aria-hidden="true" /> {note}
         </p>
       )}
-      {found && found.length === 0 && <p className="muted" data-testid="import-browser-none">Kite didn’t find another browser’s data on this computer.</p>}
+      {!found && <p className="muted" data-testid="import-browser-looking">Looking for other browsers on this Mac…</p>}
+      {found && found.length === 0 && <p className="muted" data-testid="import-browser-none">Kite can bring in Chrome, Brave, Edge, Vivaldi, Opera, Chromium and Arc, and didn’t find any of them on this Mac. Safari can’t be imported yet.</p>}
 
       {found && found.length > 0 && (
         <section className="list-group" data-testid="import-browser-list">
@@ -144,7 +160,7 @@ export function ImportBrowser() {
                 <span className="list-row-text">
                   <span className="list-row-title">{BROWSERS.find((b) => b.id === p.browser)!.name} · {p.profileName}</span>
                   <span className="list-row-meta">
-                    {offered(p).filter((k) => k !== 'search').map((k) => `${p.counts[k]} ${KIND_LABEL[k].toLowerCase()}`).join(' · ')}
+                    {offered(p).filter((k) => k !== 'search').map((k) => count(p.counts[k] ?? 0, ...WORDS[k])).join(' · ')}
                   </span>
                 </span>
               </span>
@@ -167,7 +183,7 @@ export function ImportBrowser() {
                   onChange={() => setKinds((c) => { const n = new Set(c); if (n.has(k)) n.delete(k); else n.add(k); return n; })}
                 />
                 <span className="list-row-text">
-                  <span className="list-row-title">{KIND_LABEL[k]}{k === 'search' ? '' : ` (${profile.counts[k]})`}</span>
+                  <span className="list-row-title">{KIND_LABEL[k]}{k === 'search' ? '' : k === 'cookies' ? ` (${count(profile.counts[k] ?? 0, 'cookie', 'cookies')})` : ` (${(profile.counts[k] ?? 0).toLocaleString()})`}</span>
                 </span>
               </span>
             </label>

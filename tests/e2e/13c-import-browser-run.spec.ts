@@ -49,6 +49,9 @@ test.describe('import from another browser (faked main process)', () => {
     const note = page.getByTestId('import-browser-note');
     await expect(note).toContainText('Passwords and logins were skipped');
     await expect(note).toContainText('2 extensions couldn’t be installed');
+    // The sheet stays open, so the result is in the note and no toast covers the Import button.
+    await expect(note).toContainText('Imported from Chrome');
+    await expect(page.getByTestId('toast').filter({ hasText: 'Imported from' })).toHaveCount(0);
   });
 
   test('closing the sheet mid-run still tells the problem, in a toast', async ({ page }) => {
@@ -77,6 +80,25 @@ test.describe('import from another browser (faked main process)', () => {
     await page.getByTestId('import-browser-run').click();
     await expect(page.getByTestId('toast').last()).toContainText('Imported from Chrome');
     await expect(page.getByTestId('toast').last().getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  });
+});
+
+test.describe('import from another browser: words', () => {
+  test('it says it is looking, counts in words, and tells what it can bring when nothing is found', async ({ page }) => {
+    await openApp(page);
+    await withApp(page, `window.__found = null; bridge.findBrowsers = () => new Promise((r) => { window.__found = r; }); store.setUi({ panel: 'import-browser' })`);
+    await expect(page.getByTestId('import-browser-looking')).toBeVisible();
+    await page.evaluate(() => (window as any).__found([{ browser: 'chrome', profileDir: 'Default', profileName: 'Person 1', counts: { bookmarks: 1, history: 18234, passwords: 1, cookies: 1840 } }]));
+    await expect(page.getByTestId('import-browser-looking')).toHaveCount(0);
+    await expect(page.getByTestId('import-browser-profile')).toContainText('1 bookmark · 18,234 history pages · 1 password · 1,840 site cookies');
+    await expect(page.getByTestId('import-kind-cookies')).toContainText('Website logins (1,840 cookies)');
+  });
+
+  test('nothing found names the browsers it can bring in', async ({ page }) => {
+    await openApp(page);
+    await withApp(page, `bridge.findBrowsers = async () => []; store.setUi({ panel: 'import-browser' })`);
+    await expect(page.getByTestId('import-browser-none')).toContainText('Safari can’t be imported yet');
+    await expect(page.getByTestId('import-browser-run')).toBeDisabled();
   });
 });
 

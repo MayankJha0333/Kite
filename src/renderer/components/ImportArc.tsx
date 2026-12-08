@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { count } from '@shared/browserImport';
 import { countNodes, importArc, parseArc, type ArcData } from '@shared/arcImport';
 import { getS, setUi } from '../store';
 import { bridge, isElectron, now } from '../platform';
@@ -29,7 +30,10 @@ export function ImportArc() {
   const findAuto = async () => {
     const r = await bridge.readDefaultArcFile();
     if (r) load(r.text, r.path);
-    else setError('Couldn’t find Arc’s data on this computer. Choose the file yourself instead.');
+    else {
+      setData(null);
+      setError('Couldn’t find Arc’s data on this computer. Choose the file yourself instead.');
+    }
   };
 
   const run = () => {
@@ -38,7 +42,7 @@ export function ImportArc() {
     // Counted on a copy first, so the toast can name what is added and carry the Undo for it.
     const sum = importArc(structuredClone(getS()), data, opts);
     let firstSpaceId: string | null | undefined;
-    undoable(`Imported ${sum.spaces} Space${sum.spaces === 1 ? '' : 's'}, ${sum.tabs} tabs, ${sum.folders} folders${sum.favorites ? `, ${sum.favorites} favorites` : ''}`, (d) => {
+    undoable(`Imported ${[count(sum.spaces, 'Space', 'Spaces'), sum.tabs && count(sum.tabs, 'tab', 'tabs'), sum.folders && count(sum.folders, 'folder', 'folders'), sum.favorites && count(sum.favorites, 'favorite', 'favorites')].filter(Boolean).join(', ')}`, (d) => {
       firstSpaceId = importArc(d, data, opts).firstSpaceId;
     });
     setUi({ panel: null });
@@ -53,9 +57,9 @@ export function ImportArc() {
       footer={
         <>
           {data && (
-            <span className="field-inline">
+            <label className="field-inline">
               <Toggle checked={favs} onChange={setFavs} testId="import-favs" label="Include Favorites" /> Include Favorites ({data.favorites.length})
-            </span>
+            </label>
           )}
           <span className="spacer" />
           <button className="btn primary" disabled={!data || (chosen.size === 0 && !(favs && data.favorites.length))} data-testid="import-run" onClick={run}>

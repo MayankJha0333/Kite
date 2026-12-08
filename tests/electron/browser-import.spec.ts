@@ -86,13 +86,13 @@ test('imports a fake Brave profile: bookmarks, tabs, history, search, logins and
   await expect(profile).toContainText('2 bookmarks');
   await expect(profile).toContainText('2 open tabs');
   await expect(profile).toContainText('2 history');
-  await expect(profile).toContainText('2 saved passwords');
+  await expect(profile).toContainText('2 passwords');
   for (const k of ['bookmarks', 'tabs', 'history', 'passwords', 'cookies', 'search']) await expect(win.getByTestId(`import-kind-${k}`).locator('input')).toBeChecked();
   await expect(win.getByTestId('import-kind-extensions')).toHaveCount(0); // none in the fake profile
 
   await win.getByTestId('import-browser-run').click();
   await expect(win.getByTestId('toast').filter({ hasText: 'Imported from Brave' })).toContainText('2 passwords');
-  await expect(win.getByTestId('toast').filter({ hasText: 'Imported from Brave' })).toContainText('1 login');
+  await expect(win.getByTestId('toast').filter({ hasText: 'Imported from Brave' })).toContainText('1 cookie');
 
   // The sidebar: one bookmarks folder (pinned), the open tabs (Today).
   await expect(win.locator('.folder-row[data-title="Brave bookmarks"]')).toHaveCount(1);

@@ -22,7 +22,7 @@ function visit(url: string) {
 
 function Details({ x, onBack }: { x: ExtensionInfo; onBack: () => void }) {
   return (
-    <div className="ext-details" data-testid="ext-details-view">
+    <div className="ext-details" data-testid="ext-details-view" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onBack(); } }}>
       <button className="btn small ghost" data-testid="ext-details-back" onClick={onBack}><ArrowLeft size={12} /> All extensions</button>
       <div className="ext-details-head">
         <ExtIcon name={x.name} icon={x.icon} size="lg" />
@@ -100,8 +100,12 @@ export function ExtensionsPanel() {
       ) : (
         <>
           <div className="ext-toolbar">
-            <button className="btn" data-testid="ext-browse-store" onClick={() => visit(STORE_HOME)}><Store size={14} /> Chrome Web Store</button>
-            <button className="btn ghost" disabled={checking} data-testid="ext-check-updates" onClick={() => void checkUpdates()}><RefreshCw size={14} /> {checking ? 'Checking…' : 'Check for updates'}</button>
+            {list.length > 0 && (
+              <>
+                <button className="btn" data-testid="ext-browse-store" onClick={() => visit(STORE_HOME)}><Store size={14} /> Chrome Web Store</button>
+                <button className="btn ghost" disabled={checking} data-testid="ext-check-updates" onClick={() => void checkUpdates()}><RefreshCw size={14} /> {checking ? 'Checking…' : 'Check for updates'}</button>
+              </>
+            )}
             <span className="ext-toolbar-gap" />
             <button className="btn ghost" disabled={install.busy} data-testid="ext-add-folder" onClick={() => { setAskedBy('pick'); void install.offer(() => bridge.extensionPick('folder')); }}><FolderOpen size={14} /> Load unpacked</button>
             <button className="btn ghost" disabled={install.busy} data-testid="ext-add-file" onClick={() => { setAskedBy('pick'); void install.offer(() => bridge.extensionPick('file')); }}><FileArchive size={14} /> Add from file</button>
@@ -124,8 +128,8 @@ export function ExtensionsPanel() {
           <section className="ext-add" aria-label="Add with a link">
             <h4 className="section-label">Or add with a link</h4>
             <form className="inline-form" onSubmit={(e) => { e.preventDefault(); if (store.trim()) { setAskedBy('link'); void install.offer(() => bridge.extensionFromStore(store.trim())); } }}>
-              <input className="input" placeholder="Chrome Web Store link or extension ID" aria-label="Chrome Web Store link or extension ID" value={store} data-testid="ext-store-input" aria-invalid={askedBy === 'link' && !!install.error} aria-describedby="ext-store-error" onChange={(e) => { setStore(e.target.value); install.clearError(); }} />
-              <button className="btn primary" disabled={install.busy || !store.trim()} data-testid="ext-store-add">{install.busy ? 'Getting…' : 'Add'}</button>
+              <input className="input" placeholder="Chrome Web Store link or extension ID" aria-label="Chrome Web Store link or extension ID" value={store} data-testid="ext-store-input" aria-invalid={askedBy === 'link' && !!install.error} aria-describedby="ext-store-error" onChange={(e) => { setStore(e.target.value); install.clearError(); }} onKeyDown={(e) => { if (e.key === 'Escape' && store) { e.stopPropagation(); setStore(''); install.clearError(); } }} />
+              <button className={list.length ? 'btn primary' : 'btn'} disabled={install.busy || !store.trim()} data-testid="ext-store-add">{install.busy ? 'Getting…' : 'Add'}</button>
             </form>
             {install.error && askedBy === 'link' && <p className="ext-problem" id="ext-store-error" role="alert" data-testid="ext-store-error">{install.error}</p>}
           </section>

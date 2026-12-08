@@ -12,7 +12,7 @@ export function VerdictChip({ verdict }: { verdict?: ExtensionVerdict }) {
   if (!verdict) return null;
   const Icon = VERDICT_ICON[verdict.level];
   return (
-    <span className="verdict-chip" data-level={verdict.level} data-testid="ext-verdict" title={verdict.reason}>
+    <span className="verdict-chip" data-level={verdict.level} data-testid="ext-verdict" title={verdict.reason} role="img" aria-label={`${VERDICT_LABEL[verdict.level]}: ${verdict.reason}`}>
       <Icon size={12} aria-hidden="true" /> {VERDICT_LABEL[verdict.level]}
     </span>
   );
@@ -66,9 +66,9 @@ export function ExtensionAccess({ info, heading = 'It can' }: { info: Pick<Exten
 /** One line, plain words, for what an extension can reach: the first thing Chrome asks about. */
 export function accessSummary(info: Pick<ExtensionSummary, 'access' | 'sites'>): string {
   const all = info.sites[0] === 'All websites';
-  if (all) return 'Read and change data on all websites';
-  if (info.sites.length === 1) return `Read and change data on ${info.sites[0]}`;
-  if (info.sites.length > 1) return `Read and change data on ${info.sites.length} websites`;
+  if (all) return 'Read and change pages on all websites';
+  if (info.sites.length === 1) return `Read and change pages on ${info.sites[0]}`;
+  if (info.sites.length > 1) return `Read and change pages on ${info.sites.length} websites`;
   const own = info.access[0];
   return own ?? 'Needs no access to your browsing';
 }

@@ -37,6 +37,9 @@ export const BROWSERS: readonly BrowserInfo[] = [
   { id: 'arc', name: 'Arc', dir: 'Arc/User Data', keychain: { service: 'Arc Safe Storage', account: 'Arc' }, kinds: NO_SIDEBAR },
 ];
 
+/** "1 tab", "1,840 tabs": every count in the import flows is built here. */
+export const count = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
 export const browserById = (id: unknown): BrowserInfo | undefined => BROWSERS.find((b) => b.id === id);
 
 /** One profile of an installed browser, with how much of each kind it holds. */
