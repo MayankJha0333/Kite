@@ -517,8 +517,10 @@
 }
 
 /* The options button shows with the pointer or the keyboard in the widget: at once coming in, eased going out. */
-.widget-more {
-  opacity: 0;
+.widget-head .icon-btn.widget-more {
+  width: var(--h-sm);
+  height: var(--h-sm);
+  opacity: 0.55;
   transition: opacity var(--t-fast) var(--ease-out);
 }
 

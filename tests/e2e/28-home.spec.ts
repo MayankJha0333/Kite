@@ -294,6 +294,27 @@ test.describe('home page', () => {
     await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
   });
 
+  test('every Favorite is on the home page, not just the first sixteen', async ({ page }) => {
+    await openApp(page);
+    for (let i = 0; i < 17; i++) {
+      await page.getByTestId('start-add-shortcut').click();
+      await page.getByTestId('shortcut-url').fill(`site${i}.example.com`);
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('start-favorite')).toHaveCount(i + 1);
+    }
+  });
+
+  test('a widget\'s options button is a visible, 24px target', async ({ page }) => {
+    await openApp(page);
+    await addWidget(page, 'clock');
+    const more = page.locator('[data-testid^="widget-menu-"]');
+    const box = (await more.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(24);
+    expect(box.height).toBeGreaterThanOrEqual(24);
+    await page.mouse.move(5, 5);
+    expect(Number(await more.evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(0.3);
+  });
+
   test('shortcuts can be added, edited and removed from the page; the search engine switches in place', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('start-add-shortcut').click();
@@ -308,7 +329,11 @@ test.describe('home page', () => {
     await page.getByTestId('shortcut-name').fill('Ex');
     await page.getByTestId('shortcut-save').click();
     await expect(page.getByTestId('start-favorite')).toContainText('Ex');
-    await page.getByTestId('start-favorite').click({ button: 'right' });
+    // From the keyboard: Tab to the tile, Shift+F10 opens the same menu.
+    await page.getByTestId('start-favorite').focus();
+    await expect(page.getByTestId('start-favorite')).toHaveAttribute('aria-haspopup', 'menu');
+    await page.keyboard.press('Shift+F10');
+    await expect(page.getByTestId('shortcut-remove')).toBeVisible();
     await page.getByTestId('shortcut-remove').click();
     await expect(page.getByTestId('start-favorite')).toHaveCount(0);
     // Engine chip.
