@@ -2,6 +2,7 @@
 // whose process dies, the menu bar, and the version/build information.
 
 import { test, expect, type Page } from '@playwright/test';
+import { createServer } from 'node:http';
 import { launch, startSite, MOD } from './harness';
 
 let site: Awaited<ReturnType<typeof startSite>>;
@@ -107,4 +108,64 @@ test('Capture and Capture Full Page write PNGs to Downloads and copy them', asyn
   });
   expect(clip.width).toBeGreaterThan(100);
   await app.close();
+});
+
+test('a site that asks for a name and password gets a sign-in sheet, and the answer is used', async () => {
+  const seen: string[] = [];
+  const auth = createServer((req, res) => {
+    const given = /^Basic (.+)$/.exec(req.headers.authorization ?? '');
+    const creds = given ? Buffer.from(given[1], 'base64').toString() : '';
+    if (creds) seen.push(creds);
+    if (creds === 'kite:s3cret') {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      return res.end('<title>Inside</title><h1 id="h">Welcome in</h1>');
+    }
+    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Staging"', 'content-type': 'text/html' });
+    res.end('<title>Nope</title>Denied');
+  });
+  await new Promise<void>((r) => auth.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(auth.address() as { port: number }).port}/`;
+  const { app, win } = await launch();
+  await open(win, url);
+  const sheet = win.getByTestId('auth-prompt');
+  await expect(sheet).toBeVisible({ timeout: 15000 });
+  await expect(sheet).toContainText('Sign in to 127.0.0.1');
+  await expect(sheet).toContainText('Staging');
+  await expect(win.getByTestId('auth-insecure')).toBeVisible();
+  // A wrong password asks again and says so.
+  await win.getByTestId('auth-user').fill('kite');
+  await win.getByTestId('auth-pass').fill('wrong');
+  await win.getByTestId('auth-submit').click();
+  await expect(win.getByTestId('auth-retry')).toBeVisible({ timeout: 15000 });
+  await win.getByTestId('auth-user').fill('kite');
+  await win.getByTestId('auth-pass').fill('s3cret');
+  await win.getByTestId('auth-pass').press('Enter');
+  await expect(sheet).toHaveCount(0, { timeout: 15000 });
+  await expect(win.locator('[data-title="Inside"]')).toHaveCount(1, { timeout: 15000 });
+  expect(seen).toEqual(['kite:wrong', 'kite:s3cret', ...seen.slice(2)]);
+  expect(seen.slice(2).every((c) => c === 'kite:s3cret')).toBe(true);
+  await app.close();
+  auth.close();
+});
+
+test('cancelling the sign-in sheet, or closing the tab behind it, ends the request', async () => {
+  const auth = createServer((_req, res) => {
+    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Staging"', 'content-type': 'text/html' });
+    res.end('<title>Denied page</title>Denied');
+  });
+  await new Promise<void>((r) => auth.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(auth.address() as { port: number }).port}/`;
+  const { app, win } = await launch();
+  await open(win, url);
+  await expect(win.getByTestId('auth-prompt')).toBeVisible({ timeout: 15000 });
+  await win.getByTestId('auth-cancel').click();
+  await expect(win.getByTestId('auth-prompt')).toHaveCount(0, { timeout: 15000 });
+  await expect(win.locator('[data-title="Denied page"]')).toHaveCount(1, { timeout: 15000 });
+  // A second challenge, then the tab is closed with the sheet open: the sheet goes with it.
+  await open(win, url + 'again');
+  await expect(win.getByTestId('auth-prompt')).toBeVisible({ timeout: 15000 });
+  await app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((w) => w.getType() === 'webview').forEach((w) => w.close()));
+  await expect(win.getByTestId('auth-prompt')).toHaveCount(0, { timeout: 15000 });
+  await app.close();
+  auth.close();
 });

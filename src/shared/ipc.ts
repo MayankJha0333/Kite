@@ -12,6 +12,19 @@ export interface OpenRequest {
   spaceId?: string;
 }
 
+/** A site (or proxy) asking for a name and password: HTTP Basic, Digest or NTLM sign-in. */
+export interface AuthRequest {
+  id: string;
+  /** The site, or the proxy, asking. */
+  host: string;
+  realm: string;
+  isProxy: boolean;
+  /** False when the name and password would cross the network unprotected (http). */
+  secure: boolean;
+  /** An earlier try was refused. */
+  retry: boolean;
+}
+
 export interface LittleInit {
   url: string;
   windowId: number;
@@ -334,6 +347,11 @@ export interface KiteBridge {
   onPasswordOffer(cb: (v: import('./passwords').PasswordOffer) => void): () => void;
   onPasswordOfferClosed(cb: (offerId: string) => void): () => void;
   answerPasswordOffer(offerId: string, answer: 'save' | 'never' | 'dismiss'): void;
+  /** A page needs an HTTP sign-in; answer with the name and password, or null to cancel. */
+  onAuthRequest(cb: (req: AuthRequest) => void): () => void;
+  /** The request went away by itself (its tab closed). */
+  onAuthClosed(cb: (id: string) => void): () => void;
+  answerAuth(id: string, answer: { user: string; pass: string } | null): void;
   onFillPrompt(cb: (v: import('./passwords').FillPrompt) => void): () => void;
   onFillPromptClosed(cb: (tabId: string) => void): () => void;
   onFillPromptKey(cb: (v: { tabId: string; key: import('./passwords').FillPromptKey }) => void): () => void;

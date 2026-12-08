@@ -845,6 +845,58 @@ async function openOutside(url: string, from: WebContents) {
   if (res.response === 1) shell.openExternal(url).catch(() => undefined);
 }
 
+/** Sign-ins (HTTP Basic, Digest, NTLM, proxy) waiting for an answer, by request id. */
+const signIns = new Map<string, { answer: (v: { user: string; pass: string } | null) => void; host: WebContents }>();
+let signInCount = 0;
+/** When a name and password was last sent to a site's realm from a page (so a second ask means it was refused). */
+const signInTried = new Map<string, number>();
+
+/**
+ * A site or proxy asked for a name and password. Only web pages are answered, through a sheet in the
+ * window that shows the page; everything else (extension pages, Kite's own UI) is cancelled. The typed
+ * password goes straight to Chromium's callback: it is never logged or stored.
+ */
+function askToSignIn(wc: WebContents | null | undefined, details: Electron.AuthenticationResponseDetails & { firstAuth?: boolean }, authInfo: Electron.AuthInfo, callback: (user?: string, pass?: string) => void) {
+  const cancel = () => callback();
+  if (!wc || wc.isDestroyed() || !webPages.has(wc.id)) return cancel();
+  const host = pages.get(wc.id)?.host ?? (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null);
+  if (!host || host.isDestroyed()) return cancel();
+  const site = authInfo.host + (authInfo.port && ![80, 443].includes(authInfo.port) ? `:${authInfo.port}` : '');
+  if (host !== mainWindow?.webContents) {
+    // A Little window has no sign-in sheet: say why the page can't load.
+    const win = BrowserWindow.fromWebContents(host) ?? undefined;
+    const opts = { type: 'info' as const, message: `${site} needs a name and password`, detail: 'Kite can’t ask for them in this window. Open the page in your main Kite window to sign in.', buttons: ['OK'] };
+    void (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
+    return cancel();
+  }
+  const id = `auth-${++signInCount}`;
+  const tried = `${wc.id}|${site}|${authInfo.realm}`;
+  const retry = details.firstAuth === false || Date.now() - (signInTried.get(tried) ?? 0) < 60_000;
+  let done = false;
+  const finish = (v: { user: string; pass: string } | null, tell: boolean) => {
+    if (done) return;
+    done = true;
+    signIns.delete(id);
+    wc.removeListener('destroyed', closed);
+    host.removeListener('destroyed', closed);
+    if (tell && !host.isDestroyed()) host.send('auth-closed', id);
+    if (v) {
+      signInTried.set(tried, Date.now());
+      if (signInTried.size > 100) signInTried.delete(signInTried.keys().next().value!);
+      callback(v.user, v.pass);
+    } else {
+      signInTried.delete(tried);
+      callback();
+    }
+  };
+  // The tab (or the window) went away while the sheet was open.
+  const closed = () => finish(null, true);
+  wc.once('destroyed', closed);
+  host.once('destroyed', closed);
+  signIns.set(id, { answer: (v) => finish(v, false), host });
+  host.send('auth-request', { id, host: site, realm: String(authInfo.realm ?? '').slice(0, 200), isProxy: !!authInfo.isProxy, secure: /^https:/i.test(details.url ?? ''), retry });
+}
+
 let popupTimes: number[] = [];
 
 /** Rules shared by web pages and the popups they open. */
@@ -1492,6 +1544,12 @@ function setupIpc() {
     return { path: p, text: readFileSync(p, 'utf8') };
   });
   setupBrowserImport(handle, { vault: () => vault, extensions: () => extensions, jar: ensureJar });
+  on('auth:answer', (e, id: unknown, answer: unknown) => {
+    const waiting = typeof id === 'string' ? signIns.get(id) : undefined;
+    if (!waiting || waiting.host !== e.sender) return;
+    const a = answer as { user?: unknown; pass?: unknown } | null;
+    waiting.answer(a && typeof a.user === 'string' && typeof a.pass === 'string' && a.user.length < 1024 && a.pass.length < 4096 ? { user: a.user, pass: a.pass } : null);
+  });
   handle('browser:set-default', () => app.setAsDefaultProtocolClient('http') && app.setAsDefaultProtocolClient('https'));
   handle('browser:is-default', () => app.isDefaultProtocolClient('https'));
   handle('app:info', (): AppInfo => ({
@@ -1759,6 +1817,12 @@ if (!gotLock) {
     event.preventDefault();
     if (app.isReady()) handleExternalUrl(url);
     else if (isWebUrl(url)) pendingExternal.push(url);
+  });
+
+  // HTTP sign-in (a router page, an intranet, a staging site). Without this Electron cancels every challenge.
+  app.on('login', (e, wc, details, authInfo, callback) => {
+    e.preventDefault();
+    askToSignIn(wc, details, authInfo, callback);
   });
 
   app.on('web-contents-created', (_e, contents) => {
