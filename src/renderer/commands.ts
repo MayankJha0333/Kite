@@ -135,7 +135,7 @@ export function openInSplit(url: string): ID | null {
 /** Combine a sidebar tab with what's showing (drag onto the page, or menu). */
 export function splitWithCmd(tabId: ID) {
   const r = act((d) => split.splitWith(d, tabId, now()));
-  if (!r) return toast('Can’t add that to a split view');
+  if (!r) return toast('Can’t add that tab to this Split View');
   const it = getS().items[r];
   if (it?.kind === 'split') it.panes.forEach(markLoaded);
 }

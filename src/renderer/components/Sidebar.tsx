@@ -240,7 +240,7 @@ function UrlPill() {
       aria-label="Address"
       data-testid="url-pill"
       onClick={actions.editUrl}
-      onContextMenu={(e) => tab && openMenu(e, [{ label: 'Copy URL', onSelect: actions.copyUrl }])}
+      onContextMenu={(e) => tab && openMenu(e, [{ label: 'Copy Link', onSelect: actions.copyUrl }])}
       title={tab?.url ?? 'Search or enter address'}
     >
       {tab && warn && siteButton}
