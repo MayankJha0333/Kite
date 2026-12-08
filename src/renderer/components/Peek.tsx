@@ -10,6 +10,7 @@ import { activeSpace } from '@shared/tree';
 import type { Space } from '@shared/types';
 
 let peekSeq = 0;
+const PEEK_CLOSED = 'Closed Peek';
 setClosePeek(() => closePeek());
 let lastClosed: { url: string; sourceTabId: string | null } | null = null;
 /** The next close was made with the pointer, so the Peek goes with its short exit. Esc just removes it. */
@@ -22,7 +23,7 @@ export function closePeek(withUndo = true, byPointer = false) {
   setUi({ peek: null });
   if (withUndo) {
     lastClosed = { url: p.url, sourceTabId: p.sourceTabId };
-    toast('Closed Peek', 'Reopen', () => lastClosed && setUi({ peek: { ...lastClosed } }));
+    toast(PEEK_CLOSED, 'Reopen', () => lastClosed && setUi({ peek: { ...lastClosed } }));
   }
 }
 
@@ -45,6 +46,8 @@ export function Peek() {
   if (!peek) leaveSoftly = false;
   // Each new Peek gets a fresh page; navigating inside it keeps the same one.
   useEffect(() => {
+    // A Peek is open again: the offer to bring back the last one has no place over it.
+    if (peek) setUi((u) => (u.toasts.some((t) => t.text === PEEK_CLOSED) ? { toasts: u.toasts.filter((t) => t.text !== PEEK_CLOSED) } : {}));
     if (peek && opened.current === null) {
       opened.current = peek.url;
       setKey(`peek:${++peekSeq}`);

@@ -94,6 +94,7 @@ test.describe('peek', () => {
     await expect(page.locator('.peek-scrim')).toHaveCount(0);
     await page.getByTestId('toast').getByText('Reopen').click();
     await expect(page.getByTestId('peek')).toBeVisible();
+    await expect(page.getByTestId('toast').getByText('Reopen')).toHaveCount(0); // no offer to reopen over an open Peek
     const before = await exits();
     await page.keyboard.press('Escape');
     await expect(page.locator('.peek-scrim')).toHaveCount(0);
