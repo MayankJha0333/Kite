@@ -179,7 +179,7 @@ test.describe('themes', () => {
     await openLook(page);
     // The Color tab: the field with the gradient's dots, the looks (Kite chosen), then Mode, Intensity and Grain.
     await expect(page.getByTestId('preset-kite')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(4);
+    await expect(page.locator('[data-testid^="colour-dot-"]')).toHaveCount(3); // the gradient's four stops show as first, middle and last
     await expect(page.locator('[data-testid^="preset-"]')).toHaveCount(28);
     for (const id of ['colour-field', 'colour-add', 'colour-remove', 'space-intensity', 'space-grain', 'space-mode-light', 'space-mode-dark', 'space-mode-system']) await expect(page.getByTestId(id)).toBeVisible();
     // The Picture tab: no picture chosen.

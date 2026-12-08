@@ -36,8 +36,6 @@ import { DropZone } from '../dnd';
 
 const MAX_TILES = 8;
 const MAX_SUGGESTIONS = 6;
-/** A web address in any script (日本語.jp): letters, digits and hyphens in dotted labels. */
-const UNICODE_ADDRESS = /^(https?:\/\/)?[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+(:\d+)?([/?#]\S*)?$/u;
 
 type TabItem = Extract<Item, { kind: 'tab' }>;
 
@@ -128,7 +126,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
     };
   }, []);
 
-  const favorites = useMemo(() => favIds.map((id) => items[id]).filter((it): it is TabItem => it?.kind === 'tab').slice(0, MAX_TILES * 2), [favIds, items]);
+  const favorites = useMemo(() => favIds.map((id) => items[id]).filter((it): it is TabItem => it?.kind === 'tab'), [favIds, items]);
   const frequent = useMemo(() => (home.showFrequent ? frequentSites(history, new Set(favorites.map((f) => hostOf(f.url))), MAX_TILES) : []), [history, favorites, home.showFrequent]);
   const matches = useMemo(() => {
     const t = ic.typed.trim().toLowerCase();
@@ -167,7 +165,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
     selectItem(id);
   };
 
-  const favoriteMenu = (e: React.MouseEvent, f: TabItem) => {
+  const favoriteMenu = (e: MenuAnchor, f: TabItem) => {
     openMenu(e, [
       { label: 'Open', onSelect: () => openFavorite(f.id) },
       { label: 'Open in New Tab', onSelect: () => openUrl(f.homeUrl ?? f.url, 'new') },
@@ -196,8 +194,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const saveShortcut = () => {
     if (!editing) return;
     const typed = editing.url.trim();
-    if (!looksLikeUrl(typed) && !UNICODE_ADDRESS.test(typed)) return setAddressError(true);
-    const url = looksLikeUrl(typed) ? normalizeInput(typed, engine) : /^https?:\/\//i.test(typed) ? typed : `https://${typed}`;
+    if (!looksLikeUrl(typed)) return setAddressError(true);
+    const url = normalizeInput(typed, engine);
     if (!/^https?:\/\//i.test(url)) return setAddressError(true);
     const name = editing.name.trim();
     const saved = act((d) => {
@@ -419,12 +417,21 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   );
 }
 
+/** Where a menu opens: a right-click's point, or (from the keyboard) the tile's lower edge. */
+type MenuAnchor = { clientX: number; clientY: number; preventDefault?: () => void; stopPropagation?: () => void };
+
 /** A site as a tile: its icon on a small plate, its name underneath. */
-function Tile({ id, url, title, customTitle, favicon, testId, onOpen, onMenu }: { id?: ID; url: string; title?: string; customTitle?: string; favicon?: string; testId: string; onOpen: () => void; onMenu?: (e: React.MouseEvent) => void }) {
+function Tile({ id, url, title, customTitle, favicon, testId, onOpen, onMenu }: { id?: ID; url: string; title?: string; customTitle?: string; favicon?: string; testId: string; onOpen: () => void; onMenu?: (e: MenuAnchor) => void }) {
   // A name the person chose is shown as typed (the ellipsis handles length); only a site's own title is shortened.
   const name = customTitle?.trim() || siteName(url, title);
   return (
-    <button className="start-tile" data-testid={testId} data-fav-id={id} title={`${name}\n${displayUrl(url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(url)} onContextMenu={onMenu}>
+    <button className="start-tile" data-testid={testId} data-fav-id={id} title={`${name}\n${displayUrl(url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(url)} onContextMenu={onMenu} aria-haspopup={onMenu ? 'menu' : undefined} onKeyDown={onMenu && ((e) => {
+      // Edit and Remove are in the tile's menu, so the keyboard needs a way to open it: Shift+F10, the Menu key or Ctrl+Enter.
+      if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu' || (e.key === 'Enter' && e.ctrlKey)) {
+        const r = e.currentTarget.getBoundingClientRect();
+        onMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() });
+      }
+    })}>
       <span className="start-tile-plate">
         <SiteIcon url={url} favicon={favicon} title={title} size={32} />
       </span>

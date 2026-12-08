@@ -406,12 +406,13 @@
 }
 
 .start[data-plate] .start-greet {
-  width: fit-content;
-  max-width: 100%;
-  padding: 0 8px;
-  border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--pic-halo) 50%, transparent);
-  text-shadow: none;
+  /* The big greeting has no plate: a tighter, denser halo in the same colour carries it instead. */
+  text-shadow:
+    0 0 3px var(--pic-halo),
+    0 0 8px var(--pic-halo),
+    0 0 16px color-mix(in srgb, var(--pic-halo) 90%, transparent),
+    0 0 30px color-mix(in srgb, var(--pic-halo) 75%, transparent),
+    0 1px 3px var(--pic-halo);
 }
 
 .start[data-tone] .start-tile:hover {
@@ -516,8 +517,10 @@
 }
 
 /* The options button shows with the pointer or the keyboard in the widget: at once coming in, eased going out. */
-.widget-more {
-  opacity: 0;
+.widget-head .icon-btn.widget-more {
+  width: var(--h-sm);
+  height: var(--h-sm);
+  opacity: 0.55;
   transition: opacity var(--t-fast) var(--ease-out);
 }
 
@@ -567,6 +570,15 @@
   align-items: flex-start;
   justify-content: center;
   gap: 2px;
+}
+
+/* A bigger clock gets a bigger time, centred. */
+.widget:is([data-size='wide'], [data-size='large']) .wg-clock {
+  align-items: center;
+}
+
+.widget:is([data-size='wide'], [data-size='large']) .wg-clock .wg-figure {
+  font-size: calc(var(--fs-display) * 1.6);
 }
 
 /* Weather: now on the left, the next days beside it (wide) or under it (large). */
@@ -747,9 +759,13 @@
   padding: 0;
   overflow-y: auto;
   list-style: none;
+  /* Rows snap into place, so a row is never left cut in half; the fade says there is more below. */
+  scroll-snap-type: y mandatory;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
 }
 
 .wg-todo-list li {
+  scroll-snap-align: start;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -906,8 +922,9 @@
   flex-direction: column;
   align-items: flex-start;
   width: min(560px, calc(100% - 64px));
+  min-height: 100%;
   margin: 0 auto;
-  padding: clamp(24px, 9vh, 96px) 0 32px;
+  padding: clamp(24px, 9vh, 96px) 0 0;
 }
 
 /* The looks as two short rows, so the step still fits one screen. */
@@ -1129,7 +1146,12 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  margin-top: 28px;
+  /* The buttons sit at the foot of the window on every step, and stay in view when a step is taller than it. */
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: 12px 0 16px;
+  background: linear-gradient(to bottom, transparent, var(--chrome-mid) 12px);
 }
 
 .first-run-progress {
@@ -1175,6 +1197,8 @@
 
 .first-run[data-entrance] .first-run-foot {
   animation-delay: calc(160ms * var(--speed, 1));
+  /* A fade only: the footer is pinned to the window's foot, so a rise would add scrollable overflow. */
+  animation-name: fade-in;
 }
 
 .first-run[data-entrance] .first-run-string {

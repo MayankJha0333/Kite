@@ -204,9 +204,6 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
             onKeyDown={onKeyDown}
           />
           {target === 'split' && <span className="chip cb-badge">Split View</span>}
-          <span className="cb-info" aria-hidden="true">
-            <SFSymbol name="info.circle" size={14} weight="medium" color="currentColor" />
-          </span>
         </div>
         {results.length > 0 && (
           <div className="cb-list" id="cb-list" role="listbox" aria-label="Results" ref={listRef} data-testid="cb-results">
