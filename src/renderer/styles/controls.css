@@ -1631,14 +1631,20 @@ select.input:disabled {
 
 .ext-card-meta {
   display: flex;
-  flex: 1;
-  flex-wrap: wrap;
   gap: 0 6px;
   min-width: 0;
   margin: 0;
   color: var(--ink-3);
   font-size: var(--fs-micro);
   line-height: var(--lh-micro);
+}
+
+.ext-card-title > .ext-card-meta {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ext-card-meta > span + span::before {
@@ -1654,6 +1660,7 @@ select.input:disabled {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 2px;
   margin-top: auto;
 }

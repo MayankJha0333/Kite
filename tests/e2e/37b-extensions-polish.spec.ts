@@ -99,3 +99,17 @@ test.describe('extension badges', () => {
     await expect(page.getByTestId('ext-badge-x-1')).toHaveCSS('color', 'rgb(255, 255, 255)');
   });
 });
+
+test.describe('extension cards', () => {
+  test('the source and update time sit under the name on one line', async ({ page }) => {
+    await openApp(page);
+    await openExtensions(page);
+    await seed(page, [installed('x-1', 'Dark Pages', { updatedAt: Date.now() - 86_400_000 })]);
+    const meta = page.getByTestId('ext-x-1').locator('.ext-card-meta');
+    await expect(meta).toContainText('Updated');
+    const [m, name] = await Promise.all([meta.boundingBox(), page.getByTestId('ext-x-1').getByTestId('ext-name').boundingBox()]);
+    expect(m!.height).toBeLessThan(20);
+    expect(m!.y).toBeGreaterThan(name!.y);
+    await expect(page.getByTestId('ext-x-1').locator('.ext-card-foot .ext-card-meta')).toHaveCount(0);
+  });
+});

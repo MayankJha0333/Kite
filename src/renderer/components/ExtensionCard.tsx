@@ -44,6 +44,7 @@ export function ExtensionCard({ x, onDetails, fresh }: { x: ExtensionInfo; onDet
         <ExtIcon name={x.name} icon={x.icon} size="lg" />
         <div className="ext-card-title">
           <h3 data-testid="ext-name">{x.name} <span className="muted">{x.version}</span></h3>
+          <p className="ext-card-meta"><span data-testid="ext-source">{SOURCE_LABEL[x.source]}</span>{x.updatedAt && <span data-testid="ext-updated">Updated {agoText(x.updatedAt, Date.now())}</span>}</p>
         </div>
         <Toggle checked={x.enabled} onChange={(v) => void bridge.extensionEnable(x.id, v)} testId="ext-toggle" label={`${x.name} on`} />
       </div>
@@ -62,7 +63,6 @@ export function ExtensionCard({ x, onDetails, fresh }: { x: ExtensionInfo; onDet
         </div>
       ) : (
         <div className="ext-card-foot">
-          <p className="ext-card-meta"><span data-testid="ext-source">{SOURCE_LABEL[x.source]}</span>{x.updatedAt && <span data-testid="ext-updated">Updated {agoText(x.updatedAt, Date.now())}</span>}</p>
           <button className="btn small ghost" data-testid="ext-details" onClick={onDetails}>Details</button>
           {x.enabled && x.hasPopup && <button className="btn small ghost" data-testid="ext-open" onClick={(e) => showExtensionPopup(x, e.currentTarget)}><ExternalLink size={12} /> Open</button>}
           {x.enabled && x.hasOptions && <button className="btn small ghost" data-testid="ext-options" onClick={() => openExtensionPage(x, 'options')}><Settings2 size={12} /> Options</button>}
