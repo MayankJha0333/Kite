@@ -4,12 +4,12 @@ import * as ops from '@shared/ops';
 import { hostOf, isNewTabUrl, looksLikeUrl, NEW_TAB_URL, normalizeInput, sourceUrlFor } from '@shared/url';
 import { partitionForSpace, partitionForTab } from '@shared/profiles';
 import { activeSpace } from '@shared/tree';
-import { locate } from '@shared/tree';
+import { isBlankTab, locate } from '@shared/tree';
 import type { ID } from '@shared/types';
 import { act, actWithPatches, applyInverse, getS, getUi, markLoaded, setUi, toast, unload, useKite } from './store';
 import { createFolder, deleteFolder, setAllFolders } from '@shared/folders';
 import { createSpace, inClaudeSpace, nthSpace, stepSpace, switchSpace } from '@shared/spaces';
-import { clearToday, runAutoArchive } from '@shared/archive';
+import { archiveItem, runAutoArchive } from '@shared/archive';
 import * as split from '@shared/split';
 import { createNote } from '@shared/notes';
 import { onSpringSpace, onStageDrop } from './dnd';
@@ -535,10 +535,12 @@ export const actions: Record<string, () => void> = {
   },
   clearToday: () => {
     const sp = getS().activeSpaceId;
-    const n = getS().spaces.find((x) => x.id === sp)?.today.length ?? 0;
+    // The blank New Tab is not a page: it is not counted and stays where it is.
+    const ids = (getS().spaces.find((x) => x.id === sp)?.today ?? []).filter((id) => !isBlankTab(getS().items[id]));
+    const n = ids.length;
     if (!n) return;
     const loaded = getUi().loaded;
-    undoable(`Archived ${n} tab${n === 1 ? '' : 's'}`, (d) => void clearToday(d, sp, now()));
+    undoable(`Archived ${n} tab${n === 1 ? '' : 's'}`, (d) => ids.forEach((id) => archiveItem(d, id, now(), 'cleared')));
     setUi({ loaded: loaded.filter((id) => getS().items[id]) });
   },
   runAutoArchive: () => autoArchiveNow(),
