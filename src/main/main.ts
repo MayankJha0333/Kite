@@ -1895,7 +1895,12 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     storage = new Storage(app.getPath('userData'));
-    storage.snapshot(); // a dated copy per day, kept for a week
+    try {
+      storage.snapshot(); // a dated copy per day, kept for a week
+    } catch (err) {
+      // A full or read-only disk must not stop the window from opening.
+      errorLog(`snapshot failed: ${(err as Error).message}`);
+    }
     const savedState = storage.load();
     prefs = readPrefs((savedState as { settings?: unknown } | null)?.settings);
     removeOrphanJars(savedState);
