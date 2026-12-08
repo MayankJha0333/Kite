@@ -106,6 +106,11 @@ test.describe('spaces', () => {
     await expect(page.locator('.space-header .space-icon')).toHaveText('🚀');
     await page.getByTestId('space-icon-input').fill('Z');
     await expect(page.locator('.space-header .space-icon')).toHaveText('Z');
+    // One character as a person sees it: the first, and a flag stays whole.
+    await page.getByTestId('space-icon-input').fill('ab');
+    await expect(page.locator('.space-header .space-icon')).toHaveText('a');
+    await page.getByTestId('space-icon-input').fill('🇯🇵');
+    await expect(page.locator('.space-header .space-icon')).toHaveText('🇯🇵');
   });
 
   test('⌃1/⌃2 and ⌘⌥→/← switch Spaces', async ({ page }) => {
