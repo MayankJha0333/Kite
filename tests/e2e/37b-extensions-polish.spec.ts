@@ -149,6 +149,19 @@ test.describe('extension side panel', () => {
     expect(panel.width).toBeLessThan(card.width);
     expect(card.width).toBeGreaterThan(250);
   });
+
+  test('Escape from its header closes it, with an exit first', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Notes Panel')]);
+    await hooks(page, 't.setExtensionActions(arg)', [actionState('x-1', { sidePanel: 'chrome-extension://aaa/panel.html' })]);
+    await page.getByTestId('btn-extensions').click();
+    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-side-panel').click();
+    const panel = page.getByTestId('ext-side-panel');
+    await expect(page.getByTestId('ext-side-panel-close')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveAttribute('data-leaving', 'true');
+    await expect(panel).toHaveCount(0);
+  });
 });
 
 test.describe('keyboard focus keeps its place', () => {

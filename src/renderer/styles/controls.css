@@ -1964,6 +1964,11 @@ select.input:disabled {
   animation: arrive var(--t-pop) var(--ease-out);
 }
 
+.ext-panel[data-leaving] {
+  animation: leave var(--t-exit) var(--ease-out) forwards;
+  pointer-events: none;
+}
+
 .ext-panel-head {
   display: flex;
   align-items: center;
