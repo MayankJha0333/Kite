@@ -1,13 +1,11 @@
 // The home page's widgets: clock, weather, note, to-do, calendar, focus timer.
 // Each gets its saved data and a `set` that patches it (saved with everything else).
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSun, ListChecks, Pause, Play, Plus, RotateCcw, Snowflake, StickyNote, Sun, Timer, Wind, X, type LucideIcon } from 'lucide-react';
 import type { Widget, WeatherReport, WidgetKind } from '@shared/home';
 import { toF, weatherText } from '@shared/home';
 import { bridge } from '../../platform';
-import { toast } from '../../store';
-import { playSound } from '../../sound';
 
 export interface WidgetProps {
   widget: Widget;
@@ -227,46 +225,25 @@ export function CalendarWidget({ data, set }: WidgetProps) {
 
 export function TimerWidget({ data, set }: WidgetProps) {
   const minutes = Math.round(num(data.minutes, 25));
-  const [endAt, setEndAt] = useState<number | null>(null);
-  const [left, setLeft] = useState(minutes * 60);
-  const paused = useRef<number | null>(null);
+  // The countdown is saved with the widget (endAt while it runs, pausedLeft while paused), so it
+  // keeps going while another page is open. watchHome (firstRun.ts) rings it when it ends.
+  const endAt = typeof data.endAt === 'number' ? data.endAt : null;
+  const pausedLeft = typeof data.pausedLeft === 'number' ? data.pausedLeft : null;
+  const [, setTick] = useState(0);
   useEffect(() => {
     if (endAt === null) return;
-    const tick = () => {
-      const s = Math.max(0, Math.round((endAt - Date.now()) / 1000));
-      setLeft(s);
-      if (s === 0) {
-        setEndAt(null);
-        playSound('done', true);
-        toast('Time’s up. Take a break.');
-      }
-    };
-    tick();
-    const t = setInterval(tick, 500);
+    const t = setInterval(() => setTick((n) => n + 1), 500);
     return () => clearInterval(t);
   }, [endAt]);
-  useEffect(() => {
-    if (endAt === null && paused.current === null) setLeft(minutes * 60);
-  }, [minutes, endAt]);
   const running = endAt !== null;
-  const start = () => {
-    const secs = paused.current ?? minutes * 60;
-    paused.current = null;
-    setEndAt(Date.now() + secs * 1000);
-  };
-  const pause = () => {
-    paused.current = left;
-    setEndAt(null);
-  };
-  const reset = () => {
-    paused.current = null;
-    setEndAt(null);
-    setLeft(minutes * 60);
-  };
+  const left = running ? Math.max(0, Math.round((endAt - Date.now()) / 1000)) : (pausedLeft ?? minutes * 60);
+  const start = () => set({ endAt: Date.now() + left * 1000, pausedLeft: null });
+  const pause = () => set({ endAt: null, pausedLeft: left });
+  const reset = () => set({ endAt: null, pausedLeft: null });
   const mm = String(Math.floor(left / 60)).padStart(2, '0');
   const ss = String(left % 60).padStart(2, '0');
   const total = minutes * 60;
-  const idle = !running && paused.current === null;
+  const idle = !running && pausedLeft === null;
   return (
     <div className="wg-timer" data-running={running || undefined} data-testid="wg-timer">
       <div className="wg-timer-top">

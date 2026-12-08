@@ -159,6 +159,18 @@ test.describe('home page', () => {
     await expect(page.getByTestId('wg-timer')).toHaveAttribute('data-running', 'true');
   });
 
+  test('the focus timer keeps counting while another page is open', async ({ page }) => {
+    await openApp(page);
+    await addWidget(page, 'timer');
+    await page.getByTestId('wg-timer-start').click();
+    await expect(page.getByTestId('wg-timer')).toHaveAttribute('data-running', 'true');
+    await page.waitForTimeout(1200);
+    await newTab(page, 'example.com');
+    await page.getByTestId('btn-new-tab').click();
+    await expect(page.getByTestId('wg-timer')).toHaveAttribute('data-running', 'true');
+    await expect(page.getByTestId('wg-timer').locator('.wg-figure')).not.toHaveText('25:00');
+  });
+
   test('clicking away from the popover closes it and leaves focus where you clicked', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('start-add-shortcut').click();
