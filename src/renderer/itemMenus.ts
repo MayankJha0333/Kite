@@ -124,8 +124,8 @@ export function itemMenu(id: ID): ContextMenuItem[] {
       { label: 'Copy Links as Markdown', testId: 'menu-copy-links-md', disabled: links.length === 0, onSelect: () => void copyText(links.map((l) => `- [${l.title.replace(/([\[\]])/g, '\\$1')}](${l.url.replace(/\)/g, '%29')})`).join('\n'), 'Copied as Markdown') },
     );
   } else {
-    // A note or a split view has nothing to copy: Rename stands with the other ways to organize it.
-    organize.unshift(rename);
+    // A note has nothing to copy: Rename stands with the other ways to organize it. A split view is titled by its pages, so it has none.
+    if (it.kind !== 'split') organize.unshift(rename);
   }
   if (more.length) copy.push({ label: 'More', testId: 'menu-more', submenu: more });
 
