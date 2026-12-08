@@ -23,7 +23,8 @@ import {
   type FilterGroupId,
   type Shields,
 } from '@shared/shields';
-import { plainError, updateSettings } from '@shared/settings';
+import { updateSettings } from '@shared/settings';
+import { plainError } from '@shared/downloads';
 import type { ListStatus, ShieldsStatus } from '@shared/ipc';
 import { act, getS, toast, useKite } from '../store';
 import { bridge } from '../platform';

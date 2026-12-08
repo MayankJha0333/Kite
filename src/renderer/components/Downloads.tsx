@@ -4,8 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Download, FileDown, Film, FolderOpen, Image, MoreHorizontal, Music, Pause, Play, RotateCw, X, AlertTriangle, Radio, Zap } from 'lucide-react';
 import * as ops from '@shared/ops';
-import { DOWNLOAD_FILTERS, downloadCounts, filterDownloads, formatBytes, needsCancelConfirm, progressOf, timeLeft, type DownloadEntry, type DownloadFilter, type HlsVariant, type MediaItem } from '@shared/downloads';
-import { plainError } from '@shared/settings';
+import { DOWNLOAD_FILTERS, downloadCounts, filterDownloads, formatBytes, needsCancelConfirm, plainError, progressOf, timeLeft, type DownloadEntry, type DownloadFilter, type HlsVariant, type MediaItem } from '@shared/downloads';
 import { bridge } from '../platform';
 import { toast, useKite, type ContextMenuItem } from '../store';
 import { openMenu } from './ContextMenu';

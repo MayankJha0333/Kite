@@ -5,7 +5,7 @@ import type { UpdateInfo } from '@shared/updates';
 import { AdBlockPage } from './AdBlock';
 import { ClaudeSection } from './ClaudeSettings';
 import { ARCHIVE_CHOICES, SEARCH_ENGINES, SHORTCUT_LABELS, DEFAULT_SHORTCUTS, createInitialState } from '@shared/defaults';
-import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts, setShortcut, shortcutConflict, updateSettings, RESERVED, LIMITS, type BackupInfo } from '@shared/settings';
+import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts, setShortcut, shortcutConflict, updateSettings, reservedShortcuts, LIMITS, type BackupInfo } from '@shared/settings';
 import { CORNERS, DENSITIES, MARGINS, TEXT_SIZES, cornerOf, marginOf, textSizeOf } from '@shared/customize';
 import { formatShortcut, shortcutFromEvent } from '@shared/shortcuts';
 import type { Settings as S } from '@shared/types';
@@ -597,9 +597,10 @@ function Recorder({ action }: { action: string }) {
           }
           const sc = shortcutFromEvent(e, isMac);
           if (!sc) return;
-          if (RESERVED[sc]) {
+          const reserved = reservedShortcuts(isMac)[sc];
+          if (reserved) {
             setRec(false);
-            setTaken({ combo, text: `${formatShortcut(sc, isMac)} is ${RESERVED[sc]}. Choose other keys.` });
+            setTaken({ combo, text: `${formatShortcut(sc, isMac)} is ${reserved}. Choose other keys.` });
             return;
           }
           const other = shortcutConflict(getS(), action, sc);

@@ -159,6 +159,7 @@ describe('plainError', () => {
   });
 
   it('keeps messages that are already plain, and never shows a net:: code', () => {
+    expect(plainError('The connection was lost')).toBe('The connection was lost');
     expect(plainError('The list is too large (over 40 MB).')).toBe('The list is too large (over 40 MB).');
     expect(plainError('net::ERR_SSL_PROTOCOL_ERROR')).toBe('The download failed');
     expect(plainError('example.com answered 503')).toBe('The site had a problem. Try again later');
