@@ -148,7 +148,10 @@ test.describe('spaces', () => {
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 10 });
     await page.mouse.up();
     await expect(todayRows(page)).toHaveCount(0);
-    await spaceBtn(page, 'Work').click();
+    // The tab left the list: the toast says where it went and can follow it.
+    await expect(page.getByTestId('toast')).toContainText('Moved to Work');
+    await page.getByTestId('toast').getByText('Show').click();
+    await expect(page.getByTestId('space-name')).toHaveText('Work');
     await expect(todayRows(page)).toHaveCount(1);
   });
 
