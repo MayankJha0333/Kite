@@ -33,13 +33,29 @@ from Arc.
 | Apple Silicon (M1 and later) | [Kite-mac-arm64.dmg](https://github.com/MayankJha0333/M-Arc/releases/latest/download/Kite-mac-arm64.dmg) |
 | Intel | [Kite-mac-x64.dmg](https://github.com/MayankJha0333/M-Arc/releases/latest/download/Kite-mac-x64.dmg) |
 
-Open the `.dmg` and drag Kite into Applications. The build is signed ad-hoc, not with an
-Apple Developer ID, so macOS says it can't verify Kite the first time you open it. Click
-**Done**, then open **System Settings → Privacy & Security** and click **Open Anyway** next
-to Kite. macOS asks once; after that Kite opens normally.
+### Opening Kite for the first time
+
+Kite is signed ad-hoc, not with an Apple Developer ID, so Apple can't check it and macOS
+holds it back until you say it's fine. That is expected, and it takes about a minute. These
+steps are for macOS 15 (Sequoia) and later:
+
+1. Open the `.dmg` and drag **Kite** into **Applications**. Then eject the disk image.
+2. Open Kite from **Applications**, not from the disk image. macOS says **“Kite” Not Opened**.
+   Click **Done**. Don't click **Move to Trash**.
+3. Open **System Settings → Privacy & Security** and scroll down to **Security**. Next to
+   “Kite” was blocked to protect your Mac, click **Open Anyway**. The button stays for about
+   an hour after step 2. If it's gone, repeat step 2.
+4. Enter your Mac password, or use Touch ID.
+5. A last alert asks **Open “Kite”?** Click **Open Anyway** once more. Kite opens, and macOS
+   won't ask again for this version.
+
+You repeat steps 2 to 5 once after each update, because every new download is checked again.
+
 Kite checks GitHub's list of releases once a day and tells you when a newer version is out
 (Settings → General → Updates, or Help → Check for Updates…); nothing about you or your
-browsing is sent. It hands you the installer; it can't replace itself until builds are signed.
+browsing is sent. **Download Update** saves the installer inside Kite and then tells you what
+to do: quit Kite, open the file, and drag Kite to Applications, choosing **Replace**. Kite
+can't replace itself until builds are signed.
 All versions are on the [releases page](https://github.com/MayankJha0333/M-Arc/releases).
 
 ## Screenshots
