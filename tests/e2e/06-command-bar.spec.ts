@@ -205,7 +205,7 @@ test.describe('command bar', () => {
     await page.getByTestId('cb-input').fill('check for updates');
     await page.keyboard.press('Enter');
     const found = page.getByTestId('toast').filter({ hasText: 'Kite 9.9.9 is available.' });
-    await found.getByRole('button', { name: 'Download' }).click();
+    await found.getByRole('button', { name: 'Download Update' }).click();
     expect(await page.evaluate(() => (window as any).__kiteTest.calls)).toContain('openUpdate:https://example.com/Kite.dmg');
   });
 

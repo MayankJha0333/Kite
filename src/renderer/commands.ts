@@ -387,7 +387,7 @@ export function routeSiteToSpace(tabId?: ID) {
 /** Ask now whether a newer Kite exists, and say what was found. */
 export async function checkUpdatesCmd() {
   const { text, update } = await checkForUpdateNow();
-  if (update) toast(text, 'Download', () => openUpdate(update), 12_000);
+  if (update) toast(text, 'Download Update', () => openUpdate(update), 12_000);
   else toast(text);
 }
 
