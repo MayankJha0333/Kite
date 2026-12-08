@@ -45,6 +45,18 @@ export function resetAppearance(s: AppState): void {
   for (const k of keys) (s.settings as unknown as Record<string, unknown>)[k] = d[k];
 }
 
+/** An engine error ("net::ERR_CONNECTION_RESET", "fetch failed") as a sentence a person can act on. */
+export function plainError(e?: string): string {
+  const m = e?.trim() ?? '';
+  if (!m) return 'The download failed';
+  if (/INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|NETWORK_CHANGED/.test(m)) return 'No internet connection';
+  if (/CONNECTION_(RESET|CLOSED|ABORTED|REFUSED)|fetch failed/.test(m)) return 'The connection dropped';
+  if (/TIMED_OUT/.test(m)) return 'The site took too long to answer';
+  if (/answered 404/.test(m)) return 'The file isn’t there any more';
+  if (/answered 40[13]/.test(m)) return 'The site refused the download';
+  return m.includes('::') ? 'The download failed' : m;
+}
+
 /** Keys the system or Kite itself already uses, and what they do. The recorder refuses them. */
 export const RESERVED: Record<string, string> = {
   'mod+c': 'Copy',

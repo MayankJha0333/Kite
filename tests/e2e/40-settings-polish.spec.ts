@@ -121,3 +121,14 @@ test.describe('settings: typing mistakes show next to the field', () => {
     await expect(page.getByTestId('custom-list-problem')).toContainText('https://');
   });
 });
+
+test.describe('settings: downloads', () => {
+  test('a failed download says what happened in words', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.setDownloads(arg)', [{ id: 'dl-9', url: 'https://a.com/f.zip', name: 'f.zip', path: '', kind: 'file', state: 'failed', received: 0, total: 0, speed: 0, startedAt: 1, resumable: false, site: 'a.com', error: 'net::ERR_CONNECTION_RESET' }]);
+    await page.getByTestId('btn-downloads').click();
+    const status = page.getByTestId('download-dl-9').getByTestId('download-status');
+    await expect(status).toContainText('The connection dropped');
+    await expect(status).not.toContainText('net::');
+  });
+});

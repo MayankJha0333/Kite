@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Download, FileDown, Film, FolderOpen, Image, MoreHorizontal, Music, Pause, Play, RotateCw, X, AlertTriangle, Radio, Zap } from 'lucide-react';
 import * as ops from '@shared/ops';
 import { DOWNLOAD_FILTERS, downloadCounts, filterDownloads, formatBytes, needsCancelConfirm, progressOf, timeLeft, type DownloadEntry, type DownloadFilter, type HlsVariant, type MediaItem } from '@shared/downloads';
+import { plainError } from '@shared/settings';
 import { bridge } from '../platform';
 import { toast, useKite, type ContextMenuItem } from '../store';
 import { openMenu } from './ContextMenu';
@@ -18,7 +19,7 @@ const ICON = { file: FileDown, image: Image, video: Film, audio: Music } as cons
 function statusText(d: DownloadEntry): string {
   if (d.state === 'completed') return `${formatBytes(d.received)} · ${d.site}`;
   if (d.state === 'cancelled') return 'Cancelled';
-  if (d.state === 'failed') return d.error || 'Failed';
+  if (d.state === 'failed') return d.error ? plainError(d.error) : 'Failed';
   const size = d.total ? `${formatBytes(d.received)} of ${formatBytes(d.total)}` : formatBytes(d.received);
   if (d.state === 'paused') return `Paused · ${size}`;
   const lanes = d.accelerated && d.parts ? d.parts.filter((p) => p.done < p.end - p.start + 1).length : 0;
@@ -92,7 +93,7 @@ function Row({ d }: { d: DownloadEntry }) {
         <Icon size={16} />
         <span className="list-row-text">
           <button className="list-row-title dl-name" title={d.state === 'completed' ? `Open ${d.path || d.name}` : d.path || d.url} disabled={d.state !== 'completed'} onClick={() => void run('open', d.id)}>{d.name}</button>
-          <span className="list-row-meta dl-status" data-testid="download-status">
+          <span className="list-row-meta dl-status" data-testid="download-status" title={d.state === 'failed' ? d.error : undefined}>
             {d.state === 'failed' && <AlertTriangle size={12} aria-hidden="true" />}
             {d.accelerated && <span className="dl-fast" title="Downloaded over several connections at once"><Zap size={12} aria-hidden="true" /> Fast ·</span>} {statusText(d)}
           </span>

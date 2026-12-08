@@ -52,7 +52,7 @@ test.describe('Shields and privacy settings', () => {
     await expect(page.getByTestId('shields-allow-list').locator('.chip')).toHaveText(['example.com ×']);
     await page.getByTestId('shields-allow-input').fill('not a site!');
     await page.getByTestId('shields-allow-add').click();
-    await expect(page.getByTestId('toast').last()).toContainText('example.com');
+    await expect(page.getByTestId('allow-problem')).toContainText('example.com');
     await expect(page.getByTestId('shields-allow-list').locator('.chip')).toHaveCount(1);
     await page.getByLabel('Remove example.com').click();
     await expect(page.getByTestId('shields-allow-list').locator('.chip')).toHaveCount(0);

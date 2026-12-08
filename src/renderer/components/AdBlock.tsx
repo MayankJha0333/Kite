@@ -23,7 +23,7 @@ import {
   type FilterGroupId,
   type Shields,
 } from '@shared/shields';
-import { updateSettings } from '@shared/settings';
+import { plainError, updateSettings } from '@shared/settings';
 import type { ListStatus, ShieldsStatus } from '@shared/ipc';
 import { act, getS, toast, useKite } from '../store';
 import { bridge } from '../platform';
@@ -52,12 +52,12 @@ const warning = (text: React.ReactNode) => <span className="warn"><AlertTriangle
 function listLine(st: ListStatus | undefined, on: boolean): React.ReactNode {
   if (!on) return null;
   if (!st) return 'Waiting to download';
-  if (st.error && !st.updatedAt) return warning(st.error);
+  if (st.error && !st.updatedAt) return <span title={st.error}>{warning(`Couldn’t update: ${plainError(st.error)}`)}</span>;
   return (
     <>
       {st.rules ? `${fmtNum(st.rules)} rules` : 'Downloading…'}
       {st.updatedAt ? `, updated ${fmtDate(st.updatedAt)}` : ''}
-      {st.error && <> {warning('The last update failed')}</>}
+      {st.error && <> <span title={st.error}>{warning('The last update failed')}</span></>}
     </>
   );
 }
