@@ -49,6 +49,9 @@ test.describe('import from another browser (faked main process)', () => {
     const note = page.getByTestId('import-browser-note');
     await expect(note).toContainText('Passwords and logins were skipped');
     await expect(note).toContainText('2 extensions couldn’t be installed');
+    // The sheet stays open, so the result is in the note and no toast covers the Import button.
+    await expect(note).toContainText('Imported from Chrome');
+    await expect(page.getByTestId('toast').filter({ hasText: 'Imported from' })).toHaveCount(0);
   });
 
   test('closing the sheet mid-run still tells the problem, in a toast', async ({ page }) => {

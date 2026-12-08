@@ -105,11 +105,16 @@ export function ImportBrowser() {
     const summary = parts.length ? `Imported from ${b.name}: ${parts.join(', ')}` : `Nothing new to import from ${b.name}`;
     // Only what did not arrive stays ticked, so pressing Import again cannot add the bookmarks and tabs twice.
     if (problems.length) setKinds(retry);
-    if (!open.current && message) toast(`${summary}. ${message}`, undefined, undefined, 10_000);
+    if (message && open.current) {
+      // The sheet stays open: tell the result in its note. A toast would sit on the Import button the note asks you to press.
+      if (apply) act(apply);
+      setNote(`${summary}. ${message}`);
+      return;
+    }
+    if (message) toast(`${summary}. ${message}`, undefined, undefined, 10_000);
     else if (apply && parts.length) undoable(summary, apply);
     else toast(summary);
-    if (message && open.current) setNote(message);
-    else if (!message) setUi({ panel: null });
+    if (!message) setUi({ panel: null });
   };
 
   return (
