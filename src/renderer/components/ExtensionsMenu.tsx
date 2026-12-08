@@ -108,7 +108,7 @@ function ExtensionsMenu({ list, pinned, anchor, close: gone }: { list: Extension
   }, [anchor]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || leave.current) return;
       e.stopPropagation();
       close();
       anchor?.focus();
