@@ -22,6 +22,7 @@ import { SiteIcon } from './components/SiteIcon';
 import { applyBoostsWith } from './boostRuntime';
 import { useInlineCompletion } from './inlineCompletion';
 import { SFSymbol } from './components/SFSymbol';
+import { LoadError, type Failure } from './components/LoadError';
 
 const ID = 'little';
 
@@ -33,6 +34,7 @@ export function LittleApp() {
   const [title, setTitle] = useState('');
   const [nav, setNav] = useState({ back: false, forward: false });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<Failure | null>(null);
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(start === 'kite://new');
   const field = useRef<HTMLInputElement>(null);
@@ -296,6 +298,7 @@ export function LittleApp() {
                 onTitle={setTitle}
                 onFavicon={() => undefined}
                 onLoading={setLoading}
+                onFail={setError}
                 onNav={(back, forward) => setNav({ back, forward })}
                 onLink={(_d, u) => go(u)}
                 onOpen={(u) => bridge.moveLittleToMain(u, null)}
@@ -304,6 +307,7 @@ export function LittleApp() {
                   void applyBoostsWith(state, handle, u);
                 }}
               />
+              {error && <LoadError id={ID} error={error} own={{ httpsOnly: state.settings.httpsOnly, searchEngine: state.settings.searchEngine, canGoBack: nav.back }} />}
             </div>
           ) : (
             <div className="little-empty">

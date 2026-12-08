@@ -7,7 +7,7 @@ import { useKite } from '../store';
 import { setShieldsForSite } from '../browserRuntime';
 import { closeItemCmd } from '../commands';
 
-type Failure = { code: number; desc: string; url: string };
+export type Failure = { code: number; desc: string; url: string };
 type Kind = 'crash' | 'cert' | 'dns' | 'offline' | 'timeout' | 'refused' | 'secure' | 'shields' | 'port' | 'other';
 
 /** Chromium's error codes, grouped by what the person can do about them. */
@@ -53,10 +53,14 @@ function words(kind: Kind, site: string, e: Failure, upgraded: boolean): { title
 }
 
 /** Shown over a page that failed to load: what went wrong, in plain words, and what you can do. */
-export function LoadError({ id, error }: { id: ID; error: Failure }) {
-  const httpsOnly = useKite((st) => st.s.settings.httpsOnly);
-  const searchEngine = useKite((st) => st.s.settings.searchEngine);
-  const canGoBack = useKite((st) => !!st.ui.nav[id]?.back);
+/** `own` is for a window that keeps its own state (the little window): its settings, whether it can go back, and how it closes. */
+export function LoadError({ id, error, own }: { id: ID; error: Failure; own?: { httpsOnly: boolean; searchEngine: string; canGoBack: boolean } }) {
+  const storeHttpsOnly = useKite((st) => st.s.settings.httpsOnly);
+  const storeSearchEngine = useKite((st) => st.s.settings.searchEngine);
+  const storeCanGoBack = useKite((st) => !!st.ui.nav[id]?.back);
+  const httpsOnly = own ? own.httpsOnly : storeHttpsOnly;
+  const searchEngine = own ? own.searchEngine : storeSearchEngine;
+  const canGoBack = own ? own.canGoBack : storeCanGoBack;
   const kind = kindOf(error.code);
   const site = hostOf(error.url) || 'this site';
   // A site that only speaks http fails under HTTPS-only: offer the way through, clearly labelled.
@@ -114,8 +118,8 @@ export function LoadError({ id, error }: { id: ID; error: Failure }) {
         )}
         {/* A bad certificate won't fix itself: with nowhere to go back to, closing the tab is the way out. */}
         {kind === 'cert' && !canGoBack && (
-          <button className="btn primary" data-testid="load-error-close" onClick={() => closeItemCmd(id)}>
-            Close tab
+          <button className="btn primary" data-testid="load-error-close" onClick={() => (own ? window.close() : closeItemCmd(id))}>
+            {own ? 'Close window' : 'Close tab'}
           </button>
         )}
         <button className={kind === 'cert' ? 'btn' : 'btn primary'} data-testid="load-error-retry" onClick={() => page()?.load(error.url)}>
