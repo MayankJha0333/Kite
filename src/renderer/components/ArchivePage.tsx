@@ -92,7 +92,12 @@ export function ArchivePage() {
                   <span className="list-row-aside">{timeOf(e.archivedAt)}</span>
                 </button>
                 <span className="list-row-actions">
-                  <button className="icon-btn small" aria-label="Delete from Archive" title="Delete from Archive" data-testid="archive-delete" onClick={() => undoable(e.kind === 'note' ? 'Deleted the note' : 'Removed from the Archive', (d) => deleteArchived(d, e.id))}>
+                  <button className="icon-btn small" aria-label="Delete from Archive" title="Delete from Archive" data-testid="archive-delete" onClick={(ev) => {
+                  const row = ev.currentTarget.closest('.list-row');
+                  const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('.list-row-main');
+                  undoable(e.kind === 'note' ? 'Deleted the note' : 'Removed from the Archive', (d) => deleteArchived(d, e.id));
+                  requestAnimationFrame(() => (next ?? document.querySelector<HTMLElement>('.sheet .search-field input'))?.focus());
+                }}>
                     <X size={14} />
                   </button>
                 </span>

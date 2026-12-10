@@ -96,7 +96,12 @@ export function HistoryPage() {
                 <span className="list-row-aside">{timeOf(h.lastVisitAt)}</span>
               </button>
               <span className="list-row-actions">
-                <button className="icon-btn small" aria-label="Remove from history" title="Remove from history" data-testid="history-delete" onClick={() => act((d) => deleteHistoryEntry(d, h.url))}>
+                <button className="icon-btn small" aria-label="Remove from history" title="Remove from history" data-testid="history-delete" onClick={(e) => {
+                  const row = e.currentTarget.closest('.list-row');
+                  const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('.list-row-main');
+                  act((d) => deleteHistoryEntry(d, h.url));
+                  requestAnimationFrame(() => (next ?? document.querySelector<HTMLElement>('.sheet .search-field input'))?.focus());
+                }}>
                   <X size={14} />
                 </button>
               </span>
