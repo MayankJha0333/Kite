@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ID } from '@shared/types';
+import { usePopoverExit } from '../usePopoverExit';
 
 export interface ShortcutDraft {
   id?: ID;
@@ -27,6 +28,8 @@ const WIDTH = 296;
 export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onDismiss, onRemove, addressError }: Props) {
   const box = useRef<HTMLFormElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  // Cancel and a click elsewhere fade it out; Esc, Save and Remove take it away at once.
+  const exit = usePopoverExit();
 
   // It hangs under its tile, centred on it, and stays inside the page column.
   useLayoutEffect(() => {
@@ -41,11 +44,12 @@ export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onDi
   useEffect(() => {
     const outside = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (!box.current?.contains(t) && !anchor?.contains(t)) onDismiss();
+      if (!box.current?.contains(t) && !anchor?.contains(t)) exit.leave(onDismiss);
     };
     window.addEventListener('pointerdown', outside, true);
     return () => window.removeEventListener('pointerdown', outside, true);
-  }, [anchor, onDismiss]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anchor, onDismiss, exit.leave]);
 
   return (
     <form
@@ -54,10 +58,11 @@ export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onDi
       role="dialog"
       aria-label={draft.id ? 'Edit site' : 'Add a site'}
       data-testid="shortcut-editor"
+      {...exit.props}
       style={at ? { left: at.left, top: at.top, width: WIDTH } : { width: WIDTH }}
       onSubmit={(e) => {
         e.preventDefault();
-        onSave();
+        if (!exit.leaving) onSave();
       }}
       onKeyDown={(e) => {
         if (e.key !== 'Escape') return;
@@ -85,7 +90,7 @@ export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onDi
           </button>
         )}
         <span className="shortcut-pop-gap" />
-        <button type="button" className="btn" onClick={onClose}>
+        <button type="button" className="btn" onClick={() => exit.leave(onClose)}>
           Cancel
         </button>
         <button className="btn primary" data-testid="shortcut-save" disabled={!draft.url.trim()}>

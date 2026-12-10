@@ -374,7 +374,23 @@
   background: var(--surface-2);
   box-shadow: var(--elev-2);
   transform-origin: 50% 0;
-  animation: arrive var(--t-pop) var(--ease-out);
+  transition:
+    opacity var(--t-pop) var(--ease-out),
+    transform var(--t-pop) var(--ease-out);
+}
+
+@starting-style {
+  .shortcut-pop {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+.shortcut-pop[data-leaving] {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition-duration: var(--t-exit);
+  pointer-events: none;
 }
 
 .shortcut-pop-field {

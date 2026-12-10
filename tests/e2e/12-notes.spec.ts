@@ -77,6 +77,18 @@ test.describe('notes', () => {
     await expect(page.getByTestId('note-body').locator('a')).toHaveAttribute('href', 'https://kite.example/docs');
   });
 
+  test('clicking away from the link box fades it out', async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press(`${MOD}+Shift+o`);
+    await page.getByTestId('note-body').click();
+    await page.getByTestId('tool-link').click();
+    const form = page.locator('.note-link-form');
+    await expect(form).toBeVisible();
+    await page.getByTestId('note-body').click();
+    await expect(form).toHaveAttribute('data-leaving', 'true');
+    await expect(form).toHaveCount(0);
+  });
+
   test('the link box: Esc and Enter give the caret back to the note, and with nothing selected the address becomes the link', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press(`${MOD}+Shift+o`);

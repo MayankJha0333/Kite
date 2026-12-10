@@ -606,7 +606,23 @@ body.resizing .split-divider::after {
   background: var(--surface-2);
   box-shadow: var(--elev-2);
   transform-origin: 0 0;
-  animation: arrive var(--t-pop) var(--ease-out);
+  transition:
+    opacity var(--t-pop) var(--ease-out),
+    transform var(--t-pop) var(--ease-out);
+}
+
+@starting-style {
+  .note-link-form {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+.note-link-form[data-leaving] {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition-duration: var(--t-exit);
+  pointer-events: none;
 }
 
 .note-link-form .input {

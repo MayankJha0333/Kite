@@ -120,9 +120,12 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const [editing, setEditingDraft] = useState<ShortcutDraft | null>(null);
   const [addressError, setAddressError] = useState(false);
   // Opening, closing or editing the popover clears a stale "not an address" message.
+  // Each opening is its own popover, so one still fading out is replaced, not reused.
+  const [session, setSession] = useState(0);
   const setEditing = (d: ShortcutDraft | null) => {
     setAddressError(false);
     setEditingDraft(d);
+    if (d) setSession((n) => n + 1);
   };
   // Customize's "Add to Favorites…" asks for the popover through the UI state; it is taken once.
   const addRequested = useKite((st) => st.ui.addingFavorite);
@@ -431,6 +434,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
             </DropZone>
             {editing && (
               <ShortcutPopover
+                key={session}
                 draft={editing}
                 anchor={tileFor(editing.id)}
                 onChange={(d) => {

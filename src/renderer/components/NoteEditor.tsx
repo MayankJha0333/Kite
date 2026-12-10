@@ -10,6 +10,7 @@ import type { NoteItem } from '@shared/types';
 import { noteToMarkdown, updateNote, wordCount, UNTITLED } from '@shared/notes';
 import { act, toast } from '../store';
 import { bridge, now } from '../platform';
+import { usePopoverExit } from './usePopoverExit';
 
 /** A note, opened in the page area. */
 export function NoteEditor({ note }: { note: NoteItem }) {
@@ -88,6 +89,8 @@ function Toolbar({ editor, children }: { editor: Editor; children?: React.ReactN
   const [, force] = useState(0);
   const [linking, setLinking] = useState(false);
   const [href, setHref] = useState('');
+  // Clicking away fades the address field out; Enter and Esc take it away at once.
+  const exit = usePopoverExit();
   useEffect(() => {
     const fn = () => force((x) => x + 1);
     editor.on('selectionUpdate', fn);
@@ -137,6 +140,7 @@ function Toolbar({ editor, children }: { editor: Editor; children?: React.ReactN
         editor.isActive('link'),
         () => {
           if (editor.isActive('link')) return c().unsetLink().run();
+          exit.cancel();
           setHref('');
           setLinking(true);
         },
@@ -145,6 +149,7 @@ function Toolbar({ editor, children }: { editor: Editor; children?: React.ReactN
       {linking && (
         <form
           className="note-link-form"
+          {...exit.props}
           onSubmit={(e) => {
             e.preventDefault();
             const v = href.trim();
@@ -162,7 +167,7 @@ function Toolbar({ editor, children }: { editor: Editor; children?: React.ReactN
               if (e.key !== 'Escape') return;
               setLinking(false);
               editor.commands.focus();
-            }} onBlur={() => setLinking(false)} />
+            }} onBlur={() => exit.leave(() => setLinking(false))} />
         </form>
       )}
       <span className="spacer" />

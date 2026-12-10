@@ -206,6 +206,26 @@ test.describe('home page', () => {
     await expect(page.getByTestId('start-input')).toBeFocused();
   });
 
+  test('the Favorite popover fades out on Cancel and on a click away, and goes at once on Esc', async ({ page }) => {
+    await openApp(page);
+    const pop = page.getByTestId('shortcut-editor');
+    await page.getByTestId('start-add-shortcut').click();
+    await expect(pop).toBeVisible();
+    await pop.getByRole('button', { name: 'Cancel' }).click();
+    await expect(pop).toHaveAttribute('data-leaving', 'true');
+    await expect(pop).toHaveCount(0);
+    await page.getByTestId('start-add-shortcut').click();
+    await expect(pop).toBeVisible();
+    await expect(pop).not.toHaveAttribute('data-leaving', 'true');
+    await page.getByTestId('start-input').click();
+    await expect(pop).toHaveAttribute('data-leaving', 'true');
+    await expect(pop).toHaveCount(0);
+    await page.getByTestId('start-add-shortcut').click();
+    await expect(pop).toBeVisible();
+    await page.keyboard.press('Escape');
+    expect(await page.getByTestId('shortcut-editor').count()).toBe(0);
+  });
+
   test('a site is added and edited in a popover anchored to its tile; Enter saves, Esc closes and focus returns', async ({ page }) => {
     await openApp(page);
     await expect(page.getByTestId('start-empty-hint')).toBeVisible();
