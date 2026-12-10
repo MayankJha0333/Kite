@@ -89,6 +89,8 @@ function Toolbar({ editor, children }: { editor: Editor; children?: React.ReactN
   const [, force] = useState(0);
   const [linking, setLinking] = useState(false);
   const [href, setHref] = useState('');
+  // Each opening is its own form, so one reopened while it was fading still takes the focus.
+  const [opening, setOpening] = useState(0);
   // Clicking away fades the address field out; Enter and Esc take it away at once.
   const exit = usePopoverExit();
   useEffect(() => {
@@ -143,12 +145,14 @@ function Toolbar({ editor, children }: { editor: Editor; children?: React.ReactN
           if (editor.isActive('link')) return c().unsetLink().run();
           exit.cancel();
           setHref('');
+          setOpening((n) => n + 1);
           setLinking(true);
         },
         'tool-link',
       )}
       {linking && (
         <form
+          key={opening}
           className="note-link-form"
           {...exit.props}
           onSubmit={(e) => {

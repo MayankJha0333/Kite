@@ -108,6 +108,19 @@ test.describe('notes', () => {
     await expect(form).toHaveCount(0);
   });
 
+  test('reopening the link box while it fades gives the new one the focus', async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press(`${MOD}+Shift+o`);
+    await page.getByTestId('note-body').click();
+    await page.getByTestId('tool-link').click();
+    await expect(page.getByTestId('note-link-input')).toBeFocused();
+    await page.getByTestId('note-body').click();
+    await page.getByTestId('tool-link').click();
+    await expect(page.getByTestId('note-link-input')).toBeFocused();
+    await page.keyboard.type('example.com');
+    await expect(page.getByTestId('note-link-input')).toHaveValue('example.com');
+  });
+
   test('the link box: Esc and Enter give the caret back to the note, and with nothing selected the address becomes the link', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press(`${MOD}+Shift+o`);
