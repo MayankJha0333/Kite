@@ -277,7 +277,9 @@ test.describe('command bar', () => {
     await openApp(page);
     const seed = (tidy: boolean) =>
       page.evaluate(async (t) => {
-        const m = await import(/* @vite-ignore */ '/store.ts');
+        // The app's own copy of the store (the one the page already loaded).
+        const path = performance.getEntriesByType('resource').map((e) => e.name).find((n) => new URL(n).pathname === '/store.ts') ?? '/store.ts';
+        const m = await import(/* @vite-ignore */ path);
         m.act((d: any) => {
           d.settings.tidyTitles = t;
           d.history = [{ url: 'https://github.com/kite/design-tokens', title: 'kite/design-tokens: Tokens for Kite · GitHub', visits: 3, lastVisitAt: Date.now() }];
