@@ -1955,8 +1955,24 @@ select.input:disabled {
   border-radius: var(--r-lg);
   background: var(--surface-2);
   box-shadow: var(--elev-2);
-  animation: arrive var(--t-pop) var(--ease-out);
   transform-origin: 100% 0;
+  transition:
+    opacity var(--t-pop) var(--ease-out),
+    transform var(--t-pop) var(--ease-out);
+}
+
+@starting-style {
+  .ext-bar {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.ext-bar[data-leaving] {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  transition-duration: var(--t-exit);
+  pointer-events: none;
 }
 
 .app[data-page] .ext-bar {
