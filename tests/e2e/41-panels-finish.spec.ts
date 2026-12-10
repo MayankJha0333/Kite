@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab } from './fixtures';
+import { test, expect, openApp, newTab, settled } from './fixtures';
 
 async function openRouting(page: Page) {
   await page.keyboard.press('Meta+t');
@@ -72,6 +72,7 @@ test.describe('panels: one way in, one way out', () => {
   test('the sign-in sheet keeps space between its notices and fields', async ({ page }) => {
     await openApp(page);
     await page.evaluate(() => window.__kiteTest!.authRequest({ id: 'auth-gap', host: 'router.local', realm: 'Admin', isProxy: false, secure: false, retry: true }));
+    await settled(page, 'auth-prompt');
     const box = (id: string) => page.getByTestId(id).boundingBox();
     const retry = (await box('auth-retry'))!;
     const insecure = (await box('auth-insecure'))!;
@@ -92,5 +93,58 @@ test.describe('panels: one way in, one way out', () => {
     });
     expect(fill).not.toBe(plain);
     expect(fill).not.toMatch(/^rgba?\(\s*(1[7-9]\d|2\d\d)\s*,\s*(\d{1,2}),\s*(\d{1,2})/); // never a red plate
+  });
+
+  test('a sheet closed in the middle of its entrance, or reopened in the middle of its exit, never jumps', async ({ page }) => {
+    await openApp(page);
+    // Opacity of the sheet on every frame, with the time each key was pressed.
+    await page.evaluate(() => {
+      const w = window as unknown as { __op: number[]; __marks: Record<string, number> };
+      w.__op = [];
+      w.__marks = {};
+      const tick = () => {
+        const el = document.querySelector('.sheet');
+        w.__op.push(el ? Number(getComputedStyle(el).opacity) : 0);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    const mark = (name: string) => page.evaluate((n) => ((window as unknown as { __marks: Record<string, number> }).__marks[n] = (window as unknown as { __op: number[] }).__op.length), name);
+    await page.keyboard.press('Meta+y');
+    await page.waitForTimeout(70);
+    await mark('esc');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(40);
+    await mark('reopen');
+    await page.keyboard.press('Meta+y');
+    await page.waitForTimeout(500);
+    const { op, marks } = await page.evaluate(() => ({ op: (window as unknown as { __op: number[] }).__op, marks: (window as unknown as { __marks: Record<string, number> }).__marks }));
+    const atEsc = op[marks.esc - 1];
+    const afterEsc = op.slice(marks.esc, marks.reopen);
+    // Closing mid-entrance: it turns around from where it is, never above that.
+    expect(Math.max(...afterEsc)).toBeLessThanOrEqual(atEsc + 0.1);
+    // Reopening mid-exit: it turns around, never drops below where it was.
+    const atReopen = op[marks.reopen - 1];
+    expect(Math.min(...op.slice(marks.reopen))).toBeGreaterThanOrEqual(atReopen - 0.1);
+    expect(op[op.length - 1]).toBe(1);
+  });
+
+  test('the sign-in sheet leaves with its exit on Cancel and on Sign In, then answers', async ({ page }) => {
+    await openApp(page);
+    for (const [id, button, answer] of [['auth-a', 'auth-cancel', null], ['auth-b', 'auth-submit', { user: 'kite', pass: '' }]] as const) {
+      await page.evaluate((i) => window.__kiteTest!.authRequest({ id: i, host: 'router.local', realm: '', isProxy: false, secure: true, retry: false }), id);
+      await page.getByTestId('auth-user').fill(answer ? 'kite' : '');
+      await page.evaluate(() => {
+        (window as unknown as { __left: boolean }).__left = false;
+        new MutationObserver(() => {
+          if (document.querySelector('.sheet-scrim[data-leaving]')) (window as unknown as { __left: boolean }).__left = true;
+        }).observe(document.body, { subtree: true, childList: true, attributes: true });
+      });
+      await page.getByTestId(button).click();
+      await expect(page.getByTestId('auth-prompt')).toHaveCount(0);
+      expect(await page.evaluate(() => (window as unknown as { __left: boolean }).__left)).toBe(true);
+      const answers = await page.evaluate(() => window.__kiteTest!.authAnswers);
+      expect(answers[answers.length - 1]).toEqual({ id, answer });
+    }
   });
 });

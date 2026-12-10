@@ -1130,7 +1130,15 @@ select.input:disabled {
   align-items: start;
   padding: 12vh 24px 24px;
   background: var(--scrim);
-  animation: fade-in var(--t-settle) var(--ease-out);
+  /* Sheets open and close by transition, not keyframes, so a close in the middle of an
+     entrance (or a reopen in the middle of an exit) turns around from where it is. */
+  transition: opacity var(--t-settle) var(--ease-out);
+}
+
+@starting-style {
+  .sheet-scrim {
+    opacity: 0;
+  }
 }
 
 /* Three widths: 440 (data-size="small"), 560, 720 (data-size="large"). */
@@ -1143,8 +1151,15 @@ select.input:disabled {
   background: var(--surface-3);
   box-shadow: var(--elev-3);
   transform-origin: center;
-  animation: arrive var(--t-settle) var(--ease-settle);
+  transition: opacity var(--t-settle) var(--ease-settle), transform var(--t-settle) var(--ease-settle);
   user-select: text;
+}
+
+@starting-style {
+  .sheet {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
 }
 
 .sheet[data-size='small'] {
@@ -1259,7 +1274,7 @@ select.input:disabled {
   padding: var(--dock-inset);
   background: transparent;
   pointer-events: none;
-  animation: none;
+  transition: none;
 }
 
 /* It keeps clear of the sidebar: on the other side when the sidebar is on the right. */
@@ -1277,12 +1292,22 @@ select.input:disabled {
 
 /* Leaving is quicker than arriving, and travels no further. */
 .sheet-scrim[data-leaving] {
-  animation: fade-out var(--t-exit) var(--ease-out) forwards;
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: var(--t-exit);
 }
 
 .sheet-scrim[data-leaving] .sheet {
-  animation: leave var(--t-exit) var(--ease-out) forwards;
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition-duration: var(--t-exit);
+  transition-timing-function: var(--ease-out);
   pointer-events: none;
+}
+
+/* A docked sheet has no scrim to fade: only the sheet leaves. */
+.sheet-scrim[data-dock][data-leaving] {
+  opacity: 1;
 }
 
 /* One sheet handing over to the next: the scrim stays, only the sheet arrives. */
@@ -1291,11 +1316,22 @@ select.input:disabled {
 }
 
 .panel-host[data-swap] .sheet-scrim {
-  animation: none;
+  transition: none;
 }
 
 .panel-host[data-swap] .sheet {
-  animation: fade-in var(--t-pop) var(--ease-out);
+  transition-duration: var(--t-pop);
+  transition-timing-function: var(--ease-out);
+}
+
+@starting-style {
+  .panel-host[data-swap] .sheet-scrim {
+    opacity: 1;
+  }
+
+  .panel-host[data-swap] .sheet {
+    transform: none;
+  }
 }
 
 /* ==== Downloads =============================================================== */

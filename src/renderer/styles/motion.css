@@ -17,16 +17,22 @@
   transition-duration: 120ms !important;
   transition-timing-function: ease !important;
 }
-.app[data-motion='reduced'] :is(.sheet, .kite-page, .toast, .peek, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
+.app[data-motion='reduced'] :is(.kite-page, .toast, .peek, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
   animation: fade-in 140ms ease-out !important;
 }
-.app[data-motion='reduced'] :is(.sheet-scrim[data-leaving] .sheet, .kite-page[data-leaving], .toast[data-leaving]) {
+.app[data-motion='reduced'] :is(.kite-page[data-leaving], .toast[data-leaving]) {
   animation: fade-out 100ms ease-out forwards !important;
 }
 .app[data-motion='reduced'] .thread[data-busy]::after {
   animation: none !important;
   width: 100%;
   opacity: 0.7;
+}
+
+/* Sheets are transitions (controls.css): the blanket rule above leaves them only opacity, and
+   nothing slides or scales. Their transform is the resting one, in and out. */
+.app[data-motion='reduced'] .sheet-scrim[data-leaving] .sheet {
+  transform: none;
 }
 
 /* The system's setting (System Settings → Accessibility → Reduce Motion). */
@@ -40,15 +46,18 @@
     transition-duration: 120ms !important;
     transition-timing-function: ease !important;
   }
-  .app :is(.sheet, .kite-page, .toast, .peek, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
+  .app :is(.kite-page, .toast, .peek, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
     animation: fade-in 140ms ease-out !important;
   }
-  .app :is(.sheet-scrim[data-leaving] .sheet, .kite-page[data-leaving], .toast[data-leaving]) {
+  .app :is(.kite-page[data-leaving], .toast[data-leaving]) {
     animation: fade-out 100ms ease-out forwards !important;
   }
   .app .thread[data-busy]::after {
     animation: none !important;
     width: 100%;
     opacity: 0.7;
+  }
+  .app .sheet-scrim[data-leaving] .sheet {
+    transform: none;
   }
 }
