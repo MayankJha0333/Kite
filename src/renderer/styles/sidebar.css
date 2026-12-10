@@ -207,6 +207,10 @@
   cursor: text;
 }
 
+.url-pill:hover:not(:has(button:not(.url-text-btn):hover)) {
+  background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
+}
+
 .url-lock {
   flex: none;
 }
@@ -888,6 +892,10 @@ body.dragging .pin-slot {
   color: var(--ink);
 }
 
+.row.new-tab:hover {
+  background-color: var(--fill-hover);
+}
+
 .row.new-tab[data-active] {
   background-color: var(--fill-chosen);
 }
@@ -1135,6 +1143,10 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   color: var(--arc-ink-bar);
 }
 
+.sb-footer .icon-btn:hover {
+  color: var(--ink);
+}
+
 /* One Space: only the "new Space" plus shows, at the far end. Customize waits until the footer is pointed at. */
 .space-bar[data-single] {
   justify-content: flex-end;
@@ -1189,6 +1201,7 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   font-size: var(--fs-title);
   line-height: 1;
   cursor: default;
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 .space-dot:hover {
@@ -1198,6 +1211,7 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
 
 .space-dot:active {
   background-color: var(--fill-press);
+  transform: scale(0.97);
 }
 
 .space-dot[data-active] {

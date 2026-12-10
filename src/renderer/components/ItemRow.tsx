@@ -325,7 +325,7 @@ function FolderRow({ item, depth, renaming, drag, picked, entry, tree }: { item:
         // Dropping anywhere in an open folder's contents puts the tab inside it.
         <div className="folder-children" role="group" data-dnd-into={item.id} data-testid={`folder-children-${item.id}`}>
           {item.children.length === 0 && (
-            <div className="folder-empty" data-flip={`empty-${item.id}`} data-testid={`folder-empty-${item.id}`} style={{ paddingLeft: indent(depth + 1) + 18 }}>
+            <div className="folder-empty" data-flip={`empty-${item.id}`} data-testid={`folder-empty-${item.id}`} style={{ paddingLeft: indent(depth + 1) + 37.5 }}>
               Drop tabs here
             </div>
           )}

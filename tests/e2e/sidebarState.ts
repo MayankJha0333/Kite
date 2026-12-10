@@ -3,10 +3,10 @@ let n = 0;
 const uid = (p: string) => `${p}_${(++n).toString(36).padStart(10, 'x')}`;
 const tab = (url: string, title?: string) => ({ id: uid('tab'), kind: 'tab', url, title: title ?? url.replace(/^https?:\/\//, ''), createdAt: Date.now(), lastActiveAt: Date.now() });
 
-export function sidebarState(opts: { collapsed?: boolean; today?: number; favorites?: number; extraSpace?: boolean } = {}) {
+export function sidebarState(opts: { collapsed?: boolean; today?: number; favorites?: number; extraSpace?: boolean; emptyFolder?: boolean } = {}) {
   const items: Record<string, unknown> = {};
   const add = <T extends { id: string }>(it: T) => ((items[it.id] = it), it.id);
-  const kids = [tab('https://k1.example.com', 'Kid one'), tab('https://k2.example.com', 'Kid two')].map(add);
+  const kids = (opts.emptyFolder ? [] : [tab('https://k1.example.com', 'Kid one'), tab('https://k2.example.com', 'Kid two')]).map(add);
   const folder = { id: uid('fld'), kind: 'folder', title: 'Work', children: kids, collapsed: !!opts.collapsed, createdAt: Date.now() };
   const pinned = [add(folder), add(tab('https://music.example.com', 'Music'))];
   const today = Array.from({ length: opts.today ?? 5 }, (_, i) => add(tab(`https://t${i}.example.com/page`, `Today ${i}`)));

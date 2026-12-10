@@ -218,3 +218,31 @@ test('a picked open tab keeps the open tab fill', async ({ page }) => {
   });
   expect(keeps).toBe(true);
 });
+
+test.describe('sidebar neighbours answer alike', () => {
+  test('New Tab and the address field light up under the pointer', async ({ page }) => {
+    const ids = await seeded(page);
+    void ids;
+    await page.getByTestId('today-list').locator('[data-testid^="row-"]').first().click();
+    const newTab = page.getByTestId('btn-new-tab');
+    const restBg = await newTab.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await newTab.hover();
+    await expect.poll(() => newTab.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(restBg);
+    const pill = page.getByTestId('url-pill');
+    const restImg = await pill.evaluate((el) => getComputedStyle(el).backgroundImage);
+    await pill.hover({ position: { x: 60, y: 18 } });
+    await expect.poll(() => pill.evaluate((el) => getComputedStyle(el).backgroundImage)).not.toBe(restImg);
+  });
+
+  test('"Drop tabs here" starts where a dropped tab\'s title will', async ({ page }) => {
+    const ids = await seeded(page, { emptyFolder: true });
+    const head = (await page.getByTestId(`row-${ids.folder}`).boundingBox())!;
+    const textLeft = await page.getByTestId(`folder-empty-${ids.folder}`).evaluate((el) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      return r.getBoundingClientRect().left;
+    });
+    // 16 (one folder step) + 10 (row padding) + 16 (icon) + 11.5 (gap)
+    expect(textLeft - head.x).toBeCloseTo(53.5, 0);
+  });
+});
