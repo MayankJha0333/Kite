@@ -31,7 +31,7 @@ import { join } from 'node:path';
 import { Storage } from './storage';
 import { extensionUrlOwner } from '../shared/extensions';
 import { ARC_TRAFFIC_LIGHTS } from '../shared/arcLayout';
-import { DEFAULT_SHELL, shellHex } from '../shared/shellColor';
+import { DEFAULT_SHELL, encodeShell, parseShell, pickShell, shellHex } from '../shared/shellColor';
 import { sfSymbol, SYMBOL_SCALES, SYMBOL_WEIGHTS, type SymbolScale, type SymbolWeight } from './sfSymbols';
 import { findAction, toAccelerator } from '../shared/shortcuts';
 import { LITTLE_ACTIONS, type OpenRequest } from '../shared/ipc';
@@ -426,7 +426,8 @@ const shellFile = () => join(app.getPath('userData'), 'shell.json');
 function readShell(): string {
   if (!remembersWindow) return DEFAULT_SHELL;
   try {
-    return shellHex((JSON.parse(readFileSync(shellFile(), 'utf8')) as { color?: unknown }).color) ?? DEFAULT_SHELL;
+    const saved = parseShell(JSON.parse(readFileSync(shellFile(), 'utf8')));
+    return (saved && shellHex(pickShell(saved, nativeTheme.shouldUseDarkColors))) ?? DEFAULT_SHELL;
   } catch {
     return DEFAULT_SHELL;
   }
@@ -1390,12 +1391,14 @@ function setupIpc() {
     return false;
   });
   on('window:shell', (e, color: unknown) => {
-    const hex = shellHex(color);
-    if (!hex || !mainWindow || e.sender !== mainWindow.webContents) return;
+    // The same string the page keeps for its own first paint: the frame for a light and a dark Mac, and a picture's average.
+    const saved = parseShell(color);
+    const hex = saved && shellHex(pickShell(saved, nativeTheme.shouldUseDarkColors));
+    if (!saved || !hex || !mainWindow || e.sender !== mainWindow.webContents) return;
     mainWindow.setBackgroundColor(hex);
     if (!remembersWindow) return;
     try {
-      writeFileSync(shellFile(), JSON.stringify({ color: hex }));
+      writeFileSync(shellFile(), encodeShell(saved));
     } catch {
       /* the next launch just opens on the default frame */
     }
