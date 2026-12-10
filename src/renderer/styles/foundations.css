@@ -74,13 +74,34 @@ kbd {
   font-size: var(--fs-body);
   line-height: var(--lh-body);
   color: var(--ink);
-  background: var(--backdrop, var(--chrome-mid));
+  /* The Space's backdrop from the pieces theme.ts sets (--backdrop is the same thing as one value, for previews):
+     a picture, a gradient sampled at five stops, and the colour under both. */
+  background:
+    var(--bd-pic, linear-gradient(transparent, transparent)),
+    linear-gradient(var(--bd-angle, 135deg), var(--bd-0, transparent) 0%, var(--bd-1, transparent) 25%, var(--bd-2, transparent) 50%, var(--bd-3, transparent) 75%, var(--bd-4, transparent) 100%),
+    var(--bd-base, var(--chrome-mid));
   /* Native checkboxes, radios and ranges take the accent too. */
   accent-color: var(--accent);
   text-underline-offset: 2px;
-  /* Changing Space or mode: the frame's color settles, it does not snap. */
-  transition: background-color var(--t-move) var(--ease-out);
+  /* Changing Space or mode: the frame's color settles, it does not snap. A gradient is not a color, so
+     its stops and angle are registered below and fade with the colour under them. */
+  transition:
+    background-color var(--t-move) var(--ease-out),
+    --bd-angle var(--t-move) var(--ease-out),
+    --bd-0 var(--t-move) var(--ease-out),
+    --bd-1 var(--t-move) var(--ease-out),
+    --bd-2 var(--t-move) var(--ease-out),
+    --bd-3 var(--t-move) var(--ease-out),
+    --bd-4 var(--t-move) var(--ease-out);
 }
+
+/* inherits: false, so a fading backdrop restyles the frame and not every element in it. */
+@property --bd-angle { syntax: '<angle>'; inherits: false; initial-value: 135deg; }
+@property --bd-0 { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --bd-1 { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --bd-2 { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --bd-3 { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --bd-4 { syntax: '<color>'; inherits: false; initial-value: transparent; }
 
 .app[data-side='right'] {
   flex-direction: row-reverse;
@@ -196,9 +217,6 @@ kbd {
   --t-exit: calc(140ms * var(--speed, 1));
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-move: var(--ease-in-out);
-  /* nothing eases in; the old name still resolves until its last use is gone */
-  --ease-in: var(--ease-out);
   /* a spring with no bounce, sampled: fast off the line, long soft landing */
   --ease-settle: linear(0, 0.004 1%, 0.0188 2.3%, 0.0422 3.5%, 0.0789 5%, 0.1613 7.8%, 0.3625 13.8%, 0.4654 17%, 0.5578 20.3%, 0.6382 23.5%, 0.7066 26.8%, 0.7679 30.3%, 0.8177 33.8%, 0.8602 37.5%, 0.8992 42%, 0.9291 46.8%, 0.9533 52.3%, 0.9712 58.5%, 0.9834 65.5%, 0.9914 73.8%, 1);
 
@@ -240,8 +258,8 @@ kbd {
   --fill-field: color-mix(in srgb, var(--ink) 7%, transparent);
   --line-strong: color-mix(in srgb, var(--ink) 22%, transparent);
   --fill-chosen: color-mix(in srgb, var(--ink) 20%, transparent);
-  --danger: #ff6b63;
-  --danger-soft: rgba(255, 107, 99, 0.14);
+  --danger: #ff8a84;
+  --danger-soft: rgba(255, 138, 132, 0.1);
   --ok: #5fd08f;
   --warn: #f2b34a;
   /* in the dark, height reads as a lighter sheet as well as a shadow */
@@ -385,58 +403,6 @@ kbd {
 @keyframes fade-out {
   to {
     opacity: 0;
-  }
-}
-
-/* Names from before Calm Air. Each is now the one arrival (or the one exit), so rules that
-   still name them move the same way; a surface that is restyled names arrive / leave
-   instead, and a name with no rule left is deleted here. */
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
-@keyframes pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
-@keyframes sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
-@keyframes blur-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
-@keyframes sheet-out {
-  to {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
   }
 }
 

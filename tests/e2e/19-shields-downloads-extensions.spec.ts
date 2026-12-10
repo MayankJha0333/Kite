@@ -321,23 +321,22 @@ test.describe('Spaces with separate logins, and animation settings', () => {
   test('animation speed and feel change every animation, persist, and reset with appearance', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press(`${MOD}+Comma`);
-    expect(await cssVar(page, '--dur')).toBe('220ms');
     expect(await cssVar(page, '--speed')).toBe('1');
     await page.getByTestId('settings-general').click();
     await page.getByTestId('set-speed').fill('2');
-    expect(await cssVar(page, '--dur')).toBe('110ms');
     expect(await cssVar(page, '--speed')).toBe('0.5');
     await page.getByTestId('set-feel-bouncy').click();
-    expect(await cssVar(page, '--dur')).toBe('160ms');
+    // The feel is a length factor on the one speed token: Bouncy is 1.25 × the length, at 2× speed.
+    expect(await cssVar(page, '--speed')).toBe('0.625');
     // The bounce lives in the press only: nothing that arrives or leaves overshoots.
     expect(await cssVar(page, '--press-ease')).toContain('1.45');
     // A hard-coded duration elsewhere in the stylesheet follows the speed too.
     const sheetAnim = await page.getByTestId('settings').evaluate((el) => getComputedStyle(el).animationDuration);
-    expect(parseFloat(sheetAnim)).toBeCloseTo(0.176, 2);
+    expect(parseFloat(sheetAnim)).toBeCloseTo(0.24 * 0.625, 2);
     expect((await savedState(page)).settings).toMatchObject({ motionSpeed: 2, motionFeel: 'bouncy' });
     await page.getByTestId('settings-appearance').click();
     await page.getByTestId('set-reset-appearance').click();
-    expect(await cssVar(page, '--dur')).toBe('220ms');
+    expect(await cssVar(page, '--speed')).toBe('1');
     await page.getByTestId('settings-general').click();
     await page.getByTestId('set-motion').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-motion', 'reduced');

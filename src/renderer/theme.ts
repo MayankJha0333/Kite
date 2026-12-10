@@ -45,31 +45,27 @@ export function resolveDark(theme: SpaceTheme, systemDark: boolean): boolean {
 /** Kite's own text: one face everywhere (web pages keep their fonts). */
 const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Figtree', ui-sans-serif, system-ui, sans-serif";
 
-/** How things arrive and travel by default: the stylesheet's --ease-out, at the same length as before. */
+/** How things arrive and travel by default: the stylesheet's --ease-out. */
 const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
-const DUR = 220;
 
 /**
- * Animation feels you can pick instead of the default: the curve and length (--ease, --dur)
- * that sheets, panels, the sidebar and a change of Space move with. None of them goes past
- * its resting place: a sheet or a menu that overshoots reads as a wobble, so the bounce of
- * "Bouncy" and "Spring" lives only in the press (below).
+ * Animation feels you can pick: one length factor on every duration (--speed). Sheets,
+ * panels, the sidebar, a change of Space, row glides and the springs all take their time from
+ * it, so a feel is felt everywhere at once. None of them goes past its resting place: a sheet
+ * or a menu that overshoots reads as a wobble, so the bounce of "Bouncy" and "Spring" lives
+ * only in the press (below). Snappy is quick, Bouncy and Smooth are looser and longer.
  */
-export const FEEL: Partial<Record<Settings['motionFeel'], { ease: string; ms: number }>> = {
-  smooth: { ease: 'cubic-bezier(0.32, 0.72, 0, 1)', ms: 300 },
-  snappy: { ease: 'cubic-bezier(0.2, 0, 0, 1)', ms: 130 },
-  bouncy: { ease: EASE, ms: 320 },
-  // A real spring (response + damping), drawn as a CSS linear() curve. It is damped enough
-  // to pass its resting place by under half a percent, which no one can see.
-  spring: { ease: springEasing(SPRINGS.default), ms: springDuration(SPRINGS.default) },
-};
+export const FEEL_SCALE: Record<Settings['motionFeel'], number> = { style: 1, smooth: 1.3, spring: 1, snappy: 0.6, bouncy: 1.25 };
+
+/** Multiplier on every duration for these settings: the feel's length factor, divided by the speed (2× speed halves it). Code that times its own motion reads this. */
+export const motionScale = (s: Pick<Settings, 'motionFeel' | 'motionSpeed'>): number => (FEEL_SCALE[s.motionFeel] ?? 1) / (s.motionSpeed || 1);
 
 /**
  * Letting go of something you pressed (--press-ease, --press-dur). "Bouncy" and "Spring"
  * give it a small bounce; every other feel settles straight back.
  */
 const PRESS: Partial<Record<Settings['motionFeel'], { ease: string; ms: number }>> = {
-  bouncy: { ease: 'cubic-bezier(0.34, 1.45, 0.64, 1)', ms: 320 },
+  bouncy: { ease: 'cubic-bezier(0.34, 1.45, 0.64, 1)', ms: 256 },
   spring: { ease: springEasing(SPRINGS.press), ms: springDuration(SPRINGS.press) },
 };
 
@@ -81,13 +77,21 @@ const ARC_INK = { primary: '#dedffd', secondary: '#b6b5bc', tertiary: '#a8a6b0',
 /** Where the four gradient stops sit along the diagonal (the two between are where the window's top-right and bottom-left corners fall at 135°). */
 const ARC_STOPS = [0, 38, 62, 100];
 
-/** Arc's spring presets as CSS: --spring-<name> is the curve, --spring-<name>-dur the time it takes to settle. They do not depend on a Space. */
+/** Arc's spring presets as CSS: --spring-<name> is the curve, --spring-<name>-dur the time it takes to settle (at the default feel and speed). They do not depend on a Space. */
 export const SPRING_VARS: Record<string, string> = Object.fromEntries(
   Object.entries(ARC_SPRINGS).flatMap(([name, spring]) => [
     [`--spring-${name}`, springEasing(spring, 48)],
     [`--spring-${name}-dur`, `${springDuration(spring)}ms`],
   ]),
 );
+
+/**
+ * The settle times again, already stretched by the feel and the speed. themeVars sets them on
+ * the window, so a rule that says `transition: transform var(--spring-firm-dur)` follows both
+ * and must not multiply by --speed itself.
+ */
+const springDurations = (scale: number): Record<string, string> =>
+  Object.fromEntries(Object.entries(ARC_SPRINGS).map(([name, spring]) => [`--spring-${name}-dur`, `${Math.round(springDuration(spring) * scale)}ms`]));
 
 /** Sets the spring tokens on the page, once at start. */
 export function installSpringTokens(): void {
@@ -143,6 +147,16 @@ function fitAccent(source: string, dark: boolean, surfaces: string[]): string {
   return c;
 }
 
+/** Where the window's backdrop gradient is sampled, in percent: five fixed colour stops, so any gradient (and no gradient) is the same shape and one can fade into another. */
+const BACKDROP_AT = [0, 25, 50, 75, 100];
+
+/** The colour at `t` percent along a gradient whose stops sit at `at`. */
+function colourAt(stops: string[], at: number[], t: number): string {
+  const i = Math.max(1, at.findIndex((p, k) => k > 0 && p >= t));
+  const j = at[i] === at[i - 1] ? 1 : Math.min(1, Math.max(0, (t - at[i - 1]) / (at[i] - at[i - 1])));
+  return mix(stops[i - 1], stops[i], j);
+}
+
 /**
  * Everything the window's look needs, as CSS variables: the Space's colours and
  * light/dark mode, and the layout settings. The fixed scales (type, shape, fills, surfaces,
@@ -194,15 +208,23 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
   // Arc's colours are Display P3 values: they are written as such, not as sRGB.
   const col = (c: string) => (arc ? p3(c) : c);
   const at = (i: number) => (arc && stops && stops.length === ARC_STOPS.length ? ARC_STOPS[i] : Math.round((i / ((stops?.length ?? 2) - 1)) * 100));
+  // The backdrop again as pieces that can be animated (foundations.css registers them): a picture, a
+  // gradient sampled at BACKDROP_AT (clear when the Space has none), and the colour under both. On a
+  // change of Space the colours and the angle cross-fade; a picture still cuts.
+  const at5 = stops ? (arc && stops.length === ARC_STOPS.length ? ARC_STOPS : stops.map((_, i) => (i / (stops.length - 1)) * 100)) : [];
+  const layer = stops && !picture ? BACKDROP_AT.map((t) => col(colourAt(stops, at5, t))) : BACKDROP_AT.map(() => 'transparent');
   const gradientCss = stops ? `linear-gradient(${g!.angle}deg, ${stops.map((c, i) => `${col(c)} ${at(i)}%`).join(', ')})` : null;
-  const feel = FEEL[settings.motionFeel];
   const press = PRESS[settings.motionFeel];
-  const speed = settings.motionSpeed || 1;
+  const scale = motionScale(settings);
   return {
     '--chrome-a': col(a),
     '--chrome-b': col(b),
     '--chrome-mid': col(chromeMid),
     '--backdrop': picture ? `url("${picture}") center / cover no-repeat, ${col(chromeMid)}` : gradientCss ?? col(shell),
+    '--bd-base': col(picture || stops ? chromeMid : shell),
+    '--bd-pic': picture ? `url("${picture}") center / cover no-repeat` : 'linear-gradient(transparent, transparent)',
+    '--bd-angle': `${g?.angle ?? 135}deg`,
+    ...Object.fromEntries(layer.map((c, i) => [`--bd-${i}`, c])),
     // Over a picture the sidebar is frosted glass: the more intensity, the more picture shows.
     '--wash': dark ? rgba(CALM_AIR.dark.shell, 0.62 - t * 0.36) : `rgba(255,255,255,${(0.66 - t * 0.38).toFixed(3)})`,
     '--ink': col(ink),
@@ -233,11 +255,10 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
     '--scale': String(settings.fontScale),
     '--radius': `${settings.radius}px`,
     '--gap': `${settings.gap}px`,
-    '--ease': feel?.ease ?? EASE,
-    '--dur': `${Math.round((feel?.ms ?? DUR) / speed)}ms`,
-    '--speed': String(1 / speed),
+    '--speed': String(scale),
+    ...springDurations(scale),
     '--press-ease': press?.ease ?? EASE,
-    '--press-dur': `${Math.round((press?.ms ?? 120) / speed)}ms`,
+    '--press-dur': `${Math.round((press?.ms ?? 120) * scale)}ms`,
     colorScheme: dark ? 'dark' : 'light',
   };
 }
