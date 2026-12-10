@@ -74,6 +74,8 @@ function useLeave(close?: () => void): [boolean, () => void] {
  */
 export function Page({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
   const [leaving, leave] = useLeave();
+  const ref = useRef<HTMLElement>(null);
+  useSheetFocus(ref, false);
   // A sheet opened from a Settings row sits on top: its Esc is the one that counts.
   useEscToClose(
     useCallback(() => {
@@ -82,7 +84,7 @@ export function Page({ title, children, testId }: { title: string; children: Rea
     }, [leave]),
   );
   return (
-    <section className="kite-page" role="region" aria-label={title} data-testid={testId} data-leaving={leaving || undefined}>
+    <section ref={ref} tabIndex={-1} className="kite-page" role="region" aria-label={title} data-testid={testId} data-leaving={leaving || undefined}>
       <button className="icon-btn page-close" aria-label={`Close ${title}`} title={`Close ${title} (esc)`} data-testid="sheet-close" onClick={leave}>
         <X size={16} />
       </button>

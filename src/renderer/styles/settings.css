@@ -14,6 +14,16 @@
   animation: fade-in calc(var(--dur, 220ms) * 1.1) var(--ease-out);
 }
 
+.kite-page:focus {
+  outline: none;
+}
+
+/* The placeholder while Settings' code loads: nothing to see, so the real page fades in once. */
+.lazy-wait.kite-page {
+  animation: none;
+  opacity: 0;
+}
+
 .kite-page[data-leaving] {
   animation: fade-out var(--t-exit) var(--ease-out) forwards;
   pointer-events: none;

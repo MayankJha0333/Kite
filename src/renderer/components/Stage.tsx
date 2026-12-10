@@ -28,6 +28,9 @@ import { SourceView } from './SourceView';
 import { PanelGuard } from './Panels';
 import { ExtensionSidePanel } from './ExtensionSidePanel';
 
+// Settings' code is fetched when the window is idle, so the first open fades in once, not after a blank wait.
+setTimeout(() => void import('./Settings'), 1500);
+
 type Rect = { left: number; top: number; width: number; height: number };
 const FULL: Rect = { left: 0, top: 0, width: 100, height: 100 };
 
