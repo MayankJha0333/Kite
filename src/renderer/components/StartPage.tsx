@@ -161,7 +161,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   // Ready to type the moment it appears, and when New Tab or the address bar is clicked again.
   useEffect(() => {
     // (Not from under the first run: while it is open the keyboard belongs to it.)
-    const focus = () => useKite.getState().ui.panel !== 'welcome' && input.current?.focus();
+    // Nor from behind a sheet: the field the person is typing into there (a new Space's name) keeps the keys.
+    const focus = () => useKite.getState().ui.panel !== 'welcome' && !document.querySelector('.sheet-scrim:not([data-leaving])') && input.current?.focus();
     const t = window.setTimeout(focus, 0);
     window.addEventListener('kite:focus-start', focus);
     return () => {

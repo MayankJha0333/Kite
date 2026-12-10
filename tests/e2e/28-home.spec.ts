@@ -598,4 +598,18 @@ test.describe('home page suggestions', () => {
     });
     expect(gap).toBeCloseTo(0, 0);
   });
+  test('the home search does not take the keys while a sheet is open: a new Space is named by typing', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'github.com');
+    await page.getByTestId('btn-new-tab').click();
+    await expect(page.getByTestId('start-input')).toBeFocused();
+    await page.getByTestId('btn-new-space').click();
+    await expect(page.getByTestId('space-editor')).toBeVisible();
+    await page.waitForTimeout(150);
+    await expect(page.getByTestId('space-name-input')).toBeFocused();
+    await page.keyboard.press(`${MOD}+a`);
+    await page.keyboard.type('Reading');
+    await expect(page.getByTestId('space-name-input')).toHaveValue('Reading');
+    await expect(page.getByTestId('start-input')).toHaveValue('');
+  });
 });
