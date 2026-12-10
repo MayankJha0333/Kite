@@ -269,14 +269,31 @@ export function SpaceBar() {
     window.addEventListener('pointercancel', up);
   };
 
+  // A tablist is one Tab stop; the arrow keys move between its tabs, and the one you land on opens (as Arc's ⌘⌥← / → do).
+  const moveBetween = (e: React.KeyboardEvent) => {
+    if (!(e.target as HTMLElement).closest('[data-space-dot]')) return;
+    const i = spaces.findIndex((x) => x.id === activeId);
+    const j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? spaces.length - 1 : -1;
+    if (j < 0 || j >= spaces.length || j === i) return;
+    e.preventDefault();
+    switchSpaceCmd(spaces[j].id);
+    const dot = () => bar.current?.querySelector<HTMLElement>('[data-space-dot][data-active]');
+    requestAnimationFrame(() => dot()?.focus());
+    // A start page the new Space opens on takes the keyboard a moment later; for that moment, the arrow keys keep it.
+    const hold = (ev: FocusEvent) => bar.current && !bar.current.contains(ev.target as Node) && dot()?.focus();
+    document.addEventListener('focusin', hold, true);
+    setTimeout(() => document.removeEventListener('focusin', hold, true), 400);
+  };
+
   return (
-    <div className="space-bar" role="tablist" aria-label="Spaces" data-testid="space-bar" data-single={spaces.length === 1 || undefined} ref={bar}>
+    <div className="space-bar" role="tablist" aria-label="Spaces" data-testid="space-bar" data-single={spaces.length === 1 || undefined} ref={bar} onKeyDown={moveBetween}>
       {spaces.map((sp) => (
         <DropZone key={sp.id} zone={{ type: 'space', spaceId: sp.id }} className="space-dot-wrap">
           <button
             role="tab"
             aria-selected={sp.id === activeId}
             aria-label={sp.name}
+            tabIndex={sp.id === activeId ? 0 : -1}
             className="space-dot"
             data-space-dot
             data-active={sp.id === activeId || undefined}

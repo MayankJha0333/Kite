@@ -270,3 +270,15 @@ test.describe('new Space', () => {
     await expect(page.locator('[data-space-dot][data-active] svg')).toHaveCount(1);
   });
 });
+
+test('the Space switcher is one Tab stop and the arrow keys move between Spaces', async ({ page }) => {
+  await seeded(page, { extraSpace: true });
+  await expect(page.locator('[data-space-dot][tabindex="0"]')).toHaveCount(1);
+  await page.locator('[data-space-dot][data-active]').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('space-name')).toHaveText('Work');
+  await expect(page.locator('[data-space-dot][data-active]')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('space-name')).toHaveText('Home');
+  await expect(page.locator('[data-space-dot][data-active]')).toBeFocused();
+});
