@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { activeItemId } from '@shared/ops';
 import { useKite, setUi, type Toast } from '../store';
+import { motionScale } from '../theme';
 
 /** After the pointer leaves a toast (or the window comes back), it stays at least this long. */
 const GRACE_MS = 1200;
@@ -96,8 +97,8 @@ export function Toasts({ full = false }: { full?: boolean }) {
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    const { reduceMotion, motionSpeed } = useKite.getState().s.settings;
-    const still = reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const settings = useKite.getState().s.settings;
+    const still = settings.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const next = new Map<number, number>();
     el.querySelectorAll<HTMLElement>('[data-toast-id]').forEach((n) => {
       const id = Number(n.dataset.toastId);
@@ -106,7 +107,14 @@ export function Toasts({ full = false }: { full?: boolean }) {
       const was = tops.current.get(id);
       next.set(id, top);
       // `translate` (not `transform`) so it adds to the entrance's own transform.
-      if (!still && was !== undefined && Math.abs(was - top) >= 1) n.animate([{ translate: `0 ${was - top}px` }, { translate: '0 0' }], { duration: 180 / (motionSpeed || 1), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+      if (!still && was !== undefined) {
+        // A glide still running starts the next one from where the toast is drawn, so it never hops.
+        const gliding = n.getAnimations().filter((a) => a.id === 'toast-flip');
+        const cur = gliding.length ? parseFloat(getComputedStyle(n).translate.split(' ')[1] ?? '0') || 0 : 0;
+        gliding.forEach((a) => a.cancel());
+        const from = was - top + cur;
+        if (Math.abs(from) >= 1) n.animate([{ translate: `0 ${from}px` }, { translate: '0 0' }], { id: 'toast-flip', duration: 180 * motionScale(settings), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+      }
     });
     tops.current = next;
   }, [toasts]);
