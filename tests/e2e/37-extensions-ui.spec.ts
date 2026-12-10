@@ -31,6 +31,23 @@ test.describe('Add to Kite bar', () => {
     await expect(page.getByTestId('store-bar-add')).toBeVisible();
   });
 
+  test('the bar floats over the corner of the page: the page does not move when it appears or goes', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, STORE);
+    const slot = page.locator('.surface-slot[data-visible]');
+    const top = async () => (await slot.boundingBox())!.y;
+    const before = await top();
+    await expect(page.getByTestId('store-bar')).toBeVisible();
+    expect(await top()).toBe(before);
+    const bar = (await page.getByTestId('store-bar').boundingBox())!;
+    const pg = (await slot.boundingBox())!;
+    expect(bar.y).toBeGreaterThanOrEqual(pg.y);
+    expect(bar.x + bar.width).toBeLessThanOrEqual(pg.x + pg.width);
+    expect(bar.width).toBeLessThan(430);
+    await page.getByTestId('store-bar-close').click();
+    expect(await top()).toBe(before);
+  });
+
   test('Add shows the same review, confirm installs, and the bar then says it is added', async ({ page }) => {
     await openApp(page);
     await hooks(page, 't.extensionPreview = arg', preview);
