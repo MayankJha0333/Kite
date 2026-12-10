@@ -32,6 +32,7 @@ const FLY_ROWS = 1.5;
 let byPointer = false;
 if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', () => (byPointer = true), true);
+  window.addEventListener('wheel', () => (byPointer = true), true); // the two-finger swipe between Spaces
   window.addEventListener('keydown', () => (byPointer = false), true);
 }
 
@@ -42,6 +43,9 @@ export function glideFromRect(key: string, rect: DOMRect) {
   // Dropped where nothing re-renders (the same place): do not let it colour a later change.
   setTimeout(() => dropFrom.delete(key), 100);
 }
+
+/** Whether the last input was the pointer (or the trackpad): a Space switch from the keyboard does not slide. */
+export const lastInputWasPointer = () => byPointer;
 
 function reduceMotion(): boolean {
   if (useKite.getState().s.settings.reduceMotion) return true;

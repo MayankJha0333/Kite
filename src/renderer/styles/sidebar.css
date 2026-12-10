@@ -359,6 +359,7 @@ button.url-boost {
 /* ---- Favorites ----------------------------------------------------------- */
 
 .favorites-zone {
+  flex: none;
   margin-bottom: 8px;
   border-radius: var(--r-md);
 }

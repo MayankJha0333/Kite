@@ -13,7 +13,7 @@ import { ItemRow, TreeEntry } from './ItemRow';
 import { Favorites } from './Favorites';
 import { NewSpaceButton, SpaceBar, SpaceHeader, useSpaceSwipe } from './Spaces';
 import { useEffect, useRef, useState } from 'react';
-import { useFlip } from '../flip';
+import { lastInputWasPointer, useFlip } from '../flip';
 import { formatShortcut } from '@shared/shortcuts';
 import { openMenu } from './ContextMenu';
 import { DropZone } from '../dnd';
@@ -136,9 +136,9 @@ export function Sidebar() {
       <SiteInfo />
 
       <div className="sb-scroll" data-testid="sb-scroll" onWheel={onWheel} ref={scroll}>
-        <Favorites />
         <TreeEntry.Provider value={treeEntry}>
-        <div className="space-pane" key={space.id} data-dir={dir}>
+        <div className="space-pane" key={space.id} data-dir={lastInputWasPointer() ? dir : 'none'}>
+        <Favorites />
         <SpaceHeader space={space} />
 
         <section className="sb-section" aria-label="Pinned" data-testid="pinned-list" role="tree" data-collapsed={space.pinnedCollapsed || undefined}>

@@ -175,3 +175,16 @@ test('a hiding sidebar slides under the page, not over it', async ({ page }) => 
   const z = await page.evaluate(() => [getComputedStyle(document.querySelector('.sidebar')!).zIndex, getComputedStyle(document.querySelector('.stage')!).zIndex]);
   expect(Number(z[0])).toBeLessThan(Number(z[1]));
 });
+
+test.describe('changing Space', () => {
+  test('Favorites ride with the list; a key switch does not slide, a click does', async ({ page }) => {
+    await seeded(page, { favorites: 2, extraSpace: true });
+    await expect(page.locator('.space-pane .favorites-zone')).toHaveCount(1);
+    await page.keyboard.press('Control+2');
+    await expect(page.getByTestId('space-name')).toHaveText('Work');
+    await expect(page.locator('.space-pane')).toHaveAttribute('data-dir', 'none');
+    await page.getByTestId('space-space_0000000000').click();
+    await expect(page.getByTestId('space-name')).toHaveText('Home');
+    await expect(page.locator('.space-pane')).toHaveAttribute('data-dir', 'prev');
+  });
+});
