@@ -9,7 +9,7 @@ export function sidebarState(opts: { collapsed?: boolean; today?: number; favori
   const kids = [tab('https://k1.example.com', 'Kid one'), tab('https://k2.example.com', 'Kid two')].map(add);
   const folder = { id: uid('fld'), kind: 'folder', title: 'Work', children: kids, collapsed: !!opts.collapsed, createdAt: Date.now() };
   const pinned = [add(folder), add(tab('https://music.example.com', 'Music'))];
-  const today = Array.from({ length: opts.today ?? 5 }, (_, i) => add(tab(`https://t${i}.example.com`, `Today ${i}`)));
+  const today = Array.from({ length: opts.today ?? 5 }, (_, i) => add(tab(`https://t${i}.example.com/page`, `Today ${i}`)));
   const favorites = Array.from({ length: opts.favorites ?? 0 }, (_, i) => add(tab(`https://f${i}.example.com`, `Fav ${i}`)));
   const theme = { colors: ['#e9f0ee', '#c2187a'], mode: 'light', intensity: 1, grain: false };
   const spaces = [{ id: 'space_0000000000', name: 'Home', icon: '🏠', theme, favorites, pinned, today }];

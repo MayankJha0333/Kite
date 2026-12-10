@@ -260,6 +260,15 @@ button.url-boost {
   color: var(--ink-3);
 }
 
+/* In the default look the lighter field leaves ink-3 under 4.5:1: the host takes full ink and the path the address grey. */
+.app[data-look='kite'] .url-host {
+  color: var(--ink);
+}
+
+.app[data-look='kite'] .url-path {
+  color: var(--arc-ink-address);
+}
+
 /* Trailing chips: what Shields blocked on this page, and the zoom when it is not 100%.
    The figure itself is the shared .badge. */
 .url-shield {
@@ -383,11 +392,11 @@ button.url-boost {
 }
 
 .fav:hover {
-  background-color: var(--fill-hover);
+  background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
 }
 
 .fav:active {
-  background-color: var(--fill-press);
+  background-image: linear-gradient(var(--fill-press), var(--fill-press));
 }
 
 .fav[data-active] {
@@ -1071,6 +1080,16 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   overflow: hidden;
   text-overflow: ellipsis;
   transform: translate(10px, 8px);
+}
+
+.drag-ghost > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drag-ghost > :is(.site-icon, .row-glyph, .arc-folder) {
+  flex: none;
 }
 
 /* Several rows in hand: how many. */

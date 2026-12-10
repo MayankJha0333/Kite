@@ -93,16 +93,16 @@
   }
 }
 
-/* Favorites hint card: 212 x 90, a dashed ring, a star badge, a title and two lines of body. */
+/* Favorites hint card: a dashed ring, a star badge, a title and a line or two of body. The ring is a border, so it keeps its shape (and the card grows to hold its text) at any sidebar width. */
 .fav-hint {
   position: relative;
-  height: 90px;
+  min-height: 90px;
   margin: 0 0 18px;
-  padding: 10px 32px 0;
+  padding: 10px 28px 12px;
+  border: 1px dashed rgba(150, 150, 255, 0.45);
   border-radius: 12px;
   corner-shape: squircle;
-  /* A 1pt dashed ring (5 on, 4 off) over the fill. */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='212' height='90'%3E%3Crect x='.5' y='.5' width='211' height='89' rx='12' fill='none' stroke='%239696ff' stroke-opacity='.45' stroke-dasharray='5 4'/%3E%3C/svg%3E") center / 100% 100% no-repeat, var(--arc-hint-fill);
+  background: var(--arc-hint-fill);
   color: var(--ink);
   text-align: center;
   transition: box-shadow var(--t-fast) var(--ease-out);
@@ -110,6 +110,7 @@
 
 /* A tab held over the card: the dashes close into a solid ring and the card lifts a shade, so it reads as the place it will land. */
 .favorites-zone[data-over] .fav-hint {
+  border-color: transparent;
   background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
   box-shadow: inset 0 0 0 1.5px var(--arc-hint-line);
 }
@@ -122,6 +123,7 @@
 
 .fav-hint-title {
   margin: 6.5px 0 4px;
+  text-wrap: balance;
   font: var(--arc-font-hint-title);
   letter-spacing: var(--arc-tracking);
   line-height: 16px;
@@ -133,6 +135,7 @@
   font: var(--arc-font-hint-body);
   font-size: 12px;
   letter-spacing: var(--arc-tracking);
+  text-wrap: balance;
 }
 
 .fav-hint-close {

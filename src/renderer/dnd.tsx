@@ -221,7 +221,12 @@ export function useDragRow(id: ID, isFolder: boolean, axis: 'x' | 'y' = 'y') {
         ghost.dataset.testid = 'drag-ghost';
         const it = getS().items[id];
         const label = it ? displayTitle(it) : '';
-        ghost.textContent = group.length > 1 ? `${label}  +${group.length - 1}` : label;
+        // The row's own icon, then its title; with several in hand the badge (the count) is the only number.
+        const icon = el.current?.querySelector('.site-icon, .row-glyph, .arc-folder');
+        if (icon) ghost.append(icon.cloneNode(true));
+        const text = document.createElement('span');
+        text.textContent = label;
+        ghost.append(text);
         if (group.length > 1) ghost.dataset.count = String(group.length);
         (el.current?.closest('.app') ?? document.body).appendChild(ghost);
         // Near the top or bottom edge, the list scrolls.

@@ -117,3 +117,53 @@ test.describe('sidebar keyboard', () => {
     await expect(page.locator('.sb-scroll [role="treeitem"][tabindex="0"]')).toHaveCount(1);
   });
 });
+
+test.describe('sidebar states', () => {
+  test('a Favorite tile answers the pointer', async ({ page }) => {
+    const ids = await seeded(page, { favorites: 2 });
+    const tile = page.getByTestId(`fav-${ids.favorites[1]}`);
+    const rest = await tile.evaluate((el) => getComputedStyle(el).backgroundImage);
+    await tile.hover();
+    await expect.poll(() => tile.evaluate((el) => getComputedStyle(el).backgroundImage)).not.toBe(rest);
+  });
+
+  test('the Favorites hint card holds its text at the narrowest sidebar', async ({ page }) => {
+    const { ids, ...state } = sidebarState({ today: 2 });
+    void ids;
+    (state.settings as Record<string, unknown>).sidebarWidth = 200;
+    await openApp(page, { state });
+    const card = page.getByTestId('favorites-hint');
+    await expect(card).toBeVisible();
+    const inside = await page.evaluate(() => {
+      const c = document.querySelector('[data-testid="favorites-hint"]')!.getBoundingClientRect();
+      const b = document.querySelector('.fav-hint-body')!.getBoundingClientRect();
+      return b.bottom <= c.bottom;
+    });
+    expect(inside).toBe(true);
+  });
+
+  test('the address path stays readable in the default look', async ({ page }) => {
+    const { ids, ...state } = sidebarState();
+    void ids;
+    state.spaces[0].theme = { colors: ['#252536', '#7075f8'], mode: 'dark', intensity: 1, grain: false, arc: true, gradient: { colors: ['#252536', '#2d2537'], angle: 135 } } as never;
+    await openApp(page, { state });
+    await expect(page.locator('.app')).toHaveAttribute('data-look', 'kite');
+    // The path wears the address grey the pill is set in (about 5:1), not the dimmer tertiary ink (4.2:1 on this field).
+    const same = await page.evaluate(() => getComputedStyle(document.querySelector('.url-path')!).color === getComputedStyle(document.querySelector('.url-pill')!).color);
+    expect(same).toBe(true);
+  });
+
+  test('a group drag shows one count and the row icon', async ({ page }) => {
+    const ids = await seeded(page, { today: 4 });
+    for (const id of ids.today.slice(0, 3)) await page.getByTestId(`row-${id}`).click({ modifiers: ['Meta'] });
+    const a = (await page.getByTestId(`row-${ids.today[1]}`).boundingBox())!;
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a.x + a.width / 2, a.y + 60, { steps: 5 });
+    const ghost = page.getByTestId('drag-ghost');
+    await expect(ghost).toHaveAttribute('data-count', '3');
+    await expect(ghost).not.toContainText('+2');
+    await expect(ghost.locator('.site-icon')).toHaveCount(1);
+    await page.mouse.up();
+  });
+});
