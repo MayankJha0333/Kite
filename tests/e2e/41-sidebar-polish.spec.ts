@@ -68,11 +68,13 @@ test.describe('sidebar motion', () => {
 
   test('opening a folder reveals its rows once, in step with the rows below', async ({ page }) => {
     const ids = await seeded(page, { collapsed: true });
-    await page.getByTestId(`row-${ids.folder}`).click();
-    const reveal = await page.getByTestId(`folder-children-${ids.folder}`).evaluate((el) => el.getAnimations().length);
-    expect(reveal).toBe(1);
-    const kidFades = await page.getByTestId(`row-${ids.kids[0]}`).evaluate((el) => el.getAnimations().length);
-    expect(kidFades).toBe(0);
+    // Read right after the click: React has committed and the glide has been set up, nothing has played yet.
+    const seen = await page.evaluate(async ([folder, kid]) => {
+      document.querySelector<HTMLElement>(`[data-testid="row-${folder}"]`)!.click();
+      await Promise.resolve();
+      return [document.querySelector(`[data-testid="folder-children-${folder}"]`)!.getAnimations().length, document.querySelector(`[data-testid="row-${kid}"]`)!.getAnimations().length];
+    }, [ids.folder, ids.kids[0]]);
+    expect(seen).toEqual([1, 0]);
   });
 });
 

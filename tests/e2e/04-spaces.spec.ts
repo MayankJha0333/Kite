@@ -265,11 +265,12 @@ test.describe('Space header and switcher: look', () => {
     await expect(work).toHaveAttribute('aria-selected', 'true');
     expect(await work.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(await home.evaluate((el) => getComputedStyle(el).backgroundColor));
     // A real outline, drawn inside the button, so the scrolling bar cannot cut it off.
-    await home.focus();
+    // The switcher is one Tab stop (the current Space).
+    await work.focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
-    await expect(home).toBeFocused();
-    expect(await home.evaluate((el) => [getComputedStyle(el).outlineStyle, getComputedStyle(el).outlineOffset])).toEqual(['solid', '-2px']);
+    await expect(work).toBeFocused();
+    expect(await work.evaluate((el) => [getComputedStyle(el).outlineStyle, getComputedStyle(el).outlineOffset])).toEqual(['solid', '-2px']);
   });
 
   test('with many Spaces the one you are in and the plus stay in view, clear of Customize', async ({ page }) => {

@@ -64,7 +64,7 @@ test.describe('drop into folders like Arc', () => {
     const top = (await outer.locator('.folder-row').first().boundingBox())!;
     const hint = (await nested.boundingBox())!;
     const text = await nested.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
-    expect(text).toBe(50); // 34 for a top-level folder, one more level in
+    expect(text).toBe(69.5); // 53.5 for a top-level folder (where a dropped tab's title sits), one more level in
     expect(hint.x).toBeGreaterThanOrEqual(top.x);
   });
 
