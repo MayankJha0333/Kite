@@ -35,6 +35,7 @@ import { WidgetLayer } from './home/WidgetLayer';
 import { ShortcutPopover, type ShortcutDraft } from './home/ShortcutPopover';
 import { DropZone } from '../dnd';
 import { Highlight } from './CommandBar';
+import { useCustomizeGlide } from './home/useCustomizeGlide';
 
 const MAX_TILES = 8;
 const MAX_SUGGESTIONS = 6;
@@ -129,6 +130,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
     setUi({ addingFavorite: false });
   }, [addRequested]);
   const grid = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  useCustomizeGlide(page, useKite((st) => st.ui.panel === 'customize'));
   const input = useRef<HTMLInputElement>(null);
   const ic = useInlineCompletion(input, '', (text) => completeAddress(getS(), text));
   const suggestWords = useKite((st) => st.s.settings.searchSuggestions);
@@ -295,7 +298,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const barKeys = formatShortcut(sc.commandBar, isMac);
 
   return (
-    <div className="start" data-testid={tabId ? 'start-page' : 'empty-state'} data-backdrop={bg ? bg.id : undefined} data-tone={tone} data-plate={(bg && bg.plate) || undefined} onContextMenu={pageMenu}>
+    <div className="start" ref={page} data-testid={tabId ? 'start-page' : 'empty-state'} data-backdrop={bg ? bg.id : undefined} data-tone={tone} data-plate={(bg && bg.plate) || undefined} onContextMenu={pageMenu}>
       {/* The chart's contour lines on the plain page; a Space's picture or gradient takes their place. */}
       {bg ? <div className="start-bg" aria-hidden="true" data-testid="start-bg" style={{ backgroundImage: bg.image }} /> : <div className="contour-field" aria-hidden="true" />}
       <div className="start-scroll">

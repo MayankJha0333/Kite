@@ -27,6 +27,34 @@ test.describe('Customize: one panel', () => {
     await expect(page.getByTestId('context-menu')).toHaveCount(0);
   });
 
+  test('the home column glides aside as the panel arrives, and at once under Reduce Motion', async ({ page }) => {
+    // Count the glides the column is given (one frame later they may already be done).
+    await page.addInitScript(() => {
+      const w = window as unknown as { glides: number };
+      w.glides = 0;
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
+        if (this.matches('.start-inner')) w.glides++;
+        return animate.apply(this, args);
+      };
+    });
+    await openApp(page);
+    await newTab(page, 'github.com');
+    await page.getByTestId('btn-new-tab').click();
+    await expect(page.getByTestId('start-page')).toBeVisible();
+    const glides = () => page.evaluate(() => (window as unknown as { glides: number }).glides);
+    await page.getByTestId('home-customize').click();
+    await expect(panel(page)).toBeVisible();
+    expect(await glides()).toBe(1);
+    await page.getByTestId('customize').getByTestId('sheet-close').click();
+    await expect(panel(page)).toHaveCount(0);
+    expect(await glides()).toBe(2);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.getByTestId('home-customize').click();
+    await expect(panel(page)).toBeVisible();
+    expect(await glides()).toBe(2);
+  });
+
   test('Look follows the active Space while the panel stays open', async ({ page }) => {
     await openApp(page);
     await addSpace(page, 'Work');
