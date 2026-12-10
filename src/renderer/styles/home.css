@@ -1324,6 +1324,27 @@
   pointer-events: none;
 }
 
+/* The start page waits under the first run, so finishing is one screen giving way to the next
+   rather than two screens of words crossing. It comes in once the first run has faded out. */
+.start {
+  transition: opacity var(--t-settle) var(--ease-out);
+}
+
+.card:has(> .first-run) .start {
+  opacity: 0;
+  transition: none;
+}
+
+.app[data-motion='reduced'] .start {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app .start {
+    transition: none;
+  }
+}
+
 /* Reduce Motion: the same moment as a plain fade, and the string is simply there. */
 .app[data-motion='reduced'] .first-run[data-entrance] :is(.first-run-mark, .first-run-title, .first-run-lede, .first-run-aside, .first-run-foot) {
   animation: fade-in 140ms ease-out !important;
