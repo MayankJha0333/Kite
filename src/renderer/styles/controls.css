@@ -326,9 +326,9 @@ select.input:disabled {
 
 /* ==== Segmented control ======================================================= */
 
-/* A track of buttons; the chosen one is a raised paper pill. Choosing is instant: the pill
-   does not slide, because a selection that travels reads as the control thinking.
-   .fill stretches the track and gives every segment the same width. */
+/* A track of buttons; the chosen one is a raised paper pill. .fill stretches the track, gives
+   every segment the same width and slides the pill (below); a track that sizes to its
+   labels changes its pill at once. */
 .segmented {
   display: inline-flex;
   flex: none;
@@ -386,6 +386,50 @@ select.input:disabled {
   opacity: 0.45;
   pointer-events: none;
 }
+
+/* An equal-width track slides its pill: one pill drawn on the track, moved by the chosen
+   segment's place (counted with :has(), so the markup stays as it is). Under Reduce Motion
+   transform is not in the list that may transition, so the pill changes place at once. */
+.segmented.fill {
+  position: relative;
+  --seg-n: 1;
+  --seg-i: 0;
+}
+
+.segmented.fill::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / var(--seg-n));
+  border-radius: var(--r-xs);
+  background: var(--pill);
+  box-shadow: var(--elev-1);
+  transform: translateX(calc(var(--seg-i) * 100%));
+  transition: transform var(--t-pop) var(--ease-in-out);
+  pointer-events: none;
+}
+
+.segmented.fill > button {
+  position: relative;
+}
+
+.segmented.fill > button:is([data-on], [aria-checked='true'], [aria-selected='true'], [aria-pressed='true']) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.segmented.fill:has(> button:nth-child(2):last-child) { --seg-n: 2; }
+.segmented.fill:has(> button:nth-child(3):last-child) { --seg-n: 3; }
+.segmented.fill:has(> button:nth-child(4):last-child) { --seg-n: 4; }
+.segmented.fill:has(> button:nth-child(5):last-child) { --seg-n: 5; }
+.segmented.fill:has(> button:nth-child(6):last-child) { --seg-n: 6; }
+.segmented.fill:has(> button:nth-child(2):is([data-on], [aria-checked='true'], [aria-selected='true'], [aria-pressed='true'])) { --seg-i: 1; }
+.segmented.fill:has(> button:nth-child(3):is([data-on], [aria-checked='true'], [aria-selected='true'], [aria-pressed='true'])) { --seg-i: 2; }
+.segmented.fill:has(> button:nth-child(4):is([data-on], [aria-checked='true'], [aria-selected='true'], [aria-pressed='true'])) { --seg-i: 3; }
+.segmented.fill:has(> button:nth-child(5):is([data-on], [aria-checked='true'], [aria-selected='true'], [aria-pressed='true'])) { --seg-i: 4; }
+.segmented.fill:has(> button:nth-child(6):is([data-on], [aria-checked='true'], [aria-selected='true'], [aria-pressed='true'])) { --seg-i: 5; }
 
 /* ==== Switch ================================================================== */
 
