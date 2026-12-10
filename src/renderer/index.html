@@ -3,22 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <title>Kite</title>
-    <!-- The saved Space's frame colour (written by main.tsx), before React or any stylesheet, so a launch opens on its own paper.
-         A new profile opens in the dark Kite look. The same colour is the window's background in main.ts. -->
-    <script>
-      (function () {
-        if (/[?&]mode=/.test(location.search)) return; // the little window and the floating video paint their own
-        var c = '#252536';
-        try {
-          var v = localStorage.getItem('kite-shell');
-          if (v && /^(#[0-9a-f]{6}|color\(display-p3 [0-9. ]+\))$/i.test(v)) c = v;
-        } catch (e) {}
-        var s = document.createElement('style');
-        s.id = 'kite-shell-paint';
-        s.textContent = 'html,body,#root{background:' + c + ' !important}';
-        document.head.appendChild(s);
-      })();
-    </script>
+    <!-- Paints the saved Space's frame colour before React or any stylesheet (see public/shell-paint.js). -->
+    <script src="./shell-paint.js"></script>
   </head>
   <body>
     <div id="root"></div>

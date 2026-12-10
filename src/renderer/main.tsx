@@ -29,7 +29,13 @@ function keepShell() {
     const frame = themeVars(activeSpace(st.s).theme, st.s.settings, window.matchMedia('(prefers-color-scheme: dark)').matches)['--chrome-mid'];
     if (frame === last) return;
     last = frame;
-    document.getElementById('kite-shell-paint')!.textContent = `html,body,#root{background:${frame} !important}`;
+    let paint = document.getElementById('kite-shell-paint');
+    if (!paint) {
+      paint = document.createElement('style');
+      paint.id = 'kite-shell-paint';
+      document.head.appendChild(paint);
+    }
+    paint.textContent = `html,body,#root{background:${frame} !important}`;
     try {
       localStorage.setItem('kite-shell', frame);
     } catch {

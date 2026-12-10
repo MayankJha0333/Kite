@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SHELL, shellHex } from '@shared/shellColor';
 import { p3 } from '@shared/designTokens';
@@ -15,5 +17,19 @@ describe('the colour a window opens on', () => {
   });
   it('opens a new profile on the dark Kite frame', () => {
     expect(shellHex(DEFAULT_SHELL)).toBe(DEFAULT_SHELL);
+  });
+});
+
+describe('the page shell under the built app\'s policy', () => {
+  it('runs no inline script: the policy is script-src \'self\', and a blocked script once left the window blank', () => {
+    const html = readFileSync(join(__dirname, '../../src/renderer/index.html'), 'utf8');
+    const scripts = html.match(/<script\b[^>]*>/g) ?? [];
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const tag of scripts) expect(tag, tag).toMatch(/\ssrc=/);
+    expect(readFileSync(join(__dirname, '../../vite.config.ts'), 'utf8')).toContain("script-src 'self'");
+  });
+
+  it('the early paint script and the app agree on the default frame colour', () => {
+    expect(readFileSync(join(__dirname, '../../src/renderer/public/shell-paint.js'), 'utf8')).toContain(`'${DEFAULT_SHELL}'`);
   });
 });
