@@ -167,3 +167,11 @@ test.describe('sidebar states', () => {
     await page.mouse.up();
   });
 });
+
+test('a hiding sidebar slides under the page, not over it', async ({ page }) => {
+  await seeded(page);
+  await page.keyboard.press(`${MOD}+s`);
+  await expect(page.locator('.app')).toHaveAttribute('data-collapsed', /.*/);
+  const z = await page.evaluate(() => [getComputedStyle(document.querySelector('.sidebar')!).zIndex, getComputedStyle(document.querySelector('.stage')!).zIndex]);
+  expect(Number(z[0])).toBeLessThan(Number(z[1]));
+});

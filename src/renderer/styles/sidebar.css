@@ -41,8 +41,9 @@
   transform: translateX(calc(100% + 12px));
 }
 
-/* Leaving is quicker than arriving. */
+/* Leaving is quicker than arriving, and it slides under the page card (z-index 1), never over it. */
 .app[data-collapsed]:not([data-sidebar-peek]) .sidebar {
+  z-index: 0;
   transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.6) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.6) var(--spring-firmFast, ease-out);
 }
 
