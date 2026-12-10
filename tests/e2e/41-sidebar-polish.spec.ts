@@ -75,3 +75,21 @@ test.describe('sidebar motion', () => {
     expect(kidFades).toBe(0);
   });
 });
+
+test.describe('sidebar Spaces', () => {
+  test('switching to a Space with no Favorites does not flash the drop card', async ({ page }) => {
+    await seeded(page, { favorites: 2, extraSpace: true });
+    const peak = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('[data-testid="space-space_0000000001"]')!.click();
+      let max = 0;
+      const t0 = performance.now();
+      while (performance.now() - t0 < 300) {
+        await new Promise((r) => requestAnimationFrame(r));
+        const card = document.querySelector('.favorites-empty');
+        if (card) max = Math.max(max, Number(getComputedStyle(card).opacity));
+      }
+      return max;
+    });
+    expect(peak).toBe(0);
+  });
+});

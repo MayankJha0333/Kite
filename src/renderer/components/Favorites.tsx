@@ -64,15 +64,16 @@ function FavoritesGrid({ favs, cols, spaceId, hint }: { favs: ID[]; cols: number
       {hint ? (
         hint
       ) : favs.length > 0 ? (
+        // Keyed, so a Space with no Favorites mounts its own empty card instead of re-classing the grid's node (which would play the card's exit).
         // Every tile is one column wide, so a single Favorite is a tile, not a slab; more wrap onto the next row.
-        <div className="favorites" style={{ ['--fav-cols' as string]: Math.max(1, cols) }} role="list">
+        <div key="grid" className="favorites" style={{ ['--fav-cols' as string]: Math.max(1, cols) }} role="list">
           {favs.map((id) => (
             <FavTile key={id} id={id} />
           ))}
         </div>
       ) : (
         // Takes no room until you drag a tab, then opens up as a drop target.
-        <div className="favorites-empty">Drop here to add to Favorites</div>
+        <div key="empty" className="favorites-empty">Drop here to add to Favorites</div>
       )}
     </DropZone>
   );
