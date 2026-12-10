@@ -7,7 +7,7 @@ import { groupArchive, restoreArchived, deleteArchived, clearArchive, archiveAft
 import { ARCHIVE_CHOICES } from '@shared/defaults';
 import { displayUrl } from '@shared/url';
 import { act, setUi, useKite } from '../store';
-import { selectItem } from '../commands';
+import { selectItem, undoable } from '../commands';
 import { now } from '../platform';
 import { SearchField, Sheet, closePanel } from './Sheet';
 import { SiteIcon } from './SiteIcon';
@@ -46,8 +46,8 @@ export function ArchivePage() {
           {archive.length > 0 &&
             (confirm ? (
               <span className="inline-form">
-                <span className="muted">Delete everything in the Archive? This can’t be undone.</span>
-                <button className="btn small danger" data-testid="archive-clear-confirm" onClick={() => { act(clearArchive); setConfirm(false); }}>Clear Archive</button>
+                <span className="muted">Delete everything in the Archive?</span>
+                <button className="btn small danger" data-testid="archive-clear-confirm" onClick={() => { undoable(`Cleared the Archive (${archive.length.toLocaleString()} ${archive.length === 1 ? 'item' : 'items'})`, clearArchive); setConfirm(false); }}>Clear Archive</button>
                 <button className="btn small ghost" onClick={() => setConfirm(false)}>Cancel</button>
               </span>
             ) : (
@@ -92,7 +92,7 @@ export function ArchivePage() {
                   <span className="list-row-aside">{timeOf(e.archivedAt)}</span>
                 </button>
                 <span className="list-row-actions">
-                  <button className="icon-btn small" aria-label="Delete from Archive" title="Delete from Archive" data-testid="archive-delete" onClick={() => act((d) => deleteArchived(d, e.id))}>
+                  <button className="icon-btn small" aria-label="Delete from Archive" title="Delete from Archive" data-testid="archive-delete" onClick={() => undoable(e.kind === 'note' ? 'Deleted the note' : 'Removed from the Archive', (d) => deleteArchived(d, e.id))}>
                     <X size={14} />
                   </button>
                 </span>

@@ -50,4 +50,22 @@ test.describe('panels: one way in, one way out', () => {
     const scrim = await page.locator('.sheet-scrim').evaluate((el) => ({ anims: el.getAnimations().length, opacity: getComputedStyle(el).opacity }));
     expect(scrim).toEqual({ anims: 0, opacity: '1' });
   });
+
+  test('the Archive can be undone: one row and the whole Archive both come back', async ({ page }) => {
+    await openApp(page);
+    for (const u of ['alpha.com', 'beta.com', 'gamma.com']) await newTab(page, u);
+    await page.getByTestId('btn-clear-today').click();
+    await page.keyboard.press('Meta+y');
+    await expect(page.getByTestId('archive-row')).toHaveCount(3);
+    await page.getByTestId('archive-row').first().hover();
+    await page.getByTestId('archive-row').first().getByTestId('archive-delete').click();
+    await expect(page.getByTestId('archive-row')).toHaveCount(2);
+    await page.getByTestId('toast').filter({ hasText: 'Removed from the Archive' }).getByText('Undo').click();
+    await expect(page.getByTestId('archive-row')).toHaveCount(3);
+    await page.getByTestId('archive-clear').click();
+    await page.getByTestId('archive-clear-confirm').click();
+    await expect(page.getByTestId('archive-empty')).toBeVisible();
+    await page.getByTestId('toast').filter({ hasText: 'Cleared the Archive (3 items)' }).getByText('Undo').click();
+    await expect(page.getByTestId('archive-row')).toHaveCount(3);
+  });
 });
