@@ -231,7 +231,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  height: var(--lh-micro);
   margin-bottom: 4px;
+}
+
+/* The button overhangs the row instead of making it taller, so the label sits as a lone one does. */
+.start-sec-head > .btn {
+  margin-block: calc((var(--lh-micro) - var(--h-sm)) / 2);
 }
 
 .start-sec-head > .section-label {
@@ -523,10 +529,14 @@
   color: var(--pic-ink);
 }
 
-.start[data-backdrop] .start-customize {
+.start[data-backdrop] :is(.start-customize, .start-sec-head > .btn) {
   background-color: var(--surface-1);
   box-shadow: var(--elev-1);
   color: var(--ink);
+}
+
+.start[data-backdrop] .start-sec-head > .btn:hover {
+  background-color: color-mix(in srgb, var(--surface-1), var(--ink) 6%);
 }
 
 .start[data-backdrop] .start-foot {
