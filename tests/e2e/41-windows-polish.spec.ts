@@ -57,6 +57,6 @@ test.describe('interface sounds', () => {
     });
     await openApp(page);
     await expect.poll(() => page.evaluate(() => (window as unknown as { __ctxMade: number }).__ctxMade), { timeout: 6000 }).toBe(1);
-    expect(await page.evaluate(() => window.__kiteSounds)).toEqual([]);
+    expect(await page.evaluate(() => (window as unknown as { __kiteSounds: string[] }).__kiteSounds)).toEqual([]);
   });
 });
