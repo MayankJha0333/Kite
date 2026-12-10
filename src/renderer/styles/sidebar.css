@@ -18,7 +18,7 @@
   /* Arc: everything in the sidebar lies in a 212pt column, 8pt from the edge on each side. */
   padding: 0 8px 7px 8px;
   /* Showing and hiding the sidebar: it slides in about 0.1s with no overshoot (Arc's firmFast, a little quicker); the page takes the room at once. */
-  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.7) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.7) var(--spring-firmFast, ease-out);
+  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.7 * var(--speed, 1)) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.7 * var(--speed, 1)) var(--spring-firmFast, ease-out);
 }
 
 .app[data-side='right'] .sidebar {
@@ -41,9 +41,10 @@
   transform: translateX(calc(100% + 12px));
 }
 
-/* Leaving is quicker than arriving. */
+/* Leaving is quicker than arriving, and it slides under the page card (z-index 1), never over it. */
 .app[data-collapsed]:not([data-sidebar-peek]) .sidebar {
-  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.6) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.6) var(--spring-firmFast, ease-out);
+  z-index: 0;
+  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.6 * var(--speed, 1)) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.6 * var(--speed, 1)) var(--spring-firmFast, ease-out);
 }
 
 /* The hidden sidebar, brought out by the pointer at the window's edge: a floating sheet of
@@ -65,7 +66,7 @@
   -webkit-backdrop-filter: blur(24px) saturate(1.2);
   backdrop-filter: blur(24px) saturate(1.2);
   box-shadow: none;
-  transition: transform var(--spring-firm-dur, 250ms) var(--spring-firm, ease-out), opacity var(--spring-firm-dur, 250ms) var(--spring-firm, ease-out);
+  transition: transform calc(var(--spring-firm-dur, 250ms) * var(--speed, 1)) var(--spring-firm, ease-out), opacity calc(var(--spring-firm-dur, 250ms) * var(--speed, 1)) var(--spring-firm, ease-out);
 }
 
 .app[data-side='right'][data-sidebar-peek] .sidebar {
@@ -206,6 +207,10 @@
   cursor: text;
 }
 
+.url-pill:hover:not(:has(button:not(.url-text-btn):hover)) {
+  background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
+}
+
 .url-lock {
   flex: none;
 }
@@ -258,6 +263,15 @@ button.url-boost {
 
 .url-path {
   color: var(--ink-3);
+}
+
+/* In the default look the lighter field leaves ink-3 under 4.5:1: the host takes full ink and the path the address grey. */
+.app[data-look='kite'] .url-host {
+  color: var(--ink);
+}
+
+.app[data-look='kite'] .url-path {
+  color: var(--arc-ink-address);
 }
 
 /* Trailing chips: what Shields blocked on this page, and the zoom when it is not 100%.
@@ -349,6 +363,7 @@ button.url-boost {
 /* ---- Favorites ----------------------------------------------------------- */
 
 .favorites-zone {
+  flex: none;
   margin-bottom: 8px;
   border-radius: var(--r-md);
 }
@@ -380,14 +395,18 @@ button.url-boost {
   border-radius: var(--r-md);
   background-color: var(--fill-field);
   cursor: default;
+  /* A tile gives under a press, like the buttons beside it (0.97), and eases back. */
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 .fav:hover {
-  background-color: var(--fill-hover);
+  background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
 }
 
 .fav:active {
-  background-color: var(--fill-press);
+  background-image: linear-gradient(var(--fill-press), var(--fill-press));
+  transform: scale(0.97);
+  transition-duration: var(--t-fast);
 }
 
 .fav[data-active] {
@@ -516,8 +535,8 @@ body.dragging .pin-slot {
 }
 
 .space-name {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: 48px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -591,6 +610,11 @@ body.dragging .pin-slot {
   background-color: var(--fill-press);
 }
 
+.field-inline.space-isolated {
+  display: flex;
+  justify-content: space-between;
+}
+
 .space-rename {
   font-weight: var(--fw-semibold);
 }
@@ -618,19 +642,20 @@ body.dragging .pin-slot {
   letter-spacing: var(--arc-tracking);
   text-align: left;
   cursor: default;
-  /* The fill fades in over 0.1s; letting go of a press springs back (response 0.2, damping 0.5). */
-  transition: background-color 0.1s ease-out, transform var(--spring-rowPress-dur, 250ms) var(--spring-rowPress, ease-out);
+  /* The fill answers at once (see :hover) and fades only on the way out; letting go of a press springs back (response 0.2, damping 0.5). */
+  transition: background-color var(--t-fast) var(--ease-out), transform calc(var(--spring-rowPress-dur, 250ms) * var(--speed, 1)) var(--spring-rowPress, ease-out);
 }
 
 .row:hover {
   background-color: var(--fill-hover);
+  transition-duration: var(--t-instant), calc(var(--spring-rowPress-dur, 250ms) * var(--speed, 1));
 }
 
 /* Pressed (scale 0.992 about the centre), unless the press is on one of the row's own buttons. */
 .row:active:not(:has(.row-btn:active)) {
   background-color: var(--fill-press);
   transform: scale(0.992);
-  transition: background-color 0.1s ease-out, transform 0.05s ease-out;
+  transition: background-color var(--t-instant), transform calc(50ms * var(--speed, 1)) var(--ease-out);
 }
 
 .row[data-active] {
@@ -659,6 +684,25 @@ body.dragging .pin-slot {
 .row[data-picked] {
   background-color: var(--fill-selected);
   box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* Picking rows must not hide which tab is on screen: the open tab keeps its pill, with the picked edge. */
+.row[data-active][data-picked] {
+  background-color: var(--fill-chosen);
+  box-shadow: var(--shadow-chosen, none), inset 0 0 0 1px var(--line-strong);
+}
+
+/* A row crossing the list in a reorder (flip.ts) passes over its neighbours, not through them. */
+.row[data-flying] {
+  z-index: var(--z-raised);
+  background-color: var(--chrome-mid);
+  background-image: linear-gradient(var(--fill-chosen), var(--fill-chosen));
+  box-shadow: var(--elev-1);
+  transition: none;
+}
+
+.row[data-flying]:not([data-active]) {
+  background-image: none;
 }
 
 .row[data-dragging] {
@@ -856,6 +900,10 @@ body.dragging .pin-slot {
 .row.new-tab:hover,
 .row.new-tab[data-active] {
   color: var(--ink);
+}
+
+.row.new-tab:hover {
+  background-color: var(--fill-hover);
 }
 
 .row.new-tab[data-active] {
@@ -1060,6 +1108,16 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   transform: translate(10px, 8px);
 }
 
+.drag-ghost > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drag-ghost > :is(.site-icon, .row-glyph, .arc-folder) {
+  flex: none;
+}
+
 /* Several rows in hand: how many. */
 .drag-ghost[data-count]::after {
   content: attr(data-count);
@@ -1095,6 +1153,10 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   color: var(--arc-ink-bar);
 }
 
+.sb-footer .icon-btn:hover {
+  color: var(--ink);
+}
+
 /* One Space: only the "new Space" plus shows, at the far end. Customize waits until the footer is pointed at. */
 .space-bar[data-single] {
   justify-content: flex-end;
@@ -1113,7 +1175,7 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
 .sb-footer > .icon-btn[data-testid='btn-settings'] {
   flex: none;
   opacity: 0;
-  transition: opacity 0.1s ease-out;
+  transition: opacity var(--t-fast) var(--ease-out);
 }
 
 .sb-footer:is(:hover, :focus-within) > .icon-btn[data-testid='btn-settings'],
@@ -1149,6 +1211,7 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   font-size: var(--fs-title);
   line-height: 1;
   cursor: default;
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 .space-dot:hover {
@@ -1158,6 +1221,7 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
 
 .space-dot:active {
   background-color: var(--fill-press);
+  transform: scale(0.97);
 }
 
 .space-dot[data-active] {

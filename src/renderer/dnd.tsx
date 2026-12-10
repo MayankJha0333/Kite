@@ -20,6 +20,7 @@ import { displayTitle, toggleFolder } from '@shared/ops';
 import { act, getS, getUi, setUi, toast } from './store';
 import { switchSpace } from '@shared/spaces';
 import { visibleRows } from './selection';
+import { glideFromRect } from './flip';
 
 /** `home` only tells the home page's Favorites grid apart from the sidebar's list for highlighting; a drop ignores it. */
 export type Zone = (Extract<DropTarget, { type: 'end' } | { type: 'space' }> | { type: 'stage' }) & { home?: true };
@@ -220,7 +221,12 @@ export function useDragRow(id: ID, isFolder: boolean, axis: 'x' | 'y' = 'y') {
         ghost.dataset.testid = 'drag-ghost';
         const it = getS().items[id];
         const label = it ? displayTitle(it) : '';
-        ghost.textContent = group.length > 1 ? `${label}  +${group.length - 1}` : label;
+        // The row's own icon, then its title; with several in hand the badge (the count) is the only number.
+        const icon = el.current?.querySelector('.site-icon, .row-glyph, .arc-folder');
+        if (icon) ghost.append(icon.cloneNode(true));
+        const text = document.createElement('span');
+        text.textContent = label;
+        ghost.append(text);
         if (group.length > 1) ghost.dataset.count = String(group.length);
         (el.current?.closest('.app') ?? document.body).appendChild(ghost);
         // Near the top or bottom edge, the list scrolls.
@@ -254,6 +260,11 @@ export function useDragRow(id: ID, isFolder: boolean, axis: 'x' | 'y' = 'y') {
       window.removeEventListener('keydown', key, true);
       clearSpring();
       if (scrollTimer) clearInterval(scrollTimer);
+      // The dropped rows settle from under the pointer, where the ghost was, into their place.
+      if (commit && started && ghost) {
+        const g = ghost.getBoundingClientRect();
+        group.forEach((gid, i) => glideFromRect(gid, new DOMRect(g.left + i * 4, g.top + i * 4, g.width, g.height)));
+      }
       ghost?.remove();
       document.body.classList.remove('dragging');
       const t = useDnd.getState().target;
