@@ -661,6 +661,19 @@ body.dragging .pin-slot {
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
+/* A row crossing the list in a reorder (flip.ts) passes over its neighbours, not through them. */
+.row[data-flying] {
+  z-index: var(--z-raised);
+  background-color: var(--chrome-mid);
+  background-image: linear-gradient(var(--fill-chosen), var(--fill-chosen));
+  box-shadow: var(--elev-1);
+  transition: none;
+}
+
+.row[data-flying]:not([data-active]) {
+  background-image: none;
+}
+
 .row[data-dragging] {
   opacity: 0.4;
 }

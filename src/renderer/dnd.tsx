@@ -20,6 +20,7 @@ import { displayTitle, toggleFolder } from '@shared/ops';
 import { act, getS, getUi, setUi, toast } from './store';
 import { switchSpace } from '@shared/spaces';
 import { visibleRows } from './selection';
+import { glideFromRect } from './flip';
 
 /** `home` only tells the home page's Favorites grid apart from the sidebar's list for highlighting; a drop ignores it. */
 export type Zone = (Extract<DropTarget, { type: 'end' } | { type: 'space' }> | { type: 'stage' }) & { home?: true };
@@ -254,6 +255,11 @@ export function useDragRow(id: ID, isFolder: boolean, axis: 'x' | 'y' = 'y') {
       window.removeEventListener('keydown', key, true);
       clearSpring();
       if (scrollTimer) clearInterval(scrollTimer);
+      // The dropped rows settle from under the pointer, where the ghost was, into their place.
+      if (commit && started && ghost) {
+        const g = ghost.getBoundingClientRect();
+        group.forEach((gid, i) => glideFromRect(gid, new DOMRect(g.left + i * 4, g.top + i * 4, g.width, g.height)));
+      }
       ghost?.remove();
       document.body.classList.remove('dragging');
       const t = useDnd.getState().target;
