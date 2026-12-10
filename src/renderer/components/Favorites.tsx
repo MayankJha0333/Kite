@@ -11,16 +11,8 @@ import type { ID } from '@shared/types';
 
 const HINT_KEY = 'kite.favoritesHintClosed';
 
-/** With no Favorites yet, a card says what they are (Arc's); closing it is remembered. */
-function FavoritesHint() {
-  const [closed, setClosed] = useState(() => {
-    try {
-      return localStorage.getItem(HINT_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  if (closed) return null;
+/** With no Favorites yet, a card says what they are (Arc's), and a tab dropped on it becomes one; closing it is remembered. */
+function FavoritesHint({ onClose }: { onClose: () => void }) {
   return (
     <div className="fav-hint" data-testid="favorites-hint">
       <svg className="fav-hint-badge" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
@@ -32,14 +24,7 @@ function FavoritesHint() {
         aria-label="Close"
         title="Close"
         data-testid="favorites-hint-close"
-        onClick={() => {
-          setClosed(true);
-          try {
-            localStorage.setItem(HINT_KEY, '1');
-          } catch {
-            /* no storage: it comes back next launch */
-          }
-        }}
+        onClick={onClose}
       >
         <SFSymbol name="xmark" size={11} weight="bold" />
       </button>
@@ -54,18 +39,31 @@ export function Favorites() {
   const favs = useKite((st) => activeSpace(st.s).favorites);
   const spaceId = useKite((st) => st.s.activeSpaceId);
   const cols = useKite((st) => st.s.settings.favoritesColumns);
-  return (
-    <>
-      {favs.length === 0 && <FavoritesHint />}
-      <FavoritesGrid favs={favs} cols={cols} spaceId={spaceId} />
-    </>
-  );
+  const [hintClosed, setHintClosed] = useState(() => {
+    try {
+      return localStorage.getItem(HINT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const closeHint = () => {
+    setHintClosed(true);
+    try {
+      localStorage.setItem(HINT_KEY, '1');
+    } catch {
+      /* no storage: it comes back next launch */
+    }
+  };
+  return <FavoritesGrid favs={favs} cols={cols} spaceId={spaceId} hint={favs.length === 0 && !hintClosed && <FavoritesHint onClose={closeHint} />} />;
 }
 
-function FavoritesGrid({ favs, cols, spaceId }: { favs: ID[]; cols: number; spaceId: ID }) {
+function FavoritesGrid({ favs, cols, spaceId, hint }: { favs: ID[]; cols: number; spaceId: ID; hint: React.ReactNode }) {
   return (
-    <DropZone zone={{ type: 'end', list: 'favorites', spaceId }} className="favorites-zone" testId="favorites" data-empty={favs.length === 0 || undefined}>
-      {favs.length > 0 ? (
+    // The hint card sits inside the zone: it says "Drag to add Favorites", so it takes the drop.
+    <DropZone zone={{ type: 'end', list: 'favorites', spaceId }} className="favorites-zone" testId="favorites" data-empty={(favs.length === 0 && !hint) || undefined} data-hint={hint ? true : undefined}>
+      {hint ? (
+        hint
+      ) : favs.length > 0 ? (
         // Every tile is one column wide, so a single Favorite is a tile, not a slab; more wrap onto the next row.
         <div className="favorites" style={{ ['--fav-cols' as string]: Math.max(1, cols) }} role="list">
           {favs.map((id) => (

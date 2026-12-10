@@ -159,6 +159,68 @@ test.describe('drag and drop', () => {
     await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
   });
 
+  test('dropping a tab on the “Drag to add Favorites” card makes it a favorite', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    const card = page.getByTestId('favorites-hint');
+    await expect(card).toBeVisible();
+    await drag(page, todayRows(page).first(), card);
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
+    await expect(todayRows(page)).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+  });
+
+  test('the card lights up while a tab is held over it, with no second drop slot under it', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await settledRows(page);
+    const card = page.getByTestId('favorites-hint');
+    const ringAtRest = await card.evaluate((el) => getComputedStyle(el).boxShadow);
+    const a = (await todayRows(page).first().boundingBox())!;
+    const b = (await card.boundingBox())!;
+    await page.mouse.move(a.x + 40, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+    await expect(page.getByTestId('favorites')).toHaveAttribute('data-over', 'true');
+    await expect.poll(() => card.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe(ringAtRest);
+    await expect(page.getByText('Drop here to add to Favorites')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(page.getByTestId('favorites')).not.toHaveAttribute('data-over', 'true');
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(0);
+  });
+
+  test('a folder held over the card is not taken', async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press(`${MOD}+Alt+f`);
+    await page.getByTestId('rename-input').press('Enter');
+    await settledRows(page);
+    const card = page.getByTestId('favorites-hint');
+    const a = (await page.locator('.folder-row').boundingBox())!;
+    const b = (await card.boundingBox())!;
+    await page.mouse.move(a.x + 40, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+    await expect(page.getByTestId('drag-ghost')).toBeVisible();
+    await expect(page.getByTestId('favorites')).not.toHaveAttribute('data-over', 'true');
+    await page.mouse.up();
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(0);
+    await expect(page.locator('.folder-row')).toHaveCount(1);
+    await expect(card).toBeVisible();
+  });
+
+  test('the card still closes with a click, stays closed, and the drop slot is back', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await page.getByTestId('favorites-hint-close').click();
+    await expect(page.getByTestId('favorites-hint')).toHaveCount(0);
+    await page.reload();
+    await expect(todayRows(page)).toHaveCount(1);
+    await expect(page.getByTestId('favorites-hint')).toHaveCount(0);
+    await drag(page, todayRows(page).first(), page.getByTestId('favorites'));
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
+  });
+
   test('while dragging, a ghost follows and the drop line shows; Esc cancels', async ({ page }) => {
     await openApp(page);
     for (const u of ['a.com', 'b.com']) await newTab(page, u);

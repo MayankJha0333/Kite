@@ -353,7 +353,12 @@ button.url-boost {
   border-radius: var(--r-md);
 }
 
-.favorites-zone[data-over]:not([data-empty]) {
+/* Holding the hint card, the zone is the card's size: the card keeps its own spacing below. */
+.favorites-zone[data-hint] {
+  margin-bottom: 0;
+}
+
+.favorites-zone[data-over]:not([data-empty], [data-hint]) {
   background-color: var(--fill-hover);
 }
 

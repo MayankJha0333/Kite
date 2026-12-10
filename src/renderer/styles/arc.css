@@ -105,6 +105,13 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='212' height='90'%3E%3Crect x='.5' y='.5' width='211' height='89' rx='12' fill='none' stroke='%239696ff' stroke-opacity='.45' stroke-dasharray='5 4'/%3E%3C/svg%3E") center / 100% 100% no-repeat, var(--arc-hint-fill);
   color: var(--ink);
   text-align: center;
+  transition: box-shadow var(--t-fast) var(--ease-out);
+}
+
+/* A tab held over the card: the dashes close into a solid ring and the card lifts a shade, so it reads as the place it will land. */
+.favorites-zone[data-over] .fav-hint {
+  background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
+  box-shadow: inset 0 0 0 1.5px var(--arc-hint-line);
 }
 
 .fav-hint-badge {
