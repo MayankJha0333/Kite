@@ -6,7 +6,7 @@ import { X, StickyNote } from 'lucide-react';
 import { groupArchive, restoreArchived, deleteArchived, clearArchive, archiveAfterFor } from '@shared/archive';
 import { ARCHIVE_CHOICES } from '@shared/defaults';
 import { displayUrl } from '@shared/url';
-import { act, setUi, useKite } from '../store';
+import { act, useKite } from '../store';
 import { selectItem, undoable } from '../commands';
 import { now } from '../platform';
 import { SearchField, Sheet, closePanel } from './Sheet';
@@ -36,7 +36,7 @@ export function ArchivePage() {
       subtitle={
         <>
           {after ? `Unpinned tabs you haven’t used for ${after} move here by themselves.` : 'Auto-archive is off for this Space.'}{' '}
-          <button className="link" data-testid="archive-settings" onClick={() => setUi({ panel: 'settings', panelArg: 'tabs' })}>Change</button>
+          <button className="link" data-testid="archive-settings" onClick={() => closePanel({ panel: 'settings', panelArg: 'tabs' })}>Change</button>
         </>
       }
       testId="archive-page"

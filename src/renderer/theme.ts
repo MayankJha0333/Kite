@@ -1,8 +1,9 @@
 // Turns a Space theme + settings into CSS variables for the whole window.
 
 import type { Settings, SpaceTheme } from '@shared/types';
-import { ARC_SPRINGS, hexToHsl, hslToHex, p3, SPRINGS, springDuration, springEasing } from '@shared/designTokens';
+import { ARC_SPRINGS, hexToHsl, hslToHex, p3, springDuration, springEasing } from '@shared/designTokens';
 import { backdropUrl } from './backdrops';
+import { feelOf } from '@shared/customize';
 import { CALM_AIR, grainOf } from '@shared/spaceTheme';
 
 type RGB = [number, number, number];
@@ -49,24 +50,26 @@ const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Figtree', ui-sa
 const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
 /**
- * Animation feels you can pick: one length factor on every duration (--speed). Sheets,
- * panels, the sidebar, a change of Space, row glides and the springs all take their time from
- * it, so a feel is felt everywhere at once. None of them goes past its resting place: a sheet
- * or a menu that overshoots reads as a wobble, so the bounce of "Bouncy" and "Spring" lives
- * only in the press (below). Snappy is quick, Bouncy and Smooth are looser and longer.
+ * Animation feels you can pick: Calm, Snappy and Bouncy, the one list Settings and Customize
+ * share. A feel is one length factor on every duration (--speed). Sheets, panels, the sidebar, a
+ * change of Space, row glides and the springs all take their time from it, so a feel is felt
+ * everywhere at once. None of them goes past its resting place: a sheet or a menu that overshoots
+ * reads as a wobble, so the bounce of "Bouncy" lives only in the press (below). Snappy is quick;
+ * Bouncy is looser and slower, by a margin you can feel. "Smooth" and "Springy", which older
+ * versions offered, were the same as Calm or Bouncy to the eye: a saved one reads as Calm
+ * (`feelOf`).
  */
-export const FEEL_SCALE: Record<Settings['motionFeel'], number> = { style: 1, smooth: 1.3, spring: 1, snappy: 0.6, bouncy: 1.25 };
+export const FEEL_SCALE: Record<Settings['motionFeel'], number> = { style: 1, smooth: 1, spring: 1, snappy: 0.6, bouncy: 1.5 };
 
 /** Multiplier on every duration for these settings: the feel's length factor, divided by the speed (2× speed halves it). Code that times its own motion reads this. */
-export const motionScale = (s: Pick<Settings, 'motionFeel' | 'motionSpeed'>): number => (FEEL_SCALE[s.motionFeel] ?? 1) / (s.motionSpeed || 1);
+export const motionScale = (s: Pick<Settings, 'motionFeel' | 'motionSpeed'>): number => FEEL_SCALE[feelOf(s.motionFeel)] / (s.motionSpeed || 1);
 
 /**
- * Letting go of something you pressed (--press-ease, --press-dur). "Bouncy" and "Spring"
- * give it a small bounce; every other feel settles straight back.
+ * Letting go of something you pressed (--press-ease, --press-dur). "Bouncy" gives it a small
+ * bounce; every other feel settles straight back.
  */
 const PRESS: Partial<Record<Settings['motionFeel'], { ease: string; ms: number }>> = {
   bouncy: { ease: 'cubic-bezier(0.34, 1.45, 0.64, 1)', ms: 256 },
-  spring: { ease: springEasing(SPRINGS.press), ms: springDuration(SPRINGS.press) },
 };
 
 /**
@@ -214,7 +217,7 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
   const at5 = stops ? (arc && stops.length === ARC_STOPS.length ? ARC_STOPS : stops.map((_, i) => (i / (stops.length - 1)) * 100)) : [];
   const layer = stops && !picture ? BACKDROP_AT.map((t) => col(colourAt(stops, at5, t))) : BACKDROP_AT.map(() => 'transparent');
   const gradientCss = stops ? `linear-gradient(${g!.angle}deg, ${stops.map((c, i) => `${col(c)} ${at(i)}%`).join(', ')})` : null;
-  const press = PRESS[settings.motionFeel];
+  const press = PRESS[feelOf(settings.motionFeel)];
   const scale = motionScale(settings);
   return {
     '--chrome-a': col(a),

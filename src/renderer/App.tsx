@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
 import { activeSpace } from '@shared/tree';
 import { ARC_FLOAT_INSET, ARC_TRAFFIC_LIGHTS } from '@shared/arcLayout';
-import { useKite, setUi } from './store';
+import { feelOf } from '@shared/customize';
+import { updateSettings } from '@shared/settings';
+import { act, useKite, setUi } from './store';
 import { useBoot } from './boot';
 import { themeVars, resolveDark } from './theme';
 import { Sidebar } from './components/Sidebar';
@@ -39,6 +41,11 @@ function Shell() {
   useEffect(() => {
     const t = window.setTimeout(() => void pruneImages(useKite.getState().s.spaces.map((sp) => sp.theme.photo?.id).filter((x): x is string => !!x)), 4000);
     return () => window.clearTimeout(t);
+  }, []);
+  // A motion feel an older version saved (Smooth, Springy) is Calm now: write that back, so the saved file agrees with what runs.
+  useEffect(() => {
+    const feel = useKite.getState().s.settings.motionFeel;
+    if (feel !== feelOf(feel)) act((d) => updateSettings(d, { motionFeel: feelOf(feel) }));
   }, []);
   const dark = resolveDark(theme, systemDark);
   const collapsed = settings.sidebarCollapsed;

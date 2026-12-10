@@ -34,7 +34,7 @@ export async function zapElement(boostId: ID) {
   const tab = ops.activeTab(getS());
   const h = surface(tab?.id);
   if (!h) return toast('Open the site first, then choose what to hide.');
-  setUi({ panel: null, zapping: true });
+  setUi({ panel: null, under: undefined, zapping: true });
   h.focus();
   try {
     const sel = (await h.execHidden(zapPickerScript())) as string | null;
@@ -55,7 +55,11 @@ export function ZapHint() {
 }
 
 export function BoostEditor({ id }: { id: ID }) {
-  const b = useKite((st) => st.s.boosts.find((x) => x.id === id));
+  const live = useKite((st) => st.s.boosts.find((x) => x.id === id));
+  // "Delete Boost" removes it as the editor hands over to the list: keep drawing the last one while it fades out.
+  const last = useRef(live);
+  if (live) last.current = live;
+  const b = live ?? last.current;
   const [css, setCss] = useState(b?.css ?? '');
   const [js, setJs] = useState(b?.js ?? '');
   // Save typing shortly after it stops (CSS shows on the page right away).
@@ -92,7 +96,7 @@ export function BoostEditor({ id }: { id: ID }) {
           <button className="btn danger ghost" data-testid="boost-delete" onClick={() => { undoable(`Deleted the Boost for ${b.domain}`, (d) => deleteBoost(d, id)); setUi({ panel: 'boosts' }); }}>Delete Boost</button>
           <span className="spacer" />
           <button className="btn" onClick={() => setUi({ panel: 'boosts' })}>All Boosts</button>
-          <button className="btn primary" data-testid="boost-done" onClick={closePanel}>Done</button>
+          <button className="btn primary" data-testid="boost-done" onClick={() => closePanel()}>Done</button>
         </>
       }
     >
@@ -151,14 +155,11 @@ export function BoostsList() {
   const [domain, setDomain] = useState('');
   const [bad, setBad] = useState(false);
   const combo = useKite((st) => st.s.settings.shortcuts.boostEditor ?? '');
-  // Opened from a Settings row: closing goes back to that row.
-  const back = useKite((st) => st.ui.panelArg === 'from-settings');
   return (
     <Sheet
       title="Boosts"
       subtitle="Restyle any site: hide clutter, change the font, add your own CSS."
       testId="boosts-list"
-      onClose={back ? () => setUi({ panel: 'settings', panelArg: 'extensions' }) : undefined}
       footer={
         <>
           <label className="field-inline">

@@ -97,7 +97,13 @@ describe('foundations.css', () => {
     const motion = strip(read('motion.css'));
     const fades = [...motion.matchAll(/:is\(([^)]*)\)\s*\{\s*animation:\s*fade-in 140ms ease-out !important;/g)];
     expect(fades).toHaveLength(2);
-    for (const f of fades) expect(f[1]).toContain('.kite-page');
+    // Settings is a transition like a sheet (settings.css), so it is not in the keyframe lists.
+    for (const f of fades) expect(f[1]).not.toContain('.kite-page');
+    expect(motion).not.toMatch(/\.kite-page\[data-leaving\][^{]*\{\s*animation/);
+    const page = strip(read('settings.css'));
+    expect(page).toMatch(/\.kite-page \{[^}]*transition: opacity/);
+    expect(page).toMatch(/@starting-style \{\s*\.kite-page \{\s*opacity: 0;/);
+    expect(page).not.toMatch(/\.kite-page(\[data-leaving\])? \{[^}]*animation:\s*fade/);
     expect(fades[0][1]).toBe(fades[1][1]);
     // Sheets are transitions (opacity only under the blanket rule); leaving, they do not move.
     for (const f of fades) expect(f[1]).not.toContain('.sheet');

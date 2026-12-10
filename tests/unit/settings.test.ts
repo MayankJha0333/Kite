@@ -86,6 +86,20 @@ describe('backup', () => {
     expect(() => readBackup('{"kind":"kite-backup","state":{"hello":1}}')).toThrow(/damaged or empty/);
   });
 
+  it('a motion feel an older version saved (Smooth, Springy) comes back as Calm, whether it is set or restored', () => {
+    for (const old of ['smooth', 'spring'] as const) {
+      let s = fresh();
+      [s] = run(s, (d) => updateSettings(d, { motionFeel: old }));
+      expect(s.settings.motionFeel, old).toBe('style');
+      const saved = JSON.parse(exportBackup(s));
+      saved.state.settings.motionFeel = old;
+      expect(readBackup(JSON.stringify(saved)).state.settings.motionFeel, old).toBe('style');
+    }
+    let s = fresh();
+    [s] = run(s, (d) => updateSettings(d, { motionFeel: 'bouncy' }));
+    expect(s.settings.motionFeel).toBe('bouncy');
+  });
+
   it('restoring never brings Boost scripts in', () => {
     let s = fresh();
     [s] = run(s, (d) => {
@@ -143,11 +157,12 @@ describe('motion feel', () => {
     return Math.max(...Array.from({ length: 101 }, (_, i) => i / 100).map((u) => 3 * (1 - u) ** 2 * u * y1 + 3 * (1 - u) * u ** 2 * y2 + u ** 3));
   };
 
-  it('no feel sends a press past its resting place unless it is Bouncy or Spring, and the feel is one length factor on every duration', () => {
+  it('no feel sends a press past its resting place unless it is Bouncy, and the feel is one length factor on every duration', () => {
     const s = fresh();
     const vars = (motionFeel: typeof s.settings.motionFeel, motionSpeed = 1) => themeVars(s.spaces[0].theme, { ...s.settings, motionFeel, motionSpeed }, false);
-    for (const feel of ['style', 'smooth', 'snappy'] as const) expect(peak(vars(feel)['--press-ease']), feel).toBeLessThanOrEqual(1);
-    for (const feel of ['bouncy', 'spring'] as const) expect(peak(vars(feel)['--press-ease']), feel).toBeGreaterThan(1.02);
+    // A feel an older version saved (smooth, spring) is Calm: it settles straight back like Calm does.
+    for (const feel of ['style', 'smooth', 'spring', 'snappy'] as const) expect(peak(vars(feel)['--press-ease']), feel).toBeLessThanOrEqual(1);
+    expect(peak(vars('bouncy')['--press-ease'])).toBeGreaterThan(1.02);
     // Nothing that arrives or leaves has its own curve any more: no feel sets --ease or --dur.
     expect(vars('bouncy')).not.toHaveProperty('--ease');
     expect(vars('bouncy')).not.toHaveProperty('--dur');
@@ -157,12 +172,13 @@ describe('motion feel', () => {
     expect(vars('style', 0.5)['--speed']).toBe('2');
   });
 
-  it('each feel is felt: Snappy is clearly quicker than Calm and Bouncy and Smooth clearly longer, at every speed', () => {
+  it('each of the three feels is felt: Snappy is clearly quicker than Calm and Bouncy clearly longer, at every speed, and a saved Smooth or Springy runs as Calm', () => {
     for (const speed of [0.5, 1, 2]) {
       const k = (motionFeel: Settings['motionFeel']) => motionScale({ motionFeel, motionSpeed: speed });
       expect(k('snappy')).toBeLessThan(k('style') * 0.7);
-      expect(k('bouncy')).toBeGreaterThan(k('style') * 1.15);
-      expect(k('smooth')).toBeGreaterThan(k('style') * 1.15);
+      expect(k('bouncy')).toBeGreaterThan(k('style') * 1.4);
+      expect(k('smooth')).toBe(k('style'));
+      expect(k('spring')).toBe(k('style'));
       expect(k('style')).toBeCloseTo(1 / speed, 6);
     }
     // Sheets (140 ms exit, 180 ms pop), glides and Space changes all multiply by --speed: Snappy halves a 280 ms move to 168 ms.

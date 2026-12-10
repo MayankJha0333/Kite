@@ -96,6 +96,19 @@
   pointer-events: none;
 }
 
+/* Two labels in one cell: the button is as wide as the longer, whichever shows. */
+.btn-stack {
+  display: grid;
+}
+
+.btn-stack > * {
+  grid-area: 1 / 1;
+}
+
+.btn-stack > [aria-hidden='true'] {
+  visibility: hidden;
+}
+
 /* A file picker is a label around a hidden input; the label shows the input's focus. */
 .btn:has(input:focus-visible) {
   outline: 2px solid var(--accent);
@@ -720,6 +733,7 @@ select.input:disabled {
   background: transparent;
   color: var(--ink-3);
   cursor: default;
+  transition: transform var(--press-dur, var(--t-fast)) var(--press-ease, var(--ease-out));
 }
 
 .chip > button::after {
@@ -918,6 +932,11 @@ select.input:disabled {
 
 .list-group > .section-label {
   padding: 0 8px 4px;
+}
+
+/* A question under the rows starts where their text does. */
+.list-group > .disclosure {
+  padding-inline: 8px;
 }
 
 /* A group's heading with one quiet action at its right end. */
@@ -1371,26 +1390,34 @@ select.input:disabled {
   opacity: 1;
 }
 
-/* One sheet handing over to the next: the scrim stays, only the sheet arrives. */
+/* One sheet handing over to the next (Panels draws both): the new sheet's dim starts where the old
+   one's is, so the window never lights up in between, and the old sheet fades with no dim of its
+   own. Only while leaving, so a close right after a hand-over fades the dim like any other. */
 .panel-host {
   display: contents;
 }
 
-.panel-host[data-swap] .sheet-scrim {
+.sheet-scrim[data-handover]:not([data-leaving]) {
   transition: none;
 }
 
-.panel-host[data-swap] .sheet {
+.sheet-scrim[data-handover][data-leaving] {
+  background: transparent;
+  opacity: 1;
+  transition: none;
+}
+
+.sheet-scrim[data-handover]:not([data-leaving]) .sheet {
   transition-duration: var(--t-pop);
   transition-timing-function: var(--ease-out);
 }
 
 @starting-style {
-  .panel-host[data-swap] .sheet-scrim {
+  .sheet-scrim[data-handover]:not([data-leaving]) {
     opacity: 1;
   }
 
-  .panel-host[data-swap] .sheet {
+  .sheet-scrim[data-handover]:not([data-leaving]) .sheet {
     transform: none;
   }
 }

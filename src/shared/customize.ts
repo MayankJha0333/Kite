@@ -48,11 +48,38 @@ const nearest = <T extends { id: string }>(list: readonly T[], value: number, of
 export const cornerOf = (radius: number): CornerId => nearest(CORNERS, radius, (c) => c.radius).id;
 export const marginOf = (gap: number): MarginId => nearest(MARGINS, gap, (m) => m.gap).id;
 export const textSizeOf = (scale: number): TextSizeId => nearest(TEXT_SIZES, scale, (t) => t.scale).id;
-/** The feel shown as picked: the two less common ones (smooth, spring) read as Calm. */
+/** The feel shown as picked, and the one that runs: a saved `smooth` or `spring` (older versions offered them; they felt like Calm and Bouncy) is Calm. */
 export const feelOf = (feel: MotionFeel): MotionFeel => (FEELS.some((f) => f.id === feel) ? feel : 'style');
 
 /** What “Reset” puts back: only the settings this panel can change. */
 export function customizeDefaults(): Pick<Settings, 'sidebarSide' | 'density' | 'radius' | 'gap' | 'motionFeel' | 'reduceMotion'> {
   const d = defaultSettings();
   return { sidebarSide: d.sidebarSide, density: d.density, radius: d.radius, gap: d.gap, motionFeel: d.motionFeel, reduceMotion: d.reduceMotion };
+}
+
+/**
+ * Where the handles of the colour field step aside when they land on each other: a handle that
+ * covers an earlier one moves by its radius toward the middle of the field (up when it is in the
+ * lower half) and sideways, also inward, until the two centres are a whole handle apart, and
+ * never leaves the field. `null` for a handle that stays put. Points are 0 to 1 across the field.
+ */
+export function stepAside(points: readonly { x: number; y: number }[], width: number, height: number, size: number): ({ dx: number; dy: number } | null)[] {
+  const half = size / 2;
+  const clamp = (v: number, hi: number) => Math.max(half, Math.min(hi - half, v));
+  const placed: { x: number; y: number }[] = [];
+  return points.map((p) => {
+    const px = p.x * width;
+    const py = p.y * height;
+    let at = { x: px, y: py };
+    let step: { dx: number; dy: number } | null = null;
+    if (placed.some((q) => Math.hypot(q.x - px, q.y - py) < size)) {
+      const y = clamp(py + (p.y > 0.5 ? -half : half), height);
+      let x = px;
+      for (let s = 0; s <= width && placed.some((q) => Math.hypot(q.x - x, q.y - y) < size); s++) x = clamp(px + (p.x > 0.5 ? -s : s), width);
+      at = { x, y };
+      step = { dx: x - px, dy: y - py };
+    }
+    placed.push(at);
+    return step;
+  });
 }

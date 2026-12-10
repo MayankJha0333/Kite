@@ -47,7 +47,8 @@ test.describe('panels: one way in, one way out', () => {
     await expect(page.getByTestId('boost-editor')).toBeVisible();
     await page.getByRole('button', { name: 'All Boosts' }).click();
     await expect(page.getByTestId('boosts-list')).toBeVisible();
-    const scrim = await page.locator('.sheet-scrim').evaluate((el) => ({ anims: el.getAnimations().length, opacity: getComputedStyle(el).opacity }));
+    // The editor is still fading out beside it for a moment: look at the list's own dim.
+    const scrim = await page.locator('.sheet-scrim:not([data-leaving])').evaluate((el) => ({ anims: el.getAnimations().length, opacity: getComputedStyle(el).opacity }));
     expect(scrim).toEqual({ anims: 0, opacity: '1' });
   });
 

@@ -26,6 +26,7 @@ import { extensionPageOf, stoppedExtensionOf, useExtensionPages } from '../exten
 import { ExtensionNotice } from './ExtensionNotice';
 import { SourceView } from './SourceView';
 import { PanelGuard } from './Panels';
+import { OVER_SETTINGS } from './Sheet';
 import { ExtensionSidePanel } from './ExtensionSidePanel';
 
 // Settings' code is fetched when the window is idle, so the first open fades in once, not after a blank wait.
@@ -43,9 +44,14 @@ export function Stage() {
   // While Settings plays its exit animation it is still drawn (ui.leaving), then goes. It also
   // stays under a sheet opened from one of its rows (Link routing, Boosts), as a window under a pane.
   const settingsPage = useKite((st) => {
-    const open = st.ui.panel ? st.ui : st.ui.leaving ? { panel: st.ui.leaving.panel, panelArg: st.ui.leaving.panelArg } : null;
-    return open !== null && (open.panel === 'settings' || open.panel === 'shortcuts' || open.panelArg === 'from-settings');
+    const open = st.ui.panel ? st.ui.panel : st.ui.leaving ? st.ui.leaving.panel : null;
+    return open === 'settings' || open === 'shortcuts' || (st.ui.under !== undefined && open !== null && OVER_SETTINGS.includes(open));
   });
+  // `under` outlives a sheet that was left some other way than closePanel (a shortcut that opens History over it).
+  const under = useKite((st) => st.ui.under !== undefined && !(st.ui.panel !== null && OVER_SETTINGS.includes(st.ui.panel)));
+  useEffect(() => {
+    if (under) setUi({ under: undefined });
+  }, [under]);
   // Going to another tab (or a new one) leaves Settings, like leaving a page. Switching
   // Space keeps it open, so each Space can be styled from Settings.
   const spaceId = useKite((st) => st.s.activeSpaceId);

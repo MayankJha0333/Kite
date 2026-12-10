@@ -1,11 +1,10 @@
 // Changing settings safely (values are kept within sensible limits).
 
 import { DEFAULT_SHORTCUTS, defaultSettings } from './defaults';
-import type { AppState, MotionFeel, Settings } from './types';
+import type { AppState, Settings } from './types';
+import { feelOf } from './customize';
 import { sanitizeShields } from './shields';
 import { loadState, serialize } from './persistence';
-
-export const MOTION_FEELS: MotionFeel[] = ['style', 'smooth', 'snappy', 'bouncy', 'spring'];
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -29,7 +28,8 @@ export function updateSettings(s: AppState, patch: Partial<Settings>): void {
     (next as Record<string, unknown>)[key] = Number.isFinite(v) ? clamp(key === 'fontScale' || key === 'motionSpeed' || key === 'soundVolume' ? v : Math.round(v), lo, hi) : defaultSettings()[key];
   }
   next.shields = sanitizeShields(next.shields);
-  if (!MOTION_FEELS.includes(next.motionFeel)) next.motionFeel = 'style';
+  // Calm, Snappy or Bouncy: a feel an older version saved (smooth, springy) or a damaged value is Calm.
+  next.motionFeel = feelOf(next.motionFeel);
   for (const k of ['httpsOnly', 'sendGpc', 'askWhereToSave', 'sounds', 'searchSuggestions'] as const) next[k] = !!next[k];
   // On unless switched off: a browser that never hears about security fixes is the bigger risk.
   next.checkForUpdates = next.checkForUpdates !== false;
@@ -129,6 +129,7 @@ export function readBackup(text: string): BackupInfo {
   const rawState = r.state as { items?: unknown; spaces?: unknown };
   if (typeof rawState.items !== 'object' || !Array.isArray(rawState.spaces)) throw new Error('That backup is damaged or empty.');
   const state = loadState(r.state);
+  state.settings.motionFeel = feelOf(state.settings.motionFeel);
   let scriptsRemoved = 0;
   for (const b of state.boosts) {
     if (b.js?.trim()) scriptsRemoved++;
