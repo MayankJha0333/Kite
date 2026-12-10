@@ -68,4 +68,15 @@ test.describe('panels: one way in, one way out', () => {
     await page.getByTestId('toast').filter({ hasText: 'Cleared the Archive (3 items)' }).getByText('Undo').click();
     await expect(page.getByTestId('archive-row')).toHaveCount(3);
   });
+
+  test('the sign-in sheet keeps space between its notices and fields', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => window.__kiteTest!.authRequest({ id: 'auth-gap', host: 'router.local', realm: 'Admin', isProxy: false, secure: false, retry: true }));
+    const box = (id: string) => page.getByTestId(id).boundingBox();
+    const retry = (await box('auth-retry'))!;
+    const insecure = (await box('auth-insecure'))!;
+    const user = (await page.getByTestId('auth-user').locator('xpath=ancestor::label[1]').boundingBox())!;
+    expect(insecure.y - (retry.y + retry.height)).toBeGreaterThanOrEqual(6);
+    expect(user.y - (insecure.y + insecure.height)).toBeGreaterThanOrEqual(10);
+  });
 });

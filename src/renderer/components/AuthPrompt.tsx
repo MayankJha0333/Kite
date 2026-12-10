@@ -29,7 +29,7 @@ export function AuthPrompt({ request, onAnswer }: { request: AuthRequest; onAnsw
         </>
       }
     >
-      <form id="auth-form" onSubmit={(e) => { e.preventDefault(); answer({ user, pass }); }}>
+      <form id="auth-form" className="auth-form" onSubmit={(e) => { e.preventDefault(); answer({ user, pass }); }}>
         {request.retry && <p className="notice danger" role="alert" data-testid="auth-retry">That name or password wasn’t accepted. Try again.</p>}
         {!request.secure && <p className="notice" role="status" data-testid="auth-insecure">This connection isn’t private. Anyone on the network could read what you type.</p>}
         <Field label="Username">

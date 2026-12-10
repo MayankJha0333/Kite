@@ -1206,6 +1206,18 @@ select.input:disabled {
   flex-shrink: 0;
 }
 
+/* The sign-in form wraps every block of its sheet, so it spaces them itself; the two notices
+   (not private, not accepted) read as one group. */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-form > .notice + .notice {
+  margin-top: -4px;
+}
+
 /* Right-aligned, the primary button last. Put a .spacer after anything that belongs on
    the left (a count, or the destructive action as a red .btn.danger.ghost). */
 .sheet-foot {
