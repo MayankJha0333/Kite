@@ -271,6 +271,8 @@ html.pip-frame-doc #root {
 .pipm-wrap :is(button, input):focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
+  /* a dark rim outside the white ring, so it reads on snow as well as on night footage (the video itself is never dimmed) */
+  box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.4);
 }
 
 /* Almost invisible, but clearly not transparent to macOS: so this window takes the
