@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, MoreHorizontal, Trash2, UserRoundCog } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreHorizontal, UserRoundCog } from 'lucide-react';
 import type { ID, Space } from '@shared/types';
 import { ARCHIVE_CHOICES } from '@shared/defaults';
 import { createSpace, deleteSpace, updateSpace, moveSpace } from '@shared/spaces';
@@ -34,6 +34,11 @@ function Planet() {
   );
 }
 
+/** A Space's icon wherever it is drawn: the planet for the default, the emoji otherwise. */
+export function SpaceIcon({ icon }: { icon: string }) {
+  return icon === DEFAULT_SPACE_ICON ? <Planet /> : <>{icon}</>;
+}
+
 export function SpaceHeader({ space }: { space: Space }) {
   const renaming = useKite((st) => st.ui.renamingSpace === space.id);
   const folded = !!space.pinnedCollapsed;
@@ -58,7 +63,7 @@ export function SpaceHeader({ space }: { space: Space }) {
         setUi({ menu: null, renamingSpace: space.id });
       }}
     >
-      <span className="space-icon">{space.icon === DEFAULT_SPACE_ICON ? <Planet /> : space.icon}</span>
+      <span className="space-icon"><SpaceIcon icon={space.icon} /></span>
       {renaming ? <SpaceNameInput space={space} /> : <span className="space-name" data-testid="space-name">{space.name}</span>}
       {space.isolated && !renaming && <span className="space-badge" role="img" aria-label="Separate logins" title="This Space has its own logins and cookies" data-testid="space-isolated-badge"><UserRoundCog size={12} aria-hidden="true" /></span>}
       {!renaming && space.pinned.length > 0 && (
@@ -125,10 +130,33 @@ export function openSpaceEditor(id: ID) {
   setUi({ panel: 'space', panelArg: id });
 }
 
+/** The Space just made by + and not yet kept: leaving its editor any way but Done puts things back as they were. */
+let fresh: { id: ID; name: string; icon: string; back: ID } | null = null;
+
 export function newSpaceCmd() {
+  const back = getS().activeSpaceId;
   const id = act((d) => createSpace(d, {}));
+  const sp = getS().spaces.find((x) => x.id === id);
+  fresh = sp ? { id, name: sp.name, icon: sp.icon, back } : null;
   openSpaceEditor(id);
   return id;
+}
+
+/** Done, Look…, naming it: the new Space stays. */
+function keepFresh() {
+  fresh = null;
+}
+
+/** Esc, the close button or a click outside the editor of a Space nobody touched: it goes, quietly, and the Space you were in comes back. */
+function dropFreshIfUntouched(id: ID) {
+  const f = fresh;
+  fresh = null;
+  if (!f || f.id !== id) return;
+  const sp = getS().spaces.find((x) => x.id === id);
+  if (!sp || getS().spaces.length <= 1) return;
+  if (sp.name !== f.name || sp.icon !== f.icon || sp.favorites.length + sp.pinned.length + sp.today.length > 0) return;
+  act((d) => void deleteSpace(d, id, now()));
+  if (getS().spaces.some((x) => x.id === f.back)) switchSpaceCmd(f.back);
 }
 
 export function deleteSpaceCmd(id: ID) {
@@ -261,7 +289,7 @@ export function SpaceBar() {
             onDoubleClick={() => openSpaceEditor(sp.id)}
             onContextMenu={(e) => openMenu(e, spaceMenu(sp.id))}
           >
-            {sp.icon}
+            <SpaceIcon icon={sp.icon} />
           </button>
         </DropZone>
       ))}
@@ -306,6 +334,7 @@ export function SpaceEditor({ id }: { id: ID }) {
   if (!space) return null;
   // The Look is edited in Customize, which always edits the active Space: make this one active first.
   const openLook = () => {
+    keepFresh();
     if (getS().activeSpaceId !== id) switchSpaceCmd(id);
     setUi({ panel: 'customize', panelArg: undefined });
   };
@@ -316,22 +345,26 @@ export function SpaceEditor({ id }: { id: ID }) {
     <Sheet
       title="Edit Space"
       testId="space-editor"
+      onClose={() => {
+        setUi({ panel: null });
+        dropFreshIfUntouched(id);
+      }}
       footer={
         <>
           {count > 1 && (
-            <button className="btn danger" data-testid="btn-delete-space" onClick={() => deleteSpaceCmd(id)}>
-              <Trash2 size={14} /> Delete Space
+            <button className="btn danger ghost" data-testid="btn-delete-space" onClick={() => deleteSpaceCmd(id)}>
+              Delete Space
             </button>
           )}
           <span className="spacer" />
-          <button className="btn primary" data-testid="space-done" onClick={() => setUi({ panel: null })}>
+          <button className="btn primary" data-testid="space-done" onClick={() => (keepFresh(), setUi({ panel: null }))}>
             Done
           </button>
         </>
       }
     >
       <div className="space-preview" data-tone={t.backdrop ? backdropById(t.backdrop)?.tone : undefined} style={{ background: t.backdrop || t.photo ? `linear-gradient(${look['--wash']}, ${look['--wash']}), ${look['--backdrop']}` : look['--backdrop'], color: look['--ink'] }}>
-        <span className="space-preview-icon">{space.icon}</span>
+        <span className="space-preview-icon"><SpaceIcon icon={space.icon} /></span>
         <span className="space-preview-name">{space.name}</span>
       </div>
 
@@ -342,7 +375,7 @@ export function SpaceEditor({ id }: { id: ID }) {
           defaultValue={space.name}
           autoFocus
           onChange={(e) => act((d) => updateSpace(d, id, { name: e.target.value }))}
-          onKeyDown={(e) => e.key === 'Enter' && setUi({ panel: null })}
+          onKeyDown={(e) => e.key === 'Enter' && (keepFresh(), setUi({ panel: null }))}
         />
       </Field>
 
@@ -373,6 +406,10 @@ export function SpaceEditor({ id }: { id: ID }) {
       </Field>
 
       <label className="field-inline space-isolated">
+        <span>
+          <b>Separate logins for this Space</b>
+          <span className="muted">Its own cookies, sign-ins and site data, so you can use a second account on the same sites.</span>
+        </span>
         <Toggle
           checked={!!space.isolated}
           testId="space-isolated"
@@ -382,10 +419,6 @@ export function SpaceEditor({ id }: { id: ID }) {
             toast(isolated ? `“${space.name}” now has its own logins and cookies. Its tabs reloaded.` : `“${space.name}” shares logins with your other Spaces again. Its tabs reloaded.`);
           }}
         />
-        <span>
-          <b>Separate logins for this Space</b>
-          <span className="muted">Its own cookies, sign-ins and site data, so you can use a second account on the same sites.</span>
-        </span>
       </label>
 
       <Field label="Archive unused tabs after" hint="Overrides the global setting for this Space">

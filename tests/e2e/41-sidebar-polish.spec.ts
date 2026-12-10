@@ -246,3 +246,27 @@ test.describe('sidebar neighbours answer alike', () => {
     expect(textLeft - head.x).toBeCloseTo(53.5, 0);
   });
 });
+
+test.describe('new Space', () => {
+  test('a stray + then Esc leaves no Space behind; Done keeps it', async ({ page }) => {
+    await seeded(page);
+    await page.getByTestId('btn-new-space').click();
+    await expect(page.getByTestId('space-editor')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('space-editor')).toHaveCount(0);
+    await expect(page.locator('[data-space-dot]')).toHaveCount(1);
+    await expect(page.getByTestId('space-name')).toHaveText('Home');
+    await page.getByTestId('btn-new-space').click();
+    await page.getByTestId('space-done').click();
+    await expect(page.locator('[data-space-dot]')).toHaveCount(2);
+  });
+
+  test('the default icon is drawn the same in the header, the switcher and the editor', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('btn-new-space').click();
+    await expect(page.getByTestId('space-editor').locator('.space-preview-icon svg')).toHaveCount(1);
+    await page.getByTestId('space-done').click();
+    await expect(page.locator('.space-header .space-icon svg')).toHaveCount(1);
+    await expect(page.locator('[data-space-dot][data-active] svg')).toHaveCount(1);
+  });
+});
