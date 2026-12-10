@@ -93,6 +93,7 @@ const api: KiteBridge = {
   pageSource: (url, partition) => ipcRenderer.invoke('page:source', url, partition),
   setWindowButtons: (v) => ipcRenderer.send('window:buttons', v),
   onWindowState: (cb) => listen('window-state', cb),
+  setWindowShell: (color) => ipcRenderer.send('window:shell', color),
   setPrefs: (p) => ipcRenderer.send('prefs:set', p),
   shieldsStatus: () => ipcRenderer.invoke('shields:status'),
   refreshShields: () => ipcRenderer.invoke('shields:refresh'),

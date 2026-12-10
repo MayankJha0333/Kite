@@ -10,10 +10,38 @@ import { App } from './App';
 import { LittleApp } from './LittleApp';
 import { PipFrameApp } from './PipFrameApp';
 import { bridge, mode } from './platform';
-import { flushSave } from './store';
-import { installSpringTokens } from './theme';
+import { activeSpace } from '@shared/tree';
+import { shellHex } from '@shared/shellColor';
+import { flushSave, useKite } from './store';
+import { installSpringTokens, themeVars } from './theme';
 
 installSpringTokens();
+
+/**
+ * Remember the active Space's frame colour, so the next launch paints it before React
+ * (index.html) and the window opens on it (main.ts), not on a pale flash.
+ */
+function keepShell() {
+  let last = '';
+  const apply = () => {
+    const st = useKite.getState();
+    if (!st.ui.ready) return;
+    const frame = themeVars(activeSpace(st.s).theme, st.s.settings, window.matchMedia('(prefers-color-scheme: dark)').matches)['--chrome-mid'];
+    if (frame === last) return;
+    last = frame;
+    document.getElementById('kite-shell-paint')!.textContent = `html,body,#root{background:${frame} !important}`;
+    try {
+      localStorage.setItem('kite-shell', frame);
+    } catch {
+      /* storage unavailable: the next launch opens on the default frame */
+    }
+    const hex = shellHex(frame);
+    if (hex) bridge.setWindowShell(hex);
+  };
+  useKite.subscribe(apply);
+  apply();
+}
+if (mode === 'main') keepShell();
 
 /**
  * The last line of defence: if Kite's own UI throws, show what happened and a way

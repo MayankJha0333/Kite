@@ -31,6 +31,7 @@ import { join } from 'node:path';
 import { Storage } from './storage';
 import { extensionUrlOwner } from '../shared/extensions';
 import { ARC_TRAFFIC_LIGHTS } from '../shared/arcLayout';
+import { DEFAULT_SHELL, shellHex } from '../shared/shellColor';
 import { sfSymbol, SYMBOL_SCALES, SYMBOL_WEIGHTS, type SymbolScale, type SymbolWeight } from './sfSymbols';
 import { findAction, toAccelerator } from '../shared/shortcuts';
 import { LITTLE_ACTIONS, type OpenRequest } from '../shared/ipc';
@@ -419,6 +420,18 @@ function keepWindowState(win: BrowserWindow) {
   });
 }
 
+const shellFile = () => join(app.getPath('userData'), 'shell.json');
+
+/** The saved Space's frame colour: what the window is filled with before the page has painted. */
+function readShell(): string {
+  if (!remembersWindow) return DEFAULT_SHELL;
+  try {
+    return shellHex((JSON.parse(readFileSync(shellFile(), 'utf8')) as { color?: unknown }).color) ?? DEFAULT_SHELL;
+  } catch {
+    return DEFAULT_SHELL;
+  }
+}
+
 function createMainWindow(): BrowserWindow {
   const saved = readWindowState();
   const win = new BrowserWindow({
@@ -429,7 +442,7 @@ function createMainWindow(): BrowserWindow {
     minHeight: 480,
     title: 'Kite',
     show: false,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#141c22' : '#e9f0ee',
+    backgroundColor: readShell(),
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
     trafficLightPosition: ARC_TRAFFIC_LIGHTS,
     autoHideMenuBar: !isMac,
@@ -1369,6 +1382,17 @@ function setupIpc() {
       }
     }
     return false;
+  });
+  on('window:shell', (e, color: unknown) => {
+    const hex = shellHex(color);
+    if (!hex || !mainWindow || e.sender !== mainWindow.webContents) return;
+    mainWindow.setBackgroundColor(hex);
+    if (!remembersWindow) return;
+    try {
+      writeFileSync(shellFile(), JSON.stringify({ color: hex }));
+    } catch {
+      /* the next launch just opens on the default frame */
+    }
   });
   // macOS: the window buttons follow the sidebar (and hide with it) instead of needing an empty band above the page.
   on('window:buttons', (e, v: { visible?: unknown; x?: unknown; y?: unknown }) => {
