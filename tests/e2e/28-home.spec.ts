@@ -502,4 +502,31 @@ test.describe('home page suggestions', () => {
     await input.press('Enter');
     await expect(page.getByTestId('url-pill')).toHaveText('b.example/two');
   });
+  test('the suggestions close when the field loses focus and return with it', async ({ page }) => {
+    await withHistory(page, [{ url: 'https://a.example/one', title: 'First notes page', hoursAgo: 1 }]);
+    const input = page.getByTestId('start-input');
+    await input.fill('notes');
+    await expect(rows(page)).toHaveCount(1);
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('start-suggest')).toHaveCount(0);
+    await expect(input).toHaveAttribute('aria-expanded', 'false');
+    await input.click();
+    await expect(rows(page)).toHaveCount(1);
+  });
+
+  test('with a row chosen the field gives up its completion and its Return key; the row has the only one', async ({ page }) => {
+    await withHistory(page, [
+      { url: 'https://github.com/kite', title: 'Kite on GitHub', hoursAgo: 1 },
+      { url: 'https://gist.github.com/x', title: 'A gist', hoursAgo: 2 },
+    ]);
+    const input = page.getByTestId('start-input');
+    await input.pressSequentially('git');
+    await expect(input).toHaveValue(/^git.+/);
+    await expect(page.locator('.start-search > .kbd')).toHaveCount(1);
+    await input.press('ArrowDown');
+    await expect(input).toHaveValue('git');
+    await expect(page.locator('.start-search > .kbd')).toHaveCount(0);
+    await expect(page.locator('.start-sug-enter')).toHaveCount(1);
+  });
 });

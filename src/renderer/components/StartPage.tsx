@@ -112,6 +112,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const theme = useKite((st) => activeSpace(st.s).theme);
   const backdrop = theme.backdrop;
   const [sel, setSel] = useState(-1);
+  // The suggestions belong to the field: they close when it loses focus and come back with it.
+  const [open, setOpen] = useState(false);
   const [editing, setEditingDraft] = useState<ShortcutDraft | null>(null);
   const [addressError, setAddressError] = useState(false);
   // Opening, closing or editing the popover clears a stale "not an address" message.
@@ -323,11 +325,18 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                 spellCheck={false}
                 {...ic.props}
                 role="combobox"
-                aria-expanded={rows.length > 0}
+                aria-expanded={open && rows.length > 0}
                 aria-controls="start-suggest"
                 aria-activedescendant={sel >= 0 ? `start-sug-${sel}` : undefined}
-                onFocus={() => setRing(tabbed.current)}
-                onBlur={() => setRing(false)}
+                onFocus={() => {
+                  setRing(tabbed.current);
+                  setOpen(true);
+                }}
+                onBlur={() => {
+                  setRing(false);
+                  setOpen(false);
+                  setSel(-1);
+                }}
                 onChange={(e) => {
                   ic.props.onChange(e);
                   setSel(-1);
@@ -337,9 +346,11 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                   if (e.nativeEvent.isComposing || e.keyCode === 229 || ic.onKeyDown(e)) return;
                   if (e.key === 'ArrowDown' && rows.length) {
                     e.preventDefault();
+                    ic.dismiss();
                     setSel((i) => (i + 1) % rows.length);
                   } else if (e.key === 'ArrowUp' && rows.length) {
                     e.preventDefault();
+                    ic.dismiss();
                     setSel((i) => (i <= 0 ? rows.length - 1 : i - 1));
                   } else if (e.key === 'Enter') {
                     e.preventDefault();
@@ -351,7 +362,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                   }
                 }}
               />
-              {ic.shown && (
+              {ic.shown && sel < 0 && (
                 <kbd className="kbd" aria-hidden="true">
                   <CornerDownLeft size={11} />
                 </kbd>
@@ -361,7 +372,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                 <span>{engineName(engine)}</span>
               </button>
             </label>
-            {rows.length > 0 && (
+            {open && rows.length > 0 && (
               <ul className="start-suggest" id="start-suggest" role="listbox" data-testid="start-suggest">
                 {rows.map((r, i) => (
                   <Fragment key={r.url}>
