@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openApp } from './fixtures';
+import { test, expect, openApp, newTab } from './fixtures';
 
 async function openRouting(page: Page) {
   await page.keyboard.press('Meta+t');
@@ -38,5 +38,16 @@ test.describe('panels: one way in, one way out', () => {
     await expect(page.getByTestId('settings')).toBeVisible();
     // The same element: it was never unmounted, so it did not fade in again.
     expect(await page.getByTestId('settings').evaluate((el) => (el as HTMLElement & { __same?: boolean }).__same)).toBe(true);
+  });
+
+  test('moving from one sheet to the next keeps the window dimmed: the scrim does not fade in again', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'news.example.com');
+    await page.keyboard.press('Meta+Alt+b');
+    await expect(page.getByTestId('boost-editor')).toBeVisible();
+    await page.getByRole('button', { name: 'All Boosts' }).click();
+    await expect(page.getByTestId('boosts-list')).toBeVisible();
+    const scrim = await page.locator('.sheet-scrim').evaluate((el) => ({ anims: el.getAnimations().length, opacity: getComputedStyle(el).opacity }));
+    expect(scrim).toEqual({ anims: 0, opacity: '1' });
   });
 });

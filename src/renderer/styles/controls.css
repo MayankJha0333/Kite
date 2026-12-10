@@ -1269,6 +1269,19 @@ select.input:disabled {
   pointer-events: none;
 }
 
+/* One sheet handing over to the next: the scrim stays, only the sheet arrives. */
+.panel-host {
+  display: contents;
+}
+
+.panel-host[data-swap] .sheet-scrim {
+  animation: none;
+}
+
+.panel-host[data-swap] .sheet {
+  animation: fade-in var(--t-pop) var(--ease-out);
+}
+
 /* ==== Downloads =============================================================== */
 
 /* The sidebar button: while something is coming down, the string runs under the icon. */
