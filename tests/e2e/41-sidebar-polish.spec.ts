@@ -202,3 +202,19 @@ test.describe('site info', () => {
     await expect(box).toHaveCount(0);
   });
 });
+
+test('a picked open tab keeps the open tab fill', async ({ page }) => {
+  const ids = await seeded(page, { today: 3 });
+  await page.getByTestId(`row-${ids.today[1]}`).click({ modifiers: ['Meta'] });
+  const open = page.locator('.row[data-active][data-picked]');
+  await expect(open).toHaveCount(1);
+  const keeps = await page.evaluate(() => {
+    const probe = document.createElement('i');
+    probe.style.cssText = 'box-shadow: var(--shadow-chosen); position: absolute';
+    document.querySelector('.sidebar')!.append(probe);
+    const chosen = getComputedStyle(probe).boxShadow;
+    probe.remove();
+    return chosen === 'none' || getComputedStyle(document.querySelector('.row[data-active][data-picked]')!).boxShadow.includes(chosen);
+  });
+  expect(keeps).toBe(true);
+});

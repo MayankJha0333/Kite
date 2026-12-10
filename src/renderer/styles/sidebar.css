@@ -672,6 +672,12 @@ body.dragging .pin-slot {
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
+/* Picking rows must not hide which tab is on screen: the open tab keeps its pill, with the picked edge. */
+.row[data-active][data-picked] {
+  background-color: var(--fill-chosen);
+  box-shadow: var(--shadow-chosen, none), inset 0 0 0 1px var(--line-strong);
+}
+
 /* A row crossing the list in a reorder (flip.ts) passes over its neighbours, not through them. */
 .row[data-flying] {
   z-index: var(--z-raised);
