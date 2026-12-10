@@ -9,7 +9,7 @@ import { act, getS, setUi, toast, useKite } from '../store';
 import { bridge, now } from '../platform';
 import { setBoostHook, undoable } from '../commands';
 import { surface } from '../surfaces';
-import { Sheet, Field, Toggle } from './Sheet';
+import { Sheet, Field, Toggle, closePanel } from './Sheet';
 import { SiteIcon } from './SiteIcon';
 import { Caps } from './Settings';
 
@@ -92,7 +92,7 @@ export function BoostEditor({ id }: { id: ID }) {
           <button className="btn danger ghost" data-testid="boost-delete" onClick={() => { undoable(`Deleted the Boost for ${b.domain}`, (d) => deleteBoost(d, id)); setUi({ panel: 'boosts' }); }}>Delete Boost</button>
           <span className="spacer" />
           <button className="btn" onClick={() => setUi({ panel: 'boosts' })}>All Boosts</button>
-          <button className="btn primary" data-testid="boost-done" onClick={() => setUi({ panel: null })}>Done</button>
+          <button className="btn primary" data-testid="boost-done" onClick={closePanel}>Done</button>
         </>
       }
     >

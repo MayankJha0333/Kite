@@ -9,7 +9,7 @@ import { displayUrl } from '@shared/url';
 import { act, setUi, useKite } from '../store';
 import { selectItem } from '../commands';
 import { now } from '../platform';
-import { SearchField, Sheet } from './Sheet';
+import { SearchField, Sheet, closePanel } from './Sheet';
 import { SiteIcon } from './SiteIcon';
 
 /** "12 hours", for the sentences below; null when auto-archive is off for this Space. */
@@ -79,7 +79,7 @@ export function ArchivePage() {
                   onClick={() => {
                     const id = act((d) => restoreArchived(d, e.id, now()));
                     if (id) selectItem(id);
-                    setUi({ panel: null });
+                    closePanel();
                   }}
                 >
                   {e.kind === 'note' ? <StickyNote size={16} /> : <SiteIcon url={e.url} title={e.title} size={16} />}

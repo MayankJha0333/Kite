@@ -3,10 +3,10 @@ import { Copy } from 'lucide-react';
 import type { ClaudeAction, ClaudeStatus } from '@shared/claude';
 import { agoText } from '@shared/extensions';
 import { claudeSpace, ensureClaudeSpace } from '@shared/spaces';
-import { act, setUi, toast, useKite } from '../store';
+import { act, toast, useKite } from '../store';
 import { bridge, now } from '../platform';
 import { switchSpaceCmd } from '../commands';
-import { Group, Row } from './Sheet';
+import { Group, Row, closePanel } from './Sheet';
 
 /** The state of Claude's connection, kept in step with the main process. */
 function useClaudeStatus(): [ClaudeStatus | null, (s: ClaudeStatus) => void] {
@@ -88,7 +88,7 @@ export function ClaudeSection() {
             data-testid="claude-open"
             onClick={() => {
               switchSpaceCmd(space.id);
-              setUi({ panel: null, panelArg: undefined });
+              closePanel();
             }}
           >
             Open

@@ -27,6 +27,15 @@ function exitMs(): number {
   return reduce ? 0 : Math.round(140 / (s.settings.motionSpeed || 1));
 }
 
+/** Close the open panel with its exit animation. Every in-sheet "Done" and "open this" goes through here. */
+export function closePanel() {
+  const { panel, panelArg } = useKite.getState().ui;
+  if (!panel) return;
+  const ms = exitMs();
+  setUi({ panel: null, panelArg: undefined, leaving: ms ? { panel, panelArg } : null });
+  if (ms) window.setTimeout(() => setUi((u) => (u.leaving && u.leaving.panel === panel && u.leaving.panelArg === panelArg ? { leaving: null } : {})), ms);
+}
+
 /**
  * Close with a short exit animation (faster than the entrance).
  *
@@ -53,10 +62,7 @@ function useLeave(close?: () => void): [boolean, () => void] {
       }, ms);
       return;
     }
-    const { panel, panelArg } = useKite.getState().ui;
-    if (!panel) return;
-    setUi({ panel: null, panelArg: undefined, leaving: ms ? { panel, panelArg } : null });
-    if (ms) window.setTimeout(() => setUi((u) => (u.leaving && u.leaving.panel === panel && u.leaving.panelArg === panelArg ? { leaving: null } : {})), ms);
+    closePanel();
   }, [close, leavingLocal]);
   return [close ? leavingLocal : ghost, leave];
 }

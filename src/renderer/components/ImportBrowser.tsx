@@ -6,7 +6,7 @@ import type { AppState } from '@shared/types';
 import { act, getS, setUi, toast } from '../store';
 import { bridge, now } from '../platform';
 import { undoable } from '../commands';
-import { Sheet } from './Sheet';
+import { Sheet, closePanel } from './Sheet';
 
 const KIND_LABEL: Record<ImportKind, string> = {
   bookmarks: 'Bookmarks',
@@ -124,7 +124,7 @@ export function ImportBrowser() {
     if (message) toast(`${summary}. ${message}`, undefined, undefined, 10_000);
     else if (apply && parts.length) undoable(summary, apply);
     else toast(summary);
-    if (!message) setUi({ panel: null });
+    if (!message) closePanel();
   };
 
   return (

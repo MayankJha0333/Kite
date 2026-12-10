@@ -5,10 +5,10 @@ import { AlertTriangle, ArrowLeft, ExternalLink, FileArchive, FolderOpen, Refres
 import { ENGINE_SUPPORT, SOURCE_LABEL, agoText, storeListingUrl, updateSummaryText, type ExtensionInfo, type UpdateSummary } from '@shared/extensions';
 import type { Result } from '@shared/ipc';
 import { bridge } from '../platform';
-import { setUi, toast } from '../store';
+import { toast } from '../store';
 import { openUrl } from '../commands';
 import { openExtensionPage, showExtensionPopup, useExtensionInstall, useExtensions } from '../extensions';
-import { Sheet } from './Sheet';
+import { Sheet, closePanel } from './Sheet';
 import { ExtIcon, ExtensionAccess, ExtensionError, ExtensionReview, ExtensionSkeleton, VerdictCallout } from './ExtensionParts';
 import { ExtensionCard } from './ExtensionCard';
 
@@ -17,7 +17,7 @@ const STORE_HOME = 'https://chromewebstore.google.com/';
 /** Open a page in a new tab and step out of the Extensions page so it is seen. */
 function visit(url: string) {
   openUrl(url, 'new');
-  setUi({ panel: null, panelArg: undefined });
+  closePanel();
 }
 
 function Details({ x, onBack }: { x: ExtensionInfo; onBack: () => void }) {
