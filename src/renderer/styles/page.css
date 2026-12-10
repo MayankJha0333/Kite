@@ -873,8 +873,16 @@ body.resizing .split-divider::after {
   box-shadow: var(--elev-2);
   color: var(--ink);
   transform-origin: 20px 0;
-  animation: arrive var(--t-pop) var(--ease-out);
+  /* A transition, like the sheets': closing mid-entrance or reopening mid-exit turns round from where it is. */
+  transition: opacity var(--t-pop) var(--ease-out), transform var(--t-pop) var(--ease-out);
   user-select: text;
+}
+
+@starting-style {
+  .site-info {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
 }
 
 .site-info:focus {
@@ -883,7 +891,9 @@ body.resizing .split-divider::after {
 
 /* Closing plays the arrival backwards, and takes no clicks while it goes. */
 .site-info[data-leaving] {
-  animation: leave var(--t-exit) var(--ease-out) forwards;
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition-duration: var(--t-exit);
   pointer-events: none;
 }
 

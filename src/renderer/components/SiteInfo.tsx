@@ -49,16 +49,16 @@ export function SiteInfo() {
   const site = siteKey(url);
   const shown = open && !!id;
   // Closing plays the arrival backwards: the popover stays mounted while it leaves (see .site-info[data-leaving]).
-  const still = useKite((st) => st.s.settings.reduceMotion) || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // It is a transition, so a close mid-entrance, or a reopen mid-exit, turns round from where it is. Reduced motion fades it.
   const [wasOpen, setWasOpen] = useState(open);
   const [leaving, setLeaving] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
-    setLeaving(!open && !still);
+    setLeaving(!open);
   }
   useEffect(() => {
     if (!leaving) return;
-    // animationend ends it; this is for a browser that never plays the animation.
+    // The end of its opacity transition ends it; this is for a browser that never plays the transition.
     const t = setTimeout(() => setLeaving(false), 600);
     return () => clearTimeout(t);
   }, [leaving]);
@@ -131,7 +131,7 @@ export function SiteInfo() {
         data-testid="site-info"
         data-level={level}
         data-leaving={!open || undefined}
-        onAnimationEnd={(e) => e.target === e.currentTarget && !open && setLeaving(false)}
+        onTransitionEnd={(e) => e.target === e.currentTarget && e.propertyName === 'opacity' && !open && setLeaving(false)}
       >
         <section className="site-info-part">
           <div className="site-info-line site-info-conn">

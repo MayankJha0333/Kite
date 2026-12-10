@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { openApp, settledRows } from './fixtures';
+import { openApp, newTab, settledRows } from './fixtures';
 import { sidebarState } from './sidebarState';
 
 /** A saved state whose folder holds `kids` tabs (more than the three rows a glide may start away). */
@@ -206,5 +206,83 @@ test.describe('the list', () => {
       return list.bottom - r.bottom;
     });
     expect(gap).toBeGreaterThanOrEqual(15.5);
+  });
+});
+
+test.describe('site info', () => {
+  const opacities = (page: Page, steps: (box: HTMLElement) => Promise<void>) =>
+    page.evaluate(async (src) => {
+      const box = document.querySelector<HTMLElement>('[data-testid="site-info"]')!;
+      const seen: number[] = [];
+      let live = true;
+      const sample = () => {
+        const el = document.querySelector<HTMLElement>('[data-testid="site-info"]');
+        seen.push(el ? +getComputedStyle(el).opacity : -1);
+        if (live) requestAnimationFrame(sample);
+      };
+      sample();
+      await new Function('box', `return (${src})(box)`)(box);
+      live = false;
+      return seen;
+    }, steps.toString());
+
+  const open = async (page: Page) => {
+    await openApp(page);
+    await newTab(page, 'https://news.example.com');
+    await page.getByTestId('url-security').click();
+    await expect(page.getByTestId('site-info')).toBeVisible();
+    await page.waitForTimeout(400);
+  };
+
+  test('closed midway through its exit, then reopened, it carries on from where it is', async ({ page }) => {
+    await open(page);
+    const seen = await opacities(page, async () => {
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      const trigger = document.querySelector<HTMLElement>('[data-testid="url-security"]')!;
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await wait(50);
+      trigger.click();
+      await wait(300);
+    });
+    const low = Math.min(...seen.filter((v) => v >= 0));
+    expect(low).toBeGreaterThan(0.1); // never dropped out and grew again from nothing
+    expect(seen.at(-1)).toBe(1);
+    // After the turn, it only rises.
+    const turn = seen.indexOf(low);
+    expect(seen.slice(turn).every((v, i, a) => i === 0 || v >= a[i - 1] - 0.001)).toBe(true);
+  });
+
+  test('closed midway through its entrance, it leaves from where it is', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'https://news.example.com');
+    const seen = await page.evaluate(async () => {
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      const seen: number[] = [];
+      let live = true;
+      const sample = () => {
+        const el = document.querySelector<HTMLElement>('[data-testid="site-info"]');
+        if (el) seen.push(+getComputedStyle(el).opacity);
+        if (live) requestAnimationFrame(sample);
+      };
+      document.querySelector<HTMLElement>('[data-testid="url-security"]')!.click();
+      sample();
+      await wait(70);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await wait(400);
+      live = false;
+      return seen;
+    });
+    const peak = Math.max(...seen);
+    expect(peak).toBeLessThan(0.95); // no jump up to full before it fades
+    expect(seen.slice(seen.indexOf(peak)).every((v, i, a) => i === 0 || v <= a[i - 1] + 0.001)).toBe(true);
+  });
+
+  test('with reduced motion it fades out with no movement', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page);
+    await page.keyboard.press('Escape');
+    const leaving = await page.getByTestId('site-info').evaluate((el) => ({ drawn: el.hasAttribute('data-leaving'), transform: getComputedStyle(el).transform }));
+    expect(leaving).toEqual({ drawn: true, transform: 'none' });
+    await expect(page.getByTestId('site-info')).toHaveCount(0);
   });
 });

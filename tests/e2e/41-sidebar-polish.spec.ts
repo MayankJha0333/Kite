@@ -198,9 +198,13 @@ test.describe('site info', () => {
     const box = page.getByTestId('site-info');
     await expect(box).toBeVisible();
     await expect(box).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(box).toHaveAttribute('data-leaving', 'true');
-    expect(await box.evaluate((el) => el.getAnimations().some((a) => (a as CSSAnimation).animationName === 'leave'))).toBe(true);
+    // Read in the frames right after the key, while the exit is still playing.
+    const exit = await box.evaluate(async (el) => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return [el.getAttribute('data-leaving'), el.getAnimations().some((a) => a instanceof CSSTransition && a.transitionProperty === 'opacity')];
+    });
+    expect(exit).toEqual(['true', true]);
     await expect(box).toHaveCount(0);
   });
 });
