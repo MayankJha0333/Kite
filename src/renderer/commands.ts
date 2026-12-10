@@ -399,7 +399,7 @@ export async function copyActiveUrl() {
   } catch {
     /* clipboard may be unavailable in tests */
   }
-  toast('Copied URL');
+  toast('Copied link');
 }
 
 /** Actions reachable by name (keyboard shortcuts and the command bar use these ids). */

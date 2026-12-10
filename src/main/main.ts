@@ -1912,7 +1912,7 @@ function buildAppMenu() {
         { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'delete' }, { role: 'selectAll' },
         sep(),
         item('Find in Page…', 'findInPage'),
-        item('Copy URL', 'copyUrl'),
+        item('Copy Link', 'copyUrl'),
         item('Copy URL as Markdown', 'copyMarkdown'),
         ...(isMac ? [sep(), { role: 'startSpeaking' as const }, { role: 'stopSpeaking' as const }] : []),
       ],
