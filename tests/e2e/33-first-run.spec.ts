@@ -198,7 +198,8 @@ test.describe('first run', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('welcome')).not.toHaveAttribute('data-replay', 'true');
     await expect(page.getByTestId('welcome-look')).toBeVisible();
-    expect(await page.getByTestId('welcome').evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    // (The string's own slide to the next third is a transition and still runs; no entrance does.)
+    expect(await page.getByTestId('welcome').evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation).length)).toBe(0);
     await page.getByTestId('welcome-back').click();
     await page.getByTestId('welcome-skip').click();
     await page.keyboard.press(`${MOD}+t`);
