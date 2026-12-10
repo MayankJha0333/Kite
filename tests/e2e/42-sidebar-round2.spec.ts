@@ -70,3 +70,48 @@ test.describe('a drop', () => {
     expect(new Set(timings).size).toBe(1);
   });
 });
+
+test.describe('a folder closing', () => {
+  test('its rows fold away first, then the list closes up over the space', async ({ page }) => {
+    const ids = await seeded(page, 3);
+    const kids = page.getByTestId(`folder-children-${ids.folder}`);
+    const below = page.getByTestId(`row-${ids.pinned[1]}`);
+    const y0 = (await below.boundingBox())!.y;
+    await page.getByTestId(`row-${ids.folder}`).click();
+    await expect(kids).toHaveAttribute('data-leaving', 'true');
+    expect(await kids.evaluate((el) => el.getAnimations().length)).toBe(1);
+    expect(Math.abs((await below.boundingBox())!.y - y0)).toBeLessThan(1);
+    await expect(kids).toHaveCount(0);
+    await expect(page.getByTestId('row-' + ids.kids[0])).toHaveCount(0);
+    await settledRows(page);
+    expect((await below.boundingBox())!.y).toBeLessThan(y0 - 40);
+  });
+
+  test('opened again while it folds, it unfolds from where it is', async ({ page }) => {
+    const ids = await seeded(page, 3);
+    const kids = page.getByTestId(`folder-children-${ids.folder}`);
+    await page.getByTestId(`row-${ids.folder}`).click();
+    await expect(kids).toHaveAttribute('data-leaving', 'true');
+    await page.getByTestId(`row-${ids.folder}`).click();
+    await expect(kids).not.toHaveAttribute('data-leaving', 'true');
+    await page.waitForTimeout(500);
+    await expect(kids).toHaveCount(1);
+    expect(await kids.evaluate((el) => el.getAnimations().length)).toBe(0);
+  });
+
+  test('its rows leave the keyboard and the pointer at once', async ({ page }) => {
+    const ids = await seeded(page, 3);
+    await page.getByTestId(`row-${ids.folder}`).click();
+    const kids = page.getByTestId(`folder-children-${ids.folder}`);
+    await expect(kids).toHaveAttribute('data-leaving', 'true');
+    expect(await kids.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+    expect(await kids.evaluate((el) => el.hasAttribute('inert') && el.getAttribute('aria-hidden'))).toBe('true');
+  });
+
+  test('with reduced motion the rows are gone in the same frame', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const ids = await seeded(page, 3);
+    await page.getByTestId(`row-${ids.folder}`).click();
+    await expect(page.getByTestId(`folder-children-${ids.folder}`)).toHaveCount(0);
+  });
+});

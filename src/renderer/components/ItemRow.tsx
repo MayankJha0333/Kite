@@ -1,4 +1,4 @@
-import { createContext, Fragment, memo, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, Fragment, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Undo2, StickyNote, Columns2, Volume2, VolumeX, PictureInPicture2, MoreHorizontal } from 'lucide-react';
 import { toggleMute } from '../pipRuntime';
 
@@ -13,6 +13,8 @@ import { clickRow } from '../selection';
 import * as ops from '@shared/ops';
 import { hostOf } from '@shared/url';
 import { useDragRow } from '../dnd';
+import { hideFolderBody, reduceMotion, requestFlip } from '../flip';
+import { useExit } from './Sheet';
 import { splitTitle } from './SplitView';
 import { SFSymbol } from './SFSymbol';
 
@@ -50,7 +52,7 @@ export function rowKeys(e: React.KeyboardEvent, activate: () => void, extra?: (k
   }
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
   e.preventDefault();
-  const rows = [...document.querySelectorAll<HTMLElement>('.sb-scroll [data-flip][role]')].filter((r) => r.offsetParent !== null);
+  const rows = [...document.querySelectorAll<HTMLElement>('.sb-scroll [data-flip][role]')].filter((r) => r.offsetParent !== null && !r.closest('[data-leaving]'));
   const i = rows.indexOf(e.currentTarget as HTMLElement);
   const next = rows[i + (e.key === 'ArrowDown' ? 1 : -1)];
   next?.focus();
@@ -261,6 +263,30 @@ function FolderRow({ item, depth, renaming, drag, picked, entry, tree }: { item:
     return find(item.children);
   });
   const holdsActive = peekId !== null;
+  // A folder that closes keeps its rows drawn while they fold away (its mirror image of opening); reduced motion has no such time.
+  const [kept] = useExit(!item.collapsed);
+  const open = !item.collapsed;
+  const drawn = open || (kept && !reduceMotion());
+  const folding = !open && drawn;
+  const body = useRef<HTMLDivElement>(null);
+  const hiding = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    const b = body.current;
+    if (folding && b) hiding.current = hideFolderBody(b);
+    else if (open && hiding.current && (hiding.current.effect as KeyframeEffect | null)?.target === b) {
+      // Opened again before it finished closing: it unfolds from where it is.
+      const a = hiding.current;
+      a.onfinish = () => a.cancel();
+      a.reverse();
+    }
+    if (!drawn) hiding.current = null;
+  }, [folding, open, drawn]);
+  // Once the rows are gone, the rows below close up over the space they leave.
+  const wasDrawn = useRef(drawn);
+  useLayoutEffect(() => {
+    if (wasDrawn.current && !drawn) requestFlip();
+    wasDrawn.current = drawn;
+  }, [drawn]);
   const dropping = drag.dropHint === 'into' || drag.dropHint === 'into-start';
   const menu = (e: React.MouseEvent) => openRowMenu(e, item.id, picked);
   return (
@@ -316,14 +342,23 @@ function FolderRow({ item, depth, renaming, drag, picked, entry, tree }: { item:
         </button>
         </span>
       </div>
-      {peekId && (
+      {peekId && !drawn && (
         <div className="folder-children folder-peek" role="group" data-testid={`folder-peek-${item.id}`}>
           <ItemRow id={peekId} list="pinned" depth={depth + 1} parentId={item.id} last />
         </div>
       )}
-      {!item.collapsed && (
+      {drawn && (
         // Dropping anywhere in an open folder's contents puts the tab inside it.
-        <div className="folder-children" role="group" data-dnd-into={item.id} data-testid={`folder-children-${item.id}`}>
+        <div
+          ref={body}
+          className="folder-children"
+          role="group"
+          data-dnd-into={folding ? undefined : item.id}
+          data-leaving={folding || undefined}
+          aria-hidden={folding || undefined}
+          {...(folding ? { inert: '' } : {})}
+          data-testid={`folder-children-${item.id}`}
+        >
           {item.children.length === 0 && (
             <div className="folder-empty" data-flip={`empty-${item.id}`} data-testid={`folder-empty-${item.id}`} style={{ paddingLeft: indent(depth + 1) + 37.5 }}>
               Drop tabs here

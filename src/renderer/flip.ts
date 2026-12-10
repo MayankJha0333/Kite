@@ -15,7 +15,7 @@
 // A row that is new fades in only when the pointer made it; from the keyboard it is
 // simply there.
 
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useReducer, useRef, type RefObject } from 'react';
 import { useKite } from './store';
 import { motionScale } from './theme';
 
@@ -45,10 +45,19 @@ export function glideFromRect(key: string, rect: DOMRect) {
   setTimeout(() => dropFrom.delete(key), 100);
 }
 
+/** Closing a folder: its rows fold up under the folder's own row, the mirror of the reveal when it opens. */
+export function hideFolderBody(body: HTMLElement): Animation {
+  return body.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 100% 0)' }], { duration: Math.round(140 * speed()), easing: SETTLE.easing, fill: 'forwards' });
+}
+
+/** Ask the list to look again: a change that React makes below the list's own render (a folder's rows leaving after their exit). */
+const wanting = new Set<() => void>();
+export const requestFlip = () => wanting.forEach((w) => w());
+
 /** Whether the last input was the pointer (or the trackpad): a Space switch from the keyboard does not slide. */
 export const lastInputWasPointer = () => byPointer;
 
-function reduceMotion(): boolean {
+export function reduceMotion(): boolean {
   if (useKite.getState().s.settings.reduceMotion) return true;
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -95,11 +104,21 @@ function inFlight(node: HTMLElement): { x: number; y: number } {
 export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) {
   const last = useRef<Map<string, { left: number; top: number }>>(new Map());
   const lastKey = useRef(resetKey);
+  const [, ask] = useReducer((n: number) => n + 1, 0);
+  useLayoutEffect(() => {
+    wanting.add(ask);
+    return () => void wanting.delete(ask);
+  }, []);
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
     const next = new Map<string, { left: number; top: number }>();
-    const nodes = el.querySelectorAll<HTMLElement>('[data-flip]');
+    // Rows of a folder that is closing are still drawn for its exit but are already gone as far as the list goes:
+    // they keep the place they were remembered at, so a folder opened again mid-exit has nothing new to reveal.
+    const leaving = (n: HTMLElement) => !!n.closest('.folder-children[data-leaving]');
+    const all = el.querySelectorAll<HTMLElement>('[data-flip]');
+    const nodes = [...all].filter((n) => !leaving(n));
+    all.forEach((n) => leaving(n) && last.current.has(n.dataset.flip!) && next.set(n.dataset.flip!, last.current.get(n.dataset.flip!)!));
     // Mid-drag the list is rearranged for the pointer (drop zones open, the dragged row
     // is a ghost): nothing measured then is a real resting place, so it is neither
     // animated nor remembered. After the drop, rows glide from where they were before it.
@@ -109,7 +128,7 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
     const still = reduceMotion();
     const k = speed();
     // The same rows as before, only rearranged? Then this is a reorder.
-    const reorder = nodes.length === last.current.size && [...nodes].every((n) => last.current.has(n.dataset.flip!));
+    const reorder = nodes.length === last.current.size && nodes.every((n) => last.current.has(n.dataset.flip!));
     // A drop is the pointer answering: the dropped row settles, and so do the neighbours making room for it.
     const dropping = dropFrom.size > 0;
     const glide = reorder && !dropping ? TRAVEL : SETTLE;

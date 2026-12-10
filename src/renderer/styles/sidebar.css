@@ -880,6 +880,11 @@ body.dragging .pin-slot {
   margin-top: var(--row-gap);
 }
 
+/* A closing folder's rows are drawn only to fold away (flip.ts hideFolderBody): nothing reaches them. */
+.folder-children[data-leaving] {
+  pointer-events: none;
+}
+
 .folder-empty {
   display: flex;
   align-items: center;
