@@ -15,13 +15,13 @@ export function handleOpenRequest(req: OpenRequest) {
   // background and never to the Space or tab the person is looking at.
   const claude = claudeSpace(getS())?.id;
   if (claude && (req.spaceId === claude || (req.sourceTabId && inClaudeSpace(getS(), req.sourceTabId)))) {
-    const id = openUrl(req.url, 'background', { spaceId: claude });
+    const id = openUrl(req.url, 'background', { spaceId: claude, sourceTabId: req.sourceTabId });
     if (id) markLoaded(id);
     return;
   }
   switch (req.disposition) {
     case 'background-tab':
-      openUrl(req.url, 'background');
+      openUrl(req.url, 'background', { sourceTabId: req.sourceTabId });
       break;
     case 'peek':
       openUrl(req.url, 'peek', { sourceTabId: req.sourceTabId });
@@ -30,7 +30,7 @@ export function handleOpenRequest(req: OpenRequest) {
       openUrl(req.url, 'little');
       break;
     default:
-      openUrl(req.url, 'new');
+      openUrl(req.url, 'new', { sourceTabId: req.sourceTabId });
   }
 }
 

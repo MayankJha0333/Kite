@@ -18,6 +18,8 @@ export interface NewTabOpts {
   list?: ListName;
   parentId?: ID | null;
   index?: number;
+  /** The tab whose link opened this one. Anything that isn't a tab (a Peek, a closed tab) is ignored. */
+  openerId?: ID | null;
 }
 
 /** Open a new tab. By default it goes to the top of Today in the active Space. */
@@ -36,6 +38,7 @@ export function newTab(s: AppState, o: NewTabOpts): ID {
   const spaceId = o.spaceId ?? s.activeSpaceId;
   const list = o.list ?? 'today';
   if (list !== 'today') tab.homeUrl = o.url;
+  if (o.openerId && s.items[o.openerId]?.kind === 'tab') tab.openerId = o.openerId;
   attach(s, id, { list, spaceId, parentId: o.parentId ?? null, index: o.index ?? 0 });
   if (o.activate !== false) {
     if (spaceId !== s.activeSpaceId) s.activeSpaceId = spaceId;
@@ -93,6 +96,19 @@ export function activeTab(s: AppState): TabItem | null {
     return t?.kind === 'tab' ? t : null;
   }
   return null;
+}
+
+/**
+ * Where Back goes when a tab's page has nothing to go back to: the tab whose link opened it, while
+ * that tab is still in the sidebar. `close` says whether to close this tab on the way, which only an
+ * ordinary Today tab is; one the user has since pinned, made a Favorite or put in a split stays.
+ */
+export function openerToReturnTo(s: AppState, id: ID): { openerId: ID; close: boolean } | null {
+  const t = s.items[id];
+  if (t?.kind !== 'tab' || !t.openerId || t.openerId === id) return null;
+  const opener = s.items[t.openerId];
+  if (opener?.kind !== 'tab' || !locate(s, ownerSplit(s, opener.id)?.id ?? opener.id)) return null;
+  return { openerId: opener.id, close: !ownerSplit(s, id) && locate(s, id)?.list === 'today' };
 }
 
 /** Page reported a new URL/title/icon. */

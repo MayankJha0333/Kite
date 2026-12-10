@@ -45,7 +45,7 @@ export function openUrl(input: string, where: OpenWhere = 'new', opts: { spaceId
       return tab.id;
     }
   }
-  const id = act((d) => ops.newTab(d, { url, now: now(), activate: where !== 'background', spaceId: opts.spaceId }));
+  const id = act((d) => ops.newTab(d, { url, now: now(), activate: where !== 'background', spaceId: opts.spaceId, openerId: opts.sourceTabId }));
   if (where !== 'background') markLoaded(id);
   return id;
 }
@@ -454,7 +454,14 @@ export const actions: Record<string, () => void> = {
   setDefaultBrowser: () => {
     void bridge.setDefaultBrowser().then((ok) => toast(ok ? 'Kite is now your default browser' : 'Your system didn’t let Kite become the default browser. You can set it in System Settings.'));
   },
-  back: () => surface(activeTabId())?.back(),
+  back: () => {
+    const id = activeTabId();
+    // A tab with no page to go back to returns to the tab whose link opened it, closing itself if it's an ordinary Today tab.
+    const to = id && !getUi().nav[id]?.back ? ops.openerToReturnTo(getS(), id) : null;
+    if (!id || !to) return surface(id)?.back();
+    selectItem(to.openerId);
+    if (to.close) closeItemCmd(id);
+  },
   forward: () => surface(activeTabId())?.forward(),
   nextTab: () => {
     act((d) => ops.cycleTab(d, 1, now()));

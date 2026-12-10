@@ -223,9 +223,10 @@ export function Sidebar() {
 function NavButtons() {
   const tab = useKite((st) => ops.activeTab(st.s));
   const nav = useKite((st) => (tab ? st.ui.nav[tab.id] : undefined));
+  const toOpener = useKite((st) => (tab ? !!ops.openerToReturnTo(st.s, tab.id) : false));
   return (
     <>
-      <IconBtn label="Back" testId="btn-back" disabled={!nav?.back} onClick={actions.back}>
+      <IconBtn label="Back" testId="btn-back" disabled={!nav?.back && !toOpener} onClick={actions.back}>
         <SFSymbol name="arrow.left" size={16} weight="medium" />
       </IconBtn>
       <IconBtn label="Forward" testId="btn-forward" disabled={!nav?.forward} onClick={actions.forward}>

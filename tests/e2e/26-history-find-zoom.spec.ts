@@ -42,6 +42,8 @@ test.describe('history page', () => {
     await page.getByTestId('cb-input').press('Enter');
     await expect(page.getByTestId('history-page')).toBeVisible();
     await page.keyboard.press('Escape');
+    // The sheet fades out before it is gone; wait for that, or two History sheets exist for a moment.
+    await expect(page.getByTestId('history-page')).toHaveCount(0);
     await page.keyboard.press(`${MOD}+Comma`);
     await page.getByTestId('settings-privacy').click();
     await page.getByTestId('set-open-history').click();

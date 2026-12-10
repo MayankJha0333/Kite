@@ -182,7 +182,11 @@ export function duplicateItem(s: AppState, id: ID, now: number): ID | null {
     if (base.kind === 'folder') base.children = it.kind === 'folder' ? (it.children.map(copy).filter(Boolean) as ID[]) : [];
     if (base.kind === 'split') base.panes = it.kind === 'split' ? (it.panes.map(copy).filter(Boolean) as ID[]) : [];
     if ('createdAt' in base) (base as { createdAt: number }).createdAt = now;
-    if (base.kind === 'tab') base.lastActiveAt = now;
+    if (base.kind === 'tab') {
+      base.lastActiveAt = now;
+      // A copy is a tab the user made, not one a link opened.
+      delete base.openerId;
+    }
     s.items[nid] = base;
     return nid;
   };

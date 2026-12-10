@@ -253,7 +253,7 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
         onLoading={(l) => setUi((u) => ({ loading: { ...u.loading, [id]: l } }))}
         onNav={(back, forward) => setUi((u) => ({ nav: { ...u.nav, [id]: { back, forward } } }))}
         onLink={(decision, url) => openUrl(url, decision, { sourceTabId: id })}
-        onOpen={(url, background) => /^https?:\/\//i.test(url) && openUrl(url, background ? 'background' : 'new')}
+        onOpen={(url, background) => /^https?:\/\//i.test(url) && openUrl(url, background ? 'background' : 'new', { sourceTabId: id })}
         onReady={(handle, url) => {
           setupPage(id, handle, url, false);
           if (useKite.getState().ui.muted[id]) handle.setMuted(true);

@@ -15,6 +15,8 @@ export interface TabItem {
   customTitle?: string;
   /** For an extension's own page: which extension, remembered so the tab can still name it when it is off or removed. */
   extension?: { id: string; name: string; icon?: string; storeId?: string; popup?: boolean };
+  /** The tab whose link opened this one, so Back can return to it when this tab has no page to go back to. */
+  openerId?: ID;
   createdAt: number;
   lastActiveAt: number;
 }
