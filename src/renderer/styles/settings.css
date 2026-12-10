@@ -11,7 +11,7 @@
   color: var(--ink);
   container-type: inline-size;
   /* Opacity only: a whole page that slid or grew would be the loudest thing in the window. */
-  animation: fade-in calc(var(--dur, 220ms) * 1.1) var(--ease-out);
+  animation: fade-in var(--t-settle) var(--ease-out);
 }
 
 .kite-page[data-leaving] {

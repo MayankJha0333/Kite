@@ -3,7 +3,11 @@ import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts
 import { DEFAULT_SHORTCUTS } from '@shared/defaults';
 import { DEFAULT_THEME, presetPatch } from '@shared/spaceTheme';
 import { newTab } from '@shared/ops';
-import { themeVars, contrast } from '../../src/renderer/theme';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Settings } from '@shared/types';
+import { ARC_SPRINGS, springDuration } from '@shared/designTokens';
+import { themeVars, contrast, motionScale } from '../../src/renderer/theme';
 import { fresh, run, T0 } from './helpers';
 
 describe('settings', () => {
@@ -139,19 +143,51 @@ describe('motion feel', () => {
     return Math.max(...Array.from({ length: 101 }, (_, i) => i / 100).map((u) => 3 * (1 - u) ** 2 * u * y1 + 3 * (1 - u) * u ** 2 * y2 + u ** 3));
   };
 
-  it('no feel sends a sheet, a menu or the sidebar past its resting place; the bounce of Bouncy and Spring is in the press only', () => {
+  it('no feel sends a press past its resting place unless it is Bouncy or Spring, and the feel is one length factor on every duration', () => {
     const s = fresh();
     const vars = (motionFeel: typeof s.settings.motionFeel, motionSpeed = 1) => themeVars(s.spaces[0].theme, { ...s.settings, motionFeel, motionSpeed }, false);
-    for (const feel of ['style', 'smooth', 'snappy', 'bouncy', 'spring'] as const) {
-      expect(peak(vars(feel)['--ease']), feel).toBeLessThanOrEqual(1.005);
-      expect(parseInt(vars(feel)['--dur'])).toBeLessThanOrEqual(400);
-    }
     for (const feel of ['style', 'smooth', 'snappy'] as const) expect(peak(vars(feel)['--press-ease']), feel).toBeLessThanOrEqual(1);
     for (const feel of ['bouncy', 'spring'] as const) expect(peak(vars(feel)['--press-ease']), feel).toBeGreaterThan(1.02);
-    // The default is the stylesheet's own ease-out, and the speed setting divides every length.
-    expect(vars('style')).toMatchObject({ '--ease': 'cubic-bezier(0.23, 1, 0.32, 1)', '--dur': '220ms', '--speed': '1', '--press-dur': '120ms' });
-    expect(vars('style', 2)).toMatchObject({ '--dur': '110ms', '--speed': '0.5', '--press-dur': '60ms' });
-    expect(vars('bouncy', 2)['--dur']).toBe('160ms');
+    // Nothing that arrives or leaves has its own curve any more: no feel sets --ease or --dur.
+    expect(vars('bouncy')).not.toHaveProperty('--ease');
+    expect(vars('bouncy')).not.toHaveProperty('--dur');
+    // The default is the stylesheet's own timing, and the speed setting divides every length.
+    expect(vars('style')).toMatchObject({ '--speed': '1', '--press-dur': '120ms', '--press-ease': 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    expect(vars('style', 2)).toMatchObject({ '--speed': '0.5', '--press-dur': '60ms' });
+    expect(vars('style', 0.5)['--speed']).toBe('2');
+  });
+
+  it('each feel is felt: Snappy is clearly quicker than Calm and Bouncy and Smooth clearly longer, at every speed', () => {
+    for (const speed of [0.5, 1, 2]) {
+      const k = (motionFeel: Settings['motionFeel']) => motionScale({ motionFeel, motionSpeed: speed });
+      expect(k('snappy')).toBeLessThan(k('style') * 0.7);
+      expect(k('bouncy')).toBeGreaterThan(k('style') * 1.15);
+      expect(k('smooth')).toBeGreaterThan(k('style') * 1.15);
+      expect(k('style')).toBeCloseTo(1 / speed, 6);
+    }
+    // Sheets (140 ms exit, 180 ms pop), glides and Space changes all multiply by --speed: Snappy halves a 280 ms move to 168 ms.
+    expect(280 * motionScale({ motionFeel: 'snappy', motionSpeed: 1 })).toBeCloseTo(168, 6);
+  });
+
+  it('spring settle times follow the feel and the speed, so the sidebar and Peek slow down with the slider', () => {
+    const s = fresh();
+    const dur = (motionFeel: Settings['motionFeel'], motionSpeed: number, name = 'firmFast') =>
+      parseInt(themeVars(s.spaces[0].theme, { ...s.settings, motionFeel, motionSpeed }, false)[`--spring-${name}-dur`]);
+    const base = springDuration(ARC_SPRINGS.firmFast);
+    expect(dur('style', 1)).toBe(base);
+    expect(dur('style', 0.5)).toBe(base * 2);
+    expect(dur('style', 2)).toBe(Math.round(base / 2));
+    expect(dur('snappy', 1)).toBeLessThan(base * 0.7);
+    expect(dur('bouncy', 1)).toBeGreaterThan(base * 1.15);
+    for (const name of Object.keys(ARC_SPRINGS)) expect(dur('style', 0.5, name), name).toBe(Math.round(springDuration(ARC_SPRINGS[name as keyof typeof ARC_SPRINGS]) * 2));
+  });
+
+  it('no stylesheet multiplies a spring duration by --speed again: the token already carries it', () => {
+    const dir = join(__dirname, '../../src/renderer/styles');
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.css'))) {
+      const css = readFileSync(join(dir, f), 'utf8');
+      expect(css.match(/[^;{}]*--spring-[A-Za-z]+-dur[^;{}]*var\(--speed[^;{}]*/g) ?? [], f).toEqual([]);
+    }
   });
 });
 
