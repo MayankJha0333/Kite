@@ -101,7 +101,7 @@ describe('foundations.css', () => {
     expect(fades[0][1]).toBe(fades[1][1]);
     // Sheets are transitions (opacity only under the blanket rule); leaving, they do not move.
     for (const f of fades) expect(f[1]).not.toContain('.sheet');
-    expect([...motion.matchAll(/\.sheet-scrim\[data-leaving\] \.sheet\s*\{\s*transform:\s*none;/g)]).toHaveLength(2);
+    expect([...motion.matchAll(/\.sheet-scrim\[data-leaving\] \.sheet[^{]*\{\s*transform:\s*none;/g)]).toHaveLength(2);
     // The string stands still in both.
     expect([...motion.matchAll(/\.thread\[data-busy\]::after\s*\{\s*animation:\s*none !important;/g)]).toHaveLength(2);
   });
