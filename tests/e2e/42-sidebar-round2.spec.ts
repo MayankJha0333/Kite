@@ -48,3 +48,25 @@ test.describe('sidebar motion, round 2', () => {
     expect(new Set(Object.values(start).map((d) => Math.round(d))).size).toBe(1);
   });
 });
+
+test.describe('a drop', () => {
+  test('the neighbours make room on the same timing as the dropped row', async ({ page }) => {
+    const ids = await seeded(page, 0);
+    const first = page.getByTestId(`row-${ids.today[0]}`);
+    const target = page.getByTestId(`row-${ids.today[3]}`);
+    const a = (await first.boundingBox())!;
+    const b = (await target.boundingBox())!;
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a.x + a.width / 2, a.y + 20, { steps: 3 });
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height - 3, { steps: 10 });
+    await page.mouse.up();
+    const timings = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.sb-scroll [data-flip]')].flatMap((el) =>
+        el.getAnimations().filter((x) => x.id === 'flip').map((x) => `${(x.effect as KeyframeEffect).getTiming().duration} ${(x.effect as KeyframeEffect).getTiming().easing}`),
+      ),
+    );
+    expect(timings.length).toBeGreaterThan(1);
+    expect(new Set(timings).size).toBe(1);
+  });
+});

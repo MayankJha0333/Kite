@@ -110,7 +110,9 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
     const k = speed();
     // The same rows as before, only rearranged? Then this is a reorder.
     const reorder = nodes.length === last.current.size && [...nodes].every((n) => last.current.has(n.dataset.flip!));
-    const glide = reorder ? TRAVEL : SETTLE;
+    // A drop is the pointer answering: the dropped row settles, and so do the neighbours making room for it.
+    const dropping = dropFrom.size > 0;
+    const glide = reorder && !dropping ? TRAVEL : SETTLE;
     // Everything that makes room in this pass starts the same distance away, whatever its own height, so the divider,
     // New Tab and the rows keep their spacing all the way.
     const reach = SETTLE_REACH * (el.querySelector<HTMLElement>('.row:not(.new-tab)')?.offsetHeight || 28);
@@ -172,7 +174,7 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
       let dx = before.left + held.x - at.left;
       let dy = before.top + held.y - at.top;
       // Making room is a short nudge: rows shifted by a long list closing settle from a few rows away, not from off screen.
-      if (glide === SETTLE) {
+      if (glide === SETTLE && !dropping) {
         dy = Math.sign(dy) * Math.min(Math.abs(dy), reach);
         dx = Math.sign(dx) * Math.min(Math.abs(dx), reach);
       }
