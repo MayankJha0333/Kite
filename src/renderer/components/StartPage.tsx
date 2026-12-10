@@ -39,6 +39,7 @@ import { useCustomizeGlide } from './home/useCustomizeGlide';
 
 const MAX_TILES = 8;
 const MAX_SUGGESTIONS = 6;
+const MENU_MIN_WIDTH = 200;
 
 type TabItem = Extract<Item, { kind: 'tab' }>;
 
@@ -271,7 +272,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
     e.preventDefault();
     e.stopPropagation();
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    openMenu({ clientX: r.left, clientY: r.bottom + 4 }, [
+    // Like a pop-up button's menu it opens aligned to the button's right edge (a menu is at least 200px wide), not hanging off it.
+    openMenu({ clientX: r.right - MENU_MIN_WIDTH, clientY: r.bottom + 4 }, [
       ...SEARCH_ENGINES.map((en) => ({
         label: en.label,
         hint: en.template === engine ? '✓' : undefined,
