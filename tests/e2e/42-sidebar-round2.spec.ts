@@ -115,3 +115,18 @@ test.describe('a folder closing', () => {
     await expect(page.getByTestId(`folder-children-${ids.folder}`)).toHaveCount(0);
   });
 });
+
+test.describe('picked rows', () => {
+  test('in a dark Space the open tab keeps its picked edge', async ({ page }) => {
+    const { ids, ...state } = sidebarState();
+    (state.spaces[0].theme as { mode: string }).mode = 'dark';
+    await openApp(page, { state });
+    await settledRows(page);
+    const open = page.getByTestId(`row-${ids.today[0]}`);
+    await open.click({ modifiers: ['Meta'] });
+    await page.getByTestId(`row-${ids.today[1]}`).click({ modifiers: ['Meta'] });
+    await expect(open).toHaveAttribute('data-picked', 'true');
+    const shadow = await open.evaluate((el) => getComputedStyle(el).boxShadow);
+    expect(shadow).toContain('inset');
+  });
+});
