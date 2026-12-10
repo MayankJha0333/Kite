@@ -42,6 +42,15 @@ test.describe('floating video controls (Arc layout)', () => {
     expect((await hooks(page)).media.at(-1)).toEqual({ cmd: 'mute' });
   });
 
+  test('is set in the system face, and its focus ring is white, not the browser blue', async ({ page }) => {
+    await expect(page.getByTestId('pip-frame')).toHaveCSS('font-family', /^-apple-system/);
+    await page.keyboard.press('Tab');
+    const back = page.getByTestId('pip-frame-back');
+    await back.focus();
+    await expect(back).toHaveCSS('outline-color', 'rgb(255, 255, 255)');
+    await expect(back).toHaveCSS('outline-width', '2px');
+  });
+
   test('stay visible while the video is paused', async ({ page }) => {
     await state(page, { paused: true });
     await expect(page.getByTestId('pip-frame')).toHaveAttribute('data-shown');
@@ -50,6 +59,7 @@ test.describe('floating video controls (Arc layout)', () => {
 
   test('top bar: Back to Tab left, the site centred, Minimize then Close right, one row of faint chips', async ({ page }) => {
     await page.mouse.move(100, 100);
+    await expect(page.locator('.pipd-top')).toHaveCSS('transform', 'none'); // measured once the bar has settled in
     const back = (await page.getByTestId('pip-frame-back').boundingBox())!;
     const host = (await page.getByTestId('pip-host').boundingBox())!;
     const min = (await page.getByTestId('pip-frame-minimize').boundingBox())!;

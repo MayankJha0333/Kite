@@ -56,7 +56,19 @@ const tabCount = (items: Record<string, { kind: string }>) => Object.values(item
 /** Play sounds for what happens in the app: tabs opening and closing, Spaces, panels. */
 export function startSounds() {
   if (typeof window !== 'undefined') (window as unknown as { __kiteSounds?: SoundName[] }).__kiteSounds = played;
+  // The first AudioContext of a launch takes about 120 ms to build, which would stall the first Space switch
+  // or tab open mid-motion. Build it while the app is idle instead; playSound resumes it on first use.
+  const warm = () => {
+    if (ctx || !getS().settings.sounds) return;
+    try {
+      ctx = new AudioContext();
+    } catch {
+      /* no audio device */
+    }
+  };
+  (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500)))(warm, { timeout: 3000 });
   useKite.subscribe((st, prev) => {
+    if (st.s.settings.sounds && !prev.s.settings.sounds) warm();
     if (!st.ui.ready || !prev.ui.ready) return;
     if (st.s.activeSpaceId !== prev.s.activeSpaceId && st.s.spaces.length === prev.s.spaces.length) return playSound('switch');
     if (st.s.items !== prev.s.items) {

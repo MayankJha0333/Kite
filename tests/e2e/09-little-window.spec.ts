@@ -45,7 +45,7 @@ test.describe('little window', () => {
     // The window is drawn from the same tokens as the main one.
     expect(await little.evaluate((el) => getComputedStyle(el).getPropertyValue('--thread-w').trim())).toBe('2px');
     await page.getByTestId('little-open-menu').click();
-    await expect(page.getByRole('menuitem')).toHaveText([/^Open in .+/, 'Reload', 'Copy Link', /^Close window/]);
+    await expect(page.getByRole('menuitem')).toHaveText([/^Open in .+/, 'Reload', 'Copy Link', /^Close Window/]);
     await page.keyboard.press('Escape'); // Esc backs out of the menu first
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(little).toBeVisible();
@@ -109,7 +109,7 @@ test.describe('little window', () => {
       window.__kiteTest!.shortcut('print');
       window.__kiteTest!.shortcut('copyUrl');
     });
-    await expect(page.getByText('Copied link')).toBeVisible();
+    await expect(page.getByText('Copied URL')).toBeVisible();
     expect(await page.evaluate(() => window.__kiteTest!.calls)).toContain('print');
   });
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { activeItemId } from '@shared/ops';
 import { useKite, setUi, type Toast } from '../store';
@@ -53,6 +53,7 @@ function ToastItem({ t, hidden }: { t: Toast; hidden: boolean }) {
     <div
       className="toast"
       data-testid="toast"
+      data-toast-id={t.id}
       data-leaving={t.leaving || undefined}
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
@@ -79,7 +80,8 @@ function ToastItem({ t, hidden }: { t: Toast; hidden: boolean }) {
   );
 }
 
-export function Toasts() {
+/** `full`: a window with no sidebar (the little window), so the stack centres on the whole window. */
+export function Toasts({ full = false }: { full?: boolean }) {
   const toasts = useKite((st) => st.ui.toasts);
   // Centered on the page, not on the window: the stack keeps clear of the sidebar.
   const sidebar = useKite((st) => (st.s.settings.sidebarCollapsed ? 0 : st.s.settings.sidebarWidth));
@@ -88,8 +90,28 @@ export function Toasts() {
   // A sheet that dims the window keeps its buttons along the bottom edge, exactly where a toast would land.
   const onSheet = useKite((st) => !!st.ui.panel && !['settings', 'downloads', 'welcome', 'customize'].includes(st.ui.panel));
   const hidden = useHidden();
+  // When a toast arrives or goes, the others settle into their new places instead of hopping.
+  const root = useRef<HTMLDivElement>(null);
+  const tops = useRef(new Map<number, number>());
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const { reduceMotion, motionSpeed } = useKite.getState().s.settings;
+    const still = reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const next = new Map<number, number>();
+    el.querySelectorAll<HTMLElement>('[data-toast-id]').forEach((n) => {
+      const id = Number(n.dataset.toastId);
+      // The stack hangs from the bottom, so its own top moves too: measure from the window's frame.
+      const top = el.offsetTop + n.offsetTop;
+      const was = tops.current.get(id);
+      next.set(id, top);
+      // `translate` (not `transform`) so it adds to the entrance's own transform.
+      if (!still && was !== undefined && Math.abs(was - top) >= 1) n.animate([{ translate: `0 ${was - top}px` }, { translate: '0 0' }], { duration: 180 / (motionSpeed || 1), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    });
+    tops.current = next;
+  }, [toasts]);
   return (
-    <div className="toasts" role="status" aria-live="polite" data-over={onNote ? 'note' : onSheet ? 'sheet' : undefined} style={{ left: side === 'left' ? sidebar : 0, right: side === 'right' ? sidebar : 0 }}>
+    <div ref={root} className="toasts" role="status" aria-live="polite" data-over={onNote ? 'note' : onSheet ? 'sheet' : undefined} style={{ left: !full && side === 'left' ? sidebar : 0, right: !full && side === 'right' ? sidebar : 0 }}>
       {toasts.map((t) => (
         <ToastItem key={t.id} t={t} hidden={hidden} />
       ))}

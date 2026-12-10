@@ -1219,8 +1219,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
   color: var(--ink-2);
 }
 
@@ -1247,6 +1247,11 @@
   margin-top: auto;
   padding: 12px 0 16px;
   background: linear-gradient(to bottom, transparent, var(--chrome-mid) 12px);
+}
+
+/* More to scroll beneath the buttons: a hairline says so. */
+.first-run[data-overflow] .first-run-foot {
+  box-shadow: 0 -1px 0 var(--line);
 }
 
 .first-run-progress {
@@ -1300,8 +1305,31 @@
   animation: first-run-draw calc(var(--t-settle) * 2) var(--ease-out) calc(120ms * var(--speed, 1)) backwards;
 }
 
+/* A step chosen with the pointer replays a short version of the entrance (the keyboard's is instant). */
+.first-run[data-replay] :is(.first-run-title, .first-run-lede, .first-run-body) {
+  animation: first-run-rise var(--t-settle) var(--ease-out) backwards;
+}
+
+.first-run[data-replay] .first-run-lede {
+  animation-delay: calc(50ms * var(--speed, 1));
+}
+
+.first-run[data-replay] .first-run-body {
+  animation-delay: calc(100ms * var(--speed, 1));
+}
+
+/* Finishing: the first run fades out over the start page (opacity only). */
+.first-run[data-leaving] {
+  animation: fade-out var(--t-exit) var(--ease-out) forwards;
+  pointer-events: none;
+}
+
 /* Reduce Motion: the same moment as a plain fade, and the string is simply there. */
 .app[data-motion='reduced'] .first-run[data-entrance] :is(.first-run-mark, .first-run-title, .first-run-lede, .first-run-aside, .first-run-foot) {
+  animation: fade-in 140ms ease-out !important;
+}
+
+.app[data-motion='reduced'] .first-run[data-replay] :is(.first-run-title, .first-run-lede, .first-run-body) {
   animation: fade-in 140ms ease-out !important;
 }
 
@@ -1310,6 +1338,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .app .first-run[data-replay] :is(.first-run-title, .first-run-lede, .first-run-body) {
+    animation: fade-in 140ms ease-out !important;
+  }
+
   .app .first-run[data-entrance] :is(.first-run-mark, .first-run-title, .first-run-lede, .first-run-aside, .first-run-foot) {
     animation: fade-in 140ms ease-out !important;
   }

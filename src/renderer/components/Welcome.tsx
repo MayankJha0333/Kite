@@ -47,12 +47,46 @@ function FirstRun() {
   const text = WELCOME_TEXT[step];
   const index = WELCOME_STEPS.indexOf(step);
 
-  const close = () => {
-    setUi({ panel: null, panelArg: undefined });
-    // Straight into the search field of the start page, if that is what is underneath.
-    focusStartPage();
+  // Leaving fades the first run out over the start page, like every other panel's exit.
+  const [leaving, setLeaving] = useState(false);
+  const finish = () => {
+    setUi((u) => (u.panel === 'welcome' ? { panel: null, panelArg: undefined } : {}));
+    // Straight into the search field of the start page, if that is what is underneath
+    // (unless the command bar was opened during the fade: it keeps the keyboard).
+    if (!useKite.getState().ui.commandBar) focusStartPage();
   };
-  const next = () => (isLastStep(step) ? close() : setStep(stepFrom(step, 1)));
+  const close = () => {
+    if (leaving) return;
+    const { reduceMotion, motionSpeed } = useKite.getState().s.settings;
+    if (reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
+    setLeaving(true);
+    // A hidden window draws no animation: the timer is the way out then.
+    window.setTimeout(finish, Math.round(140 / (motionSpeed || 1)) + 60);
+  };
+  // A step the pointer chose plays its own short entrance; one the keyboard chose is instant.
+  const [replay, setReplay] = useState(false);
+  const go = (to: WelcomeStep, byPointer: boolean) => {
+    setReplay(byPointer);
+    setStep(to);
+  };
+  const next = (byPointer = false) => (isLastStep(step) ? close() : go(stepFrom(step, 1), byPointer));
+
+  // A shadow above the buttons while there is more to scroll beneath them (small windows).
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = root.current?.querySelector<HTMLElement>('.first-run-scroll');
+    if (!el) return;
+    const check = () => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener('scroll', check);
+      ro.disconnect();
+    };
+  }, [step]);
 
   // Each step starts with the keyboard on its title: Return and Esc work at once, and a screen reader says where you are.
   useEffect(() => title.current?.focus({ preventScroll: true }), [step]);
@@ -78,7 +112,17 @@ function FirstRun() {
   }, []);
 
   return (
-    <section ref={root} className="first-run" data-testid="welcome" data-step={step} data-entrance={entrance || undefined} aria-labelledby="first-run-title">
+    <section
+      ref={root}
+      className="first-run"
+      data-testid="welcome"
+      data-step={step}
+      data-entrance={entrance || undefined}
+      data-replay={replay || undefined}
+      data-leaving={leaving || undefined}
+      data-overflow={more || undefined}
+      aria-labelledby="first-run-title"
+    >
       <div className="contour-field" aria-hidden="true" />
       <div className="first-run-scroll">
         <div className="first-run-col">
@@ -87,15 +131,15 @@ function FirstRun() {
               <KiteLogo size={40} />
             </div>
           )}
-          <h1 ref={title} id="first-run-title" className="first-run-title" tabIndex={-1}>
+          <h1 key={`title-${step}`} ref={title} id="first-run-title" className="first-run-title" tabIndex={-1}>
             {text.title}
           </h1>
           {/* The string is how far along the three steps are: Kite's one progress line. */}
           <span className="thread first-run-string" aria-hidden="true" style={{ '--p': (index + 1) / WELCOME_STEPS.length } as React.CSSProperties} />
-          <p className="first-run-lede">{forPlatform(text.body, isMac)}</p>
+          <p key={`lede-${step}`} className="first-run-lede">{forPlatform(text.body, isMac)}</p>
 
           {step === 'hello' && <Hello />}
-          {step === 'sidebar' && <SidebarStep onTried={() => setStep('look')} />}
+          {step === 'sidebar' && <SidebarStep onTried={() => go('look', true)} />}
           {step === 'look' && <Look />}
 
           <footer className="first-run-foot">
@@ -109,11 +153,11 @@ function FirstRun() {
               </button>
             )}
             {index > 0 && (
-              <button className="btn" data-testid="welcome-back" onClick={() => setStep(stepFrom(step, -1))}>
+              <button className="btn" data-testid="welcome-back" onClick={() => go(stepFrom(step, -1), true)}>
                 Back
               </button>
             )}
-            <button className="btn primary" data-testid={isLastStep(step) ? 'welcome-done' : 'welcome-next'} onClick={next}>
+            <button className="btn primary" data-testid={isLastStep(step) ? 'welcome-done' : 'welcome-next'} onClick={() => next(true)}>
               {step === 'hello' ? 'Get started' : isLastStep(step) ? 'Start browsing' : 'Continue'}
             </button>
           </footer>
@@ -277,6 +321,19 @@ function Look() {
   };
   return (
     <div className="first-run-body" data-testid="welcome-look">
+      <div className="first-run-default">
+        <span>Links you click in other apps can open in Kite.</span>
+        {isDefault ? (
+          <span className="first-run-done" data-testid="welcome-is-default">
+            <Check size={16} aria-hidden="true" /> Kite is your default browser
+          </span>
+        ) : (
+          <button className="btn" data-testid="welcome-default" disabled={isDefault === null} onClick={() => void makeDefault()}>
+            Make Kite your default browser
+          </button>
+        )}
+      </div>
+
       <div className="theme-controls" data-testid="welcome-theme">
         <PresetPicker spaceId={spaceId} keepMode={chosenMode} />
         <section className="te-sec" data-inline>
@@ -296,19 +353,6 @@ function Look() {
             ]}
           />
         </section>
-      </div>
-
-      <div className="first-run-default">
-        <span>Links you click in other apps can open in Kite.</span>
-        {isDefault ? (
-          <span className="first-run-done" data-testid="welcome-is-default">
-            <Check size={16} aria-hidden="true" /> Kite is your default browser
-          </span>
-        ) : (
-          <button className="btn" data-testid="welcome-default" disabled={isDefault === null} onClick={() => void makeDefault()}>
-            Make Kite your default browser
-          </button>
-        )}
       </div>
     </div>
   );

@@ -88,4 +88,15 @@ export interface PipFrameState {
   thumb?: string;
   /** The video window has rounded corners, so a matching curved shade can be drawn. */
   rounded?: boolean;
+  /** Kite's own Reduce Motion switch (this window has no settings of its own). */
+  reduceMotion?: boolean;
+  /** Kite's motion speed setting: 1 is normal, 2 is twice as fast. */
+  motionSpeed?: number;
+}
+
+/** The motion settings out of the saved state, with safe defaults when it is missing or odd. */
+export function savedMotion(saved: unknown): { reduceMotion: boolean; motionSpeed: number } {
+  const s = (saved as { settings?: { reduceMotion?: unknown; motionSpeed?: unknown } } | null)?.settings;
+  const speed = typeof s?.motionSpeed === 'number' && s.motionSpeed >= 0.25 && s.motionSpeed <= 4 ? s.motionSpeed : 1;
+  return { reduceMotion: s?.reduceMotion === true, motionSpeed: speed };
 }

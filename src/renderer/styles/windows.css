@@ -185,6 +185,13 @@
   background: var(--fill-field);
   cursor: default;
 }
+.little-close:hover {
+  /* a step above the resting fill (in the dark looks --fill-hover is the same as --fill-field) */
+  background: var(--fill-press);
+}
+.little-close:active {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
 .little-results {
   flex: 1;
   padding: 6.5px 10px 0;
@@ -246,7 +253,8 @@ html.pip-frame-doc #root {
 .pipm-wrap {
   position: fixed;
   inset: 0;
-  font-family: var(--font, 'Figtree', system-ui, sans-serif);
+  /* these windows have no .app, so no --font: the same stack as FONT in theme.ts */
+  font-family: var(--font, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Figtree', ui-sans-serif, system-ui, sans-serif);
   user-select: none;
   color: #fff;
   -webkit-font-smoothing: antialiased;
@@ -255,6 +263,12 @@ html.pip-frame-doc #root {
 .pipm-wrap button {
   cursor: default;
   font: inherit;
+}
+/* The one focus ring, white because it sits on video with no theme (the system's blue box is off the palette). */
+.pipd :is(button, input):focus-visible,
+.pipm-wrap :is(button, input):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 /* Almost invisible, but clearly not transparent to macOS: so this window takes the
@@ -312,6 +326,10 @@ html.pip-frame-doc #root {
 .pipd[data-shown] .pipd-bottom {
   opacity: 1;
 }
+/* The way out is quicker than the way in. */
+.pipd:not([data-shown]) :is(.pipd-top, .pipd-center, .pipd-bottom) {
+  transition-duration: calc(140ms * var(--speed, 1));
+}
 /* Controls settle in from slightly off their spot as they appear. */
 .pipd:not([data-shown]) .pipd-top {
   transform: translateY(-3px);
@@ -349,10 +367,11 @@ html.pip-frame-doc #root {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  /* no shade over the video, so the letters carry their own edge: a halo, not a drop */
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.5);
   pointer-events: none;
 }
 .pipd-chip {
@@ -365,7 +384,7 @@ html.pip-frame-doc #root {
   gap: 5px;
   color: #fff;
   background: rgba(0, 0, 0, 0.32);
-  font-size: 12.5px !important;
+  font-size: 12px !important;
   font-weight: 600;
   white-space: nowrap;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
@@ -395,6 +414,7 @@ html.pip-frame-doc #root {
 .pipd-skip,
 .pipd-mute {
   border: 0;
+  border-radius: 999px;
   padding: 0;
   background: none;
   color: #fff;
@@ -448,8 +468,8 @@ html.pip-frame-doc #root {
   display: grid;
   place-items: center;
   padding-top: 1px;
-  font-size: calc(var(--pip-g) * 0.2);
-  font-weight: 700;
+  font-size: max(9px, calc(var(--pip-g) * 0.2));
+  font-weight: 600;
 }
 .pipd-play:hover,
 .pipd-skip:hover {
@@ -489,7 +509,7 @@ html.pip-frame-doc #root {
   margin-right: auto;
   font-weight: 600;
   font-size: 11px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 .pipd-live::before {
   content: '';
@@ -545,21 +565,24 @@ html.pip-frame-doc #root {
   position: absolute;
   left: 0;
   right: 0;
-  height: 4px;
+  /* Drawn at its thickest and scaled down (never animate a height): 4px at rest, 7px under the mouse. */
+  height: 7px;
+  transform: scaleY(0.57);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.38);
-  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 1px 5px rgba(0, 0, 0, 0.35);
+  /* The unplayed part is a darker well with a pale rim, so the white progress reads on snow and on night footage alike. */
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.55), 0 1px 4px rgba(0, 0, 0, 0.3);
   overflow: hidden;
-  transition: height calc(160ms * var(--speed, 1)) var(--pip-ease, ease);
+  transition: transform calc(160ms * var(--speed, 1)) var(--pip-ease, ease);
+}
+.pipd-bottom .pipd-track {
+  height: 6px;
+  transform: scaleY(0.67);
 }
 .pipd-seek:hover .pipd-track,
 .pipd-seek[data-scrubbing] .pipd-track,
 .pipm[data-scrubbing] .pipd-track {
-  height: 7px;
-}
-.pipd-bottom .pipd-seek:hover .pipd-track,
-.pipd-bottom .pipd-seek[data-scrubbing] .pipd-track {
-  height: 6px;
+  transform: scaleY(1);
 }
 .pipd-fill {
   height: 100%;
@@ -734,7 +757,7 @@ html.pip-frame-doc #root {
   gap: 3px;
 }
 .pipm-title {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   color: #f4f5f7;
@@ -776,6 +799,9 @@ html.pip-frame-doc #root {
 .pipm-play:hover {
   transform: scale(1.06);
 }
+.pipm-play:active {
+  transform: scale(0.94);
+}
 .pipm-btn {
   width: 28px;
   height: 28px;
@@ -786,11 +812,15 @@ html.pip-frame-doc #root {
   color: #b9bcc6;
   display: grid;
   place-items: center;
-  transition: background calc(120ms * var(--speed, 1)) ease, color calc(120ms * var(--speed, 1)) ease;
+  transition: background calc(120ms * var(--speed, 1)) ease, color calc(120ms * var(--speed, 1)) ease, transform calc(120ms * var(--speed, 1)) var(--pip-ease, cubic-bezier(0.23, 1, 0.32, 1));
 }
 .pipm-btn:hover {
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
+}
+.pipm-btn:active {
+  background: rgba(255, 255, 255, 0.16);
+  transform: scale(0.94);
 }
 .pipm-progress {
   position: absolute;
@@ -805,12 +835,14 @@ html.pip-frame-doc #root {
   height: 10px;
 }
 .pipm-progress .pipd-track {
-  height: 2px;
+  height: 4px;
+  transform: scaleY(0.5);
   background: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
 }
 .pipm:hover .pipm-progress .pipd-track,
 .pipm[data-scrubbing] .pipm-progress .pipd-track {
-  height: 4px;
+  transform: scaleY(1);
 }
 .pipm-progress .pipd-fill {
   background: rgba(255, 255, 255, 0.85);
@@ -828,10 +860,23 @@ html.pip-frame-doc #root {
   transform: scale(1);
 }
 
+/* Kite's own Reduce Motion switch: nothing travels or spins, the controls just fade. */
+:is(.pipd, .pipm-wrap)[data-motion='reduced'] * {
+  transition-duration: 120ms !important;
+  transition-property: opacity, background-color, color !important;
+  animation: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pipd *,
   .pipm * {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* The keyboard highlights a menu item with the menu's own fill, like every other Kite menu. */
+.little-menu .menu-item:focus {
+  background: var(--fill-hover);
+  outline: none;
 }

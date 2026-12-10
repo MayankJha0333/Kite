@@ -40,6 +40,8 @@ export function LittleApp() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Failure | null>(null);
   const [menu, setMenu] = useState(false);
+  /** True from opening until the menu's exit has played. */
+  const [menuShown, setMenuShown] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const [find, setFind] = useState<{ q: string; result: { active: number; total: number } | null } | null>(null);
@@ -74,12 +76,22 @@ export function LittleApp() {
 
   // Opening the menu moves focus into it, so the arrow keys work at once (Esc gives it back to the button).
   useEffect(() => {
-    if (menu) menuRef.current?.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus();
+    if (menu && menuShown) menuRef.current?.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus();
+  }, [menu, menuShown]);
+  // The menu stays in the page for its short exit (the same 120ms fade as every other menu), then goes.
+  useEffect(() => {
+    if (menu) return setMenuShown(true);
+    if (!menuShown) return;
+    const { reduceMotion, motionSpeed } = state?.settings ?? { reduceMotion: false, motionSpeed: 1 };
+    const ms = reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.round(120 / (motionSpeed || 1));
+    const t = setTimeout(() => setMenuShown(false), ms);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menu]);
 
   const copyLink = () => {
     void navigator.clipboard?.writeText(url).catch(() => undefined);
-    toast('Copied link');
+    toast('Copied URL');
   };
   function closeFind() {
     surface(ID)?.stopFind();
@@ -203,7 +215,7 @@ export function LittleApp() {
     const move = (by: 1 | -1) => rows.length && setSelKey(rows[(sel + by + rows.length) % rows.length].key);
     const open = (r: Suggestion | undefined) => (r && 'url' in r ? go(r.url) : go(ic.shown));
     return (
-      <div className="app little-app little-blank" style={vars as React.CSSProperties} data-theme={dark ? 'dark' : 'light'} data-testid="little" data-electron={isElectron || undefined} data-mac={isMac || undefined}>
+      <div className="app little-app little-blank" style={vars as React.CSSProperties} data-theme={dark ? 'dark' : 'light'} data-motion={state.settings.reduceMotion ? 'reduced' : 'full'} data-testid="little" data-electron={isElectron || undefined} data-mac={isMac || undefined}>
         <header className="little-search drag">
           <SFSymbol name="magnifyingglass" size={17} scale="small" color="var(--ink)" className="little-search-icon" />
           <form
@@ -220,6 +232,11 @@ export function LittleApp() {
               name="q"
               autoFocus
               {...ic.props}
+              role="combobox"
+              aria-expanded={rows.length > 0}
+              aria-controls="little-results"
+              aria-autocomplete="list"
+              aria-activedescendant={rows[sel] ? `little-opt-${sel}` : undefined}
               onChange={(e) => {
                 setSelKey(null);
                 ic.props.onChange(e);
@@ -241,7 +258,7 @@ export function LittleApp() {
             <SFSymbol name="xmark" size={12} weight="semibold" color="var(--ink-2)" />
           </button>
         </header>
-        <div className="little-results" role="listbox" aria-label="Results" data-testid="little-results">
+        <div id="little-results" className="little-results" role="listbox" aria-label="Results" data-testid="little-results">
           {rows.map((r, i) => {
             if (!('url' in r)) return null;
             const host = hostOf(r.url);
@@ -249,6 +266,7 @@ export function LittleApp() {
             return (
               <div
                 key={r.key}
+                id={`little-opt-${i}`}
                 role="option"
                 aria-selected={i === sel}
                 className="little-row"
@@ -274,7 +292,7 @@ export function LittleApp() {
   }
 
   return (
-    <div className="app little-app" style={vars as React.CSSProperties} data-theme={dark ? 'dark' : 'light'} data-testid="little" data-electron={isElectron || undefined} data-mac={isMac || undefined}>
+    <div className="app little-app" style={vars as React.CSSProperties} data-theme={dark ? 'dark' : 'light'} data-motion={state.settings.reduceMotion ? 'reduced' : 'full'} data-testid="little" data-electron={isElectron || undefined} data-mac={isMac || undefined}>
       <div className="grain" aria-hidden="true" />
       <header className="little-bar drag">
         <div className="little-bar-inner no-drag">
@@ -310,12 +328,13 @@ export function LittleApp() {
             <button ref={moreRef} className="icon-btn" aria-label="More" title="More" aria-haspopup="menu" aria-expanded={menu} data-active={menu || undefined} data-testid="little-open-menu" onClick={() => setMenu((m) => !m)}>
               <Ellipsis size={16} />
             </button>
-            {menu && (
+            {menuShown && (
               <>
                 <div className="little-menu-catcher" onMouseDown={() => setMenu(false)} />
                 <div
                   ref={menuRef}
                   className="menu little-menu"
+                  data-leaving={!menu || undefined}
                   role="menu"
                   onKeyDown={(e) => {
                     // Arrow keys move between the items; Home and End jump to the ends.
@@ -341,8 +360,8 @@ export function LittleApp() {
                   </button>
                   <div className="menu-sep" role="separator" />
                   <button role="menuitem" className="menu-item" onClick={pick(() => window.close())}>
-                    <span>Close window</span>
-                    <span className="menu-hint">esc</span>
+                    <span>Close Window</span>
+                    <span className="menu-hint">Esc</span>
                   </button>
                 </div>
               </>
@@ -427,7 +446,7 @@ export function LittleApp() {
           }}
         />
       )}
-      <Toasts />
+      <Toasts full />
     </div>
   );
 }

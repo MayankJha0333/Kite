@@ -248,6 +248,8 @@ export interface KiteBridge {
   /** macOS: show, hide or move the window's close/minimise/zoom buttons so they sit in the sidebar. */
   setWindowButtons(v: { visible: boolean; x: number; y: number }): void;
   onWindowState(cb: (v: { fullscreen: boolean }) => void): () => void;
+  /** The frame colour of the active Space, kept so the next launch opens on it before anything has painted. */
+  setWindowShell(color: string): void;
 
   // ---- Shields, privacy and security ----
   setPrefs(p: Prefs): void;

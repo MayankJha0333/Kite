@@ -285,6 +285,7 @@ function makeWebBridge(): KiteBridge {
     pageSource: async (url) => ({ value: { text: `<!doctype html>\n<html>\n  <head><title>${url}</title></head>\n  <body><h1>Simulated source of ${url}</h1></body>\n</html>\n`, status: 200, contentType: 'text/html', truncated: false } }),
     setWindowButtons: (v) => void hooks.windowButtons.push(v),
     onWindowState: (cb) => windowState.on(cb),
+    setWindowShell: () => undefined,
     setPrefs: (p) => {
       hooks.prefs = p;
     },

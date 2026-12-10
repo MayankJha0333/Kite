@@ -8,7 +8,7 @@
 // Mini: a compact card in the corner (the video keeps playing in its tab) with a
 // snapshot of the video, play/pause, Show video, Close and a slim slider.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowUpLeft, Maximize2, Minus, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX, X } from 'lucide-react';
 import { formatTime } from '@shared/pip';
 import { RESIZE_EDGES, type PipFrameState, type ResizeEdge } from '@shared/pipFrame';
@@ -75,6 +75,9 @@ export function PipFrameApp() {
     if (cmd.cmd === 'mute') setSt((s) => ({ ...s, muted: !s.muted }));
   };
 
+  // Kite's own Reduce Motion and speed settings, which this window has no way to read itself.
+  const motion = st.reduceMotion ? 'reduced' : 'full';
+  const speed = { '--speed': String(1 / (st.motionSpeed || 1)) } as CSSProperties;
   const time = scrub ?? st.t;
   const shown = awake || st.paused || scrub !== null || focusWithin;
   const playLabel = st.paused ? 'Play' : 'Pause';
@@ -84,7 +87,7 @@ export function PipFrameApp() {
   if (st.mode === 'mini') {
     const pct = st.d > 0 ? Math.min(100, (time / st.d) * 100) : 0;
     return (
-      <div className="pipm-wrap" data-testid="pip-frame" data-mode="mini">
+      <div className="pipm-wrap" data-testid="pip-frame" data-mode="mini" data-motion={motion} style={speed}>
         <div className="pipm" data-scrubbing={scrub !== null || undefined}>
           <div className="pipm-thumb" aria-hidden="true">
             {st.thumb ? <img src={st.thumb} alt="" draggable={false} /> : <div className="pipm-thumb-blank" />}
@@ -133,6 +136,8 @@ export function PipFrameApp() {
       className="pipd"
       data-testid="pip-frame"
       data-mode="full"
+      data-motion={motion}
+      style={speed}
       data-size={size}
       data-shown={shown || undefined}
       data-rounded={st.rounded || undefined}

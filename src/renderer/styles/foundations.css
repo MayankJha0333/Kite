@@ -411,7 +411,7 @@ kbd {
 
 /* The one focus ring: a real outline in the accent, for the keyboard only. Inside a menu
    or a row the owning surface pulls it in with outline-offset: -2px. */
-.app :where(button, [role='button'], a, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+:is(.app, .app-crash) :where(button, [role='button'], a, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
