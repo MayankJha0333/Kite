@@ -2,6 +2,7 @@
 // authentication: router admin pages, staging sites, company intranets).
 
 import { useRef, useState } from 'react';
+import { CircleAlert } from 'lucide-react';
 import type { AuthRequest } from '@shared/ipc';
 import { Field, Sheet } from './Sheet';
 
@@ -30,7 +31,7 @@ export function AuthPrompt({ request, onAnswer }: { request: AuthRequest; onAnsw
       }
     >
       <form id="auth-form" className="auth-form" onSubmit={(e) => { e.preventDefault(); answer({ user, pass }); }}>
-        {request.retry && <p className="notice danger" role="alert" data-testid="auth-retry">That name or password wasn’t accepted. Try again.</p>}
+        {request.retry && <p className="notice danger" role="alert" data-testid="auth-retry"><CircleAlert size={14} aria-hidden="true" /> <span>That name or password wasn’t accepted. Try again.</span></p>}
         {!request.secure && <p className="notice" role="status" data-testid="auth-insecure">This connection isn’t private. Anyone on the network could read what you type.</p>}
         <Field label="Username">
           <input className="input" autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} value={user} data-testid="auth-user" onChange={(e) => setUser(e.target.value)} />

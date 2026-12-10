@@ -1046,9 +1046,13 @@ select.input:disabled {
   flex: none;
 }
 
-.notice.danger,
 .import-error {
   background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* Red text on the same neutral well as every notice: signal red is never a field. */
+.notice.danger {
   color: var(--danger);
 }
 

@@ -79,4 +79,18 @@ test.describe('panels: one way in, one way out', () => {
     expect(insecure.y - (retry.y + retry.height)).toBeGreaterThanOrEqual(6);
     expect(user.y - (insecure.y + insecure.height)).toBeGreaterThanOrEqual(10);
   });
+
+  test('the sign-in error is red text on the neutral well, with an icon, not a red field', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => window.__kiteTest!.authRequest({ id: 'auth-err', host: 'router.local', realm: '', isProxy: false, secure: true, retry: true }));
+    const retry = page.getByTestId('auth-retry');
+    await expect(retry.locator('svg')).toHaveCount(1);
+    const [fill, plain] = await page.evaluate(() => {
+      const a = getComputedStyle(document.querySelector('[data-testid="auth-retry"]')!).backgroundColor;
+      const b = getComputedStyle(document.querySelector('.sheet-sub')!.parentElement!).backgroundColor;
+      return [a, b];
+    });
+    expect(fill).not.toBe(plain);
+    expect(fill).not.toMatch(/^rgba?\(\s*(1[7-9]\d|2\d\d)\s*,\s*(\d{1,2}),\s*(\d{1,2})/); // never a red plate
+  });
 });
