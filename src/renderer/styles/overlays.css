@@ -20,7 +20,7 @@
 
 /* Arc: a 0.5 pt black outer stroke, a 1 pt light inner border, R12, a blurred translucent dark fill. */
 .cb {
-  --cb-selected: color(display-p3 0.2627 0.2824 0.8118);
+  --cb-selected: var(--accent);
   display: flex;
   flex-direction: column;
   width: min(766px, 100%);
@@ -116,7 +116,7 @@
 
 .cb-row[data-on] {
   background: var(--cb-selected);
-  color: #fff;
+  color: var(--accent-ink);
 }
 
 .cb-row[data-on] :is(.cb-row-icon, .cb-row-meta, .cb-row-meta kbd) {
@@ -124,11 +124,11 @@
 }
 
 .cb-row[data-on] .cb-row-meta {
-  color: #fff;
+  color: inherit;
 }
 
 .cb-row[data-on] .cb-row-sub {
-  color: rgb(255 255 255 / 0.8);
+  color: color-mix(in srgb, var(--accent-ink) 80%, transparent);
 }
 
 .cb-row-icon {
@@ -202,8 +202,35 @@
   width: 24px;
   height: 24px;
   border-radius: 6px;
+  background: var(--accent-ink);
+  color: var(--accent);
+}
+
+/* The Kite look keeps Arc's own blue selection. */
+.app[data-look='kite'] .cb {
+  --cb-selected: color(display-p3 0.2627 0.2824 0.8118);
+}
+
+.app[data-look='kite'] .cb-row[data-on] {
+  color: #fff;
+}
+
+.app[data-look='kite'] .cb-row[data-on] .cb-row-sub {
+  color: rgb(255 255 255 / 0.8);
+}
+
+.app[data-look='kite'] .cb-go {
   background: #fff;
   color: #7075f8;
+}
+
+/* Matte Rule: only the Kite look keeps the frosted slab; other dark Spaces draw it on a plain surface. */
+.app[data-theme='dark']:not([data-look='kite']) .cb {
+  background: var(--surface-3);
+  border-color: var(--line);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--elev-3);
 }
 
 .cb-foot {
