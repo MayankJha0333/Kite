@@ -191,8 +191,15 @@ test.describe('first run', () => {
     const moving = await page.getByTestId('welcome').evaluate((el) => [...new Set(el.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName))].sort());
     expect(moving.every((n) => ['first-run-rise', 'first-run-draw', 'fade-in'].includes(n))).toBe(true);
     await page.getByTestId('welcome-next').click();
-    // Moving between steps starts nothing.
+    // A step chosen with the pointer replays a short rise; the keyboard's is instant.
+    await expect(page.getByTestId('welcome')).toHaveAttribute('data-replay', 'true');
+    const replay = await page.getByTestId('welcome').evaluate((el) => [...new Set(el.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName))]);
+    expect(replay).toContain('first-run-rise');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('welcome')).not.toHaveAttribute('data-replay', 'true');
+    await expect(page.getByTestId('welcome-look')).toBeVisible();
     expect(await page.getByTestId('welcome').evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    await page.getByTestId('welcome-back').click();
     await page.getByTestId('welcome-skip').click();
     await page.keyboard.press(`${MOD}+t`);
     await page.getByTestId('cb-input').fill('Welcome to Kite');
@@ -255,3 +262,25 @@ async function savedStateAfterChange(page: Page) {
   expect(s).not.toBeNull();
   return s;
 }
+
+test('finishing fades the first run out instead of cutting to the start page', async ({ page }) => {
+  await page.goto('/?platform=darwin&firstrun=1');
+  await page.getByTestId('welcome-skip').click();
+  await expect(page.getByTestId('welcome')).toHaveAttribute('data-leaving', 'true');
+  expect(await page.getByTestId('welcome').evaluate((el) => el.getAnimations().some((a) => (a as CSSAnimation).animationName === 'fade-out'))).toBe(true);
+  await expect(page.getByTestId('welcome')).toHaveCount(0);
+  await expect(page.getByTestId('start-input')).toBeFocused();
+});
+
+test('on a small window the default-browser question is on the last step without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 560 });
+  await page.goto('/?platform=darwin&firstrun=1');
+  await page.getByTestId('welcome-next').click();
+  await page.getByTestId('welcome-next').click();
+  await expect(page.getByTestId('welcome-look')).toBeVisible();
+  const row = (await page.getByTestId('welcome-default').boundingBox())!;
+  const foot = (await page.locator('.first-run-foot').boundingBox())!;
+  expect(row.y + row.height).toBeLessThanOrEqual(foot.y);
+  // The looks beneath it are the part that scrolls, and the footer says so.
+  await expect(page.getByTestId('welcome')).toHaveAttribute('data-overflow', 'true');
+});
