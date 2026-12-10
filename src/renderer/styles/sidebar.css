@@ -344,6 +344,8 @@ button.url-boost {
   padding: 10px 0 8px;
   scrollbar-width: none;
   mask-image: linear-gradient(to bottom, transparent, #000 8px, #000 calc(100% - 16px), transparent);
+  /* The mask's own fade lengths: a row scrolled into view lands clear of them. */
+  scroll-padding-block: 8px 16px;
 }
 
 .sb-scroll::-webkit-scrollbar {

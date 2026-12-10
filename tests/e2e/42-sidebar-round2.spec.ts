@@ -191,3 +191,20 @@ test.describe('switching Space', () => {
     expect(await fading(page)).toBe(true);
   });
 });
+
+test.describe('the list', () => {
+  test('a tab scrolled into view lands clear of the fade at the list\'s foot', async ({ page }) => {
+    await page.setViewportSize({ width: 760, height: 560 });
+    const { ids, ...state } = sidebarState({ today: 25 });
+    state.activeBySpace = { [state.spaces[0].id]: ids.today[24] };
+    await page.addInitScript(() => localStorage.setItem('kite-taught', JSON.stringify({ pinned: true, today: true })));
+    await openApp(page, { state });
+    await settledRows(page);
+    const gap = await page.evaluate(() => {
+      const r = document.querySelector('.row[data-active]')!.getBoundingClientRect();
+      const list = document.querySelector('.sb-scroll')!.getBoundingClientRect();
+      return list.bottom - r.bottom;
+    });
+    expect(gap).toBeGreaterThanOrEqual(15.5);
+  });
+});
