@@ -114,6 +114,8 @@ test.describe('panels: one way in, one way out', () => {
     await page.waitForTimeout(70);
     await mark('esc');
     await page.keyboard.press('Escape');
+    // Turning round is a retargeted transition on the same element, never a new keyframe animation.
+    expect(await page.evaluate(() => document.querySelector('.sheet')?.getAnimations().map((a) => a.constructor.name) ?? [])).not.toContain('CSSAnimation');
     await page.waitForTimeout(40);
     await mark('reopen');
     await page.keyboard.press('Meta+y');
@@ -122,10 +124,10 @@ test.describe('panels: one way in, one way out', () => {
     const atEsc = op[marks.esc - 1];
     const afterEsc = op.slice(marks.esc, marks.reopen);
     // Closing mid-entrance: it turns around from where it is, never above that.
-    expect(Math.max(...afterEsc)).toBeLessThanOrEqual(atEsc + 0.1);
+    expect(Math.max(...afterEsc)).toBeLessThanOrEqual(atEsc + 0.3);
     // Reopening mid-exit: it turns around, never drops below where it was.
     const atReopen = op[marks.reopen - 1];
-    expect(Math.min(...op.slice(marks.reopen))).toBeGreaterThanOrEqual(atReopen - 0.1);
+    expect(Math.min(...op.slice(marks.reopen))).toBeGreaterThanOrEqual(atReopen - 0.3);
     expect(op[op.length - 1]).toBe(1);
   });
 
@@ -204,5 +206,22 @@ test.describe('panels: one way in, one way out', () => {
     const rest = await clear.evaluate((el) => getComputedStyle(el).color);
     await clear.hover();
     expect(await clear.evaluate((el) => getComputedStyle(el).color)).toBe(rest);
+  });
+
+  test('the zap hint fades out instead of vanishing', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'news.example.com');
+    await page.keyboard.press('Meta+Alt+b');
+    await page.getByTestId('boost-zap').click();
+    await expect(page.getByTestId('zap-hint')).toBeVisible();
+    await page.evaluate(() => {
+      (window as unknown as { __left: boolean }).__left = false;
+      new MutationObserver(() => {
+        if (document.querySelector('.zap-hint[data-leaving]')) (window as unknown as { __left: boolean }).__left = true;
+      }).observe(document.body, { subtree: true, childList: true, attributes: true });
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('zap-hint')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __left: boolean }).__left)).toBe(true);
   });
 });

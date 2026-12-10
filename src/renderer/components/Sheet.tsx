@@ -28,6 +28,20 @@ function exitMs(): number {
   return reduce ? 120 : Math.round(140 / (s.settings.motionSpeed || 1));
 }
 
+/**
+ * Keeps a small surface drawn while it plays its exit. `on` is whether it should be shown;
+ * returns whether to draw it, and whether it is leaving (set `data-leaving` then).
+ */
+export function useExit(on: boolean): [drawn: boolean, leaving: boolean] {
+  const [drawn, setDrawn] = useState(on);
+  useEffect(() => {
+    if (on) return setDrawn(true);
+    const t = window.setTimeout(() => setDrawn(false), exitMs() + 60);
+    return () => window.clearTimeout(t);
+  }, [on]);
+  return [on || drawn, !on];
+}
+
 /** Close the open panel with its exit animation. Every in-sheet "Done" and "open this" goes through here. */
 export function closePanel() {
   const { panel, panelArg } = useKite.getState().ui;

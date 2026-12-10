@@ -9,7 +9,7 @@ import { act, getS, setUi, toast, useKite } from '../store';
 import { bridge, now } from '../platform';
 import { setBoostHook, undoable } from '../commands';
 import { surface } from '../surfaces';
-import { Sheet, Field, Toggle, closePanel } from './Sheet';
+import { Sheet, Field, Toggle, closePanel, useExit } from './Sheet';
 import { SiteIcon } from './SiteIcon';
 import { Caps } from './Settings';
 
@@ -45,10 +45,10 @@ export async function zapElement(boostId: ID) {
 }
 
 export function ZapHint() {
-  const on = useKite((st) => st.ui.zapping);
-  if (!on) return null;
+  const [drawn, leaving] = useExit(useKite((st) => st.ui.zapping));
+  if (!drawn) return null;
   return (
-    <div className="zap-hint" role="status" data-testid="zap-hint">
+    <div className="zap-hint" role="status" data-testid="zap-hint" data-leaving={leaving || undefined}>
       <Crosshair size={14} aria-hidden="true" /> Click anything on the page to hide it. <kbd className="kbd">esc</kbd> to stop
     </div>
   );

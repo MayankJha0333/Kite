@@ -5,7 +5,7 @@ import { AlertTriangle, ExternalLink, Settings2, Trash2 } from 'lucide-react';
 import { SOURCE_LABEL, agoText, type ExtensionInfo } from '@shared/extensions';
 import { bridge } from '../platform';
 import { toast } from '../store';
-import { Toggle } from './Sheet';
+import { Toggle, useExit } from './Sheet';
 import { openExtensionPage, showExtensionPopup } from '../extensions';
 import { ExtIcon, VerdictChip } from './ExtensionParts';
 
@@ -38,6 +38,7 @@ function UpdateStrip({ x, update }: { x: ExtensionInfo; update: NonNullable<Exte
 
 export function ExtensionCard({ x, onDetails, fresh }: { x: ExtensionInfo; onDetails: () => void; fresh?: boolean }) {
   const [removing, setRemoving] = useState(false);
+  const [confirmDrawn, confirmLeaving] = useExit(removing);
   // The keyboard keeps its place: Keep takes focus when the question opens, the trash button gets it back when it closes.
   const keepRef = useRef<HTMLButtonElement>(null);
   const trashRef = useRef<HTMLButtonElement>(null);
@@ -63,20 +64,23 @@ export function ExtensionCard({ x, onDetails, fresh }: { x: ExtensionInfo; onDet
         x.verdict && x.verdict.level !== 'works' && <div className="ext-card-status"><VerdictChip verdict={x.verdict} /></div>
       )}
       {x.pendingUpdate && <UpdateStrip x={x} update={x.pendingUpdate} />}
-      {removing ? (
-        <div className="ext-confirm" role="alertdialog" aria-label={`Remove ${x.name}?`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setRemoving(false); } }}>
-          <span className="muted">Remove “{x.name}” and everything it has saved?</span>
-          <button ref={keepRef} className="btn small" onClick={() => setRemoving(false)}>Keep</button>
-          <button className="btn small danger" data-testid="ext-remove-confirm" onClick={async () => { await bridge.extensionRemove(x.id); toast(`“${x.name}” removed, with its data`); }}>Remove</button>
-        </div>
-      ) : (
-        <div className="ext-card-foot">
-          <button className="btn small ghost" data-testid="ext-details" onClick={onDetails}>Details</button>
-          {x.enabled && x.hasPopup && <button className="btn small ghost" data-testid="ext-open" onClick={(e) => showExtensionPopup(x, e.currentTarget)}><ExternalLink size={12} /> Open</button>}
-          {x.enabled && x.hasOptions && <button className="btn small ghost" data-testid="ext-options" onClick={() => openExtensionPage(x, 'options')}><Settings2 size={12} /> Options</button>}
-          <button ref={trashRef} className="icon-btn small ext-remove" data-testid="ext-remove" aria-label={`Remove ${x.name}`} title="Remove" onClick={() => setRemoving(true)}><Trash2 size={13} /></button>
-        </div>
-      )}
+      <div className="ext-swap">
+        {confirmDrawn && (
+          <div className="ext-confirm" data-leaving={confirmLeaving || undefined} role="alertdialog" aria-label={`Remove ${x.name}?`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setRemoving(false); } }}>
+            <span className="muted">Remove “{x.name}” and everything it has saved?</span>
+            <button ref={keepRef} className="btn small" onClick={() => setRemoving(false)}>Keep</button>
+            <button className="btn small danger" data-testid="ext-remove-confirm" onClick={async () => { await bridge.extensionRemove(x.id); toast(`“${x.name}” removed, with its data`); }}>Remove</button>
+          </div>
+        )}
+        {!removing && (
+          <div className="ext-card-foot">
+            <button className="btn small ghost" data-testid="ext-details" onClick={onDetails}>Details</button>
+            {x.enabled && x.hasPopup && <button className="btn small ghost" data-testid="ext-open" onClick={(e) => showExtensionPopup(x, e.currentTarget)}><ExternalLink size={12} /> Open</button>}
+            {x.enabled && x.hasOptions && <button className="btn small ghost" data-testid="ext-options" onClick={() => openExtensionPage(x, 'options')}><Settings2 size={12} /> Options</button>}
+            <button ref={trashRef} className="icon-btn small ext-remove" data-testid="ext-remove" aria-label={`Remove ${x.name}`} title="Remove" onClick={() => setRemoving(true)}><Trash2 size={13} /></button>
+          </div>
+        )}
+      </div>
     </article>
   );
 }

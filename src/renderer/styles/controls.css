@@ -1511,7 +1511,20 @@ select.input:disabled {
   color: var(--ink);
   translate: -50% 0;
   pointer-events: none;
-  animation: arrive var(--t-pop) var(--ease-out);
+  transition: opacity var(--t-pop) var(--ease-out), transform var(--t-pop) var(--ease-out);
+}
+
+@starting-style {
+  .zap-hint {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+.zap-hint[data-leaving] {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition-duration: var(--t-exit);
 }
 
 /* ==== Link routing ============================================================ */
@@ -2279,7 +2292,32 @@ select.input:disabled {
   margin-top: auto;
   padding-top: 8px;
   border-top: 1px solid var(--line);
-  animation: arrive var(--t-pop) var(--ease-out);
+  transition: opacity var(--t-pop) var(--ease-out), transform var(--t-pop) var(--ease-out);
+}
+
+@starting-style {
+  .ext-confirm {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+.ext-confirm[data-leaving] {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition-duration: var(--t-exit);
+  pointer-events: none;
+}
+
+/* The question and the buttons it replaces share one cell, so the card does not jump while it fades. */
+.ext-swap {
+  display: grid;
+  margin-top: auto;
+}
+
+.ext-swap > * {
+  grid-area: 1 / 1;
+  margin-top: 0;
 }
 
 .ext-confirm > .muted {
