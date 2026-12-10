@@ -41,3 +41,22 @@ test.describe('little window toast', () => {
     }).toBe(450);
   });
 });
+
+test.describe('interface sounds', () => {
+  test('the audio context is built while idle, before the first sound needs it', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __ctxMade: number; AudioContext: typeof AudioContext };
+      w.__ctxMade = 0;
+      const Real = w.AudioContext;
+      w.AudioContext = class extends Real {
+        constructor() {
+          super();
+          w.__ctxMade++;
+        }
+      };
+    });
+    await openApp(page);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __ctxMade: number }).__ctxMade), { timeout: 6000 }).toBe(1);
+    expect(await page.evaluate(() => window.__kiteSounds)).toEqual([]);
+  });
+});
