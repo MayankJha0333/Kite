@@ -14,6 +14,12 @@
   animation: fade-in calc(var(--dur, 220ms) * 1.1) var(--ease-out);
 }
 
+/* First run: "Color | Picture" is as wide as "Auto | Light | Dark" above it, not the whole column. */
+.first-run .segmented[data-testid='theme-tab'] {
+  width: max-content;
+  align-self: flex-start;
+}
+
 .kite-page:focus {
   outline: none;
 }
@@ -838,6 +844,10 @@ fieldset.adb-group {
   box-shadow: var(--elev-1);
   cursor: grab;
   touch-action: none;
+}
+
+.cf-dot[data-covered] {
+  translate: 0 12px;
 }
 
 .cf-dot:active {

@@ -5,7 +5,7 @@
 // make it. Settings › Appearance and the Space editor show all of it; Customize and the
 // first-run look step show the tabs alone (PresetPicker).
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Minus, Plus } from 'lucide-react';
 import { FIELD, HUE_SPAN, MAX_DOTS, THEME_PRESETS, addedDot, clampUnit, colourAt, dotsOf, dotsPatch, fieldOf, grainOf, grainPatch, nudge, photoPatch, presetOf, presetPatch, type FieldPoint, type FieldState } from '@shared/spaceTheme';
 import { BACKDROPS, backdropPatch } from '@shared/backdrops';
@@ -19,6 +19,9 @@ import { Segmented, Slider } from './Sheet';
 const useTheme = (spaceId: ID) => useKite((st) => st.s.spaces.find((x) => x.id === spaceId)?.theme);
 const setTheme = (spaceId: ID, patch: Partial<SpaceTheme>) => act((d) => setSpaceTheme(d, spaceId, patch));
 const hasPicture = (t: SpaceTheme) => !!t.backdrop || !!t.photo;
+
+/** A dot's width in px (settings.css .cf-dot): closer than this and two dots overlap. */
+const DOT_SIZE = 24;
 
 /** How far an arrow key moves a dot (a fraction of the field), and with Shift held. */
 const STEP = 0.02;
@@ -84,6 +87,9 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
   const [chosen, setChosen] = useState(0);
   const [drag, setDrag] = useState<{ i: number; p: FieldPoint } | null>(null);
   const field = useRef<HTMLDivElement>(null);
+  // The field's size is needed to tell when two dots touch, so draw once more after it exists.
+  const [, measured] = useState(false);
+  useEffect(() => measured(true), []);
   const frame = useRef(0);
   const pending = useRef<{ i: number; p: FieldPoint } | null>(null);
   /** The dot under the finger and how far the finger is from its centre, so a press alone moves nothing. */
@@ -167,6 +173,9 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
       >
         {dots.map((c, i) => {
           const p = drag?.i === i ? drag.p : fs.points[i];
+          // A dot that lands on an earlier one steps down by its radius so both stay visible (not while one is dragged).
+          const box = field.current?.getBoundingClientRect();
+          const covered = !drag && !!box && fs.points.slice(0, i).some((q) => Math.hypot((q.x - p.x) * box.width, (q.y - p.y) * box.height) < DOT_SIZE);
           return (
             <button
               key={i}
@@ -181,6 +190,7 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
               data-dot={i}
               data-on={at === i || undefined}
               data-testid={`colour-dot-${i}`}
+              data-covered={covered || undefined}
               style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, backgroundColor: drag?.i === i ? colourAt(drag.p, fs.vivid) : c }}
               onPointerDown={(e) => {
                 e.stopPropagation();
