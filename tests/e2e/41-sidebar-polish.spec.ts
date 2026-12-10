@@ -282,3 +282,33 @@ test('the Space switcher is one Tab stop and the arrow keys move between Spaces'
   await expect(page.getByTestId('space-name')).toHaveText('Home');
   await expect(page.locator('[data-space-dot][data-active]')).toBeFocused();
 });
+
+test.describe('sidebar timing', () => {
+  test('a row\'s hover fill answers at once; the way out eases', async ({ page }) => {
+    const ids = await seeded(page, { today: 3 });
+    const row = page.getByTestId(`row-${ids.today[2]}`);
+    await row.hover();
+    const hovered = await row.evaluate((el) => getComputedStyle(el).transitionDuration.split(',')[0].trim());
+    expect(parseFloat(hovered)).toBe(0);
+    await page.mouse.move(600, 400);
+    await expect.poll(() => row.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration.split(',')[0]))).toBeGreaterThan(0);
+  });
+
+  test('a Favorite tile sinks under a press', async ({ page }) => {
+    const ids = await seeded(page, { favorites: 2 });
+    const tile = page.getByTestId(`fav-${ids.favorites[1]}`);
+    const b = (await tile.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await expect.poll(() => tile.evaluate((el) => getComputedStyle(el).transform)).toMatch(/matrix\(0\.9/);
+    await page.mouse.up();
+  });
+
+  test('the sidebar\'s slide follows Settings → Motion speed', async ({ page }) => {
+    await seeded(page);
+    const dur = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.sidebar')!).transitionDuration.split(',')[0]));
+    const normal = await dur();
+    await page.evaluate(() => document.querySelector<HTMLElement>('.app')!.style.setProperty('--speed', '3'));
+    expect(await dur()).toBeCloseTo(normal * 3, 2);
+  });
+});

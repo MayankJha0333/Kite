@@ -18,7 +18,7 @@
   /* Arc: everything in the sidebar lies in a 212pt column, 8pt from the edge on each side. */
   padding: 0 8px 7px 8px;
   /* Showing and hiding the sidebar: it slides in about 0.1s with no overshoot (Arc's firmFast, a little quicker); the page takes the room at once. */
-  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.7) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.7) var(--spring-firmFast, ease-out);
+  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.7 * var(--speed, 1)) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.7 * var(--speed, 1)) var(--spring-firmFast, ease-out);
 }
 
 .app[data-side='right'] .sidebar {
@@ -44,7 +44,7 @@
 /* Leaving is quicker than arriving, and it slides under the page card (z-index 1), never over it. */
 .app[data-collapsed]:not([data-sidebar-peek]) .sidebar {
   z-index: 0;
-  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.6) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.6) var(--spring-firmFast, ease-out);
+  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.6 * var(--speed, 1)) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.6 * var(--speed, 1)) var(--spring-firmFast, ease-out);
 }
 
 /* The hidden sidebar, brought out by the pointer at the window's edge: a floating sheet of
@@ -66,7 +66,7 @@
   -webkit-backdrop-filter: blur(24px) saturate(1.2);
   backdrop-filter: blur(24px) saturate(1.2);
   box-shadow: none;
-  transition: transform var(--spring-firm-dur, 250ms) var(--spring-firm, ease-out), opacity var(--spring-firm-dur, 250ms) var(--spring-firm, ease-out);
+  transition: transform calc(var(--spring-firm-dur, 250ms) * var(--speed, 1)) var(--spring-firm, ease-out), opacity calc(var(--spring-firm-dur, 250ms) * var(--speed, 1)) var(--spring-firm, ease-out);
 }
 
 .app[data-side='right'][data-sidebar-peek] .sidebar {
@@ -395,6 +395,8 @@ button.url-boost {
   border-radius: var(--r-md);
   background-color: var(--fill-field);
   cursor: default;
+  /* A tile gives under a press, like the buttons beside it (0.97), and eases back. */
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 .fav:hover {
@@ -403,6 +405,8 @@ button.url-boost {
 
 .fav:active {
   background-image: linear-gradient(var(--fill-press), var(--fill-press));
+  transform: scale(0.97);
+  transition-duration: var(--t-fast);
 }
 
 .fav[data-active] {
@@ -638,19 +642,20 @@ body.dragging .pin-slot {
   letter-spacing: var(--arc-tracking);
   text-align: left;
   cursor: default;
-  /* The fill fades in over 0.1s; letting go of a press springs back (response 0.2, damping 0.5). */
-  transition: background-color 0.1s ease-out, transform var(--spring-rowPress-dur, 250ms) var(--spring-rowPress, ease-out);
+  /* The fill answers at once (see :hover) and fades only on the way out; letting go of a press springs back (response 0.2, damping 0.5). */
+  transition: background-color var(--t-fast) var(--ease-out), transform calc(var(--spring-rowPress-dur, 250ms) * var(--speed, 1)) var(--spring-rowPress, ease-out);
 }
 
 .row:hover {
   background-color: var(--fill-hover);
+  transition-duration: var(--t-instant), calc(var(--spring-rowPress-dur, 250ms) * var(--speed, 1));
 }
 
 /* Pressed (scale 0.992 about the centre), unless the press is on one of the row's own buttons. */
 .row:active:not(:has(.row-btn:active)) {
   background-color: var(--fill-press);
   transform: scale(0.992);
-  transition: background-color 0.1s ease-out, transform 0.05s ease-out;
+  transition: background-color var(--t-instant), transform calc(50ms * var(--speed, 1)) var(--ease-out);
 }
 
 .row[data-active] {
@@ -1170,7 +1175,7 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
 .sb-footer > .icon-btn[data-testid='btn-settings'] {
   flex: none;
   opacity: 0;
-  transition: opacity 0.1s ease-out;
+  transition: opacity var(--t-fast) var(--ease-out);
 }
 
 .sb-footer:is(:hover, :focus-within) > .icon-btn[data-testid='btn-settings'],
