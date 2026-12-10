@@ -128,7 +128,8 @@
 }
 
 .cb-row[data-on] .cb-row-sub {
-  color: color-mix(in srgb, var(--accent-ink) 80%, transparent);
+  color: var(--accent-ink);
+  font-weight: var(--fw-regular);
 }
 
 .cb-row-icon {
