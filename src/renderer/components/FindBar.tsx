@@ -55,8 +55,8 @@ export function FindBar() {
         />
         <span className="find-count" data-testid="find-count" aria-live="polite">{count}</span>
       </label>
-      <button className="icon-btn" aria-label="Previous match" title="Previous match (⇧↩)" disabled={!q} onClick={() => h()?.find(q, false)}><ChevronUp size={16} /></button>
-      <button className="icon-btn" aria-label="Next match" title="Next match (↩)" disabled={!q} onClick={() => h()?.find(q, true)}><ChevronDown size={16} /></button>
+      <button className="icon-btn" aria-label="Previous match" title="Previous match (⇧↩)" disabled={!q || none} onClick={() => h()?.find(q, false)}><ChevronUp size={16} /></button>
+      <button className="icon-btn" aria-label="Next match" title="Next match (↩)" disabled={!q || none} onClick={() => h()?.find(q, true)}><ChevronDown size={16} /></button>
       <button className="icon-btn" aria-label="Close find" title="Close (esc)" onClick={close}><X size={16} /></button>
     </div>
   );

@@ -1310,11 +1310,17 @@ body.resizing .split-divider::after {
   width: 1%;
   padding: 0 12px 0 16px;
   background: var(--card);
-  color: var(--ink-4);
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   text-align: right;
   vertical-align: top;
   user-select: none;
+}
+
+/* Only the rows in view are laid out and painted. */
+.source-table tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(18px * var(--scale, 1));
 }
 
 .source-code {

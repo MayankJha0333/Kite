@@ -5,9 +5,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { RotateCw, Copy, WrapText } from 'lucide-react';
 import { bridge } from '../platform';
 import { toast } from '../store';
+import { PageThread } from './WebSurface';
 import { displayUrl } from '@shared/url';
 
 type Fetched = { text: string; status: number; contentType: string; truncated: boolean };
+/** A page's first lines are drawn at once; the rest follow in the browser's idle time, so a huge source never freezes the window. */
+const FIRST_LINES = 1500;
+const MORE_LINES = 2000;
+
 /** Sources already fetched this session (a tab shows the same source again instantly). */
 const cache = new Map<string, Fetched>();
 
@@ -34,6 +39,18 @@ export function SourceView({ url, partition }: { url: string; partition: string 
   }, [url, partition, seq]);
 
   const lines = useMemo(() => (data ? data.text.replace(/\r\n?/g, '\n').split('\n') : []), [data]);
+  const [shown, setShown] = useState(FIRST_LINES);
+  useEffect(() => setShown(FIRST_LINES), [lines]);
+  useEffect(() => {
+    if (shown >= lines.length) return;
+    const more = () => setShown((n) => Math.min(lines.length, n + MORE_LINES));
+    if (typeof requestIdleCallback !== 'function') {
+      const t = setTimeout(more, 16);
+      return () => clearTimeout(t);
+    }
+    const h = requestIdleCallback(more, { timeout: 200 });
+    return () => cancelIdleCallback(h);
+  }, [shown, lines]);
 
   return (
     <div className="source" data-testid="source-view" data-wrap={wrap || undefined}>
@@ -55,13 +72,13 @@ export function SourceView({ url, partition }: { url: string; partition: string 
           <button className="btn" onClick={() => { cache.delete(url); setSeq((n) => n + 1); }}>Try again</button>
         </div>
       )}
-      {!error && !data && <div className="source-wait muted">Fetching the source…</div>}
+      <PageThread loading={!error && !data} />
       {data?.truncated && <p className="notice">This page is larger than 4 MB; only the first part is shown.</p>}
       {data && (
         <div className="source-scroll">
           <table className="source-table" data-testid="source-text">
             <tbody>
-              {lines.map((l, i) => (
+              {lines.slice(0, shown).map((l, i) => (
                 <tr key={i}>
                   <td className="source-ln">{i + 1}</td>
                   <td className="source-code">{l || ' '}</td>
