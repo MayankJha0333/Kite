@@ -550,6 +550,11 @@ select.input:disabled {
   box-shadow: none;
 }
 
+/* Ticked, it still answers the pointer: the same darkening layer as the switch and the primary button. */
+.checkbox:is(:checked, :indeterminate):hover {
+  background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
+}
+
 /* The tick: two sides of a small box, turned. */
 .checkbox:checked::after {
   content: '';
@@ -834,6 +839,18 @@ select.input:disabled {
 
 .list-row-actions {
   opacity: 0;
+}
+
+/* Hidden actions take no room: on hover they sit where the time was, and the time steps aside. */
+.list-row > .list-row-actions:not([data-shown]) {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.list-row:has(> .list-row-actions:not([data-shown])):is(:hover, :focus-within) .list-row-aside {
+  visibility: hidden;
 }
 
 .list-row:hover > .list-row-actions,
@@ -1726,7 +1743,6 @@ select.input:disabled {
 
 .ext-card-meta {
   display: flex;
-  gap: 0 6px;
   min-width: 0;
   margin: 0;
   color: var(--ink-3);
@@ -1744,7 +1760,7 @@ select.input:disabled {
 
 .ext-card-meta > span + span::before {
   content: '·';
-  margin-right: 6px;
+  margin-inline: 6px;
 }
 
 .ext-card-status {
