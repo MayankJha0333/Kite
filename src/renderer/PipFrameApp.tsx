@@ -1,8 +1,9 @@
-// Kite's floating video controls, laid out the way Arc's floating video is: round
-// corner buttons (Close, Minimize) top-left, a "Back to Tab" pill top-right, play with
-// 10-second skips whose arrows turn when pressed in the middle, and a scrubber bar with
-// the time, a time label that follows the knob while you drag, and a speaker button.
-// Small videos drop the skips, the total time and the pill's words (Arc's size classes).
+// Kite's floating video controls, laid out the way Arc's floating video is: a top bar
+// with Back to Tab on the left, the site in the middle, and Minimize and Close on the
+// right; a bare play/pause with 15-second skips whose arrows turn when pressed in the
+// middle; and a slim scrubber along the bottom with the time riding above the knob and
+// a speaker button. Small videos drop the skips, the total time and the buttons' words
+// (Arc's size classes).
 // Drag the video to move it; drag an edge or corner to resize it.
 // Mini: a compact card in the corner (the video keeps playing in its tab) with a
 // snapshot of the video, play/pause, Show video, Close and a slim slider.
@@ -13,6 +14,8 @@ import { formatTime } from '@shared/pip';
 import { RESIZE_EDGES, type PipFrameState, type ResizeEdge } from '@shared/pipFrame';
 import { bridge } from './platform';
 
+/** Seconds the skip buttons and the arrow keys jump. */
+const SKIP_SECONDS = 15;
 const HIDE_AFTER_MS = 2200;
 /** Below this width (or height) the controls switch to their compact layout. */
 const COMPACT = { width: 340, height: 190 } as const;
@@ -146,7 +149,7 @@ export function PipFrameApp() {
           media({ cmd: 'toggle' });
         } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && st.d > 0) {
           e.preventDefault();
-          media({ cmd: 'skip', by: e.key === 'ArrowLeft' ? -10 : 10 });
+          media({ cmd: 'skip', by: e.key === 'ArrowLeft' ? -SKIP_SECONDS : SKIP_SECONDS });
         }
       }}
       onPointerDown={(e) => {
@@ -160,44 +163,58 @@ export function PipFrameApp() {
     >
       <div className="pipd-ring" />
 
-      {/* Top bar: round corner buttons on the left, the "Back to Tab" pill on the right. */}
-      <div className="pipd-corner">
-        <button className="pipd-round pipd-close" data-testid="pip-frame-close" aria-label="Close" title="Close" onClick={() => bridge.pipFrameAction('close')}>
-          <X size={12} strokeWidth={2.6} />
+      {/* Top bar: Back to Tab on the left, the site in the middle, Minimize and Close on the right. */}
+      <div className="pipd-top">
+        <button className="pipd-chip" data-testid="pip-frame-back" aria-label="Back to Tab" title="Back to Tab" onClick={() => bridge.pipFrameAction('back')}>
+          <ArrowUpLeft size={14} strokeWidth={2.4} />
+          <span className="pipd-chip-label">Back to Tab</span>
         </button>
-        <button className="pipd-round" data-testid="pip-frame-minimize" aria-label="Minimize to mini player" title="Minimize to mini player" onClick={() => bridge.pipFrameAction('minimize')}>
-          <Minus size={12} strokeWidth={2.6} />
-        </button>
+        {st.host && (
+          <span className="pipd-host" data-testid="pip-host">
+            {st.host}
+          </span>
+        )}
+        <div className="pipd-top-end">
+          <button className="pipd-chip" data-testid="pip-frame-minimize" aria-label="Minimize to mini player" title="Minimize to mini player" onClick={() => bridge.pipFrameAction('minimize')}>
+            <Minus size={14} strokeWidth={2.4} />
+            <span className="pipd-chip-label">Minimize</span>
+          </button>
+          <button className="pipd-chip" data-testid="pip-frame-close" aria-label="Close" title="Close" onClick={() => bridge.pipFrameAction('close')}>
+            <X size={14} strokeWidth={2.4} />
+            <span className="pipd-chip-label">Close</span>
+          </button>
+        </div>
       </div>
-      <button className="pipd-back" data-testid="pip-frame-back" aria-label="Back to Tab" title="Back to Tab" onClick={() => bridge.pipFrameAction('back')}>
-        <ArrowUpLeft size={13} strokeWidth={2.4} />
-        <span className="pipd-back-label">Back to Tab</span>
-      </button>
 
       <div className="pipd-center">
         {st.d > 0 && (
-          <SkipButton by={-10} testId="pip-back10" label="Back 10 seconds" onSkip={() => media({ cmd: 'skip', by: -10 })} />
+          <SkipButton by={-SKIP_SECONDS} testId="pip-skip-back" label={`Back ${SKIP_SECONDS} seconds`} onSkip={() => media({ cmd: 'skip', by: -SKIP_SECONDS })} />
         )}
         <button className="pipd-play" data-testid="pip-play" aria-label={playLabel} title={playLabel} onClick={() => media({ cmd: 'toggle' })}>
-          <PlayIcon size={22} fill="currentColor" strokeWidth={0} />
+          <svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">
+            {st.paused ? (
+              <path d="M20 9 L20 55 L54 32 Z" stroke="currentColor" strokeWidth="8" strokeLinejoin="round" />
+            ) : (
+              <>
+                <rect x="13" y="0" width="11" height="64" rx="5.5" />
+                <rect x="40" y="0" width="11" height="64" rx="5.5" />
+              </>
+            )}
+          </svg>
         </button>
-        {st.d > 0 && <SkipButton by={10} testId="pip-fwd10" label="Forward 10 seconds" onSkip={() => media({ cmd: 'skip', by: 10 })} />}
+        {st.d > 0 && (
+          <SkipButton by={SKIP_SECONDS} testId="pip-skip-fwd" label={`Forward ${SKIP_SECONDS} seconds`} onSkip={() => media({ cmd: 'skip', by: SKIP_SECONDS })} />
+        )}
       </div>
 
       <div className="pipd-bottom">
-        <span className="pipd-time" data-testid="pip-time">
-          {formatTime(time)}
-        </span>
         {st.d > 0 ? (
-          <>
-            <Seek t={time} d={st.d} pct={Math.min(100, (time / st.d) * 100)} scrubbing={scrub !== null} onScrub={setScrub} onSeek={(t) => media({ cmd: 'seek', t })} />
-            <span className="pipd-time pipd-total">{formatTime(st.d)}</span>
-          </>
+          <Seek t={time} d={st.d} pct={Math.min(100, (time / st.d) * 100)} scrubbing={scrub !== null} label onScrub={setScrub} onSeek={(t) => media({ cmd: 'seek', t })} />
         ) : (
           <span className="pipd-live">Live</span>
         )}
         <button className="pipd-mute" data-testid="pip-mute" aria-label={muteLabel} title={muteLabel} aria-pressed={!!st.muted} onClick={() => media({ cmd: 'mute' })}>
-          {st.muted ? <VolumeX size={14} strokeWidth={2.2} /> : <Volume2 size={14} strokeWidth={2.2} />}
+          {st.muted ? <VolumeX size={15} strokeWidth={2.2} /> : <Volume2 size={15} strokeWidth={2.2} />}
         </button>
       </div>
 
@@ -209,7 +226,7 @@ export function PipFrameApp() {
   );
 }
 
-/** Skip 10 seconds: the arrow turns a little each time you press it. */
+/** Skip back or forward: the arrow turns a little each time you press it. */
 function SkipButton({ by, testId, label, onSkip }: { by: number; testId: string; label: string; onSkip: () => void }) {
   const [turns, setTurns] = useState(0);
   return (
@@ -224,7 +241,7 @@ function SkipButton({ by, testId, label, onSkip }: { by: number; testId: string;
       }}
     >
       <span className="pipd-skip-arrow" key={turns} data-spin={turns > 0 ? (by < 0 ? 'back' : 'fwd') : undefined}>
-        {by < 0 ? <RotateCcw size={18} strokeWidth={2} /> : <RotateCw size={18} strokeWidth={2} />}
+        {by < 0 ? <RotateCcw strokeWidth={2.25} /> : <RotateCw strokeWidth={2.25} />}
       </span>
       <span className="pipd-skip-n">{Math.abs(by)}</span>
     </button>
@@ -232,7 +249,7 @@ function SkipButton({ by, testId, label, onSkip }: { by: number; testId: string;
 }
 
 /** The slider: drag (or click) to jump to any moment — e.g. back to where you were. */
-function Seek({ t, d, pct, scrubbing, onScrub, onSeek }: { t: number; d: number; pct: number; scrubbing?: boolean; onScrub: (t: number | null) => void; onSeek: (t: number) => void }) {
+function Seek({ t, d, pct, scrubbing, label, onScrub, onSeek }: { t: number; d: number; pct: number; scrubbing?: boolean; label?: boolean; onScrub: (t: number | null) => void; onSeek: (t: number) => void }) {
   const lastSent = useRef(0);
   const dragging = useRef(false);
   const end = (e: React.PointerEvent<HTMLInputElement>) => {
@@ -241,15 +258,17 @@ function Seek({ t, d, pct, scrubbing, onScrub, onSeek }: { t: number; d: number;
     onSeek(Number(e.currentTarget.value));
     onScrub(null);
   };
+  const at = Math.max(0, Math.min(100, pct));
   return (
     <div className="pipd-seek" data-scrubbing={scrubbing || undefined}>
       <div className="pipd-track">
         <div className="pipd-fill" style={{ width: `${Math.max(0, pct)}%` }} />
       </div>
-      {/* While you drag, the time you'd land on rides above the knob. */}
-      {scrubbing && (
-        <span className="pipd-scrub-label" data-testid="pip-scrub-label" style={{ left: `${Math.max(0, Math.min(100, pct))}%` }}>
-          {formatTime(t)}
+      {/* Full mode: the time (and total) rides above the knob while you hover or drag. */}
+      {label && (
+        <span className="pipd-scrub-label" style={{ left: `${at}%`, translate: `-${at}% 0` }}>
+          <span data-testid="pip-time">{formatTime(t)}</span>
+          <span className="pipd-total"> / {formatTime(d)}</span>
         </span>
       )}
       <input
