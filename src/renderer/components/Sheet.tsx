@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { setUi, useKite } from '../store';
+import { motionScale } from '../theme';
 import { playSound } from '../sound';
 
 // The sheet (Archive, History, Boosts, the Space editor…) and the shared controls that
@@ -25,7 +26,7 @@ function exitMs(): number {
   const { s } = useKite.getState();
   const reduce = s.settings.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   // Reduced: a plain fade, as long as motion.css's 120ms transition.
-  return reduce ? 120 : Math.round(140 / (s.settings.motionSpeed || 1));
+  return reduce ? 120 : Math.round(140 * motionScale(s.settings));
 }
 
 /**

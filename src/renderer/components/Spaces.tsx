@@ -9,7 +9,7 @@ import { actions, resetSpaceTabsCmd, undoable, switchSpaceCmd } from '../command
 import { togglePinnedSection } from '@shared/ops';
 import { openMenu } from './ContextMenu';
 import { DropZone } from '../dnd';
-import { Sheet, Field, Toggle } from './Sheet';
+import { Sheet, Field, Toggle, closePanel } from './Sheet';
 import { themeVars } from '../theme';
 import { useImageUrl } from '../images';
 import { useSystemDark } from '../systemDark';
@@ -374,7 +374,7 @@ export function SpaceEditor({ id }: { id: ID }) {
             </button>
           )}
           <span className="spacer" />
-          <button className="btn primary" data-testid="space-done" onClick={() => (keepFresh(), setUi({ panel: null }))}>
+          <button className="btn primary" data-testid="space-done" onClick={() => (keepFresh(), closePanel())}>
             Done
           </button>
         </>
@@ -392,7 +392,7 @@ export function SpaceEditor({ id }: { id: ID }) {
           defaultValue={space.name}
           autoFocus
           onChange={(e) => act((d) => updateSpace(d, id, { name: e.target.value }))}
-          onKeyDown={(e) => e.key === 'Enter' && (keepFresh(), setUi({ panel: null }))}
+          onKeyDown={(e) => e.key === 'Enter' && (keepFresh(), closePanel())}
         />
       </Field>
 

@@ -18,7 +18,7 @@
   /* Arc: everything in the sidebar lies in a 212pt column, 8pt from the edge on each side. */
   padding: 0 8px 7px 8px;
   /* Showing and hiding the sidebar: it slides in about 0.1s with no overshoot (Arc's firmFast, a little quicker); the page takes the room at once. */
-  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.7 * var(--speed, 1)) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.7 * var(--speed, 1)) var(--spring-firmFast, ease-out);
+  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.7) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.7) var(--spring-firmFast, ease-out);
 }
 
 .app[data-side='right'] .sidebar {
@@ -44,7 +44,7 @@
 /* Leaving is quicker than arriving, and it slides under the page card (z-index 1), never over it. */
 .app[data-collapsed]:not([data-sidebar-peek]) .sidebar {
   z-index: 0;
-  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.6 * var(--speed, 1)) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.6 * var(--speed, 1)) var(--spring-firmFast, ease-out);
+  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.6) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.6) var(--spring-firmFast, ease-out);
 }
 
 /* The hidden sidebar, brought out by the pointer at the window's edge: a floating sheet of
@@ -66,7 +66,7 @@
   -webkit-backdrop-filter: blur(24px) saturate(1.2);
   backdrop-filter: blur(24px) saturate(1.2);
   box-shadow: none;
-  transition: transform calc(var(--spring-firm-dur, 250ms) * var(--speed, 1)) var(--spring-firm, ease-out), opacity calc(var(--spring-firm-dur, 250ms) * var(--speed, 1)) var(--spring-firm, ease-out);
+  transition: transform var(--spring-firm-dur, 250ms) var(--spring-firm, ease-out), opacity var(--spring-firm-dur, 250ms) var(--spring-firm, ease-out);
 }
 
 .app[data-side='right'][data-sidebar-peek] .sidebar {
@@ -643,12 +643,12 @@ body.dragging .pin-slot {
   text-align: left;
   cursor: default;
   /* The fill answers at once (see :hover) and fades only on the way out; letting go of a press springs back (response 0.2, damping 0.5). */
-  transition: background-color var(--t-fast) var(--ease-out), transform calc(var(--spring-rowPress-dur, 250ms) * var(--speed, 1)) var(--spring-rowPress, ease-out);
+  transition: background-color var(--t-fast) var(--ease-out), transform var(--spring-rowPress-dur, 250ms) var(--spring-rowPress, ease-out);
 }
 
 .row:hover {
   background-color: var(--fill-hover);
-  transition-duration: var(--t-instant), calc(var(--spring-rowPress-dur, 250ms) * var(--speed, 1));
+  transition-duration: var(--t-instant), var(--spring-rowPress-dur, 250ms);
 }
 
 /* Pressed (scale 0.992 about the centre), unless the press is on one of the row's own buttons. */

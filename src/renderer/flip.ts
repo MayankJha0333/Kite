@@ -17,6 +17,7 @@
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useKite } from './store';
+import { motionScale } from './theme';
 
 // The same curves and times as --ease-in-out / --t-move and --ease-out / --t-pop in
 // foundations.css (the Web Animations API cannot read them from there).
@@ -54,7 +55,7 @@ function reduceMotion(): boolean {
 
 /** How fast the user asked animations to run (Settings → Motion). */
 function speed(): number {
-  return 1 / (useKite.getState().s.settings.motionSpeed || 1);
+  return motionScale(useKite.getState().s.settings);
 }
 
 /**

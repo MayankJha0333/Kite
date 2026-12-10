@@ -310,7 +310,9 @@ test.describe('sidebar timing', () => {
     await seeded(page);
     const dur = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.sidebar')!).transitionDuration.split(',')[0]));
     const normal = await dur();
-    await page.evaluate(() => document.querySelector<HTMLElement>('.app')!.style.setProperty('--speed', '3'));
-    expect(await dur()).toBeCloseTo(normal * 3, 2);
+    await page.keyboard.press(`${MOD}+Comma`);
+    await page.getByTestId('settings-general').click();
+    await page.getByTestId('set-speed').fill('2');
+    expect(await dur()).toBeCloseTo(normal / 2, 2);
   });
 });

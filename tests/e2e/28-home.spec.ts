@@ -591,7 +591,11 @@ test.describe('home page suggestions', () => {
     await openCustomize(page);
     await page.getByTestId('cz-frequent').click();
     await closeCustomize(page);
-    const left = async (id: string) => (await page.getByTestId(id).first().boundingBox())!.x;
-    expect(await left('start-site')).toBeCloseTo(await left('start-favorite'), 0);
+    // Both measured in one frame: the column may still be gliding back after Customize closes.
+    const gap = await page.evaluate(() => {
+      const left = (id: string) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().left;
+      return left('start-site') - left('start-favorite');
+    });
+    expect(gap).toBeCloseTo(0, 0);
   });
 });

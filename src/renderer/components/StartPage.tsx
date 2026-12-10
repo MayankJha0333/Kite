@@ -350,6 +350,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                 onChange={(e) => {
                   ic.props.onChange(e);
                   setSel(-1);
+                  setOpen(true);
                   preconnectSoon(e.target.value);
                 }}
                 onKeyDown={(e) => {

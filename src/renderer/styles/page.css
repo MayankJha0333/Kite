@@ -497,8 +497,8 @@ body.resizing .split-divider::after {
   /* It grows from the link that opened it when that point is known. */
   transform-origin: var(--peek-origin, 50% 40%);
   transition:
-    opacity calc(var(--spring-firm-dur, 225ms) * var(--speed, 1)) var(--spring-firm, var(--ease-settle)),
-    transform calc(var(--spring-firm-dur, 225ms) * var(--speed, 1)) var(--spring-firm, var(--ease-settle));
+    opacity var(--spring-firm-dur, 225ms) var(--spring-firm, var(--ease-settle)),
+    transform var(--spring-firm-dur, 225ms) var(--spring-firm, var(--ease-settle));
 }
 
 @starting-style {
@@ -513,14 +513,14 @@ body.resizing .split-divider::after {
 .peek-scrim[data-leaving] {
   pointer-events: none;
   opacity: 0;
-  transition-duration: calc(var(--spring-firmFast-dur, 150ms) * var(--speed, 1));
+  transition-duration: var(--spring-firmFast-dur, 150ms);
   transition-timing-function: var(--ease-out);
 }
 
 .peek-scrim[data-leaving] > .peek {
   opacity: 0;
   transform: translateY(4px) scale(0.98);
-  transition-duration: calc(var(--spring-firmFast-dur, 150ms) * var(--speed, 1));
+  transition-duration: var(--spring-firmFast-dur, 150ms);
   transition-timing-function: var(--ease-out);
 }
 

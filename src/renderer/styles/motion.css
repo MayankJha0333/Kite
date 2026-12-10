@@ -21,7 +21,7 @@
 .app[data-motion='reduced'] :is(.cb, .menu) :is(*, *::before, *::after) {
   transition-duration: 0s !important;
 }
-.app[data-motion='reduced'] :is(.kite-page, .toast, .peek, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
+.app[data-motion='reduced'] :is(.kite-page, .toast, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
   animation: fade-in 140ms ease-out !important;
 }
 .app[data-motion='reduced'] :is(.kite-page[data-leaving], .toast[data-leaving]) {
@@ -53,7 +53,7 @@
   .app :is(.cb, .menu) :is(*, *::before, *::after) {
     transition-duration: 0s !important;
   }
-  .app :is(.kite-page, .toast, .peek, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
+  .app :is(.kite-page, .toast, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
     animation: fade-in 140ms ease-out !important;
   }
   .app :is(.kite-page[data-leaving], .toast[data-leaving]) {
