@@ -93,9 +93,10 @@ test('About shows the real version and build, and the error log exists on disk',
   await win.keyboard.press(`${MOD}+Comma`);
   await win.getByTestId('settings-advanced').click();
   const version = await app.evaluate(({ app }) => app.getVersion());
-  await expect(win.getByTestId('about-version')).toHaveText(`Version ${version}`);
-  await expect(win.getByTestId('about-details')).toContainText('Electron');
-  await expect(win.getByTestId('about-details')).toContainText(userData);
+  // The version row carries the build details; the Data folder row is only the folder.
+  await expect(win.getByTestId('about-version')).toContainText(`Version ${version}`);
+  await expect(win.getByTestId('about-version')).toContainText('Electron');
+  await expect(win.getByTestId('about-details')).toHaveText(userData);
   await app.close();
 });
 
