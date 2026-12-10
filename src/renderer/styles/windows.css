@@ -185,6 +185,13 @@
   background: var(--fill-field);
   cursor: default;
 }
+.little-close:hover {
+  /* a step above the resting fill (in the dark looks --fill-hover is the same as --fill-field) */
+  background: var(--fill-press);
+}
+.little-close:active {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
 .little-results {
   flex: 1;
   padding: 6.5px 10px 0;
@@ -784,6 +791,9 @@ html.pip-frame-doc #root {
 .pipm-play:hover {
   transform: scale(1.06);
 }
+.pipm-play:active {
+  transform: scale(0.94);
+}
 .pipm-btn {
   width: 28px;
   height: 28px;
@@ -794,11 +804,15 @@ html.pip-frame-doc #root {
   color: #b9bcc6;
   display: grid;
   place-items: center;
-  transition: background calc(120ms * var(--speed, 1)) ease, color calc(120ms * var(--speed, 1)) ease;
+  transition: background calc(120ms * var(--speed, 1)) ease, color calc(120ms * var(--speed, 1)) ease, transform calc(120ms * var(--speed, 1)) var(--pip-ease, cubic-bezier(0.23, 1, 0.32, 1));
 }
 .pipm-btn:hover {
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
+}
+.pipm-btn:active {
+  background: rgba(255, 255, 255, 0.16);
+  transform: scale(0.94);
 }
 .pipm-progress {
   position: absolute;

@@ -81,3 +81,27 @@ test.describe("Kite's own Reduce Motion reaches the other windows", () => {
     await expect(page.getByTestId('little')).toHaveAttribute('data-motion', 'reduced');
   });
 });
+
+test.describe('press feedback in the small windows', () => {
+  test('the little window close button answers hover and press; the mini player buttons answer the press', async ({ page }) => {
+    await page.goto('/?platform=darwin&mode=little');
+    const close = page.getByLabel('Close');
+    await expect(close).toBeVisible();
+    const rest = await close.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await close.hover();
+    await expect.poll(() => close.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(rest);
+    const hover = await close.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await page.mouse.down();
+    await expect.poll(() => close.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(hover);
+    await page.mouse.up();
+
+    await page.setViewportSize({ width: 470, height: 90 });
+    await page.goto('/?platform=darwin&mode=pip');
+    await page.evaluate(() => window.__kiteTest!.pipFrameState({ mode: 'mini', t: 10, d: 100, paused: false, title: 'A video', host: 'youtube.com' }));
+    const play = page.getByTestId('pip-play');
+    await play.hover();
+    await page.mouse.down();
+    await expect(play).toHaveCSS('transform', 'matrix(0.94, 0, 0, 0.94, 0, 0)');
+    await page.mouse.up();
+  });
+});
