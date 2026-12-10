@@ -476,15 +476,3 @@
 .toast-close:hover {
   color: var(--ink);
 }
-
-/* ---- a small spinner (a loading row in the sidebar, Reload in the little window) ---- */
-
-.spin {
-  animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}

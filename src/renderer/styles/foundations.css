@@ -217,9 +217,6 @@ kbd {
   --t-exit: calc(140ms * var(--speed, 1));
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-move: var(--ease-in-out);
-  /* nothing eases in; the old name still resolves until its last use is gone */
-  --ease-in: var(--ease-out);
   /* a spring with no bounce, sampled: fast off the line, long soft landing */
   --ease-settle: linear(0, 0.004 1%, 0.0188 2.3%, 0.0422 3.5%, 0.0789 5%, 0.1613 7.8%, 0.3625 13.8%, 0.4654 17%, 0.5578 20.3%, 0.6382 23.5%, 0.7066 26.8%, 0.7679 30.3%, 0.8177 33.8%, 0.8602 37.5%, 0.8992 42%, 0.9291 46.8%, 0.9533 52.3%, 0.9712 58.5%, 0.9834 65.5%, 0.9914 73.8%, 1);
 
@@ -406,58 +403,6 @@ kbd {
 @keyframes fade-out {
   to {
     opacity: 0;
-  }
-}
-
-/* Names from before Calm Air. Each is now the one arrival (or the one exit), so rules that
-   still name them move the same way; a surface that is restyled names arrive / leave
-   instead, and a name with no rule left is deleted here. */
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
-@keyframes pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
-@keyframes sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
-@keyframes blur-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
-@keyframes sheet-out {
-  to {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
   }
 }
 

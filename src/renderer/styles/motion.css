@@ -24,7 +24,7 @@
 .app[data-motion='reduced'] :is(.sheet, .kite-page, .toast, .peek, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
   animation: fade-in 140ms ease-out !important;
 }
-.app[data-motion='reduced'] :is(.sheet-scrim[data-leaving] .sheet, .kite-page[data-leaving], .toast[data-leaving]) {
+.app[data-motion='reduced'] :is(.kite-page[data-leaving], .toast[data-leaving]) {
   animation: fade-out 100ms ease-out forwards !important;
 }
 .app[data-motion='reduced'] .thread[data-busy]::after {
@@ -50,7 +50,7 @@
   .app :is(.sheet, .kite-page, .toast, .peek, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
     animation: fade-in 140ms ease-out !important;
   }
-  .app :is(.sheet-scrim[data-leaving] .sheet, .kite-page[data-leaving], .toast[data-leaving]) {
+  .app :is(.kite-page[data-leaving], .toast[data-leaving]) {
     animation: fade-out 100ms ease-out forwards !important;
   }
   .app .thread[data-busy]::after {
