@@ -12,7 +12,7 @@ import { desktopChrome, isMac } from '../platform';
 import { ItemRow, TreeEntry } from './ItemRow';
 import { Favorites } from './Favorites';
 import { NewSpaceButton, SpaceBar, SpaceHeader, useSpaceSwipe } from './Spaces';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { lastInputWasPointer, useFlip } from '../flip';
 import { formatShortcut } from '@shared/shortcuts';
 import { openMenu } from './ContextMenu';
@@ -115,6 +115,17 @@ export function Sidebar() {
     return (sp.pinnedCollapsed ? null : sp.pinned[0]) ?? rows[0] ?? null;
   });
   const scroll = useRef<HTMLDivElement>(null);
+  // A Space switched from the keyboard is instant, the window's colour with it, so the new ink never shows on the old shell.
+  // This runs before useFlip, whose measuring would otherwise start the colour's transition first.
+  const shownSpace = useRef(space.id);
+  useLayoutEffect(() => {
+    if (shownSpace.current === space.id) return;
+    shownSpace.current = space.id;
+    if (lastInputWasPointer()) return;
+    const app = document.querySelector('.app');
+    app?.setAttribute('data-instant', '');
+    requestAnimationFrame(() => requestAnimationFrame(() => app?.removeAttribute('data-instant')));
+  }, [space.id]);
   useFlip(scroll, space.id);
   const lastIndex = useRef(spaceIndex);
   const dir = spaceIndex === lastIndex.current ? 'none' : spaceIndex > lastIndex.current ? 'next' : 'prev';

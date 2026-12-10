@@ -77,10 +77,16 @@ test.describe('a folder closing', () => {
     const kids = page.getByTestId(`folder-children-${ids.folder}`);
     const below = page.getByTestId(`row-${ids.pinned[1]}`);
     const y0 = (await below.boundingBox())!.y;
-    await page.getByTestId(`row-${ids.folder}`).click();
-    await expect(kids).toHaveAttribute('data-leaving', 'true');
-    expect(await kids.evaluate((el) => el.getAnimations().length)).toBe(1);
-    expect(Math.abs((await below.boundingBox())!.y - y0)).toBeLessThan(1);
+    // Read in the frame of the click, before the rows have had time to fold away.
+    const seen = await page.evaluate(async ([folder, row]) => {
+      const top = () => document.querySelector(`[data-testid="row-${row}"]`)!.getBoundingClientRect().top;
+      const before = top();
+      document.querySelector<HTMLElement>(`[data-testid="row-${folder}"]`)!.click();
+      await Promise.resolve();
+      const body = document.querySelector(`[data-testid="folder-children-${folder}"]`)!;
+      return { leaving: body.getAttribute('data-leaving'), animations: body.getAnimations().length, moved: Math.abs(top() - before) };
+    }, [ids.folder, ids.pinned[1]]);
+    expect(seen).toEqual({ leaving: 'true', animations: 1, moved: 0 });
     await expect(kids).toHaveCount(0);
     await expect(page.getByTestId('row-' + ids.kids[0])).toHaveCount(0);
     await settledRows(page);
@@ -89,23 +95,30 @@ test.describe('a folder closing', () => {
 
   test('opened again while it folds, it unfolds from where it is', async ({ page }) => {
     const ids = await seeded(page, 3);
-    const kids = page.getByTestId(`folder-children-${ids.folder}`);
-    await page.getByTestId(`row-${ids.folder}`).click();
-    await expect(kids).toHaveAttribute('data-leaving', 'true');
-    await page.getByTestId(`row-${ids.folder}`).click();
-    await expect(kids).not.toHaveAttribute('data-leaving', 'true');
-    await page.waitForTimeout(500);
-    await expect(kids).toHaveCount(1);
-    expect(await kids.evaluate((el) => el.getAnimations().length)).toBe(0);
+    const seen = await page.evaluate(async (folder) => {
+      const row = () => document.querySelector<HTMLElement>(`[data-testid="row-${folder}"]`)!;
+      const body = () => document.querySelector(`[data-testid="folder-children-${folder}"]`)!;
+      row().click();
+      await new Promise((r) => setTimeout(r, 60));
+      const midway = body().getAttribute('data-leaving');
+      row().click();
+      await Promise.resolve();
+      const reopened = body().getAttribute('data-leaving');
+      await new Promise((r) => setTimeout(r, 500));
+      return { midway, reopened, after: [document.querySelectorAll(`[data-testid="folder-children-${folder}"]`).length, body().getAnimations().length] };
+    }, ids.folder);
+    expect(seen).toEqual({ midway: 'true', reopened: null, after: [1, 0] });
   });
 
   test('its rows leave the keyboard and the pointer at once', async ({ page }) => {
     const ids = await seeded(page, 3);
-    await page.getByTestId(`row-${ids.folder}`).click();
-    const kids = page.getByTestId(`folder-children-${ids.folder}`);
-    await expect(kids).toHaveAttribute('data-leaving', 'true');
-    expect(await kids.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
-    expect(await kids.evaluate((el) => el.hasAttribute('inert') && el.getAttribute('aria-hidden'))).toBe('true');
+    const seen = await page.evaluate(async (folder) => {
+      document.querySelector<HTMLElement>(`[data-testid="row-${folder}"]`)!.click();
+      await Promise.resolve();
+      const kids = document.querySelector(`[data-testid="folder-children-${folder}"]`)!;
+      return [getComputedStyle(kids).pointerEvents, kids.hasAttribute('inert'), kids.getAttribute('aria-hidden')];
+    }, ids.folder);
+    expect(seen).toEqual(['none', true, 'true']);
   });
 
   test('with reduced motion the rows are gone in the same frame', async ({ page }) => {
@@ -151,5 +164,30 @@ test.describe('the Space header', () => {
     await page.getByTestId('space-menu').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menu')).toBeVisible();
+  });
+});
+
+test.describe('switching Space', () => {
+  const twoSpaces = async (page: Page) => {
+    const { ids: _ids, ...state } = sidebarState({ extraSpace: true });
+    state.spaces[1].theme = { colors: ['#252536', '#7075f8'], mode: 'dark', intensity: 1, grain: false } as never;
+    await openApp(page, { state });
+    await settledRows(page);
+  };
+  const fading = (page: Page) => page.evaluate(() => document.querySelector('.app')!.getAnimations().some((a) => a instanceof CSSTransition && /^(background-color|--bd-)/.test(a.transitionProperty)));
+
+  test('from the keyboard the window colour changes at once', async ({ page }) => {
+    await twoSpaces(page);
+    await page.keyboard.press('Control+2');
+    await expect(page.getByTestId('space-name')).toHaveText('Work');
+    expect(await fading(page)).toBe(false);
+    await expect.poll(() => page.evaluate(() => document.querySelector('.app')!.hasAttribute('data-instant'))).toBe(false);
+  });
+
+  test('from the pointer the colour still settles', async ({ page }) => {
+    await twoSpaces(page);
+    await page.getByTestId('space-bar').locator('[data-space-dot]').nth(1).click();
+    await expect(page.getByTestId('space-name')).toHaveText('Work');
+    expect(await fading(page)).toBe(true);
   });
 });

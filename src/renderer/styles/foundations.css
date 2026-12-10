@@ -95,6 +95,12 @@ kbd {
     --bd-4 var(--t-move) var(--ease-out);
 }
 
+/* A Space switched from the keyboard changes the window's colour at once (Sidebar.tsx sets this for two frames). */
+.app[data-instant],
+.app[data-instant] .card {
+  transition-duration: 0s !important;
+}
+
 /* inherits: false, so a fading backdrop restyles the frame and not every element in it. */
 @property --bd-angle { syntax: '<angle>'; inherits: false; initial-value: 135deg; }
 @property --bd-0 { syntax: '<color>'; inherits: false; initial-value: transparent; }
