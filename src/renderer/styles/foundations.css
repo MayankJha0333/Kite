@@ -240,8 +240,8 @@ kbd {
   --fill-field: color-mix(in srgb, var(--ink) 7%, transparent);
   --line-strong: color-mix(in srgb, var(--ink) 22%, transparent);
   --fill-chosen: color-mix(in srgb, var(--ink) 20%, transparent);
-  --danger: #ff6b63;
-  --danger-soft: rgba(255, 107, 99, 0.14);
+  --danger: #ff8a84;
+  --danger-soft: rgba(255, 138, 132, 0.1);
   --ok: #5fd08f;
   --warn: #f2b34a;
   /* in the dark, height reads as a lighter sheet as well as a shadow */
