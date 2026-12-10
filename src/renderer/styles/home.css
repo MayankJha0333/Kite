@@ -864,9 +864,13 @@
   padding: 0;
   overflow-y: auto;
   list-style: none;
-  /* Rows snap into place, so a row is never left cut in half; the fade says there is more below. */
+  /* Rows snap into place when scrolled. */
   scroll-snap-type: y mandatory;
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+}
+
+/* More below: the fade is a row tall, so a row that is only partly in view dissolves instead of being sliced. */
+.wg-todo-list[data-more] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--h-sm)), transparent);
 }
 
 .wg-todo-list li {

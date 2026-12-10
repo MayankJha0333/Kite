@@ -612,4 +612,20 @@ test.describe('home page suggestions', () => {
     await expect(page.getByTestId('space-name-input')).toHaveValue('Reading');
     await expect(page.getByTestId('start-input')).toHaveValue('');
   });
+  test('the small to-do list fades only while more rows are below', async ({ page }) => {
+    await openApp(page);
+    await addWidget(page, 'todo');
+    const input = page.locator('input[data-testid^="wg-todo-input-"]');
+    const list = page.locator('.wg-todo-list');
+    await input.fill('One');
+    await input.press('Enter');
+    await expect(page.getByTestId('wg-todo-item')).toHaveCount(1);
+    expect(await list.evaluate((e) => e.hasAttribute('data-more'))).toBe(false);
+    for (const t of Array.from({ length: 11 }, (_, i) => `Item ${i}`)) {
+      await input.fill(t);
+      await input.press('Enter');
+    }
+    await expect.poll(() => list.evaluate((e) => e.hasAttribute('data-more'))).toBe(true);
+    expect(await list.evaluate((e) => getComputedStyle(e).maskImage)).toContain('linear-gradient');
+  });
 });
