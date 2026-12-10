@@ -13,6 +13,7 @@ import { clickRow } from '../selection';
 import * as ops from '@shared/ops';
 import { hostOf } from '@shared/url';
 import { useDragRow } from '../dnd';
+import { useFold } from '../flip';
 import { splitTitle } from './SplitView';
 import { SFSymbol } from './SFSymbol';
 
@@ -50,7 +51,7 @@ export function rowKeys(e: React.KeyboardEvent, activate: () => void, extra?: (k
   }
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
   e.preventDefault();
-  const rows = [...document.querySelectorAll<HTMLElement>('.sb-scroll [data-flip][role]')].filter((r) => r.offsetParent !== null);
+  const rows = [...document.querySelectorAll<HTMLElement>('.sb-scroll [data-flip][role]')].filter((r) => r.offsetParent !== null && !r.closest('[data-leaving]'));
   const i = rows.indexOf(e.currentTarget as HTMLElement);
   const next = rows[i + (e.key === 'ArrowDown' ? 1 : -1)];
   next?.focus();
@@ -261,6 +262,8 @@ function FolderRow({ item, depth, renaming, drag, picked, entry, tree }: { item:
     return find(item.children);
   });
   const holdsActive = peekId !== null;
+  // A folder that closes keeps its rows drawn while they fold away, the mirror image of opening (see useFold).
+  const { ref: body, drawn, folding } = useFold<HTMLDivElement>(!item.collapsed);
   const dropping = drag.dropHint === 'into' || drag.dropHint === 'into-start';
   const menu = (e: React.MouseEvent) => openRowMenu(e, item.id, picked);
   return (
@@ -321,9 +324,18 @@ function FolderRow({ item, depth, renaming, drag, picked, entry, tree }: { item:
           <ItemRow id={peekId} list="pinned" depth={depth + 1} parentId={item.id} last />
         </div>
       )}
-      {!item.collapsed && (
+      {drawn && (
         // Dropping anywhere in an open folder's contents puts the tab inside it.
-        <div className="folder-children" role="group" data-dnd-into={item.id} data-testid={`folder-children-${item.id}`}>
+        <div
+          ref={body}
+          className="folder-children"
+          role="group"
+          data-dnd-into={folding ? undefined : item.id}
+          data-leaving={folding || undefined}
+          aria-hidden={folding || undefined}
+          {...(folding ? { inert: '' } : {})}
+          data-testid={`folder-children-${item.id}`}
+        >
           {item.children.length === 0 && (
             <div className="folder-empty" data-flip={`empty-${item.id}`} data-testid={`folder-empty-${item.id}`} style={{ paddingLeft: indent(depth + 1) + 37.5 }}>
               Drop tabs here

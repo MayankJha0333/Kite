@@ -344,6 +344,8 @@ button.url-boost {
   padding: 10px 0 8px;
   scrollbar-width: none;
   mask-image: linear-gradient(to bottom, transparent, #000 8px, #000 calc(100% - 16px), transparent);
+  /* The mask's own fade lengths: a row scrolled into view lands clear of them. */
+  scroll-padding-block: 8px 16px;
 }
 
 .sb-scroll::-webkit-scrollbar {
@@ -564,6 +566,17 @@ body.dragging .pin-slot {
 /* Folded away, the Pinned count stays in view: it is the only sign the tabs exist. */
 .sb-pin-toggle[aria-expanded='false'] {
   opacity: 1;
+}
+
+/* At rest the Space's hidden buttons take no room from its name (a long name uses all of it); pointed at or focused,
+   they come back and the end of the name fades under them as a row's title does. */
+.space-header:not(:hover, :focus-within, :focus-visible) :is(.space-more, .sb-pin-toggle[aria-expanded='true']) {
+  position: absolute;
+  right: 0;
+}
+
+.space-header:is(:hover, :focus-within, :focus-visible) .space-name {
+  mask-image: linear-gradient(to left, transparent 0, #000 24px);
 }
 
 /* Text buttons in a label row: Clear, and the Pinned section's fold. */
@@ -878,6 +891,31 @@ body.dragging .pin-slot {
   flex-direction: column;
   gap: var(--row-gap);
   margin-top: var(--row-gap);
+}
+
+/* A closing folder's rows, or a folding Pinned section, are drawn only to fold away (flip.ts useFold): out of the flow, so the rows below close up at
+   once, and nothing reaches them. */
+.folder {
+  position: relative;
+}
+
+/* A block of its own: a folding section is out of the flow, and in a flex column it would be set at the column's top. */
+.sb-pinned {
+  position: relative;
+}
+
+.folder-children[data-leaving],
+.sb-section[data-leaving] {
+  position: absolute;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/* The open tab the closing folder keeps showing is already drawn under its row. */
+.folder-children[data-leaving] .row[data-active],
+.sb-section[data-leaving] .row[data-active] {
+  visibility: hidden;
 }
 
 .folder-empty {
