@@ -24,7 +24,7 @@ import { motionScale } from './theme';
 const TRAVEL = { easing: 'cubic-bezier(0.77, 0, 0.175, 1)', ms: 280 };
 const SETTLE = { easing: 'cubic-bezier(0.23, 1, 0.32, 1)', ms: 180 };
 const ENTER_MS = 160;
-/** A closing folder or a closed tab shifts rows below it by their own height times this at most; the rest settle from that close. */
+/** A closing folder or a closed tab shifts rows below it by one row's height times this at most; the rest settle from that close. */
 const SETTLE_REACH = 3;
 /** A row that crosses more than this many of its own heights in a reorder rides above its neighbours. */
 const FLY_ROWS = 1.5;
@@ -111,6 +111,9 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
     // The same rows as before, only rearranged? Then this is a reorder.
     const reorder = nodes.length === last.current.size && [...nodes].every((n) => last.current.has(n.dataset.flip!));
     const glide = reorder ? TRAVEL : SETTLE;
+    // Everything that makes room in this pass starts the same distance away, whatever its own height, so the divider,
+    // New Tab and the rows keep their spacing all the way.
+    const reach = SETTLE_REACH * (el.querySelector<HTMLElement>('.row:not(.new-tab)')?.offsetHeight || 28);
     // A folder that has just opened: its rows were not there at all, so the container is
     // revealed once, in step with the rows below it making way, not row by row over them.
     const revealed = new Set<Element>();
@@ -170,9 +173,8 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
       let dy = before.top + held.y - at.top;
       // Making room is a short nudge: rows shifted by a long list closing settle from a few rows away, not from off screen.
       if (glide === SETTLE) {
-        const limit = SETTLE_REACH * node.offsetHeight;
-        dy = Math.sign(dy) * Math.min(Math.abs(dy), limit);
-        dx = Math.sign(dx) * Math.min(Math.abs(dx), limit);
+        dy = Math.sign(dy) * Math.min(Math.abs(dy), reach);
+        dx = Math.sign(dx) * Math.min(Math.abs(dx), reach);
       }
       node.getAnimations().forEach((a) => a.id === 'flip' && a.cancel());
       delete node.dataset.flying;
