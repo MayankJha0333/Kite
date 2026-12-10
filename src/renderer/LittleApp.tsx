@@ -91,7 +91,7 @@ export function LittleApp() {
 
   const copyLink = () => {
     void navigator.clipboard?.writeText(url).catch(() => undefined);
-    toast('Copied URL');
+    toast('Copied link');
   };
   function closeFind() {
     surface(ID)?.stopFind();
@@ -330,12 +330,19 @@ export function LittleApp() {
             </button>
             {menuShown && (
               <>
-                <div className="little-menu-catcher" onMouseDown={() => setMenu(false)} />
+                {menu && <div className="little-menu-catcher" onMouseDown={() => setMenu(false)} />}
                 <div
                   ref={menuRef}
                   className="menu little-menu"
                   data-leaving={!menu || undefined}
                   role="menu"
+                  tabIndex={-1}
+                  // The pointer moves the one highlight (the focused row's fill), as the keyboard does.
+                  onMouseOver={(e) => {
+                    const item = (e.target as HTMLElement).closest<HTMLElement>('[role=menuitem]:not(:disabled)');
+                    if (item && item !== document.activeElement) item.focus();
+                  }}
+                  onMouseLeave={() => menuRef.current?.focus()}
                   onKeyDown={(e) => {
                     // Arrow keys move between the items; Home and End jump to the ends.
                     const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')];
