@@ -68,7 +68,7 @@
   color: var(--ink-2);
 }
 
-.btn.ghost:hover {
+.btn.ghost:not(.danger):hover {
   color: var(--ink);
 }
 
