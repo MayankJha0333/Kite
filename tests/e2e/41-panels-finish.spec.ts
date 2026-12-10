@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab, settled } from './fixtures';
+import { test, expect, openApp, newTab, settled, todayRows } from './fixtures';
 
 async function openRouting(page: Page) {
   await page.keyboard.press('Meta+t');
@@ -146,5 +146,63 @@ test.describe('panels: one way in, one way out', () => {
       const answers = await page.evaluate(() => window.__kiteTest!.authAnswers);
       expect(answers[answers.length - 1]).toEqual({ id, answer });
     }
+  });
+
+  test('Settings takes keyboard focus when it opens and gives it back when it closes', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await todayRows(page).first().focus();
+    await page.keyboard.press('Meta+Comma');
+    await expect(page.getByTestId('settings')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('kite-page') || !!document.activeElement?.closest('.kite-page'))).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('settings')).toHaveCount(0);
+    await expect(todayRows(page).first()).toBeFocused();
+  });
+
+  test('removing a History row with the keyboard keeps focus in the list', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'https://alpha.com/one');
+    await newTab(page, 'https://beta.com');
+    await page.keyboard.press('Meta+Shift+h');
+    const rows = page.getByTestId('history-row');
+    await expect(rows).toHaveCount(2);
+    await rows.first().getByTestId('history-delete').focus();
+    await page.keyboard.press('Space');
+    await expect(rows).toHaveCount(1);
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.sheet'))).toBe(true);
+  });
+
+  test('the words next to the Boosts master switch click it', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'news.example.com');
+    await page.keyboard.press('Meta+Alt+b');
+    await page.getByRole('button', { name: 'All Boosts' }).click();
+    const master = page.getByTestId('boosts-master');
+    await expect(master).toHaveAttribute('aria-checked', 'true');
+    await page.getByText('Boosts on', { exact: true }).click();
+    await expect(master).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('an empty Downloads panel is a line of text, with no header and no contour field', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await page.keyboard.press('Meta+t');
+    await page.getByTestId('cb-input').fill('downloads');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('downloads-empty')).toBeVisible();
+    await expect(page.locator('[data-testid="downloads"] [data-testid="downloads-clear"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="downloads"] .section-label', { hasText: 'Recent' })).toHaveCount(0);
+    await expect(page.locator('[data-testid="downloads"] .contour-field')).toHaveCount(0);
+  });
+
+  test('red ghost buttons stay red on hover', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'https://alpha.com/one');
+    await page.keyboard.press('Meta+Shift+h');
+    const clear = page.getByTestId('history-clear');
+    const rest = await clear.evaluate((el) => getComputedStyle(el).color);
+    await clear.hover();
+    expect(await clear.evaluate((el) => getComputedStyle(el).color)).toBe(rest);
   });
 });

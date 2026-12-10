@@ -129,7 +129,7 @@ export function ImportBrowser() {
 
   return (
     <Sheet
-      title="Import from Another Browser"
+      title="Import from another browser"
       subtitle="Brings your bookmarks, open tabs, history, saved passwords, logins, extensions and search engine into Kite. Nothing is removed from Kite or from the other browser."
       testId="import-browser"
       footer={

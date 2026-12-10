@@ -93,12 +93,15 @@ describe('foundations.css', () => {
     }
   });
 
-  it('Reduce Motion: sheets and pages are exactly a 140ms fade, for Kite\'s switch and for the system setting', () => {
+  it('Reduce Motion: pages are exactly a 140ms fade and sheets fade by transition, for Kite\'s switch and for the system setting', () => {
     const motion = strip(read('motion.css'));
     const fades = [...motion.matchAll(/:is\(([^)]*)\)\s*\{\s*animation:\s*fade-in 140ms ease-out !important;/g)];
     expect(fades).toHaveLength(2);
-    for (const f of fades) expect(f[1]).toContain('.sheet, .kite-page');
+    for (const f of fades) expect(f[1]).toContain('.kite-page');
     expect(fades[0][1]).toBe(fades[1][1]);
+    // Sheets are transitions (opacity only under the blanket rule); leaving, they do not move.
+    for (const f of fades) expect(f[1]).not.toContain('.sheet');
+    expect([...motion.matchAll(/\.sheet-scrim\[data-leaving\] \.sheet\s*\{\s*transform:\s*none;/g)]).toHaveLength(2);
     // The string stands still in both.
     expect([...motion.matchAll(/\.thread\[data-busy\]::after\s*\{\s*animation:\s*none !important;/g)]).toHaveLength(2);
   });

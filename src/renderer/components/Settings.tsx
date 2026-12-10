@@ -216,6 +216,8 @@ export function SettingsPanel() {
 /** The first line in General: a nudge to make Kite the default browser, gone once it is. */
 function DefaultBrowserPrompt() {
   const [isDefault, setIsDefault] = useState<boolean | null>(null);
+  // While macOS is asked (up to 20 s) the banner stays where it is and says so.
+  const [asking, setAsking] = useState(false);
   useEffect(() => {
     let live = true;
     void bridge.isDefaultBrowser().then((v) => live && setIsDefault(v)).catch(() => live && setIsDefault(true));
@@ -231,14 +233,15 @@ function DefaultBrowserPrompt() {
         <b>Make Kite your default browser</b>
         <span>Links from Mail, Messages and other apps then open here, in the Space you choose.</span>
       </span>
-      <button className="btn" data-testid="settings-make-default" onClick={async () => {
+      <button className="btn" style={{ minWidth: 112 }} data-testid="settings-make-default" disabled={asking} onClick={async () => {
         // The main process answers once the system has (up to 20 s), so what comes back is the truth.
-        setIsDefault(null);
+        setAsking(true);
         const ok = await bridge.setDefaultBrowser().catch(() => false);
+        setAsking(false);
         setIsDefault(!ok ? false : true);
         toast(ok ? 'Kite is now your default browser' : 'Your system didn’t let Kite become the default browser. You can set it in System Settings.');
       }}>
-        Make default
+        {asking ? 'Asking macOS…' : 'Make default'}
       </button>
     </div>
   );
@@ -323,7 +326,7 @@ function Links() {
   const routes = useKite((x) => x.s.routes.filter((r) => r.enabled && r.value.trim()).length);
   return (
     <Group title="Links from other apps" desc="Which Space, or a Little window, opens the links you click in Mail, Slack and other apps.">
-      <LinkRow title="Link routing" desc={routes ? `${plural(routes, 'rule')} decide where links open.` : 'Links open in the Space you are in. Add a rule to send some elsewhere.'} testId="settings-open-routing" onOpen={() => setUi({ panel: 'routing', panelArg: 'from-settings' })} />
+      <LinkRow title="Link routing" desc={routes ? `${plural(routes, 'rule')} ${routes === 1 ? 'decides' : 'decide'} where links open.` : 'Links open in the Space you are in. Add a rule to send some elsewhere.'} testId="settings-open-routing" onOpen={() => setUi({ panel: 'routing', panelArg: 'from-settings' })} />
     </Group>
   );
 }
@@ -479,6 +482,7 @@ function Security() {
   const [perms, setPerms] = useState<SitePermission[]>([]);
   const [what, setWhat] = useState({ cookies: true, cache: true, storage: true });
   const [confirm, setConfirm] = useState(false);
+  const [clearing, setClearing] = useState(false);
   useEffect(() => {
     void bridge.permissions().then(setPerms);
     return bridge.onPermissions(setPerms);
@@ -540,8 +544,8 @@ function Security() {
         <Row title={confirm ? 'Clear the ticked data in every Space?' : 'Clear the ticked data'}>
           {confirm ? (
             <>
-              <button className="btn" onClick={() => setConfirm(false)}>Cancel</button>
-              <button className="btn danger" data-testid="clear-data-confirm" onClick={async () => { await bridge.clearData(what); setConfirm(false); toast('Browsing data cleared in every Space'); }}>Clear in every Space</button>
+              <button className="btn" disabled={clearing} onClick={() => setConfirm(false)}>Cancel</button>
+              <button className="btn danger" data-testid="clear-data-confirm" disabled={clearing} onClick={async () => { setClearing(true); try { await bridge.clearData(what); } finally { setClearing(false); } setConfirm(false); toast('Browsing data cleared in every Space'); }}>{clearing ? 'Clearing…' : 'Clear in every Space'}</button>
             </>
           ) : (
             <button className="btn danger" data-testid="clear-data" disabled={!what.cookies && !what.cache && !what.storage} onClick={() => setConfirm(true)}>Clear…</button>
@@ -766,7 +770,7 @@ function About() {
             <KiteLogo size={32} />
             <span className="set-row-text">
               <span className="set-row-title">Kite</span>
-              <span className="set-row-desc" data-testid="about-version">Version {__KITE_VERSION__}</span>
+              <span className="set-row-desc" data-testid="about-version">{details ? details.replace(/^Kite /, 'Version ') : `Version ${__KITE_VERSION__}`}</span>
             </span>
           </span>
           <span className="set-row-control">
@@ -774,7 +778,7 @@ function About() {
           </span>
         </div>
         {info && (
-          <Row title="Data folder" desc={<span data-testid="about-details">{details}<br /><span className="about-path">{info.dataDir}</span></span>}>
+          <Row title="Data folder" desc={<span className="about-path" data-testid="about-details">{info.dataDir}</span>}>
             <button className="btn" data-testid="about-data" onClick={() => bridge.revealData()}>Show folder</button>
           </Row>
         )}

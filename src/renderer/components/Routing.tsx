@@ -54,7 +54,9 @@ export function RoutingPanel() {
       onClose={back ? toSettings : undefined}
       footer={
         <>
-          {isDefault ? (
+          {isDefault === null ? (
+            <span className="spacer" />
+          ) : isDefault ? (
             <span className="field-inline">
               <Check size={14} aria-hidden="true" /> Kite is your default browser
             </span>

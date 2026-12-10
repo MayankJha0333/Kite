@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import type { ClaudeAction, ClaudeStatus } from '@shared/claude';
 import { agoText } from '@shared/extensions';
 import { claudeSpace, ensureClaudeSpace } from '@shared/spaces';
@@ -75,7 +75,7 @@ export function ClaudeSection() {
       <Row
         title="Claude Code"
         desc={added ? 'Kite is in Claude Code’s tools.' : status.cli === 'found' ? 'Claude Code didn’t take it. Run this once in a terminal.' : 'Claude Code wasn’t found here. Run this once in a terminal.'}
-        value={added ? <span data-testid="claude-added">Added ✓</span> : undefined}
+        value={added ? <span data-testid="claude-added"><Check size={12} aria-hidden="true" /> Added</span> : undefined}
       >
         <button className="btn" data-testid="claude-copy" onClick={() => copy(status.addCommand, 'Command copied')}>
           <Copy size={14} /> Copy command
