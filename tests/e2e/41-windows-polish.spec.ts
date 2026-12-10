@@ -105,3 +105,30 @@ test.describe('press feedback in the small windows', () => {
     await page.mouse.up();
   });
 });
+
+test.describe('little window menu and search', () => {
+  test('the blank window search is a combobox that names the highlighted row', async ({ page }) => {
+    await page.goto('/?platform=darwin&mode=little');
+    const input = page.getByTestId('little-input');
+    await input.fill('exam');
+    await expect(input).toHaveAttribute('role', 'combobox');
+    await expect(input).toHaveAttribute('aria-controls', 'little-results');
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    const active = await input.getAttribute('aria-activedescendant');
+    expect(active).toMatch(/^little-opt-\d+$/);
+    await expect(page.locator(`#${active}`)).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('the menu highlights with its fill, leaves with a fade, and says Close Window / Esc', async ({ page }) => {
+    await page.goto('/?platform=darwin&mode=little&url=' + encodeURIComponent('https://read.example/story'));
+    await page.getByTestId('little-open-menu').click();
+    const first = page.getByRole('menuitem').first();
+    await expect(first).toBeFocused();
+    await expect(first).toHaveCSS('outline-style', 'none');
+    await expect(first).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(page.getByRole('menuitem').last()).toHaveText('Close WindowEsc');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.little-menu')).toHaveAttribute('data-leaving', 'true');
+    await expect(page.locator('.little-menu')).toHaveCount(0);
+  });
+});

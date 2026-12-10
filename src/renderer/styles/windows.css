@@ -864,3 +864,9 @@ html.pip-frame-doc #root {
     animation: none !important;
   }
 }
+
+/* The keyboard highlights a menu item with the menu's own fill, like every other Kite menu. */
+.little-menu .menu-item:focus {
+  background: var(--fill-hover);
+  outline: none;
+}
