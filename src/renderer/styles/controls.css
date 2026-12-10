@@ -2300,12 +2300,10 @@ select.input:disabled {
 
 .space-badge {
   flex: none;
-  padding: 2px 6px;
-  border-radius: var(--r-xs);
-  background: var(--fill-press);
-  color: var(--ink-2);
-  font-size: var(--fs-micro);
-  font-weight: var(--fw-medium);
-  white-space: nowrap;
+  display: inline-grid;
+  place-items: center;
+  width: var(--h-xs);
+  height: var(--h-xs);
+  color: var(--ink-3);
 }
 

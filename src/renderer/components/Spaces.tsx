@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, MoreHorizontal, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreHorizontal, Trash2, UserRoundCog } from 'lucide-react';
 import type { ID, Space } from '@shared/types';
 import { ARCHIVE_CHOICES } from '@shared/defaults';
 import { createSpace, deleteSpace, updateSpace, moveSpace } from '@shared/spaces';
@@ -60,7 +60,7 @@ export function SpaceHeader({ space }: { space: Space }) {
     >
       <span className="space-icon">{space.icon === DEFAULT_SPACE_ICON ? <Planet /> : space.icon}</span>
       {renaming ? <SpaceNameInput space={space} /> : <span className="space-name" data-testid="space-name">{space.name}</span>}
-      {space.isolated && !renaming && <span className="space-badge" title="This Space has its own logins and cookies" data-testid="space-isolated-badge">Separate logins</span>}
+      {space.isolated && !renaming && <span className="space-badge" role="img" aria-label="Separate logins" title="This Space has its own logins and cookies" data-testid="space-isolated-badge"><UserRoundCog size={12} aria-hidden="true" /></span>}
       {!renaming && space.pinned.length > 0 && (
         <button
           className="sb-pin-toggle"
