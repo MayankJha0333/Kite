@@ -893,9 +893,29 @@ body.dragging .pin-slot {
   margin-top: var(--row-gap);
 }
 
-/* A closing folder's rows are drawn only to fold away (flip.ts hideFolderBody): nothing reaches them. */
-.folder-children[data-leaving] {
+/* A closing folder's rows, or a folding Pinned section, are drawn only to fold away (flip.ts useFold): out of the flow, so the rows below close up at
+   once, and nothing reaches them. */
+.folder {
+  position: relative;
+}
+
+/* A block of its own: a folding section is out of the flow, and in a flex column it would be set at the column's top. */
+.sb-pinned {
+  position: relative;
+}
+
+.folder-children[data-leaving],
+.sb-section[data-leaving] {
+  position: absolute;
+  right: 0;
+  left: 0;
   pointer-events: none;
+}
+
+/* The open tab the closing folder keeps showing is already drawn under its row. */
+.folder-children[data-leaving] .row[data-active],
+.sb-section[data-leaving] .row[data-active] {
+  visibility: hidden;
 }
 
 .folder-empty {

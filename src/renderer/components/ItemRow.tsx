@@ -1,4 +1,4 @@
-import { createContext, Fragment, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, Fragment, memo, useContext, useEffect, useRef, useState } from 'react';
 import { Undo2, StickyNote, Columns2, Volume2, VolumeX, PictureInPicture2, MoreHorizontal } from 'lucide-react';
 import { toggleMute } from '../pipRuntime';
 
@@ -13,8 +13,7 @@ import { clickRow } from '../selection';
 import * as ops from '@shared/ops';
 import { hostOf } from '@shared/url';
 import { useDragRow } from '../dnd';
-import { hideFolderBody, reduceMotion, requestFlip } from '../flip';
-import { useExit } from './Sheet';
+import { useFold } from '../flip';
 import { splitTitle } from './SplitView';
 import { SFSymbol } from './SFSymbol';
 
@@ -263,30 +262,8 @@ function FolderRow({ item, depth, renaming, drag, picked, entry, tree }: { item:
     return find(item.children);
   });
   const holdsActive = peekId !== null;
-  // A folder that closes keeps its rows drawn while they fold away (its mirror image of opening); reduced motion has no such time.
-  const [kept] = useExit(!item.collapsed);
-  const open = !item.collapsed;
-  const drawn = open || (kept && !reduceMotion());
-  const folding = !open && drawn;
-  const body = useRef<HTMLDivElement>(null);
-  const hiding = useRef<Animation | null>(null);
-  useLayoutEffect(() => {
-    const b = body.current;
-    if (folding && b) hiding.current = hideFolderBody(b);
-    else if (open && hiding.current && (hiding.current.effect as KeyframeEffect | null)?.target === b) {
-      // Opened again before it finished closing: it unfolds from where it is.
-      const a = hiding.current;
-      a.onfinish = () => a.cancel();
-      a.reverse();
-    }
-    if (!drawn) hiding.current = null;
-  }, [folding, open, drawn]);
-  // Once the rows are gone, the rows below close up over the space they leave.
-  const wasDrawn = useRef(drawn);
-  useLayoutEffect(() => {
-    if (wasDrawn.current && !drawn) requestFlip();
-    wasDrawn.current = drawn;
-  }, [drawn]);
+  // A folder that closes keeps its rows drawn while they fold away, the mirror image of opening (see useFold).
+  const { ref: body, drawn, folding } = useFold<HTMLDivElement>(!item.collapsed);
   const dropping = drag.dropHint === 'into' || drag.dropHint === 'into-start';
   const menu = (e: React.MouseEvent) => openRowMenu(e, item.id, picked);
   return (
@@ -342,7 +319,7 @@ function FolderRow({ item, depth, renaming, drag, picked, entry, tree }: { item:
         </button>
         </span>
       </div>
-      {peekId && !drawn && (
+      {peekId && (
         <div className="folder-children folder-peek" role="group" data-testid={`folder-peek-${item.id}`}>
           <ItemRow id={peekId} list="pinned" depth={depth + 1} parentId={item.id} last />
         </div>

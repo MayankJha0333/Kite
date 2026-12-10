@@ -67,8 +67,8 @@ export function visibleFrame(page: Page) {
 
 /** Wait for sidebar rows to stop gliding (flip.ts) before measuring where they are. */
 export async function settledRows(page: Page) {
-  // A folder that is closing keeps its rows drawn while they fold; the list closes up over them only after that.
-  await page.waitForFunction(() => !document.querySelector('.folder-children[data-leaving]'));
+  // A folder (or the Pinned section) that is folding keeps its rows drawn while they fold away.
+  await page.waitForFunction(() => !document.querySelector('.sb-scroll [data-leaving]'));
   await page.evaluate(() => Promise.all([...document.querySelectorAll('.sb-scroll [data-flip]')].flatMap((el) => el.getAnimations().map((a) => a.finished.catch(() => undefined)))));
 }
 

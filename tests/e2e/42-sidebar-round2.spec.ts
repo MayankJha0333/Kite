@@ -72,23 +72,22 @@ test.describe('a drop', () => {
 });
 
 test.describe('a folder closing', () => {
-  test('its rows fold away first, then the list closes up over the space', async ({ page }) => {
+  test('its rows fold away as the list closes up, from the same distance and on the same timing', async ({ page }) => {
     const ids = await seeded(page, 3);
-    const kids = page.getByTestId(`folder-children-${ids.folder}`);
     const below = page.getByTestId(`row-${ids.pinned[1]}`);
     const y0 = (await below.boundingBox())!.y;
-    // Read in the frame of the click, before the rows have had time to fold away.
+    // Read in the frame of the click, before anything has had time to play.
     const seen = await page.evaluate(async ([folder, row]) => {
-      const top = () => document.querySelector(`[data-testid="row-${row}"]`)!.getBoundingClientRect().top;
-      const before = top();
       document.querySelector<HTMLElement>(`[data-testid="row-${folder}"]`)!.click();
       await Promise.resolve();
       const body = document.querySelector(`[data-testid="folder-children-${folder}"]`)!;
-      return { leaving: body.getAttribute('data-leaving'), animations: body.getAnimations().length, moved: Math.abs(top() - before) };
+      const slide = document.querySelector(`[data-testid="row-${row}"]`)!.getAnimations().find((a) => a.id === 'flip')!;
+      const fold = body.getAnimations()[0];
+      const t = (a: Animation) => `${(a.effect as KeyframeEffect).getTiming().duration} ${(a.effect as KeyframeEffect).getTiming().easing}`;
+      return { leaving: body.getAttribute('data-leaving'), out: getComputedStyle(body).position, same: t(fold) === t(slide) };
     }, [ids.folder, ids.pinned[1]]);
-    expect(seen).toEqual({ leaving: 'true', animations: 1, moved: 0 });
-    await expect(kids).toHaveCount(0);
-    await expect(page.getByTestId('row-' + ids.kids[0])).toHaveCount(0);
+    expect(seen).toEqual({ leaving: 'true', out: 'absolute', same: true });
+    await expect(page.getByTestId(`folder-children-${ids.folder}`)).toHaveCount(0);
     await settledRows(page);
     expect((await below.boundingBox())!.y).toBeLessThan(y0 - 40);
   });
@@ -119,6 +118,20 @@ test.describe('a folder closing', () => {
       return [getComputedStyle(kids).pointerEvents, kids.hasAttribute('inert'), kids.getAttribute('aria-hidden')];
     }, ids.folder);
     expect(seen).toEqual(['none', true, 'true']);
+  });
+
+  test('opened again after it has closed, its rows are revealed once, not set down under the rows that come to meet them', async ({ page }) => {
+    const ids = await seeded(page, 3);
+    const folder = page.getByTestId(`row-${ids.folder}`);
+    await folder.click();
+    await expect(page.getByTestId(`folder-children-${ids.folder}`)).toHaveCount(0);
+    await settledRows(page);
+    const seen = await page.evaluate(async ([f, kid]) => {
+      document.querySelector<HTMLElement>(`[data-testid="row-${f}"]`)!.click();
+      await Promise.resolve();
+      return [document.querySelector(`[data-testid="folder-children-${f}"]`)!.getAnimations().length, document.querySelector(`[data-testid="row-${kid}"]`)!.getAnimations().length];
+    }, [ids.folder, ids.kids[0]]);
+    expect(seen).toEqual([1, 0]);
   });
 
   test('with reduced motion the rows are gone in the same frame', async ({ page }) => {
@@ -284,5 +297,29 @@ test.describe('site info', () => {
     const leaving = await page.getByTestId('site-info').evaluate((el) => ({ drawn: el.hasAttribute('data-leaving'), transform: getComputedStyle(el).transform }));
     expect(leaving).toEqual({ drawn: true, transform: 'none' });
     await expect(page.getByTestId('site-info')).toHaveCount(0);
+  });
+});
+
+test.describe('the Pinned section folding', () => {
+  test('folds away like a folder, and opens again with one reveal', async ({ page }) => {
+    await seeded(page, 3);
+    await page.getByTestId('space-header').hover();
+    const seen = await page.evaluate(async () => {
+      const list = document.querySelector('[data-testid="pinned-list"]')!;
+      const top = list.getBoundingClientRect().top;
+      document.querySelector<HTMLElement>('[data-testid="pinned-toggle"]')!.click();
+      await Promise.resolve();
+      return [list.getAttribute('data-leaving'), getComputedStyle(list).position, list.getAnimations().length, Math.abs(list.getBoundingClientRect().top - top) < 1];
+    });
+    expect(seen).toEqual(['true', 'absolute', 1, true]); // out of the flow, but still where it was
+    await settledRows(page);
+    await expect(page.getByTestId('pinned-list').locator('[data-testid^="row-"]')).toHaveCount(0);
+    const reopened = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('[data-testid="pinned-toggle"]')!.click();
+      await Promise.resolve();
+      const list = document.querySelector('[data-testid="pinned-list"]')!;
+      return [list.getAnimations().length, list.querySelector('[data-testid^="row-"]')!.getAnimations().length];
+    });
+    expect(reopened).toEqual([1, 0]);
   });
 });

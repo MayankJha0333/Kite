@@ -1,4 +1,4 @@
-import type { ID, TabItem } from '@shared/types';
+import type { ID, Space, TabItem } from '@shared/types';
 import { Info, Search, ShieldCheck, SlidersHorizontal, Archive, Wand2 } from 'lucide-react';
 import { boostsFor } from '@shared/boosts';
 import * as ops from '@shared/ops';
@@ -13,7 +13,7 @@ import { ItemRow, TreeEntry } from './ItemRow';
 import { Favorites } from './Favorites';
 import { NewSpaceButton, SpaceBar, SpaceHeader, useSpaceSwipe } from './Spaces';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { lastInputWasPointer, useFlip } from '../flip';
+import { lastInputWasPointer, useFlip, useFold } from '../flip';
 import { formatShortcut } from '@shared/shortcuts';
 import { openMenu } from './ContextMenu';
 import { DropZone } from '../dnd';
@@ -58,6 +58,30 @@ function tidiesAfter(ms: number | null): string {
   if (known) return ` and tidy themselves after ${known.label}`;
   const hours = Math.max(1, Math.round(ms / 3_600_000));
   return ` and tidy themselves after ${hours} hour${hours === 1 ? '' : 's'}`;
+}
+
+/** The Pinned section. Folding it plays the same fold as a folder's rows; a fold that keeps the tab you are on shows it under the header. */
+function PinnedSection({ space, peek, taught }: { space: Space; peek: ID | null; taught: boolean }) {
+  const { ref, drawn, folding } = useFold<HTMLElement>(!space.pinnedCollapsed);
+  return (
+    <div className="sb-pinned">
+      <section ref={ref} className="sb-section" aria-label="Pinned" data-testid="pinned-list" role="tree" data-collapsed={space.pinnedCollapsed || undefined} data-leaving={folding || undefined} aria-hidden={folding || undefined} {...(folding ? { inert: '' } : {})}>
+        {drawn && space.pinned.map((id) => <ItemRow key={id} id={id} list="pinned" depth={0} />)}
+        {!space.pinnedCollapsed && (
+          <DropZone zone={{ type: 'end', list: 'pinned', spaceId: space.id }} className="list-end" testId="pinned-end" data-empty={space.pinned.length === 0 || undefined}>
+            {/* Never pinned anything: say how. After that an empty Pinned area takes no room, and a drop slot shows only mid-drag. */}
+            {space.pinned.length === 0 && !taught && <p className="hint" data-flip="hint-pinned" data-testid="hint-pinned">Drag a tab here to pin it</p>}
+            {space.pinned.length === 0 && taught && <span className="pin-slot">Drop here to pin</span>}
+          </DropZone>
+        )}
+      </section>
+      {space.pinnedCollapsed && peek && (
+        <div className="folder-peek" data-testid="pinned-peek">
+          <ItemRow id={peek} list="pinned" depth={0} last />
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function Sidebar() {
@@ -152,21 +176,7 @@ export function Sidebar() {
         <Favorites />
         <SpaceHeader space={space} />
 
-        <section className="sb-section" aria-label="Pinned" data-testid="pinned-list" role="tree" data-collapsed={space.pinnedCollapsed || undefined}>
-          {!space.pinnedCollapsed && space.pinned.map((id) => <ItemRow key={id} id={id} list="pinned" depth={0} />)}
-          {space.pinnedCollapsed && pinnedPeek && (
-            <div className="folder-peek" data-testid="pinned-peek">
-              <ItemRow id={pinnedPeek} list="pinned" depth={0} last />
-            </div>
-          )}
-          {!space.pinnedCollapsed && (
-            <DropZone zone={{ type: 'end', list: 'pinned', spaceId: space.id }} className="list-end" testId="pinned-end" data-empty={space.pinned.length === 0 || undefined}>
-              {/* Never pinned anything: say how. After that an empty Pinned area takes no room, and a drop slot shows only mid-drag. */}
-              {space.pinned.length === 0 && !pinnedTaught && <p className="hint" data-flip="hint-pinned" data-testid="hint-pinned">Drag a tab here to pin it</p>}
-              {space.pinned.length === 0 && pinnedTaught && <span className="pin-slot">Drop here to pin</span>}
-            </DropZone>
-          )}
-        </section>
+        <PinnedSection space={space} peek={pinnedPeek} taught={pinnedTaught} />
 
         <div className="sb-head" data-flip="sb-head">
           <span className="sb-rule" aria-hidden="true" />

@@ -15,8 +15,9 @@
 // A row that is new fades in only when the pointer made it; from the keyboard it is
 // simply there.
 
-import { useLayoutEffect, useReducer, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useKite } from './store';
+import { useExit } from './components/Sheet';
 import { motionScale } from './theme';
 
 // The same curves and times as --ease-in-out / --t-move and --ease-out / --t-pop in
@@ -45,14 +46,41 @@ export function glideFromRect(key: string, rect: DOMRect) {
   setTimeout(() => dropFrom.delete(key), 100);
 }
 
-/** Closing a folder: its rows fold up under the folder's own row, the mirror of the reveal when it opens. */
-export function hideFolderBody(body: HTMLElement): Animation {
-  return body.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 100% 0)' }], { duration: Math.round(140 * speed()), easing: SETTLE.easing, fill: 'forwards' });
-}
+/** How far a row may start from its place when it makes room: three of the list's rows. One distance for everything in a pass. */
+const settleReach = (list: HTMLElement) => SETTLE_REACH * (list.querySelector<HTMLElement>('.row:not(.new-tab)')?.offsetHeight || 28);
 
-/** Ask the list to look again: a change that React makes below the list's own render (a folder's rows leaving after their exit). */
-const wanting = new Set<() => void>();
-export const requestFlip = () => wanting.forEach((w) => w());
+/**
+ * Folding a list away (a folder, the Pinned section), the mirror of the reveal it has when it opens: its rows stay drawn a
+ * little longer, out of the flow (see [data-leaving] in sidebar.css), and fold up under what is above as the rows below close up
+ * (the same distance, time and curve, so the fold's edge and the first row below stay together). Beyond the glide's reach the
+ * rows are simply gone, as the rows below are not tracked from further than that. Reduced motion has no such time.
+ * Put `ref` on the container, draw it while `drawn`, and set `data-leaving` on it while `folding`.
+ */
+export function useFold<T extends HTMLElement>(open: boolean) {
+  const [kept] = useExit(open);
+  const drawn = open || (kept && !reduceMotion());
+  const folding = !open && drawn;
+  const ref = useRef<T>(null);
+  const hiding = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    const body = ref.current;
+    if (folding && body) {
+      const h = body.offsetHeight;
+      const edge = Math.min(h, settleReach(body.closest<HTMLElement>('.sb-scroll') ?? body));
+      hiding.current = body.animate([{ clipPath: `inset(0 0 ${h - edge}px 0)` }, { clipPath: `inset(0 0 ${h}px 0)` }], { duration: SETTLE.ms * speed(), easing: SETTLE.easing, fill: 'forwards' });
+    } else if (open && hiding.current && (hiding.current.effect as KeyframeEffect | null)?.target === body) {
+      // Opened again before it finished folding: it unfolds from where it is.
+      const a = hiding.current;
+      a.onfinish = () => a.cancel();
+      a.reverse();
+    }
+    if (!drawn) {
+      hiding.current?.cancel();
+      hiding.current = null;
+    }
+  }, [folding, open, drawn]);
+  return { ref, drawn, folding };
+}
 
 /** Whether the last input was the pointer (or the trackpad): a Space switch from the keyboard does not slide. */
 export const lastInputWasPointer = () => byPointer;
@@ -104,21 +132,27 @@ function inFlight(node: HTMLElement): { x: number; y: number } {
 export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) {
   const last = useRef<Map<string, { left: number; top: number }>>(new Map());
   const lastKey = useRef(resetKey);
-  const [, ask] = useReducer((n: number) => n + 1, 0);
-  useLayoutEffect(() => {
-    wanting.add(ask);
-    return () => void wanting.delete(ask);
-  }, []);
+  /** Rows of a fold in progress, by the element that was remembered: a row drawn afresh under the same key (the fold has ended, and it opens again) is new. */
+  const folding = useRef(new Map<string, HTMLElement>());
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
     const next = new Map<string, { left: number; top: number }>();
-    // Rows of a folder that is closing are still drawn for its exit but are already gone as far as the list goes:
+    // Rows of a folder (or the Pinned section) that is folding away are still drawn for its exit but are already gone as far as the list goes:
     // they keep the place they were remembered at, so a folder opened again mid-exit has nothing new to reveal.
-    const leaving = (n: HTMLElement) => !!n.closest('.folder-children[data-leaving]');
+    const leaving = (n: HTMLElement) => !!n.closest('[data-leaving]');
+    folding.current.forEach((n, key) => n.isConnected || (folding.current.delete(key), last.current.delete(key)));
+    const known = (n: HTMLElement) => last.current.has(n.dataset.flip!) && (folding.current.get(n.dataset.flip!) ?? n) === n;
     const all = el.querySelectorAll<HTMLElement>('[data-flip]');
     const nodes = [...all].filter((n) => !leaving(n));
-    all.forEach((n) => leaving(n) && last.current.has(n.dataset.flip!) && next.set(n.dataset.flip!, last.current.get(n.dataset.flip!)!));
+    const stillFolding = new Map<string, HTMLElement>();
+    all.forEach((n) => {
+      const key = n.dataset.flip!;
+      if (!leaving(n) || !known(n)) return;
+      next.set(key, last.current.get(key)!);
+      stillFolding.set(key, n);
+    });
+    folding.current = stillFolding;
     // Mid-drag the list is rearranged for the pointer (drop zones open, the dragged row
     // is a ghost): nothing measured then is a real resting place, so it is neither
     // animated nor remembered. After the drop, rows glide from where they were before it.
@@ -128,22 +162,25 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
     const still = reduceMotion();
     const k = speed();
     // The same rows as before, only rearranged? Then this is a reorder.
-    const reorder = nodes.length === last.current.size && nodes.every((n) => last.current.has(n.dataset.flip!));
+    const reorder = nodes.length === last.current.size && nodes.every(known);
     // A drop is the pointer answering: the dropped row settles, and so do the neighbours making room for it.
     const dropping = dropFrom.size > 0;
     const glide = reorder && !dropping ? TRAVEL : SETTLE;
     // Everything that makes room in this pass starts the same distance away, whatever its own height, so the divider,
     // New Tab and the rows keep their spacing all the way.
-    const reach = SETTLE_REACH * (el.querySelector<HTMLElement>('.row:not(.new-tab)')?.offsetHeight || 28);
+    const reach = settleReach(el);
     // A folder that has just opened: its rows were not there at all, so the container is
     // revealed once, in step with the rows below it making way, not row by row over them.
     const revealed = new Set<Element>();
     const newFolderBody = (node: HTMLElement): HTMLElement | null => {
+      // The Pinned section opening again: everything in it is new.
+      const pinned = node.closest<HTMLElement>('.sb-section[aria-label="Pinned"]');
+      if (pinned && [...pinned.querySelectorAll<HTMLElement>('[data-flip]')].every((r) => !known(r))) return pinned;
       let found: HTMLElement | null = null;
       for (let c = node.closest<HTMLElement>('.folder-children'); c; c = c.parentElement?.closest<HTMLElement>('.folder-children') ?? null) {
         const head = c.parentElement?.querySelector<HTMLElement>(':scope > .folder-row');
         const rows = c.querySelectorAll<HTMLElement>('[data-flip]');
-        if (head && last.current.has(head.dataset.flip!) && [...rows].every((r) => !last.current.has(r.dataset.flip!))) found = c;
+        if (head && known(head) && [...rows].every((r) => !known(r))) found = c;
       }
       return found;
     };
@@ -168,14 +205,17 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
         lift(node, a);
         return;
       }
-      const before = last.current.get(key);
+      const before = known(node) ? last.current.get(key) : undefined;
       if (!before) {
         // A folder's rows are revealed whoever opened it: the rows below make way for them either way.
         const body = newFolderBody(node);
         if (body) {
           if (!revealed.has(body)) {
             revealed.add(body);
-            body.animate([{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: SETTLE.ms * k, easing: SETTLE.easing });
+            // The rows below start at most `reach` above their place, so the reveal starts that far above the end too: its edge and the
+            // first row below stay together (a body taller than that shows its first rows at once, as the rows below are not tracked further).
+            const h = body.offsetHeight;
+            body.animate([{ clipPath: `inset(0 0 ${Math.min(h, reach)}px 0)` }, { clipPath: 'inset(0 0 0 0)' }], { duration: SETTLE.ms * k, easing: SETTLE.easing });
           }
           return;
         }
