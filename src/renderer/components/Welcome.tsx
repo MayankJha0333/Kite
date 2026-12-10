@@ -50,9 +50,10 @@ function FirstRun() {
   // Leaving fades the first run out over the start page, like every other panel's exit.
   const [leaving, setLeaving] = useState(false);
   const finish = () => {
-    setUi({ panel: null, panelArg: undefined });
-    // Straight into the search field of the start page, if that is what is underneath.
-    focusStartPage();
+    setUi((u) => (u.panel === 'welcome' ? { panel: null, panelArg: undefined } : {}));
+    // Straight into the search field of the start page, if that is what is underneath
+    // (unless the command bar was opened during the fade: it keeps the keyboard).
+    if (!useKite.getState().ui.commandBar) focusStartPage();
   };
   const close = () => {
     if (leaving) return;

@@ -193,8 +193,7 @@ test.describe('first run', () => {
     await page.getByTestId('welcome-next').click();
     // A step chosen with the pointer replays a short rise; the keyboard's is instant.
     await expect(page.getByTestId('welcome')).toHaveAttribute('data-replay', 'true');
-    const replay = await page.getByTestId('welcome').evaluate((el) => [...new Set(el.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName))]);
-    expect(replay).toContain('first-run-rise');
+    await expect(page.locator('.first-run-title')).toHaveCSS('animation-name', 'first-run-rise');
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('welcome')).not.toHaveAttribute('data-replay', 'true');
     await expect(page.getByTestId('welcome-look')).toBeVisible();
@@ -267,10 +266,19 @@ async function savedStateAfterChange(page: Page) {
 
 test('finishing fades the first run out instead of cutting to the start page', async ({ page }) => {
   await page.goto('/?platform=darwin&firstrun=1');
+  await expect(page.getByTestId('welcome')).toBeVisible();
+  // Watch for the fade from inside the page, so a slow machine cannot miss the short window it plays in.
+  await page.evaluate(() => {
+    const w = window as unknown as { __faded: string[] };
+    w.__faded = [];
+    new MutationObserver(() => {
+      const el = document.querySelector('[data-testid="welcome"][data-leaving]');
+      if (el) w.__faded.push(getComputedStyle(el).animationName);
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-leaving'] });
+  });
   await page.getByTestId('welcome-skip').click();
-  await expect(page.getByTestId('welcome')).toHaveAttribute('data-leaving', 'true');
-  expect(await page.getByTestId('welcome').evaluate((el) => el.getAnimations().some((a) => (a as CSSAnimation).animationName === 'fade-out'))).toBe(true);
   await expect(page.getByTestId('welcome')).toHaveCount(0);
+  expect((await page.evaluate(() => (window as unknown as { __faded: string[] }).__faded))[0]).toBe('fade-out');
   await expect(page.getByTestId('start-input')).toBeFocused();
 });
 
