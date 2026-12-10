@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { loadState } from '@shared/persistence';
-import { findAction } from '@shared/shortcuts';
+import { findAction, isTextEditingShortcut } from '@shared/shortcuts';
 import * as ops from '@shared/ops';
 import type { Settings } from '@shared/types';
 import { bridge, isMac, now } from './platform';
@@ -20,6 +20,9 @@ import { prefetchSiteIcons } from './siteIcons';
 import { openSidePanel, showRequestedPopup } from './extensions';
 
 /** All shortcuts including the numbered ones (⌘1…⌘9 tabs, ⌃1…⌃9 Spaces; off Mac: Ctrl+1…9 tabs, Alt+1…9 Spaces). */
+/** Where typing goes: text inputs, text areas, menus you choose from with the arrows, and editable text (notes). */
+const TEXT_FIELDS = 'textarea, select, [contenteditable=""], [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="color"], [type="file"])';
+
 export function fullShortcutMap(settings: Settings): Record<string, string> {
   const map: Record<string, string> = { ...settings.shortcuts };
   for (let n = 1; n <= 9; n++) {
@@ -126,7 +129,8 @@ export async function boot() {
     'keydown',
     (e) => {
       const ui = getUi();
-      const action = findAction(e, fullShortcutMap(getS().settings), isMac);
+      const map = fullShortcutMap(getS().settings);
+      const action = findAction(e, map, isMac);
       if (e.key === 'Escape' && !action) {
         if (ui.menu) return useKite.getState().setUi({ menu: null });
         // Esc closes an open Peek even when focus isn't inside it yet
@@ -140,6 +144,8 @@ export async function boot() {
       if (!action) return;
       // While recording a new shortcut in Settings, let the recorder have the key.
       if ((e.target as HTMLElement)?.closest?.('[data-recording="true"]')) return;
+      // ⌘← and its kind also move the caret: a field being typed in keeps the key.
+      if (isTextEditingShortcut(map[action], isMac) && (e.target as HTMLElement)?.closest?.(TEXT_FIELDS)) return;
       e.preventDefault();
       e.stopPropagation();
       runAction(action);

@@ -73,6 +73,23 @@ export function matchesShortcut(e: KeyLike, shortcut: string, isMac: boolean): b
   return eventKey(e) === p.key;
 }
 
+/** Keys that move through or edit text. */
+const TEXT_KEYS = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'backspace', 'delete', 'home', 'end']);
+
+/**
+ * A shortcut that is also a text command: ⌘← (start of the line), ⌥⌫ (delete a word) and their kind
+ * on a Mac, Ctrl with the same keys elsewhere, with or without Shift. Such a shortcut (⌘← for Go
+ * Back, say) leaves the key to a text field that is being typed in. ⌥⌘→ and other pairs of
+ * modifiers mean nothing to text, so they stay Kite's everywhere.
+ */
+export function isTextEditingShortcut(shortcut: string, isMac: boolean): boolean {
+  const p = parseShortcut(shortcut);
+  if (!p || !TEXT_KEYS.has(p.key)) return false;
+  const cmd = p.meta || (p.mod && isMac);
+  const ctrl = p.ctrl || (p.mod && !isMac);
+  return isMac ? !ctrl && cmd !== p.alt : ctrl && !p.alt && !p.meta;
+}
+
 /** Find which action a key press triggers. */
 export function findAction(e: KeyLike, shortcuts: Record<string, string>, isMac: boolean): string | null {
   for (const [action, combo] of Object.entries(shortcuts)) {

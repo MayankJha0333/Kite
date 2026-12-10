@@ -33,7 +33,7 @@ import { extensionUrlOwner } from '../shared/extensions';
 import { ARC_TRAFFIC_LIGHTS } from '../shared/arcLayout';
 import { DEFAULT_SHELL, encodeShell, parseShell, pickShell, shellHex } from '../shared/shellColor';
 import { sfSymbol, SYMBOL_SCALES, SYMBOL_WEIGHTS, type SymbolScale, type SymbolWeight } from './sfSymbols';
-import { findAction, toAccelerator } from '../shared/shortcuts';
+import { findAction, isTextEditingShortcut, toAccelerator } from '../shared/shortcuts';
 import { LITTLE_ACTIONS, type OpenRequest } from '../shared/ipc';
 import { isHtmlFile, isLocalPage } from './localPage';
 import { hostOf } from '../shared/url';
@@ -813,6 +813,26 @@ function createLittleWindow(url: string): BrowserWindow | null {
 }
 
 /** Deliver a shortcut to the window that shows the page. A Little window passes on what it doesn't handle: the main window comes forward and takes it. */
+/** Asked inside the page: is the focus in something you type in or step through with the arrow keys? A framed page it cannot see into counts as yes. */
+const TYPING_PROBE = `(() => {
+  let e = document.activeElement;
+  while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement;
+  if (!e) return false;
+  if (e.tagName === 'IFRAME' || e.tagName === 'FRAME') return true;
+  return e.isContentEditable || document.designMode === 'on' || e.tagName === 'TEXTAREA' || e.tagName === 'SELECT'
+    || (e.tagName === 'INPUT' && !/^(button|checkbox|radio|range|color|file|image|reset|submit)$/i.test(e.type));
+})()`;
+
+/** Whether a text field on this page has the focus. When the page cannot be asked, it keeps the key. */
+async function typingInPage(contents: WebContents): Promise<boolean> {
+  try {
+    const frame = contents.focusedFrame ?? contents.mainFrame;
+    return !!(await frame.executeJavaScript(TYPING_PROBE));
+  } catch {
+    return true;
+  }
+}
+
 function sendShortcut(host: WebContents, action: string) {
   const win = BrowserWindow.fromWebContents(host);
   if (win && littleWindows.has(win) && !LITTLE_ACTIONS.has(action)) {
@@ -1137,6 +1157,14 @@ function hardenWebview(contents: WebContents) {
       // Let pages keep their own copy/paste/find etc. — only forward Kite actions.
       // A Little window has no menu bar of its own to find with: it takes ⌘F from the page too.
       if (action === 'findInPage' && !littleWindows.has(BrowserWindow.fromWebContents(host)!)) return;
+      // ⌘← and its kind also move the caret. The page keeps the key, and Kite acts only when no text
+      // field on it has the focus: Go Back on ⌘← must never take someone out of what they are typing.
+      if (isTextEditingShortcut(shortcuts[action] ?? '', isMac)) {
+        void typingInPage(contents).then((typing) => {
+          if (!typing && !host.isDestroyed()) sendShortcut(host, action);
+        });
+        return;
+      }
       event.preventDefault();
       sendShortcut(host, action);
     }
