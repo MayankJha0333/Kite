@@ -18,6 +18,7 @@ import type { ThemeMode } from '@shared/types';
 import { STARTER_FAVORITES, WELCOME_STEPS, WELCOME_TEXT, forPlatform, isLastStep, setStarterFavorite, sidebarPlaces, starterFavorite, stepFrom, type WelcomeStep } from '@shared/welcome';
 import { browserById, type FoundProfile } from '@shared/browserImport';
 import { bridge, isMac, now } from '../platform';
+import { motionScale } from '../theme';
 import { act, setUi, toast, useKite } from '../store';
 import { focusStartPage } from '../commands';
 import { leaveForImport, takeEntrance, takeOpeningStep } from './home/firstRun';
@@ -40,7 +41,8 @@ export function Welcome() {
 function FirstRun() {
   const [step, setStep] = useState<WelcomeStep>(takeOpeningStep);
   // Only the first run Kite opens by itself, on its first screen, makes an entrance.
-  const [arriving] = useState(() => takeEntrance() && step === 'hello');
+  // Once any step is chosen the entrance is spent: going Back to the first step replays like the others.
+  const [arriving, setArriving] = useState(() => takeEntrance() && step === 'hello');
   const entrance = arriving && step === 'hello';
   const root = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -57,15 +59,16 @@ function FirstRun() {
   };
   const close = () => {
     if (leaving) return;
-    const { reduceMotion, motionSpeed } = useKite.getState().s.settings;
-    if (reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
+    const settings = useKite.getState().s.settings;
+    if (settings.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
     setLeaving(true);
     // A hidden window draws no animation: the timer is the way out then.
-    window.setTimeout(finish, Math.round(140 / (motionSpeed || 1)) + 60);
+    window.setTimeout(finish, Math.round(140 * motionScale(settings)) + 60);
   };
   // A step the pointer chose plays its own short entrance; one the keyboard chose is instant.
   const [replay, setReplay] = useState(false);
   const go = (to: WelcomeStep, byPointer: boolean) => {
+    setArriving(false);
     setReplay(byPointer);
     setStep(to);
   };

@@ -109,7 +109,7 @@ test.describe('little window', () => {
       window.__kiteTest!.shortcut('print');
       window.__kiteTest!.shortcut('copyUrl');
     });
-    await expect(page.getByText('Copied URL')).toBeVisible();
+    await expect(page.getByText('Copied link')).toBeVisible();
     expect(await page.evaluate(() => window.__kiteTest!.calls)).toContain('print');
   });
 
@@ -137,6 +137,18 @@ test.describe('little window', () => {
     await expect(items.last()).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('little-open-menu')).toBeFocused();
+  });
+
+  test('the menu has one highlight, which the pointer moves, and its catcher goes with the menu', async ({ page }) => {
+    await page.goto('/?platform=darwin&mode=little&url=' + encodeURIComponent('https://read.example/story'));
+    await page.getByTestId('little-open-menu').click();
+    const items = page.getByRole('menuitem');
+    await expect(items.first()).toBeFocused();
+    await items.nth(1).hover();
+    await expect(items.nth(1)).toBeFocused();
+    await expect(items.first()).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.little-menu-catcher')).toHaveCount(0);
   });
 
   test('a saved page can open in a little window, but a page can never ask for one', async ({ page }) => {

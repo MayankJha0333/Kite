@@ -81,7 +81,7 @@ export const SHORTCUT_LABELS: Record<string, string> = {
   newNote: 'New note',
   newFolder: 'New folder',
   newSplit: 'Add page to Split View',
-  copyUrl: 'Copy URL',
+  copyUrl: 'Copy Link',
   reload: 'Reload page',
   back: 'Go back',
   forward: 'Go forward',

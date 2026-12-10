@@ -220,6 +220,24 @@ test.describe('first run', () => {
     expect(await page.getByTestId('welcome').evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   });
 
+  test('going Back to the first step does not replay the entrance or blank the screen', async ({ page }) => {
+    await page.goto('/?platform=darwin&firstrun=1');
+    await expect(page.getByTestId('welcome')).toHaveAttribute('data-entrance', 'true');
+    await page.getByTestId('welcome-next').click();
+    await expect(page.getByTestId('welcome')).not.toHaveAttribute('data-entrance', 'true');
+    await page.getByTestId('welcome-back').click();
+    const welcome = page.getByTestId('welcome');
+    await expect(welcome).toHaveAttribute('data-step', 'hello');
+    await expect(welcome).not.toHaveAttribute('data-entrance', 'true');
+    await expect(welcome).toHaveAttribute('data-replay', 'true');
+    // The footer (with the Back button just pressed) never fades, the string is not redrawn, the text rises like any other step.
+    const names = await welcome.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation).map((a) => (a as CSSAnimation).animationName));
+    expect(names).not.toContain('first-run-draw');
+    expect(names).not.toContain('fade-in');
+    expect(names).toContain('first-run-rise');
+    await expect(page.locator('.first-run-foot')).toHaveCSS('opacity', '1');
+  });
+
   test('with Reduce Motion the entrance is a plain fade', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/?platform=darwin&firstrun=1');

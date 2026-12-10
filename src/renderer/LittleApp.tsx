@@ -13,7 +13,7 @@ import { activeSpace } from '@shared/tree';
 import type { AppState } from '@shared/types';
 import { LITTLE_ACTIONS, type AuthRequest } from '@shared/ipc';
 import { bridge, isElectron, isMac } from './platform';
-import { themeVars, resolveDark } from './theme';
+import { themeVars, resolveDark, motionScale } from './theme';
 import { useSystemDark } from './App';
 import { PageThread, WebSurface } from './components/WebSurface';
 import { surface } from './surfaces';
@@ -82,8 +82,8 @@ export function LittleApp() {
   useEffect(() => {
     if (menu) return setMenuShown(true);
     if (!menuShown) return;
-    const { reduceMotion, motionSpeed } = state?.settings ?? { reduceMotion: false, motionSpeed: 1 };
-    const ms = reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.round(120 / (motionSpeed || 1));
+    const settings = state?.settings;
+    const ms = settings?.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.round(120 * (settings ? motionScale(settings) : 1));
     const t = setTimeout(() => setMenuShown(false), ms);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -91,7 +91,7 @@ export function LittleApp() {
 
   const copyLink = () => {
     void navigator.clipboard?.writeText(url).catch(() => undefined);
-    toast('Copied URL');
+    toast('Copied link');
   };
   function closeFind() {
     surface(ID)?.stopFind();
@@ -330,12 +330,19 @@ export function LittleApp() {
             </button>
             {menuShown && (
               <>
-                <div className="little-menu-catcher" onMouseDown={() => setMenu(false)} />
+                {menu && <div className="little-menu-catcher" onMouseDown={() => setMenu(false)} />}
                 <div
                   ref={menuRef}
                   className="menu little-menu"
                   data-leaving={!menu || undefined}
                   role="menu"
+                  tabIndex={-1}
+                  // The pointer moves the one highlight (the focused row's fill), as the keyboard does.
+                  onMouseOver={(e) => {
+                    const item = (e.target as HTMLElement).closest<HTMLElement>('[role=menuitem]:not(:disabled)');
+                    if (item && item !== document.activeElement) item.focus();
+                  }}
+                  onMouseLeave={() => menuRef.current?.focus()}
                   onKeyDown={(e) => {
                     // Arrow keys move between the items; Home and End jump to the ends.
                     const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')];

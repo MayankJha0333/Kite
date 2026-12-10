@@ -204,7 +204,7 @@ test.describe('toasts', () => {
     await openApp(page);
     await newTab(page, 'a.com');
     await runAction(page, 'Copy URL');
-    const toast = page.getByTestId('toast').filter({ hasText: 'Copied URL' });
+    const toast = page.getByTestId('toast').filter({ hasText: 'Copied link' });
     await expect(toast).toBeVisible();
     await expect(page.locator('.toasts')).toHaveAttribute('role', 'status');
     await toast.evaluate((el) => el.setAttribute('data-first', ''));

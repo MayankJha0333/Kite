@@ -2,6 +2,8 @@
 // macOS measures windows from the bottom-left of the main screen; Electron from the
 // top-left — these helpers convert, move, resize and place the mini player.
 
+import type { MotionFeel } from './types';
+
 export interface Rect {
   x: number;
   y: number;
@@ -92,11 +94,17 @@ export interface PipFrameState {
   reduceMotion?: boolean;
   /** Kite's motion speed setting: 1 is normal, 2 is twice as fast. */
   motionSpeed?: number;
+  /** The motion feel's length factor divided by the speed: what every duration here is multiplied by (the renderer's `motionScale`). */
+  motionScale?: number;
 }
 
+/** The renderer's FEEL_SCALE (theme.ts), which main cannot import; a unit test keeps the two equal. */
+export const PIP_FEEL_SCALE: Record<MotionFeel, number> = { style: 1, smooth: 1.3, spring: 1, snappy: 0.6, bouncy: 1.25 };
+
 /** The motion settings out of the saved state, with safe defaults when it is missing or odd. */
-export function savedMotion(saved: unknown): { reduceMotion: boolean; motionSpeed: number } {
-  const s = (saved as { settings?: { reduceMotion?: unknown; motionSpeed?: unknown } } | null)?.settings;
+export function savedMotion(saved: unknown): { reduceMotion: boolean; motionSpeed: number; motionScale: number } {
+  const s = (saved as { settings?: { reduceMotion?: unknown; motionSpeed?: unknown; motionFeel?: unknown } } | null)?.settings;
   const speed = typeof s?.motionSpeed === 'number' && s.motionSpeed >= 0.25 && s.motionSpeed <= 4 ? s.motionSpeed : 1;
-  return { reduceMotion: s?.reduceMotion === true, motionSpeed: speed };
+  const feel = typeof s?.motionFeel === 'string' && Object.prototype.hasOwnProperty.call(PIP_FEEL_SCALE, s.motionFeel) ? PIP_FEEL_SCALE[s.motionFeel as MotionFeel] : 1;
+  return { reduceMotion: s?.reduceMotion === true, motionSpeed: speed, motionScale: feel / speed };
 }
