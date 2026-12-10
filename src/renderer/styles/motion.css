@@ -17,6 +17,10 @@
   transition-duration: 120ms !important;
   transition-timing-function: ease !important;
 }
+/* The command bar and menus answer a key in one frame, reduced or not. */
+.app[data-motion='reduced'] :is(.cb, .menu) :is(*, *::before, *::after) {
+  transition-duration: 0s !important;
+}
 .app[data-motion='reduced'] :is(.sheet, .kite-page, .toast, .peek, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
   animation: fade-in 140ms ease-out !important;
 }
@@ -39,6 +43,9 @@
     transition-property: background, background-color, color, opacity, box-shadow, border-color, fill, stroke !important;
     transition-duration: 120ms !important;
     transition-timing-function: ease !important;
+  }
+  .app :is(.cb, .menu) :is(*, *::before, *::after) {
+    transition-duration: 0s !important;
   }
   .app :is(.sheet, .kite-page, .toast, .peek, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
     animation: fade-in 140ms ease-out !important;
