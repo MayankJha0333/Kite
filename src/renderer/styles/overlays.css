@@ -352,6 +352,13 @@
   color: var(--danger);
 }
 
+.menu-check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: -2px;
+}
+
 .menu-hint {
   flex: none;
   max-width: 50%;

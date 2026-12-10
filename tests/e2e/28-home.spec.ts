@@ -628,4 +628,18 @@ test.describe('home page suggestions', () => {
     await expect.poll(() => list.evaluate((e) => e.hasAttribute('data-more'))).toBe(true);
     expect(await list.evaluate((e) => getComputedStyle(e).maskImage)).toContain('linear-gradient');
   });
+  test('the engine menu ends at its button and marks the engine in use as a checked radio item', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('btn-new-tab').click();
+    const button = page.getByTestId('home-engine');
+    await button.click();
+    const menu = page.getByTestId('context-menu');
+    await expect(menu).toBeVisible();
+    const [m, b] = await Promise.all([menu.boundingBox(), button.boundingBox()]);
+    expect(m!.x + m!.width).toBeCloseTo(b!.x + b!.width, 0);
+    await expect(page.getByTestId('home-engine-Google')).toHaveAttribute('role', 'menuitemradio');
+    await expect(page.getByTestId('home-engine-Google')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('home-engine-Kagi')).toHaveAttribute('aria-checked', 'false');
+    await expect(menu.locator('.menu-hint')).toHaveCount(0);
+  });
 });

@@ -30,6 +30,8 @@ export interface Toast {
 export interface ContextMenuItem {
   label: string;
   hint?: string;
+  /** One of a set of choices: drawn with a check column, and as a radio item. True marks the current one. */
+  checked?: boolean;
   danger?: boolean;
   disabled?: boolean;
   onSelect?: () => void;

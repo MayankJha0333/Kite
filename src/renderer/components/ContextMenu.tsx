@@ -1,14 +1,18 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import type { NativeMenuItem } from '@shared/ipc';
 import { setUi, useKite, type ContextMenuItem } from '../store';
 import { bridge } from '../platform';
 
-/** Open a menu at the mouse position. */
-export function openMenu(e: { clientX: number; clientY: number; preventDefault?: () => void; stopPropagation?: () => void }, items: ContextMenuItem[]) {
+/** Menus that hang from their right edge (a pop-up button's), whatever width they come out. */
+const endAligned = new WeakSet<ContextMenuItem[]>();
+
+/** Open a menu at the mouse position, or with `align: 'end'` ending at it. */
+export function openMenu(e: { clientX: number; clientY: number; preventDefault?: () => void; stopPropagation?: () => void }, items: ContextMenuItem[], opts: { align?: 'end' } = {}) {
   e.preventDefault?.();
   e.stopPropagation?.();
+  if (opts.align === 'end') endAligned.add(items);
   setUi({ menu: { x: e.clientX, y: e.clientY, items } });
 }
 
@@ -76,6 +80,8 @@ function MenuList({ items, x, y, onClose, level = 0, flipX, entered = 0, onBack 
   };
   useEffect(() => () => void (closeTimer.current && clearTimeout(closeTimer.current)), []);
 
+  // A menu with a choice in it keeps a column for the check on every row, so the labels line up.
+  const choices = items.some((it) => it.checked !== undefined);
   const enabled = items.map((it, i) => (!it.separator && !it.disabled ? i : -1)).filter((i) => i >= 0);
 
   // The top menu takes the keys as it opens; a submenu takes them when the keyboard steps in.
@@ -98,12 +104,12 @@ function MenuList({ items, x, y, onClose, level = 0, flipX, entered = 0, onBack 
     const r = el.getBoundingClientRect();
     // A submenu that does not fit on the right opens on the left of its parent instead of sliding over it.
     const fitsRight = x + r.width + 6 <= window.innerWidth;
-    const px = !fitsRight && flipX !== undefined && flipX - r.width >= 6 ? flipX - r.width : x;
+    const px = endAligned.has(items) ? x - r.width : !fitsRight && flipX !== undefined && flipX - r.width >= 6 ? flipX - r.width : x;
     setPos({
       x: Math.max(6, Math.min(px, window.innerWidth - r.width - 6)),
       y: Math.max(6, Math.min(y, window.innerHeight - r.height - 6)),
     });
-  }, [x, y, flipX]);
+  }, [x, y, flipX, items]);
 
   useLayoutEffect(() => {
     if (owner !== id || leaving) return;
@@ -178,7 +184,8 @@ function MenuList({ items, x, y, onClose, level = 0, flipX, entered = 0, onBack 
         ) : (
           <div key={i} className="menu-row-wrap" data-row-index={i} onMouseMove={() => (focus !== i || keys) && hoverRow(i, !!it.submenu)} onMouseEnter={() => hoverRow(i, !!it.submenu)}>
             <button
-              role="menuitem"
+              role={it.checked === undefined ? 'menuitem' : 'menuitemradio'}
+              aria-checked={it.checked}
               className={`menu-item${it.danger ? ' danger' : ''}${focus === i ? ' focus' : ''}`}
               disabled={it.disabled}
               aria-haspopup={it.submenu ? 'menu' : undefined}
@@ -194,6 +201,7 @@ function MenuList({ items, x, y, onClose, level = 0, flipX, entered = 0, onBack 
                 it.onSelect?.();
               }}
             >
+              {choices && (it.checked ? <Check size={14} className="menu-check" aria-hidden="true" /> : <i className="menu-check" aria-hidden="true" />)}
               <span>{it.label}</span>
               {it.hint && <span className="menu-hint">{it.hint}</span>}
               {it.submenu && <ChevronRight size={12} className="menu-chev" aria-hidden="true" />}
