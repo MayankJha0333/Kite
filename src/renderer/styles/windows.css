@@ -246,7 +246,8 @@ html.pip-frame-doc #root {
 .pipm-wrap {
   position: fixed;
   inset: 0;
-  font-family: var(--font, 'Figtree', system-ui, sans-serif);
+  /* these windows have no .app, so no --font: the same stack as FONT in theme.ts */
+  font-family: var(--font, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Figtree', ui-sans-serif, system-ui, sans-serif);
   user-select: none;
   color: #fff;
   -webkit-font-smoothing: antialiased;
@@ -255,6 +256,12 @@ html.pip-frame-doc #root {
 .pipm-wrap button {
   cursor: default;
   font: inherit;
+}
+/* The one focus ring, white because it sits on video with no theme (the system's blue box is off the palette). */
+.pipd :is(button, input):focus-visible,
+.pipm-wrap :is(button, input):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 /* Almost invisible, but clearly not transparent to macOS: so this window takes the
@@ -395,6 +402,7 @@ html.pip-frame-doc #root {
 .pipd-skip,
 .pipd-mute {
   border: 0;
+  border-radius: 999px;
   padding: 0;
   background: none;
   color: #fff;

@@ -42,6 +42,15 @@ test.describe('floating video controls (Arc layout)', () => {
     expect((await hooks(page)).media.at(-1)).toEqual({ cmd: 'mute' });
   });
 
+  test('is set in the system face, and its focus ring is white, not the browser blue', async ({ page }) => {
+    await expect(page.getByTestId('pip-frame')).toHaveCSS('font-family', /^-apple-system/);
+    await page.keyboard.press('Tab');
+    const back = page.getByTestId('pip-frame-back');
+    await back.focus();
+    await expect(back).toHaveCSS('outline-color', 'rgb(255, 255, 255)');
+    await expect(back).toHaveCSS('outline-width', '2px');
+  });
+
   test('stay visible while the video is paused', async ({ page }) => {
     await state(page, { paused: true });
     await expect(page.getByTestId('pip-frame')).toHaveAttribute('data-shown');
