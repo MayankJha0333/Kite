@@ -4,7 +4,7 @@
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 
-const movers = ['.start-inner', '.start-top'];
+const movers = ['.start-inner', '.start-customize'];
 
 export function useCustomizeGlide(root: RefObject<HTMLElement | null>, customizing: boolean) {
   const lefts = useRef<number[] | null>(null);
