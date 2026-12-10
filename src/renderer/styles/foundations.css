@@ -74,13 +74,34 @@ kbd {
   font-size: var(--fs-body);
   line-height: var(--lh-body);
   color: var(--ink);
-  background: var(--backdrop, var(--chrome-mid));
+  /* The Space's backdrop from the pieces theme.ts sets (--backdrop is the same thing as one value, for previews):
+     a picture, a gradient sampled at five stops, and the colour under both. */
+  background:
+    var(--bd-pic, linear-gradient(transparent, transparent)),
+    linear-gradient(var(--bd-angle, 135deg), var(--bd-0, transparent) 0%, var(--bd-1, transparent) 25%, var(--bd-2, transparent) 50%, var(--bd-3, transparent) 75%, var(--bd-4, transparent) 100%),
+    var(--bd-base, var(--chrome-mid));
   /* Native checkboxes, radios and ranges take the accent too. */
   accent-color: var(--accent);
   text-underline-offset: 2px;
-  /* Changing Space or mode: the frame's color settles, it does not snap. */
-  transition: background-color var(--t-move) var(--ease-out);
+  /* Changing Space or mode: the frame's color settles, it does not snap. A gradient is not a color, so
+     its stops and angle are registered below and fade with the colour under them. */
+  transition:
+    background-color var(--t-move) var(--ease-out),
+    --bd-angle var(--t-move) var(--ease-out),
+    --bd-0 var(--t-move) var(--ease-out),
+    --bd-1 var(--t-move) var(--ease-out),
+    --bd-2 var(--t-move) var(--ease-out),
+    --bd-3 var(--t-move) var(--ease-out),
+    --bd-4 var(--t-move) var(--ease-out);
 }
+
+/* inherits: false, so a fading backdrop restyles the frame and not every element in it. */
+@property --bd-angle { syntax: '<angle>'; inherits: false; initial-value: 135deg; }
+@property --bd-0 { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --bd-1 { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --bd-2 { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --bd-3 { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --bd-4 { syntax: '<color>'; inherits: false; initial-value: transparent; }
 
 .app[data-side='right'] {
   flex-direction: row-reverse;

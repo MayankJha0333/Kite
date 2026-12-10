@@ -20,7 +20,7 @@ const over = (fg: string, alpha: number, bg: string) => {
   const b = hexToRgb(bg);
   return hex(b.map((v, i) => v + (f[i] - v) * alpha));
 };
-const mixAll = (colors: string[]) => colors.map(hexToRgb).reduce((acc, c, i) => (i ? acc.map((v, k) => v + (c[k] - v) / (i + 1)) : c), [0, 0, 0]);
+const mixAll = (colors: string[]): number[] => colors.map(hexToRgb).reduce<number[]>((acc, c, i) => (i ? acc.map((v, k) => v + (c[k] - v) / (i + 1)) : c), [0, 0, 0]);
 
 /** Every plain background red text sits on in a dark look: the frame, the page card, the raised sheets, and a field or a red wash on them. */
 function dark(theme: SpaceTheme): { name: string; bg: string; wash?: boolean }[] {

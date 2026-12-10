@@ -147,6 +147,16 @@ function fitAccent(source: string, dark: boolean, surfaces: string[]): string {
   return c;
 }
 
+/** Where the window's backdrop gradient is sampled, in percent: five fixed colour stops, so any gradient (and no gradient) is the same shape and one can fade into another. */
+const BACKDROP_AT = [0, 25, 50, 75, 100];
+
+/** The colour at `t` percent along a gradient whose stops sit at `at`. */
+function colourAt(stops: string[], at: number[], t: number): string {
+  const i = Math.max(1, at.findIndex((p, k) => k > 0 && p >= t));
+  const j = at[i] === at[i - 1] ? 1 : Math.min(1, Math.max(0, (t - at[i - 1]) / (at[i] - at[i - 1])));
+  return mix(stops[i - 1], stops[i], j);
+}
+
 /**
  * Everything the window's look needs, as CSS variables: the Space's colours and
  * light/dark mode, and the layout settings. The fixed scales (type, shape, fills, surfaces,
@@ -198,6 +208,11 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
   // Arc's colours are Display P3 values: they are written as such, not as sRGB.
   const col = (c: string) => (arc ? p3(c) : c);
   const at = (i: number) => (arc && stops && stops.length === ARC_STOPS.length ? ARC_STOPS[i] : Math.round((i / ((stops?.length ?? 2) - 1)) * 100));
+  // The backdrop again as pieces that can be animated (foundations.css registers them): a picture, a
+  // gradient sampled at BACKDROP_AT (clear when the Space has none), and the colour under both. On a
+  // change of Space the colours and the angle cross-fade; a picture still cuts.
+  const at5 = stops ? (arc && stops.length === ARC_STOPS.length ? ARC_STOPS : stops.map((_, i) => (i / (stops.length - 1)) * 100)) : [];
+  const layer = stops && !picture ? BACKDROP_AT.map((t) => col(colourAt(stops, at5, t))) : BACKDROP_AT.map(() => 'transparent');
   const gradientCss = stops ? `linear-gradient(${g!.angle}deg, ${stops.map((c, i) => `${col(c)} ${at(i)}%`).join(', ')})` : null;
   const press = PRESS[settings.motionFeel];
   const scale = motionScale(settings);
@@ -206,6 +221,10 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
     '--chrome-b': col(b),
     '--chrome-mid': col(chromeMid),
     '--backdrop': picture ? `url("${picture}") center / cover no-repeat, ${col(chromeMid)}` : gradientCss ?? col(shell),
+    '--bd-base': col(picture || stops ? chromeMid : shell),
+    '--bd-pic': picture ? `url("${picture}") center / cover no-repeat` : 'linear-gradient(transparent, transparent)',
+    '--bd-angle': `${g?.angle ?? 135}deg`,
+    ...Object.fromEntries(layer.map((c, i) => [`--bd-${i}`, c])),
     // Over a picture the sidebar is frosted glass: the more intensity, the more picture shows.
     '--wash': dark ? rgba(CALM_AIR.dark.shell, 0.62 - t * 0.36) : `rgba(255,255,255,${(0.66 - t * 0.38).toFixed(3)})`,
     '--ink': col(ink),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARC_SPRINGS, SPRINGS, hexToHsl, hslToHex, p3, springAt, springDamping, springDuration, springEasing, springStiffness } from '../../src/shared/designTokens';
 import { createInitialState } from '../../src/shared/defaults';
-import { DEFAULT_THEME, presetPatch } from '../../src/shared/spaceTheme';
+import { CALM_AIR_THEME, DEFAULT_THEME, presetPatch } from '../../src/shared/spaceTheme';
 import { themeVars } from '../../src/renderer/theme';
 
 describe('design tokens', () => {
@@ -10,8 +10,8 @@ describe('design tokens', () => {
     for (const dark of [false, true]) {
       const names = Object.keys(themeVars(DEFAULT_THEME, s.settings, dark));
       expect(names.filter((n) => /^--(gray|indigo)-/.test(n))).toEqual([]);
-      // Under forty named variables are set on the window, so a token in the stylesheet is rarely shadowed by an inline one.
-      expect(names.length).toBeLessThan(40);
+      // Under fifty named variables are set on the window (the springs and the backdrop's pieces are most of them), so a token in the stylesheet is rarely shadowed by an inline one.
+      expect(names.length).toBeLessThan(50);
     }
   });
 });
@@ -81,5 +81,39 @@ describe("Arc's springs and colours", () => {
     expect(v['--ink-icon']).toBe(p3('#a6a6ad'));
     expect(v.colorScheme).toBe('dark');
     expect(themeVars({ ...arc, mode: 'light' }, s.settings, false)['--ink']).not.toContain('display-p3');
+  });
+});
+
+describe('the backdrop as pieces that fade', () => {
+  const s = createInitialState();
+  const stops = (v: Record<string, string>) => [0, 1, 2, 3, 4].map((i) => v[`--bd-${i}`]);
+
+  it('a gradient is sampled at five stops that start and end on its own, and its angle is kept', () => {
+    const g = { ...DEFAULT_THEME, ...presetPatch('tide'), mode: 'dark' as const, intensity: 0.5 };
+    const v = themeVars(g, s.settings, true);
+    expect(v['--bd-angle']).toBe('160deg');
+    expect(stops(v).every((c) => /^#[0-9a-f]{6}$/.test(c))).toBe(true);
+    // The first and last stops are the gradient's own first and last colours as the window paints them.
+    const [a, b] = [v['--chrome-a'], v['--chrome-b']];
+    expect([stops(v)[0], stops(v)[4]]).toEqual([a, b]);
+    expect(v['--bd-base']).toBe(v['--chrome-mid']);
+  });
+
+  it('a flat Space has clear stops, so a gradient fades in and out of it, and its colour is the colour under them', () => {
+    const v = themeVars(CALM_AIR_THEME, s.settings, false);
+    expect(stops(v)).toEqual(Array(5).fill('transparent'));
+    expect(v['--bd-base']).toBe(v['--backdrop']);
+  });
+
+  it("Arc's look keeps its P3 colours at the ends", () => {
+    const v = themeVars({ ...DEFAULT_THEME, ...presetPatch('kite') }, s.settings, true);
+    expect(stops(v)[0]).toBe('color(display-p3 0.1451 0.1451 0.2118)');
+    expect(stops(v)[4]).toBe('color(display-p3 0.2 0.1412 0.2157)');
+  });
+
+  it('a picture is its own layer; no gradient shows over it', () => {
+    const v = themeVars({ ...CALM_AIR_THEME, backdrop: 'aurora' }, s.settings, false);
+    expect(v['--bd-pic']).toMatch(/^url\(".*aurora.*"\) center \/ cover no-repeat$/);
+    expect(stops(v)).toEqual(Array(5).fill('transparent'));
   });
 });
