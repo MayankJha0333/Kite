@@ -10,7 +10,7 @@ test.describe('the address pill, from the keyboard', () => {
     await sec.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('site-info')).toBeVisible();
-    await expect(page.getByTestId('site-info').locator(':focus')).toHaveCount(1);
+    await expect(page.getByTestId('site-info')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('site-info')).toHaveCount(0);
     await expect(sec).toBeFocused();

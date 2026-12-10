@@ -2,7 +2,7 @@
 // what Shields blocked, what the site may use, and clearing its data.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Lock, LockOpen, ShieldAlert, ShieldCheck, ShieldOff, Globe, Laptop, ChevronRight, Minus, Plus } from 'lucide-react';
+import { Lock, LockOpen, ShieldAlert, ShieldCheck, ShieldOff, Globe, Laptop, Minus, Plus } from 'lucide-react';
 import * as ops from '@shared/ops';
 import { SECURITY_TEXT, isAllowedSite, securityLevel, shieldsActive, siteKey, siteProtections, type SecurityLevel } from '@shared/shields';
 import type { PageLog, SitePermission } from '@shared/ipc';
@@ -43,17 +43,29 @@ export function SiteInfo() {
   const extensions = useExtensions()?.filter((x) => x.enabled) ?? [];
   const [perms, setPerms] = useState<SitePermission[]>([]);
   const [log, setLog] = useState<PageLog | null>(null);
-  const [showLog, setShowLog] = useState(false);
   /** "Clear cookies and site data" has been pressed once: the next press does it. */
   const [armed, setArmed] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
   const site = siteKey(url);
   const shown = open && !!id;
+  // Closing plays the arrival backwards: the popover stays mounted while it leaves (see .site-info[data-leaving]).
+  const still = useKite((st) => st.s.settings.reduceMotion) || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [wasOpen, setWasOpen] = useState(open);
+  const [leaving, setLeaving] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    setLeaving(!open && !still);
+  }
+  useEffect(() => {
+    if (!leaving) return;
+    // animationend ends it; this is for a browser that never plays the animation.
+    const t = setTimeout(() => setLeaving(false), 600);
+    return () => clearTimeout(t);
+  }, [leaving]);
 
   // What was blocked on this page, by host (asked for when the popover opens).
   useEffect(() => {
     setLog(null);
-    setShowLog(false);
     setArmed(false);
     if (!open || !id) return;
     // The main process only answers for a page this window shows (an unknown id gets an empty log).
@@ -77,9 +89,9 @@ export function SiteInfo() {
     };
   }, [open]);
 
-  // Opened from the keyboard, focus moves into the popover.
+  // Focus moves into the popover, onto the popover itself: the first control is the Shields switch, and Space there would turn Shields off.
   useEffect(() => {
-    if (shown) box.current?.querySelector<HTMLElement>('button, [href], summary')?.focus();
+    if (shown) box.current?.focus();
   }, [shown]);
 
   // It hangs under the address field it was opened from and grows from the button that
@@ -101,7 +113,7 @@ export function SiteInfo() {
     el.style.transformOrigin = `${trigger.left + trigger.width / 2 - left}px -6px`;
   }, [shown, id]);
 
-  if (!open || !id) return null;
+  if ((!open && !leaving) || !id) return null;
   const text = SECURITY_TEXT[level];
   const mine = perms.filter((p) => p.site === site || p.site === `www.${site}`);
   const on = shieldsActive(shields, url);
@@ -109,8 +121,18 @@ export function SiteInfo() {
   const page = surface(id);
   return (
     <>
-      <div className="site-info-catcher" onMouseDown={() => setUi({ siteInfo: false })} />
-      <div ref={box} className="site-info" role="dialog" aria-label="About this site" data-testid="site-info" data-level={level}>
+      {open && <div className="site-info-catcher" onMouseDown={() => setUi({ siteInfo: false })} />}
+      <div
+        ref={box}
+        className="site-info"
+        role="dialog"
+        aria-label="About this site"
+        tabIndex={-1}
+        data-testid="site-info"
+        data-level={level}
+        data-leaving={!open || undefined}
+        onAnimationEnd={(e) => e.target === e.currentTarget && !open && setLeaving(false)}
+      >
         <section className="site-info-part">
           <div className="site-info-line site-info-conn">
             <SecurityIcon level={level} size={16} />
@@ -134,16 +156,14 @@ export function SiteInfo() {
             </div>
             {on && log && log.hosts.length > 0 && (
               <>
-                <button className="btn small ghost site-info-log-btn" aria-expanded={showLog} data-testid="site-info-log-toggle" onClick={() => setShowLog((v) => !v)}>
-                  <ChevronRight size={14} /> What was blocked ({log.hosts.length} site{log.hosts.length === 1 ? '' : 's'})
-                </button>
-                {showLog && (
+                <details className="disclosure">
+                  <summary data-testid="site-info-log-toggle">What was blocked ({log.hosts.length} site{log.hosts.length === 1 ? '' : 's'})</summary>
                   <ul className="site-info-hosts" data-testid="site-info-log">
                     {log.hosts.map((h) => (
                       <li key={h.host}><span>{h.host}</span><span>{h.count}</span></li>
                     ))}
                   </ul>
-                )}
+                </details>
               </>
             )}
             <details className="disclosure">

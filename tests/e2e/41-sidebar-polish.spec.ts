@@ -188,3 +188,17 @@ test.describe('changing Space', () => {
     await expect(page.locator('.space-pane')).toHaveAttribute('data-dir', 'prev');
   });
 });
+
+test.describe('site info', () => {
+  test('focus lands on the popover, and closing plays an exit', async ({ page }) => {
+    await seeded(page);
+    await page.getByTestId('url-security').click();
+    const box = page.getByTestId('site-info');
+    await expect(box).toBeVisible();
+    await expect(box).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(box).toHaveAttribute('data-leaving', 'true');
+    expect(await box.evaluate((el) => el.getAnimations().some((a) => (a as CSSAnimation).animationName === 'leave'))).toBe(true);
+    await expect(box).toHaveCount(0);
+  });
+});

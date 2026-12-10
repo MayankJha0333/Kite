@@ -837,6 +837,16 @@ body.resizing .split-divider::after {
   user-select: text;
 }
 
+.site-info:focus {
+  outline: none;
+}
+
+/* Closing plays the arrival backwards, and takes no clicks while it goes. */
+.site-info[data-leaving] {
+  animation: leave var(--t-exit) var(--ease-out) forwards;
+  pointer-events: none;
+}
+
 .app[data-side='right'] .site-info {
   left: auto;
   right: 8px;
@@ -911,15 +921,6 @@ body.resizing .split-divider::after {
 
 .site-info-conn .url-lock {
   opacity: 1;
-}
-
-.site-info-log-btn {
-  align-self: flex-start;
-  margin-left: -8px;
-}
-
-.site-info-log-btn[aria-expanded='true'] > svg {
-  transform: rotate(90deg);
 }
 
 .site-info-hosts,
