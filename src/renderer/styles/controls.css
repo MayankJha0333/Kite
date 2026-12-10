@@ -68,7 +68,7 @@
   color: var(--ink-2);
 }
 
-.btn.ghost:hover {
+.btn.ghost:not(.danger):hover {
   color: var(--ink);
 }
 
@@ -594,6 +594,11 @@ select.input:disabled {
   box-shadow: none;
 }
 
+/* Ticked, it still answers the pointer: the same darkening layer as the switch and the primary button. */
+.checkbox:is(:checked, :indeterminate):hover {
+  background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
+}
+
 /* The tick: two sides of a small box, turned. */
 .checkbox:checked::after {
   content: '';
@@ -880,6 +885,18 @@ select.input:disabled {
   opacity: 0;
 }
 
+/* Hidden actions take no room: on hover they sit where the time was, and the time steps aside. */
+.list-row > .list-row-actions:not([data-shown]) {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.list-row:has(> .list-row-actions:not([data-shown])):is(:hover, :focus-within) .list-row-aside {
+  visibility: hidden;
+}
+
 .list-row:hover > .list-row-actions,
 .list-row:focus-within > .list-row-actions,
 .list-row-actions[data-shown] {
@@ -1090,9 +1107,13 @@ select.input:disabled {
   flex: none;
 }
 
-.notice.danger,
 .import-error {
   background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* Red text on the same neutral well as every notice: signal red is never a field. */
+.notice.danger {
   color: var(--danger);
 }
 
@@ -1170,7 +1191,15 @@ select.input:disabled {
   align-items: start;
   padding: 12vh 24px 24px;
   background: var(--scrim);
-  animation: fade-in var(--t-settle) var(--ease-out);
+  /* Sheets open and close by transition, not keyframes, so a close in the middle of an
+     entrance (or a reopen in the middle of an exit) turns around from where it is. */
+  transition: opacity var(--t-settle) var(--ease-out);
+}
+
+@starting-style {
+  .sheet-scrim {
+    opacity: 0;
+  }
 }
 
 /* Three widths: 440 (data-size="small"), 560, 720 (data-size="large"). */
@@ -1183,8 +1212,15 @@ select.input:disabled {
   background: var(--surface-3);
   box-shadow: var(--elev-3);
   transform-origin: center;
-  animation: arrive var(--t-settle) var(--ease-settle);
+  transition: opacity var(--t-settle) var(--ease-settle), transform var(--t-settle) var(--ease-settle);
   user-select: text;
+}
+
+@starting-style {
+  .sheet {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
 }
 
 .sheet[data-size='small'] {
@@ -1250,6 +1286,18 @@ select.input:disabled {
   flex-shrink: 0;
 }
 
+/* The sign-in form wraps every block of its sheet, so it spaces them itself; the two notices
+   (not private, not accepted) read as one group. */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-form > .notice + .notice {
+  margin-top: -4px;
+}
+
 /* Right-aligned, the primary button last. Put a .spacer after anything that belongs on
    the left (a count, or the destructive action as a red .btn.danger.ghost). */
 .sheet-foot {
@@ -1287,7 +1335,7 @@ select.input:disabled {
   padding: var(--dock-inset);
   background: transparent;
   pointer-events: none;
-  animation: none;
+  transition: none;
 }
 
 /* It keeps clear of the sidebar: on the other side when the sidebar is on the right. */
@@ -1305,12 +1353,46 @@ select.input:disabled {
 
 /* Leaving is quicker than arriving, and travels no further. */
 .sheet-scrim[data-leaving] {
-  animation: fade-out var(--t-exit) var(--ease-out) forwards;
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: var(--t-exit);
 }
 
 .sheet-scrim[data-leaving] .sheet {
-  animation: leave var(--t-exit) var(--ease-out) forwards;
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition-duration: var(--t-exit);
+  transition-timing-function: var(--ease-out);
   pointer-events: none;
+}
+
+/* A docked sheet has no scrim to fade: only the sheet leaves. */
+.sheet-scrim[data-dock][data-leaving] {
+  opacity: 1;
+}
+
+/* One sheet handing over to the next: the scrim stays, only the sheet arrives. */
+.panel-host {
+  display: contents;
+}
+
+.panel-host[data-swap] .sheet-scrim {
+  transition: none;
+}
+
+.panel-host[data-swap] .sheet {
+  transition-duration: var(--t-pop);
+  transition-timing-function: var(--ease-out);
+}
+
+@starting-style {
+  .panel-host[data-swap] .sheet-scrim {
+    opacity: 1;
+  }
+
+  .panel-host[data-swap] .sheet {
+    transform: none;
+  }
 }
 
 /* ==== Downloads =============================================================== */
@@ -1473,7 +1555,20 @@ select.input:disabled {
   color: var(--ink);
   translate: -50% 0;
   pointer-events: none;
-  animation: arrive var(--t-pop) var(--ease-out);
+  transition: opacity var(--t-pop) var(--ease-out), transform var(--t-pop) var(--ease-out);
+}
+
+@starting-style {
+  .zap-hint {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+.zap-hint[data-leaving] {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition-duration: var(--t-exit);
 }
 
 /* ==== Link routing ============================================================ */
@@ -1705,7 +1800,6 @@ select.input:disabled {
 
 .ext-card-meta {
   display: flex;
-  gap: 0 6px;
   min-width: 0;
   margin: 0;
   color: var(--ink-3);
@@ -1723,7 +1817,7 @@ select.input:disabled {
 
 .ext-card-meta > span + span::before {
   content: '·';
-  margin-right: 6px;
+  margin-inline: 6px;
 }
 
 .ext-card-status {
@@ -2242,7 +2336,32 @@ select.input:disabled {
   margin-top: auto;
   padding-top: 8px;
   border-top: 1px solid var(--line);
-  animation: arrive var(--t-pop) var(--ease-out);
+  transition: opacity var(--t-pop) var(--ease-out), transform var(--t-pop) var(--ease-out);
+}
+
+@starting-style {
+  .ext-confirm {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+.ext-confirm[data-leaving] {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition-duration: var(--t-exit);
+  pointer-events: none;
+}
+
+/* The question and the buttons it replaces share one cell, so the card does not jump while it fades. */
+.ext-swap {
+  display: grid;
+  margin-top: auto;
+}
+
+.ext-swap > * {
+  grid-area: 1 / 1;
+  margin-top: 0;
 }
 
 .ext-confirm > .muted {

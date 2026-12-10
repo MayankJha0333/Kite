@@ -6,7 +6,7 @@ import type { RouteMatchType, RouteTarget } from '@shared/types';
 import { act, setUi, toast, useKite } from '../store';
 import { undoable } from '../commands';
 import { bridge } from '../platform';
-import { Sheet, Field, Segmented, Toggle } from './Sheet';
+import { Sheet, Field, Segmented, Toggle, closePanel } from './Sheet';
 
 function targetValue(t: RouteTarget) {
   return t.type === 'space' ? `space:${t.spaceId}` : t.type;
@@ -54,7 +54,9 @@ export function RoutingPanel() {
       onClose={back ? toSettings : undefined}
       footer={
         <>
-          {isDefault ? (
+          {isDefault === null ? (
+            <span className="spacer" />
+          ) : isDefault ? (
             <span className="field-inline">
               <Check size={14} aria-hidden="true" /> Kite is your default browser
             </span>
@@ -72,7 +74,7 @@ export function RoutingPanel() {
             </button>
           )}
           <span className="spacer" />
-          <button className="btn primary" onClick={back ? toSettings : () => setUi({ panel: null })}>Done</button>
+          <button className="btn primary" onClick={back ? toSettings : closePanel}>Done</button>
         </>
       }
     >

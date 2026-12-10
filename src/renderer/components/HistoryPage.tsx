@@ -6,10 +6,10 @@ import { X } from 'lucide-react';
 import { clearHistorySince, countHistory, deleteHistoryEntry, groupHistory, startOfDay } from '@shared/history';
 import { displayUrl } from '@shared/url';
 import { HOUR, DAY } from '@shared/defaults';
-import { act, setUi, toast, useKite } from '../store';
+import { act, toast, useKite } from '../store';
 import { openUrl, undoable } from '../commands';
 import { now } from '../platform';
-import { SearchField, Sheet } from './Sheet';
+import { SearchField, Sheet, closePanel } from './Sheet';
 import { SiteIcon } from './SiteIcon';
 
 const PAGE = 150;
@@ -85,7 +85,7 @@ export function HistoryPage() {
                 title={`${h.url}\nOpen in a new tab (⌘-click: in the background)`}
                 onClick={(e) => {
                   openUrl(h.url, e.metaKey || e.ctrlKey ? 'background' : 'new');
-                  if (!(e.metaKey || e.ctrlKey)) setUi({ panel: null });
+                  if (!(e.metaKey || e.ctrlKey)) closePanel();
                 }}
               >
                 <SiteIcon url={h.url} title={h.title} size={16} />
@@ -96,7 +96,12 @@ export function HistoryPage() {
                 <span className="list-row-aside">{timeOf(h.lastVisitAt)}</span>
               </button>
               <span className="list-row-actions">
-                <button className="icon-btn small" aria-label="Remove from history" title="Remove from history" data-testid="history-delete" onClick={() => act((d) => deleteHistoryEntry(d, h.url))}>
+                <button className="icon-btn small" aria-label="Remove from history" title="Remove from history" data-testid="history-delete" onClick={(e) => {
+                  const row = e.currentTarget.closest('.list-row');
+                  const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('.list-row-main');
+                  act((d) => deleteHistoryEntry(d, h.url));
+                  requestAnimationFrame(() => (next ?? document.querySelector<HTMLElement>('.sheet .search-field input'))?.focus());
+                }}>
                   <X size={14} />
                 </button>
               </span>

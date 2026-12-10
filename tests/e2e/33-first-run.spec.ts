@@ -120,6 +120,16 @@ test.describe('first run', () => {
     await expect(page.getByTestId('welcome-starter-wikipedia')).toBeChecked();
   });
 
+  test('the last step\'s two segmented controls are both as wide as their words', async ({ page }) => {
+    await firstLaunch(page);
+    await page.getByTestId('welcome-next').click();
+    await page.getByTestId('welcome-starter-wikipedia').check();
+    await page.getByTestId('welcome-next').click();
+    const tab = (await page.getByTestId('theme-tab').boundingBox())!;
+    const col = (await page.getByTestId('welcome-theme').boundingBox())!;
+    expect(tab.width).toBeLessThan(col.width * 0.6);
+  });
+
   test('the last step changes the real window, offers the default browser, and lands on the start page', async ({ page }) => {
     await firstLaunch(page);
     await page.getByTestId('welcome-next').click();

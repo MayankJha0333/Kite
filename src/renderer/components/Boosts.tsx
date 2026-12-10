@@ -9,7 +9,7 @@ import { act, getS, setUi, toast, useKite } from '../store';
 import { bridge, now } from '../platform';
 import { setBoostHook, undoable } from '../commands';
 import { surface } from '../surfaces';
-import { Sheet, Field, Toggle } from './Sheet';
+import { Sheet, Field, Toggle, closePanel, useExit } from './Sheet';
 import { SiteIcon } from './SiteIcon';
 import { Caps } from './Settings';
 
@@ -45,10 +45,10 @@ export async function zapElement(boostId: ID) {
 }
 
 export function ZapHint() {
-  const on = useKite((st) => st.ui.zapping);
-  if (!on) return null;
+  const [drawn, leaving] = useExit(useKite((st) => st.ui.zapping));
+  if (!drawn) return null;
   return (
-    <div className="zap-hint" role="status" data-testid="zap-hint">
+    <div className="zap-hint" role="status" data-testid="zap-hint" data-leaving={leaving || undefined}>
       <Crosshair size={14} aria-hidden="true" /> Click anything on the page to hide it. <kbd className="kbd">esc</kbd> to stop
     </div>
   );
@@ -92,7 +92,7 @@ export function BoostEditor({ id }: { id: ID }) {
           <button className="btn danger ghost" data-testid="boost-delete" onClick={() => { undoable(`Deleted the Boost for ${b.domain}`, (d) => deleteBoost(d, id)); setUi({ panel: 'boosts' }); }}>Delete Boost</button>
           <span className="spacer" />
           <button className="btn" onClick={() => setUi({ panel: 'boosts' })}>All Boosts</button>
-          <button className="btn primary" data-testid="boost-done" onClick={() => setUi({ panel: null })}>Done</button>
+          <button className="btn primary" data-testid="boost-done" onClick={closePanel}>Done</button>
         </>
       }
     >
@@ -161,9 +161,9 @@ export function BoostsList() {
       onClose={back ? () => setUi({ panel: 'settings', panelArg: 'extensions' }) : undefined}
       footer={
         <>
-          <span className="field-inline">
+          <label className="field-inline">
             <Toggle checked={enabled} onChange={(v) => act((d) => void (d.settings.boostsEnabled = v))} testId="boosts-master" label="Boosts on" /> Boosts on
-          </span>
+          </label>
           <span className="spacer" />
           <label className="btn" title="Add the Boosts saved in a file">
             <Upload size={14} /> Import…

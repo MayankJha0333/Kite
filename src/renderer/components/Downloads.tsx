@@ -236,15 +236,14 @@ export function DownloadsPanel() {
     <Sheet title="Downloads" subtitle="Saved to your Downloads folder." testId="downloads" size="small" dock>
       <AddLink />
       <section className="list-group">
-        {(hasPage || done) && (
+        {list.length > 0 && (hasPage || done) && (
           <header className="list-head">
             <h3 className="section-label">{hasPage ? 'Recent' : ''}</h3>
             {done && <button className="btn small ghost" data-testid="downloads-clear" onClick={() => void run('clear')}>Clear finished</button>}
           </header>
         )}
         {list.length === 0 && (
-          <div className="empty" data-field data-testid="downloads-empty">
-            <div className="contour-field" aria-hidden="true" />
+          <div className="empty" data-testid="downloads-empty">
             <p>Files you download are listed here. Nothing yet.</p>
           </div>
         )}

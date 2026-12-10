@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { count } from '@shared/browserImport';
 import { countNodes, importArc, parseArc, type ArcData } from '@shared/arcImport';
-import { getS, setUi } from '../store';
+import { getS } from '../store';
 import { bridge, isElectron, now } from '../platform';
 import { switchSpaceCmd, undoable } from '../commands';
-import { Sheet, Toggle } from './Sheet';
+import { Sheet, Toggle, closePanel } from './Sheet';
 
 export function ImportArc() {
   const [data, setData] = useState<ArcData | null>(null);
@@ -45,7 +45,7 @@ export function ImportArc() {
     undoable(`Imported ${[count(sum.spaces, 'Space', 'Spaces'), sum.tabs && count(sum.tabs, 'tab', 'tabs'), sum.folders && count(sum.folders, 'folder', 'folders'), sum.favorites && count(sum.favorites, 'favorite', 'favorites')].filter(Boolean).join(', ')}`, (d) => {
       firstSpaceId = importArc(d, data, opts).firstSpaceId;
     });
-    setUi({ panel: null });
+    closePanel();
     if (firstSpaceId) switchSpaceCmd(firstSpaceId);
   };
 

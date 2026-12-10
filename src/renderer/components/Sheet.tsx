@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { setUi, useKite } from '../store';
 import { playSound } from '../sound';
@@ -20,11 +20,35 @@ function useEscToClose(close: () => void) {
   }, [close]);
 }
 
-/** How long a panel's exit takes: the stylesheet's --t-exit (0 when motion is reduced). */
+/** How long a panel's exit takes: the stylesheet's --t-exit (a 120ms fade when motion is reduced). */
 function exitMs(): number {
   const { s } = useKite.getState();
   const reduce = s.settings.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  return reduce ? 0 : Math.round(140 / (s.settings.motionSpeed || 1));
+  // Reduced: a plain fade, as long as motion.css's 120ms transition.
+  return reduce ? 120 : Math.round(140 / (s.settings.motionSpeed || 1));
+}
+
+/**
+ * Keeps a small surface drawn while it plays its exit. `on` is whether it should be shown;
+ * returns whether to draw it, and whether it is leaving (set `data-leaving` then).
+ */
+export function useExit(on: boolean): [drawn: boolean, leaving: boolean] {
+  const [drawn, setDrawn] = useState(on);
+  useEffect(() => {
+    if (on) return setDrawn(true);
+    const t = window.setTimeout(() => setDrawn(false), exitMs() + 60);
+    return () => window.clearTimeout(t);
+  }, [on]);
+  return [on || drawn, !on];
+}
+
+/** Close the open panel with its exit animation. Every in-sheet "Done" and "open this" goes through here. */
+export function closePanel() {
+  const { panel, panelArg } = useKite.getState().ui;
+  if (!panel) return;
+  const ms = exitMs();
+  setUi({ panel: null, panelArg: undefined, leaving: ms ? { panel, panelArg } : null });
+  if (ms) window.setTimeout(() => setUi((u) => (u.leaving && u.leaving.panel === panel && u.leaving.panelArg === panelArg ? { leaving: null } : {})), ms);
 }
 
 /**
@@ -53,10 +77,7 @@ function useLeave(close?: () => void): [boolean, () => void] {
       }, ms);
       return;
     }
-    const { panel, panelArg } = useKite.getState().ui;
-    if (!panel) return;
-    setUi({ panel: null, panelArg: undefined, leaving: ms ? { panel, panelArg } : null });
-    if (ms) window.setTimeout(() => setUi((u) => (u.leaving && u.leaving.panel === panel && u.leaving.panelArg === panelArg ? { leaving: null } : {})), ms);
+    closePanel();
   }, [close, leavingLocal]);
   return [close ? leavingLocal : ghost, leave];
 }
@@ -67,9 +88,17 @@ function useLeave(close?: () => void): [boolean, () => void] {
  */
 export function Page({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
   const [leaving, leave] = useLeave();
-  useEscToClose(leave);
+  const ref = useRef<HTMLElement>(null);
+  useSheetFocus(ref, false);
+  // A sheet opened from a Settings row sits on top: its Esc is the one that counts.
+  useEscToClose(
+    useCallback(() => {
+      const { panel } = useKite.getState().ui;
+      if (panel === 'settings' || panel === 'shortcuts') leave();
+    }, [leave]),
+  );
   return (
-    <section className="kite-page" role="region" aria-label={title} data-testid={testId} data-leaving={leaving || undefined}>
+    <section ref={ref} tabIndex={-1} className="kite-page" role="region" aria-label={title} data-testid={testId} data-leaving={leaving || undefined}>
       <button className="icon-btn page-close" aria-label={`Close ${title}`} title={`Close ${title} (esc)`} data-testid="sheet-close" onClick={leave}>
         <X size={16} />
       </button>
@@ -118,6 +147,13 @@ function useSheetFocus(ref: React.RefObject<HTMLElement>, modal: boolean) {
   }, [ref, modal]);
 }
 
+const SheetCloseContext = createContext<() => void>(() => {});
+
+/** The sheet's own close, with its exit animation: for a button inside it that finishes the sheet. */
+export function useSheetClose() {
+  return useContext(SheetCloseContext);
+}
+
 /**
  * The one sheet. Its top edge is always in the same place, it comes in three widths, its
  * body scrolls by itself, and its footer is right-aligned with the primary button last.
@@ -131,21 +167,23 @@ export function Sheet({ title, subtitle, children, onClose, testId, size, wide, 
   const titleId = useId();
   const width = size ?? (wide ? 'large' : 'medium');
   return (
-    <div className="sheet-scrim" data-dock={dock || undefined} data-leaving={leaving || undefined} onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <section ref={ref} className="sheet" data-size={width === 'medium' ? undefined : width} role="dialog" aria-modal={dock ? undefined : 'true'} aria-labelledby={titleId} tabIndex={-1} data-testid={testId}>
-        <header className="sheet-head">
-          <div>
-            <h2 className="sheet-title" id={titleId}>{title}</h2>
-            {subtitle && <p className="sheet-sub">{subtitle}</p>}
-          </div>
-          <button className="icon-btn" aria-label="Close" title="Close (esc)" data-testid="sheet-close" onClick={close}>
-            <X size={16} />
-          </button>
-        </header>
-        <div className="sheet-body">{children}</div>
-        {footer && <footer className="sheet-foot">{footer}</footer>}
-      </section>
-    </div>
+    <SheetCloseContext.Provider value={close}>
+      <div className="sheet-scrim" data-dock={dock || undefined} data-leaving={leaving || undefined} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+        <section ref={ref} className="sheet" data-size={width === 'medium' ? undefined : width} role="dialog" aria-modal={dock ? undefined : 'true'} aria-labelledby={titleId} tabIndex={-1} data-testid={testId}>
+          <header className="sheet-head">
+            <div>
+              <h2 className="sheet-title" id={titleId}>{title}</h2>
+              {subtitle && <p className="sheet-sub">{subtitle}</p>}
+            </div>
+            <button className="icon-btn" aria-label="Close" title="Close (esc)" data-testid="sheet-close" onClick={close}>
+              <X size={16} />
+            </button>
+          </header>
+          <div className="sheet-body">{children}</div>
+          {footer && <footer className="sheet-foot">{footer}</footer>}
+        </section>
+      </div>
+    </SheetCloseContext.Provider>
   );
 }
 

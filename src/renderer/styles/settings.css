@@ -14,6 +14,22 @@
   animation: fade-in var(--t-settle) var(--ease-out);
 }
 
+/* First run: "Color | Picture" is as wide as "Auto | Light | Dark" above it, not the whole column. */
+.first-run .segmented[data-testid='theme-tab'] {
+  width: max-content;
+  align-self: flex-start;
+}
+
+.kite-page:focus {
+  outline: none;
+}
+
+/* The placeholder while Settings' code loads: nothing to see, so the real page fades in once. */
+.lazy-wait.kite-page {
+  animation: none;
+  opacity: 0;
+}
+
 .kite-page[data-leaving] {
   animation: fade-out var(--t-exit) var(--ease-out) forwards;
   pointer-events: none;
@@ -295,6 +311,7 @@
 fieldset.set-row,
 fieldset.adb-group {
   margin: 0;
+  padding: 0;
   border: 0;
   min-inline-size: 0;
 }
@@ -829,6 +846,10 @@ fieldset.adb-group {
   touch-action: none;
 }
 
+.cf-dot[data-covered] {
+  translate: 0 12px;
+}
+
 .cf-dot:active {
   cursor: grabbing;
 }
@@ -864,14 +885,14 @@ fieldset.adb-group {
   transition: transform var(--t-fast) var(--ease-out);
 }
 
-@media (hover: hover) {
-  .look:hover {
-    transform: translateY(-1px);
-  }
+/* Both tile pickers answer the same way: a quiet ring on hover, the same 0.97 press as every button. */
+.look:hover,
+.tile:hover .tile-img {
+  box-shadow: inset 0 0 0 1px var(--line-strong), 0 0 0 1px var(--line);
 }
 
 .look:active {
-  transform: none;
+  transform: scale(0.97);
 }
 
 .look[data-on]:not(:focus-visible) {
@@ -913,6 +934,7 @@ fieldset.adb-group {
   background-position: center;
   background-size: cover;
   box-shadow: inset 0 0 0 1px var(--line);
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 .tile-name {
@@ -928,7 +950,7 @@ fieldset.adb-group {
 }
 
 .tile:active .tile-img {
-  opacity: 0.85;
+  transform: scale(0.97);
 }
 
 .tile[data-on] {
