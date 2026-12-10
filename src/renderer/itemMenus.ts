@@ -194,13 +194,21 @@ async function copyText(text: string, done: string) {
   toast(done);
 }
 
-/** "Move to Space ▸": Pinned (or Today) of another Space, as in Arc. */
+/** "Move to Space ▸": Pinned (or Today) of another Space, as in Arc. A Favorite stays a Favorite, at the end of the other Space's. */
 function moveToSpaceMenu(ids: ID[]): ContextMenuItem | null {
   const s = getS();
   const first = locate(s, ids[0]);
-  if (!first || first.list === 'favorites') return null;
+  if (!first) return null;
   const others = s.spaces.filter((sp) => sp.id !== first.spaceId);
   if (others.length === 0) return null;
+  if (first.list === 'favorites') {
+    if (ids.length > 1) return null;
+    return {
+      label: 'Move to Space',
+      testId: 'menu-move-space',
+      submenu: others.map((sp) => ({ label: `${sp.icon}  ${sp.name}`, testId: `menu-to-space-${sp.id}`, onSelect: () => moveAll(ids, { type: 'end', list: 'favorites', spaceId: sp.id }, sp.id) })),
+    };
+  }
   const hasFolder = ids.some((x) => s.items[x]?.kind === 'folder');
   const sub: ContextMenuItem[] = [];
   for (const sp of others) {

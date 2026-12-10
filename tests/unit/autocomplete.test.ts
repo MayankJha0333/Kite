@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { completeAddress, inlineCompletion, type CompletionCandidate } from '@shared/autocomplete';
 import { newTab, recordVisit } from '@shared/ops';
+import { makeSpace } from '@shared/defaults';
 import { fresh, run, T0 } from './helpers';
 
 const NOW = Date.UTC(2026, 10, 1);
@@ -91,6 +92,10 @@ describe('completeAddress', () => {
     s = run(s, (d) => void newTab(d, { url: 'https://zebra.dev/', title: 'Zebra', now: T0 }))[0];
     expect(completeAddress(s, 'zeb', T0)).toBe('zebra.dev');
     s = run(s, (d) => void newTab(d, { url: 'https://zinc.io/', title: 'Zinc', now: T0, list: 'favorites', activate: false }))[0];
+    expect(completeAddress(s, 'z', T0)).toBe('zinc.io');
+    // A Favorite of any Space counts, not only the open one.
+    s = run(s, (d) => void d.spaces.push(makeSpace('Two', '2')))[0];
+    s = run(s, (d) => void (d.activeSpaceId = d.spaces[1].id))[0];
     expect(completeAddress(s, 'z', T0)).toBe('zinc.io');
   });
 });

@@ -3,7 +3,7 @@
 
 import { newId } from './ids';
 import type { AppState, ID, Item, ListName, TabItem } from './types';
-import { attach, detach, flatAll, isBlankTab, flatVisible, listAt, locate, ownerSplit, purge } from './tree';
+import { attach, detach, flatAll, getSpace, isBlankTab, flatVisible, listAt, locate, ownerSplit, purge } from './tree';
 import { hostOf, tidyTitle } from './url';
 
 const MAX_CLOSED = 30;
@@ -36,7 +36,7 @@ export function newTab(s: AppState, o: NewTabOpts): ID {
   const spaceId = o.spaceId ?? s.activeSpaceId;
   const list = o.list ?? 'today';
   if (list !== 'today') tab.homeUrl = o.url;
-  attach(s, id, { list, spaceId: list === 'favorites' ? null : spaceId, parentId: o.parentId ?? null, index: o.index ?? 0 });
+  attach(s, id, { list, spaceId, parentId: o.parentId ?? null, index: o.index ?? 0 });
   if (o.activate !== false) {
     if (spaceId !== s.activeSpaceId) s.activeSpaceId = spaceId;
     select(s, id, o.now);
@@ -56,7 +56,7 @@ export function select(s: AppState, id: ID | null, now: number): void {
   if (!it) return;
   if (split) split.focused = Math.max(0, split.panes.indexOf(id));
   const loc = locate(s, target);
-  if (loc && loc.spaceId && loc.spaceId !== s.activeSpaceId) s.activeSpaceId = loc.spaceId;
+  if (loc && loc.spaceId !== s.activeSpaceId) s.activeSpaceId = loc.spaceId;
   s.activeBySpace[s.activeSpaceId] = target;
   touch(s, target, now);
   // Opening a collapsed folder's child reveals it.
@@ -201,14 +201,14 @@ export function closeItem(s: AppState, id: ID, now: number): void {
   }
   const loc = locate(s, id);
   if (!loc) return;
-  const spaceId = loc.spaceId ?? s.activeSpaceId;
-  const wasActive = s.activeBySpace[spaceId] === id || (loc.list === 'favorites' && s.activeBySpace[s.activeSpaceId] === id);
+  const spaceId = loc.spaceId;
+  const wasActive = s.activeBySpace[spaceId] === id;
 
   if (it.kind === 'tab' && (loc.list === 'pinned' || loc.list === 'favorites')) {
     if (it.homeUrl) it.url = it.homeUrl;
     if (wasActive) {
       const next = loc.list === 'favorites' ? null : neighborAfterRemoval(s, spaceId, id);
-      s.activeBySpace[loc.list === 'favorites' ? s.activeSpaceId : spaceId] = next;
+      s.activeBySpace[spaceId] = next;
     }
     return;
   }
@@ -240,7 +240,7 @@ export function reopenClosed(s: AppState, now: number, itemId?: ID): ID | null {
   const spaceId = spaceOk ? rec.spaceId : s.activeSpaceId;
   const parentOk = rec.parentId && s.items[rec.parentId]?.kind === 'folder';
   try {
-    attach(s, it.id, { list: rec.list, spaceId: rec.list === 'favorites' ? null : spaceId, parentId: parentOk ? rec.parentId! : null, index: rec.index });
+    attach(s, it.id, { list: rec.list, spaceId, parentId: parentOk ? rec.parentId! : null, index: rec.index });
   } catch {
     attach(s, it.id, { list: 'today', spaceId, parentId: null, index: 0 });
   }
@@ -369,9 +369,8 @@ export function pinItem(s: AppState, id: ID, tidy = s.settings.tidyTitles): bool
   if (!it || it.kind === 'folder' || isBlankTab(it)) return false;
   const loc = locate(s, id);
   if (!loc || loc.list === 'pinned') return false;
-  const spaceId = loc.spaceId ?? s.activeSpaceId;
   detach(s, id);
-  const sp = s.spaces.find((x) => x.id === spaceId)!;
+  const sp = s.spaces.find((x) => x.id === loc.spaceId)!;
   sp.pinned.push(id);
   if (it.kind === 'tab') {
     it.homeUrl = it.url;
@@ -389,9 +388,8 @@ export function unpinItem(s: AppState, id: ID): boolean {
   if (!it || it.kind === 'folder') return false;
   const loc = locate(s, id);
   if (!loc || loc.list === 'today') return false;
-  const spaceId = loc.spaceId ?? s.activeSpaceId;
   detach(s, id);
-  attach(s, id, { list: 'today', spaceId, parentId: null, index: 0 });
+  attach(s, id, { list: 'today', spaceId: loc.spaceId, parentId: null, index: 0 });
   if (it.kind === 'tab') it.homeUrl = undefined;
   return true;
 }
@@ -402,24 +400,25 @@ export function togglePin(s: AppState, id: ID): boolean {
   return loc.list === 'today' ? pinItem(s, id) : unpinItem(s, id);
 }
 
-/** Favorites are tabs only and are shared by every Space. */
+/** Favorites are tabs only; a tab becomes a Favorite of the Space it is in. */
 export function addFavorite(s: AppState, id: ID, index?: number): boolean {
   const it = s.items[id];
   if (!it || it.kind !== 'tab' || isBlankTab(it)) return false;
   const loc = locate(s, id);
   if (!loc || loc.list === 'favorites') return false;
   detach(s, id);
-  attach(s, id, { list: 'favorites', spaceId: null, parentId: null, index: index ?? s.favorites.length });
+  attach(s, id, { list: 'favorites', spaceId: loc.spaceId, parentId: null, index: index ?? getSpace(s, loc.spaceId).favorites.length });
   it.homeUrl = it.url;
   return true;
 }
 
-/** Take a tab out of Favorites; it lands in the current Space (Pinned or Today). */
+/** Take a tab out of Favorites; it lands in Pinned or Today of the Space it was a Favorite of. */
 export function removeFavorite(s: AppState, id: ID, to: 'today' | 'pinned' = 'today'): boolean {
   const it = s.items[id];
-  if (!it || it.kind !== 'tab' || !s.favorites.includes(id)) return false;
+  const loc = locate(s, id);
+  if (!it || it.kind !== 'tab' || loc?.list !== 'favorites') return false;
   detach(s, id);
-  const sp = s.spaces.find((x) => x.id === s.activeSpaceId)!;
+  const sp = getSpace(s, loc.spaceId);
   if (to === 'pinned') sp.pinned.push(id);
   else {
     sp.today.unshift(id);

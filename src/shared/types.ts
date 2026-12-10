@@ -84,6 +84,8 @@ export interface Space {
   name: string;
   icon: string; // an emoji or single character
   theme: SpaceTheme;
+  /** Favorite tabs: the icon grid at the top of the sidebar. Tabs only, no folders. */
+  favorites: ID[];
   /** Top-level pinned items (tabs, folders, notes, splits). */
   pinned: ID[];
   /** Top-level unpinned items ("Today"), newest first. */
@@ -219,7 +221,6 @@ export interface AppState {
   version: number;
   items: Record<ID, Item>;
   spaces: Space[];
-  favorites: ID[];
   activeSpaceId: ID;
   /** Last selected item per Space. */
   activeBySpace: Record<ID, ID | null>;
@@ -234,12 +235,12 @@ export interface AppState {
   closed: { item: Item; spaceId: ID; list: 'pinned' | 'today' | 'favorites'; parentId?: ID; index: number }[];
 }
 
-/** Where an item lives inside a Space (or the global Favorites). */
+/** Where an item lives inside a Space. */
 export type ListName = 'pinned' | 'today' | 'favorites';
 
 export interface Location {
   list: ListName;
-  spaceId: ID | null; // null for favorites
+  spaceId: ID;
   parentId: ID | null; // folder id, or null for top-level
   index: number;
 }

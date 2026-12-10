@@ -9,7 +9,7 @@ import { getS, getUi, setUi } from './store';
 /** Every row you can see in the active Space, top to bottom (Favorites, Pinned with open folders, Today). */
 export function visibleRows(s: AppState): ID[] {
   const sp = getSpace(s, s.activeSpaceId);
-  const out: ID[] = [...s.favorites];
+  const out: ID[] = [...sp.favorites];
   const walk = (ids: ID[]) => {
     for (const id of ids) {
       const it = s.items[id];

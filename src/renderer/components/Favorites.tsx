@@ -6,6 +6,7 @@ import { SiteIcon } from './SiteIcon';
 import { openRowMenu } from '../itemMenus';
 import { displayTitle } from '@shared/ops';
 import { DropZone, useDragRow } from '../dnd';
+import { activeSpace } from '@shared/tree';
 import type { ID } from '@shared/types';
 
 const HINT_KEY = 'kite.favoritesHintClosed';
@@ -48,21 +49,22 @@ function FavoritesHint() {
   );
 }
 
-/** The icon grid at the top of the sidebar. Shared by every Space. */
+/** The icon grid at the top of the sidebar: the open Space's own Favorites. */
 export function Favorites() {
-  const favs = useKite((st) => st.s.favorites);
+  const favs = useKite((st) => activeSpace(st.s).favorites);
+  const spaceId = useKite((st) => st.s.activeSpaceId);
   const cols = useKite((st) => st.s.settings.favoritesColumns);
   return (
     <>
       {favs.length === 0 && <FavoritesHint />}
-      <FavoritesGrid favs={favs} cols={cols} />
+      <FavoritesGrid favs={favs} cols={cols} spaceId={spaceId} />
     </>
   );
 }
 
-function FavoritesGrid({ favs, cols }: { favs: ID[]; cols: number }) {
+function FavoritesGrid({ favs, cols, spaceId }: { favs: ID[]; cols: number; spaceId: ID }) {
   return (
-    <DropZone zone={{ type: 'end', list: 'favorites', spaceId: null }} className="favorites-zone" testId="favorites" data-empty={favs.length === 0 || undefined}>
+    <DropZone zone={{ type: 'end', list: 'favorites', spaceId }} className="favorites-zone" testId="favorites" data-empty={favs.length === 0 || undefined}>
       {favs.length > 0 ? (
         // Every tile is one column wide, so a single Favorite is a tile, not a slab; more wrap onto the next row.
         <div className="favorites" style={{ ['--fav-cols' as string]: Math.max(1, cols) }} role="list">

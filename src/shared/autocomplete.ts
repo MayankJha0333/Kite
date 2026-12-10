@@ -99,8 +99,8 @@ export function inlineCompletion(typed: string, sources: readonly (readonly Comp
 }
 
 /** Open tabs and Favorites, as candidates (a Favorite is a tab too, with a bigger boost). */
-function keptSites(s: Pick<AppState, 'items' | 'favorites'>): CompletionCandidate[] {
-  const favorites = new Set(s.favorites);
+function keptSites(s: Pick<AppState, 'items' | 'spaces'>): CompletionCandidate[] {
+  const favorites = new Set(s.spaces.flatMap((sp) => sp.favorites));
   const out: CompletionCandidate[] = [];
   for (const it of Object.values(s.items)) {
     if (it.kind === 'tab') out.push({ url: it.url, visits: 1, lastVisitAt: it.lastActiveAt, boost: favorites.has(it.id) ? FAVORITE_BOOST : TAB_BOOST });
@@ -109,6 +109,6 @@ function keptSites(s: Pick<AppState, 'items' | 'favorites'>): CompletionCandidat
 }
 
 /** What to complete the typed address to, from this person's own history, tabs and Favorites. */
-export function completeAddress(s: Pick<AppState, 'history' | 'items' | 'favorites'>, typed: string, now = Date.now()): string | null {
+export function completeAddress(s: Pick<AppState, 'history' | 'items' | 'spaces'>, typed: string, now = Date.now()): string | null {
   return inlineCompletion(typed, [s.history, keptSites(s)], now);
 }

@@ -20,7 +20,7 @@ export function createSplit(s: AppState, tabIds: ID[], now: number, orientation:
   const first = locate(s, panes[0]);
   if (!first) return null;
   const list = first.list === 'favorites' ? 'today' : first.list;
-  const spaceId = first.spaceId ?? s.activeSpaceId;
+  const spaceId = first.spaceId;
   const parentId = first.list === 'favorites' ? null : first.parentId;
   for (const p of panes) detach(s, p);
   const id = newId('split');

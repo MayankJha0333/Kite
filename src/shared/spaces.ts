@@ -27,7 +27,7 @@ export function deleteSpace(s: AppState, id: ID, now: number): boolean {
   const i = s.spaces.findIndex((x) => x.id === id);
   if (i < 0 || s.spaces.length <= 1) return false;
   const sp = s.spaces[i];
-  for (const item of [...sp.pinned, ...sp.today]) archiveItem(s, item, now, 'manual');
+  for (const item of [...sp.favorites, ...sp.pinned, ...sp.today]) archiveItem(s, item, now, 'manual');
   s.spaces.splice(i, 1);
   delete s.activeBySpace[id];
   for (const r of s.routes) if (r.target.type === 'space' && r.target.spaceId === id) r.enabled = false;

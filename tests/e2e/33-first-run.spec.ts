@@ -111,7 +111,7 @@ test.describe('first run', () => {
     await page.getByTestId('welcome-starter-youtube').uncheck();
     await expect(favorites(page)).toHaveCount(1);
     const s = await savedState(page);
-    expect(s.favorites).toHaveLength(1);
+    expect(s.spaces[0].favorites).toHaveLength(1);
     expect(Object.values(s.items as Record<string, { url: string }>).map((i) => i.url)).toEqual(['https://www.wikipedia.org/']);
     expect(s.history).toEqual([]); // offering a site is not visiting it
     // Going on and coming back keeps what was chosen.

@@ -102,7 +102,7 @@ cookies or history.
 | **First run** | A new profile opens on three short steps beside the real sidebar: what stays on your Mac, what Favorites, Pinned and Today are (tick a few starter Favorites), ⌘T, then light/dark and a look. Coming from Arc? One link brings your Spaces and pinned tabs across |
 | **Sidebar tabs** | Vertical tabs, newest on top. Close + Undo, ⌘⇧T reopen, rename, duplicate, middle-click close, ⌘1…⌘9, ⌃Tab, resizable or hidden sidebar (slides out from the edge) |
 | **Home page** | Every new tab: a greeting, a big search box with a search-engine chip, your Favorites as site tiles (add, edit, remove right there), frequently visited sites if you turn them on, and widgets on the page's column grid — Clock, Weather, Note, To-do, Calendar, Focus timer. Drag widgets by their title, resize them from their menu, and pick the Space's background from Customize. Everything is saved with your data; only the Weather widget uses the network (the place name you type goes to open-meteo.com, nothing else) |
-| **Favorites** | Icon grid at the top, shared by every Space |
+| **Favorites** | Icon grid at the top, each Space has its own |
 | **Pinned tabs** | Remember their home page; “back to pinned page”; closing keeps them and resets them; Reset All Tabs in This Space; Collapse / Expand Pinned Section keeps only the open one in view |
 | **Folders** | Nested, drag and drop, collapse/expand all, ungroup; deleting moves contents to the Archive (with Undo) |
 | **Auto-archive** | Unused Today tabs move to the Archive after 1h…30 days (default 12h) or never; per-Space override; pinned and Favorites never touched |

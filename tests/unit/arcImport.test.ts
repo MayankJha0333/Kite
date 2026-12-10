@@ -101,7 +101,9 @@ describe('importArc', () => {
     const split = s.items[work.pinned[2]] as SplitItem;
     expect(split.panes).toHaveLength(2);
     expect(s.items[work.pinned[3]].kind).toBe('note');
-    expect(s.favorites).toHaveLength(2);
+    // Arc's Favorites go to the first Space the import made, and no other Space has any.
+    expect(work.favorites).toHaveLength(2);
+    expect(s.spaces.filter((x) => x !== work).flatMap((x) => x.favorites)).toEqual([]);
     expect((s.items[work.today[0]] as TabItem).homeUrl).toBeUndefined();
   });
 
@@ -116,10 +118,12 @@ describe('importArc', () => {
     let s = fresh();
     [s] = run(s, (d) => importArc(d, parseArc(A), { now: T0, spaceIds: ['space-life'], includeFavorites: false }));
     expect(s.spaces.map((x) => x.name)).toEqual(['Home', 'Arc Space 2']);
-    expect(s.favorites).toEqual([]);
+    expect(s.spaces.flatMap((x) => x.favorites)).toEqual([]);
+    // With no Space made, they go to the open Space.
     [s] = run(s, (d) => importArc(d, parseArc(A), { now: T0, spaceIds: [] }));
     [s] = run(s, (d) => importArc(d, parseArc(A), { now: T0, spaceIds: [] }));
-    expect(s.favorites).toHaveLength(2);
+    expect(s.spaces[0].favorites).toHaveLength(2);
+    expect(s.spaces[1].favorites).toEqual([]);
   });
 
   it('result passes Kite’s own state repair untouched', () => {

@@ -10,7 +10,7 @@
 import { ARCHIVE_CHOICES } from './defaults';
 import type { HomeState } from './home';
 import * as ops from './ops';
-import { detach, purge } from './tree';
+import { detach, getSpace, purge } from './tree';
 import type { AppState, ID } from './types';
 import { hostOf } from './url';
 
@@ -67,10 +67,10 @@ export const STARTER_FAVORITES: readonly { name: string; url: string }[] = [
 
 const site = (url: string) => hostOf(url).replace(/^www\./, '') + (/google\.com\/maps/.test(url) ? '/maps' : '');
 
-/** The Favorite that already holds this starter site, if any. */
-export function starterFavorite(s: Pick<AppState, 'favorites' | 'items'>, url: string): ID | null {
+/** The Favorite of the open Space that already holds this starter site, if any. */
+export function starterFavorite(s: Pick<AppState, 'spaces' | 'activeSpaceId' | 'items'>, url: string): ID | null {
   return (
-    s.favorites.find((id) => {
+    (s.spaces.find((x) => x.id === s.activeSpaceId)?.favorites ?? []).find((id) => {
       const it = s.items[id];
       return it?.kind === 'tab' && site(it.homeUrl ?? it.url) === site(url);
     }) ?? null
@@ -81,7 +81,7 @@ export function starterFavorite(s: Pick<AppState, 'favorites' | 'items'>, url: s
 export function setStarterFavorite(s: AppState, starter: { name: string; url: string }, on: boolean, now: number): void {
   const have = starterFavorite(s, starter.url);
   if (on && !have) {
-    ops.newTab(s, { url: starter.url, title: starter.name, now, list: 'favorites', activate: false, index: s.favorites.length });
+    ops.newTab(s, { url: starter.url, title: starter.name, now, list: 'favorites', activate: false, index: getSpace(s, s.activeSpaceId).favorites.length });
     // A site offered but never opened is not somewhere you have been.
     s.history = s.history.filter((h) => !(h.url === starter.url && h.visits === 1 && h.lastVisitAt === now));
   } else if (!on && have) {

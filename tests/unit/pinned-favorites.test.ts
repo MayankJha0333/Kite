@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { activeItemId, addFavorite, closeItem, newTab, pinItem, removeFavorite, select, setHomeHere, togglePin, unpinItem, updateTab, displayTitle } from '@shared/ops';
+import { activeItemId, addFavorite, closeItem, newTab, pinItem, removeFavorite, reopenClosed, select, setHomeHere, togglePin, unpinItem, updateTab, displayTitle } from '@shared/ops';
 import { canPlace, locate, moveTo } from '@shared/tree';
-import { createFolder } from '@shared/folders';
+import { createFolder, dropItem } from '@shared/folders';
+import { makeSpace } from '@shared/defaults';
 import { fresh, run, T0 } from './helpers';
 import type { AppState } from '@shared/types';
 
@@ -88,13 +89,13 @@ describe('pinned tabs', () => {
 });
 
 describe('favorites', () => {
-  it('adds tabs to the shared Favorites list in order', () => {
+  it('adds tabs to the Space\'s Favorites in order', () => {
     let [s, [a, b]] = withTabs(2);
     [s] = run(s, (d) => addFavorite(d, a));
     [s] = run(s, (d) => addFavorite(d, b, 0));
-    expect(s.favorites).toEqual([b, a]);
+    expect(s.spaces[0].favorites).toEqual([b, a]);
     expect(s.spaces[0].today).toEqual([]);
-    expect(locate(s, a)).toMatchObject({ list: 'favorites', spaceId: null });
+    expect(locate(s, a)).toMatchObject({ list: 'favorites', spaceId: s.spaces[0].id });
   });
 
   it('closing a favorite keeps it and resets it', () => {
@@ -102,31 +103,116 @@ describe('favorites', () => {
     [s] = run(s, (d) => addFavorite(d, a));
     [s] = run(s, (d) => updateTab(d, a, { url: 'https://site0.com/x' }, T0));
     [s] = run(s, (d) => closeItem(d, a, T0));
-    expect(s.favorites).toEqual([a]);
+    expect(s.spaces[0].favorites).toEqual([a]);
     expect(s.items[a]).toMatchObject({ url: 'https://site0.com' });
   });
 
-  it('favorites stay put when switching Spaces', () => {
+  it('a favorite belongs to its own Space and no other', () => {
     let [s, [a]] = withTabs(1);
+    const one = s.activeSpaceId;
     [s] = run(s, (d) => addFavorite(d, a));
     [s] = run(s, (d) => {
-      d.spaces.push({ ...d.spaces[0], id: 'sp2', name: 'Two', pinned: [], today: [] });
-      d.activeSpaceId = 'sp2';
+      d.spaces.push(makeSpace('Two', '2'));
+      d.activeSpaceId = d.spaces[1].id;
     });
+    expect(s.spaces[0].favorites).toEqual([a]);
+    expect(s.spaces[1].favorites).toEqual([]);
+    expect(locate(s, a)).toMatchObject({ list: 'favorites', spaceId: one });
+    // Selecting it takes you to the Space it belongs to.
     [s] = run(s, (d) => select(d, a, T0));
-    expect(s.activeSpaceId).toBe('sp2');
-    expect(s.activeBySpace.sp2).toBe(a);
+    expect(s.activeSpaceId).toBe(one);
+    expect(s.activeBySpace[one]).toBe(a);
   });
 
-  it('removing a favorite drops it into the current Space', () => {
+  it('a favorite added in the second Space is in that Space only', () => {
+    let s = fresh();
+    [s] = run(s, (d) => {
+      d.spaces.push(makeSpace('Two', '2'));
+      d.activeSpaceId = d.spaces[1].id;
+    });
+    let a: string;
+    [s, a] = run(s, (d) => newTab(d, { url: 'https://site.com', now: T0 }));
+    [s] = run(s, (d) => addFavorite(d, a));
+    expect(s.spaces[1].favorites).toEqual([a]);
+    expect(s.spaces[0].favorites).toEqual([]);
+    expect(locate(s, a)?.spaceId).toBe(s.spaces[1].id);
+  });
+
+  it('removing a favorite drops it into its own Space, not the open one', () => {
     let [s, [a, b]] = withTabs(2);
     [s] = run(s, (d) => addFavorite(d, a));
     [s] = run(s, (d) => addFavorite(d, b));
+    [s] = run(s, (d) => {
+      d.spaces.push(makeSpace('Two', '2'));
+      d.activeSpaceId = d.spaces[1].id;
+    });
     [s] = run(s, (d) => removeFavorite(d, a));
     expect(s.spaces[0].today).toEqual([a]);
+    expect(s.spaces[1].today).toEqual([]);
     [s] = run(s, (d) => removeFavorite(d, b, 'pinned'));
     expect(s.spaces[0].pinned).toEqual([b]);
+    expect(s.spaces[1].pinned).toEqual([]);
     expect(s.items[b]).toMatchObject({ homeUrl: 'https://site1.com' });
+  });
+
+  it('closing and reopening a favorite keeps it in its own Space', () => {
+    let [s, [a]] = withTabs(1);
+    [s] = run(s, (d) => addFavorite(d, a));
+    [s] = run(s, (d) => {
+      d.spaces.push(makeSpace('Two', '2'));
+      d.activeSpaceId = d.spaces[1].id;
+    });
+    [s] = run(s, (d) => closeItem(d, a, T0));
+    expect(s.spaces[0].favorites).toEqual([a]);
+    expect(s.spaces[1].favorites).toEqual([]);
+    expect(s.closed).toHaveLength(0);
+  });
+
+  it('a closed favorite reopens in the Space it came from', () => {
+    let [s, [a]] = withTabs(1);
+    [s] = run(s, (d) => addFavorite(d, a));
+    const rec = { item: JSON.parse(JSON.stringify(s.items[a])), spaceId: s.spaces[0].id, list: 'favorites' as const, index: 0 };
+    [s] = run(s, (d) => {
+      d.spaces[0].favorites = [];
+      delete d.items[a];
+      d.closed.unshift(rec);
+      d.spaces.push(makeSpace('Two', '2'));
+      d.activeSpaceId = d.spaces[1].id;
+    });
+    [s] = run(s, (d) => reopenClosed(d, T0));
+    expect(s.spaces[0].favorites).toEqual([a]);
+    expect(s.spaces[1].favorites).toEqual([]);
+  });
+
+  it('a favorite can move to another Space and stays a favorite, at its end', () => {
+    let [s, [a]] = withTabs(1);
+    [s] = run(s, (d) => addFavorite(d, a));
+    [s] = run(s, (d) => {
+      d.spaces.push(makeSpace('Two', '2'));
+      d.activeSpaceId = d.spaces[1].id;
+    });
+    let o: string;
+    [s, o] = run(s, (d) => newTab(d, { url: 'https://other.com', now: T0 }));
+    [s] = run(s, (d) => addFavorite(d, o));
+    const two = s.spaces[1].id;
+    let ok: boolean;
+    [s, ok] = run(s, (d) => dropItem(d, a, { type: 'end', list: 'favorites', spaceId: two }));
+    expect(ok).toBe(true);
+    expect(s.spaces[0].favorites).toEqual([]);
+    expect(s.spaces[1].favorites).toEqual([o, a]);
+    expect(locate(s, a)).toMatchObject({ list: 'favorites', spaceId: two });
+  });
+
+  it('a favorite dropped on another Space in the switcher lands in that Space\'s Pinned', () => {
+    let [s, [a]] = withTabs(1);
+    [s] = run(s, (d) => addFavorite(d, a));
+    [s] = run(s, (d) => void d.spaces.push(makeSpace('Two', '2')));
+    const two = s.spaces[1].id;
+    let ok: boolean;
+    [s, ok] = run(s, (d) => dropItem(d, a, { type: 'space', spaceId: two }));
+    expect(ok).toBe(true);
+    expect(s.spaces[0].favorites).toEqual([]);
+    expect(s.spaces[1].pinned).toEqual([a]);
   });
 
   it('only tabs can be favorites', () => {

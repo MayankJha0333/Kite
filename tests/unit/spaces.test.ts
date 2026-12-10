@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createSpace, deleteSpace, moveSpace, nthSpace, setSpaceTheme, stepSpace, switchSpace, updateSpace } from '@shared/spaces';
-import { newTab, pinItem, activeItemId, select } from '@shared/ops';
+import { addFavorite, newTab, pinItem, activeItemId, select } from '@shared/ops';
 import { fresh, run, T0 } from './helpers';
 
 describe('spaces', () => {
@@ -83,6 +83,18 @@ describe('spaces', () => {
     const id = s.spaces[0].id;
     [s] = run(s, (d) => setSpaceTheme(d, id, { colors: ['#000000', '#ffffff'], mode: 'dark', intensity: 4 }));
     expect(s.spaces[0].theme).toMatchObject({ colors: ['#000000', '#ffffff'], mode: 'dark', intensity: 1 });
+  });
+
+  it('deleting a Space archives its Favorites with the rest', () => {
+    let s = fresh();
+    let work: string, a: string;
+    [s, work] = run(s, (d) => createSpace(d, { name: 'Work' }));
+    [s, a] = run(s, (d) => newTab(d, { url: 'https://fav.com', now: T0 }));
+    [s] = run(s, (d) => addFavorite(d, a));
+    [s] = run(s, (d) => void deleteSpace(d, work, T0));
+    expect(s.archive.map((e) => e.url)).toContain('https://fav.com');
+    expect(s.items[a]).toBeUndefined();
+    expect(s.spaces.flatMap((x) => x.favorites)).toEqual([]);
   });
 
   it('deleting a Space archives its tabs and moves to a neighbour; the last one stays', () => {

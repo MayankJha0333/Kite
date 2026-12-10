@@ -80,7 +80,7 @@ export function warmTab(id: ID) {
 export function warmPinnedSites() {
   const s = getS();
   const sp = activeSpace(s);
-  const ids: ID[] = [...s.favorites];
+  const ids: ID[] = [...sp.favorites];
   const walk = (list: ID[]) => {
     for (const id of list) {
       const it = s.items[id];

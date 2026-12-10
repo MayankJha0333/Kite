@@ -69,7 +69,7 @@ export type DropTarget =
   | { type: 'before' | 'after'; id: ID }
   /** Inside a folder: at its end (dropped on the folder) or at its top (just under an open folder's name). */
   | { type: 'into'; folderId: ID; at?: 'start' | 'end' }
-  | { type: 'end'; list: 'pinned' | 'today' | 'favorites'; spaceId: ID | null }
+  | { type: 'end'; list: 'pinned' | 'today' | 'favorites'; spaceId: ID }
   | { type: 'space'; spaceId: ID };
 
 /** Where would this drop put the item? null if it isn't allowed. */
@@ -87,7 +87,7 @@ export function resolveDrop(s: AppState, id: ID, target: DropTarget): Omit<Locat
     return { list: 'pinned', spaceId: loc.spaceId, parentId: target.folderId, index: target.at === 'start' ? 0 : 'end' };
   }
   if (target.type === 'end') {
-    return { list: target.list, spaceId: target.list === 'favorites' ? null : target.spaceId ?? s.activeSpaceId, parentId: null, index: 'end' };
+    return { list: target.list, spaceId: target.spaceId, parentId: null, index: 'end' };
   }
   // Dropped on another Space: same section there (Favorites go to Pinned).
   const from = locate(s, id);

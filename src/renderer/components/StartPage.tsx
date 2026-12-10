@@ -73,7 +73,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const sc = useKite((st) => st.s.settings.shortcuts);
   const engine = useKite((st) => st.s.settings.searchEngine);
   const history = useKite((st) => st.s.history);
-  const favIds = useKite((st) => st.s.favorites);
+  const favIds = useKite((st) => activeSpace(st.s).favorites);
+  const activeSpaceId = useKite((st) => st.s.activeSpaceId);
   const items = useKite((st) => st.s.items);
   const home = useKite((st) => st.s.home);
   const theme = useKite((st) => activeSpace(st.s).theme);
@@ -209,7 +210,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
           }
         }
       } else {
-        const id = ops.newTab(d, { url, title: name || hostOf(url), now: now(), list: 'favorites', activate: false, index: d.favorites.length });
+        const id = ops.newTab(d, { url, title: name || hostOf(url), now: now(), list: 'favorites', activate: false, index: activeSpace(d).favorites.length });
         const t = d.items[id];
         if (name && t?.kind === 'tab') t.customTitle = name;
         return id;
@@ -359,7 +360,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 
           <section className="start-sec" aria-label="Favorites">
             <h2 className="section-label">Favorites</h2>
-            <DropZone zone={{ type: 'end', list: 'favorites', spaceId: null, home: true }} className="start-drop" testId="start-favorites">
+            <DropZone zone={{ type: 'end', list: 'favorites', spaceId: activeSpaceId, home: true }} className="start-drop" testId="start-favorites">
               <div className="start-grid" ref={grid}>
                 {favorites.map((f) => (
                   <Tile key={f.id} id={f.id} url={f.url} title={f.title} customTitle={f.customTitle} favicon={f.favicon} testId="start-favorite" onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />

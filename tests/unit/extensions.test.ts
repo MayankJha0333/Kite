@@ -102,7 +102,7 @@ describe('Spaces with separate logins', () => {
     expect(partitionForSpace(w)).not.toBe(partitionForSpace({ id: 'space_other', isolated: true }));
   });
 
-  it('tabs follow their Space; Favorites and split panes are handled', () => {
+  it('tabs, Favorites and split panes follow their Space', () => {
     const s = createInitialState();
     const home = s.spaces[0].id;
     const a = ops.newTab(s, { url: 'https://mail.example.com', now: 1 });
@@ -113,9 +113,9 @@ describe('Spaces with separate logins', () => {
     expect(partitionForTab(s, a)).toBe(DEFAULT_PARTITION);
     expect(partitionForTab(s, b)).toBe(jar);
     expect(partitionForTab(s, 'missing')).toBe(DEFAULT_PARTITION);
-    // The same tab moved to Favorites uses the shared jar: Favorites show in every Space.
+    // The same tab made a Favorite still uses its Space's jar.
     ops.addFavorite(s, b);
-    expect(partitionForTab(s, b)).toBe(DEFAULT_PARTITION);
+    expect(partitionForTab(s, b)).toBe(jar);
     // Turning isolation off puts the Space back on the shared jar.
     const c = ops.newTab(s, { url: 'https://c.example.com', now: 3, spaceId: work });
     expect(partitionForTab(s, c)).toBe(jar);

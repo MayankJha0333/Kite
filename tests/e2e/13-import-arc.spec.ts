@@ -44,7 +44,7 @@ test.describe('import from Arc', () => {
     await toast.getByRole('button', { name: 'Undo' }).click();
     const s = await savedState(page);
     expect(s.spaces.map((x: any) => x.name)).toEqual(['Home']);
-    expect(s.favorites).toEqual([]);
+    expect(s.spaces.flatMap((x: any) => x.favorites)).toEqual([]);
   });
 
   test('choose a file, pick only some Spaces, skip Favorites', async ({ page }) => {
@@ -56,7 +56,7 @@ test.describe('import from Arc', () => {
     await page.getByTestId('import-run').click();
     const s = await savedState(page);
     expect(s.spaces.map((x: any) => x.name)).toEqual(['Home', 'Arc Space 2']);
-    expect(s.favorites).toEqual([]);
+    expect(s.spaces.flatMap((x: any) => x.favorites)).toEqual([]);
   });
 
   test('a wrong file shows a clear message', async ({ page }) => {

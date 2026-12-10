@@ -46,13 +46,85 @@ describe('loadState', () => {
     raw.items.orphan = { id: 'orphan', kind: 'tab', url: 'https://o.com', title: 'o', createdAt: 0, lastActiveAt: 0 };
     raw.activeBySpace[raw.spaces[0].id] = 'missing';
     raw.activeSpaceId = 'nope';
-    raw.favorites = [a];
+    raw.spaces[0].favorites = [a];
     const back = loadState(raw);
-    expect(back.favorites).toEqual([a]);
+    expect(back.spaces[0].favorites).toEqual([a]);
     expect(back.spaces[0].today).toEqual([]);
     expect(back.items.orphan).toBeUndefined();
     expect(back.activeSpaceId).toBe(back.spaces[0].id);
     expect(back.activeBySpace[back.spaces[0].id]).toBeNull();
+  });
+
+  describe('Favorites that were once shared by every Space', () => {
+    const legacy = (activeIndex: number | 'unknown') => {
+      let s = fresh();
+      const ids: string[] = [];
+      for (const u of ['https://a.com', 'https://b.com', 'https://c.com', 'https://d.com']) {
+        let id: string;
+        [s, id] = run(s, (d) => newTab(d, { url: u, now: T0, activate: false }));
+        ids.push(id);
+      }
+      const raw = JSON.parse(serialize(s));
+      const two = { ...raw.spaces[0], id: 'space_two', name: 'Two', pinned: [], today: [], favorites: [] };
+      raw.spaces.push(two);
+      raw.spaces[0].today = [ids[3]];
+      two.today = [ids[2]];
+      delete raw.spaces[0].favorites;
+      delete two.favorites;
+      raw.favorites = [ids[0], ids[1]];
+      raw.activeSpaceId = activeIndex === 'unknown' ? 'gone' : raw.spaces[activeIndex].id;
+      return { raw, ids };
+    };
+
+    it('move, in order, to the Space that was open, and to no other', () => {
+      const { raw, ids } = legacy(1);
+      const s = loadState(raw);
+      expect(s.spaces[1].favorites).toEqual([ids[0], ids[1]]);
+      expect(s.spaces[0].favorites).toEqual([]);
+      expect(s.spaces[1].today).toEqual([ids[2]]);
+      expect(s.spaces[0].today).toEqual([ids[3]]);
+      expect(ids.every((id) => s.items[id])).toBe(true);
+      expect('favorites' in s).toBe(false);
+    });
+
+    it('leave no other Space pointing at a Favorite it no longer holds', () => {
+      const { raw, ids } = legacy(1);
+      raw.activeBySpace[raw.spaces[0].id] = ids[0];
+      raw.activeBySpace.space_two = ids[1];
+      const s = loadState(raw);
+      expect(s.activeBySpace[s.spaces[0].id]).toBeNull();
+      expect(s.activeBySpace.space_two).toBe(ids[1]);
+    });
+
+    it('go to the first Space when the open one is unknown', () => {
+      const { raw, ids } = legacy('unknown');
+      const s = loadState(raw);
+      expect(s.spaces[0].favorites).toEqual([ids[0], ids[1]]);
+      expect(s.spaces[1].favorites).toEqual([]);
+    });
+
+    it('are added after the Favorites that Space already has', () => {
+      const { raw, ids } = legacy(0);
+      raw.spaces[0].favorites = [ids[3]];
+      raw.spaces[0].today = [];
+      expect(loadState(raw).spaces[0].favorites).toEqual([ids[3], ids[0], ids[1]]);
+    });
+
+    it('load the same again once migrated', () => {
+      const { raw } = legacy(1);
+      const once = loadState(raw);
+      const again = loadState(JSON.parse(serialize(once)));
+      expect(again).toEqual(once);
+      expect(JSON.parse(serialize(once)).favorites).toBeUndefined();
+    });
+
+    it('are not duplicated when the same tab also sits in Pinned', () => {
+      const { raw, ids } = legacy(0);
+      raw.spaces[0].pinned = [ids[0]];
+      const s = loadState(raw);
+      expect(s.spaces[0].favorites).toEqual([ids[0], ids[1]]);
+      expect(s.spaces[0].pinned).toEqual([]);
+    });
   });
 
   it('drops folders from Today; a split with one page left becomes that tab (not lost)', () => {

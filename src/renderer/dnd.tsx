@@ -59,7 +59,7 @@ let suppressClick = false;
 
 function zoneKey(t: Target | null): string | null {
   if (!t) return null;
-  if (t.type === 'end') return `end:${t.list}:${t.spaceId ?? ''}${'home' in t ? ':home' : ''}`;
+  if (t.type === 'end') return `end:${t.list}:${t.spaceId}${'home' in t ? ':home' : ''}`;
   if (t.type === 'space') return `space:${t.spaceId}`;
   if (t.type === 'stage') return 'stage';
   return null;

@@ -261,12 +261,14 @@ export function importArc(s: AppState, data: ArcData, o: ImportOptions): ImportS
   });
 
   if (o.includeFavorites !== false) {
-    const existing = new Set(s.favorites.map((id) => (s.items[id] as { url?: string }).url));
+    // Arc's Favorites are one list for all Spaces; they go to the first Space this import made, else the open one.
+    const target = s.spaces.find((x) => x.id === (sum.firstSpaceId ?? s.activeSpaceId)) ?? s.spaces[0];
+    const existing = new Set(target.favorites.map((id) => (s.items[id] as { url?: string }).url));
     for (const f of data.favorites) {
       if (existing.has(f.url)) continue;
       const id = make(f, 'favorites');
       if (id) {
-        s.favorites.push(id);
+        target.favorites.push(id);
         sum.favorites++;
         sum.tabs--; // counted as favorites instead
       }

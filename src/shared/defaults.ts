@@ -5,7 +5,7 @@ import { newId } from './ids';
 import { defaultHome } from './home';
 import { ARC_PAGE_INSET, ARC_PAGE_RADIUS, ARC_SIDEBAR_WIDTH } from './arcLayout';
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 /**
  * Bumped when the default page layout changes for everyone (see loadState). 2: the page margin default is
@@ -168,7 +168,7 @@ export function defaultSettings(): Settings {
 export { defaultTheme };
 
 export function makeSpace(name: string, icon: string, themeIndex = 0): Space {
-  return { id: newId('space'), name, icon, theme: defaultTheme(themeIndex), pinned: [], today: [], archiveAfterMs: undefined };
+  return { id: newId('space'), name, icon, theme: defaultTheme(themeIndex), favorites: [], pinned: [], today: [], archiveAfterMs: undefined };
 }
 
 export function createInitialState(): AppState {
@@ -177,7 +177,6 @@ export function createInitialState(): AppState {
     version: STATE_VERSION,
     items: {},
     spaces: [home],
-    favorites: [],
     activeSpaceId: home.id,
     activeBySpace: { [home.id]: null },
     archive: [],

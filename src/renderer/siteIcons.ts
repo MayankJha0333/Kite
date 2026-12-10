@@ -42,7 +42,7 @@ const PREFETCH_TABS = 60;
 /** Ask for the icons of Favorites, pinned and open tabs that have none yet, so they are there before they scroll into view. */
 export function prefetchSiteIcons(s: AppState): void {
   let left = PREFETCH_TABS;
-  for (const it of [...s.favorites.map((id) => s.items[id]), ...Object.values(s.items)]) {
+  for (const it of [...s.spaces.flatMap((sp) => sp.favorites.map((id) => s.items[id])), ...Object.values(s.items)]) {
     if (it?.kind !== 'tab' || it.favicon || knownFavicon(s, it.url) || bundledIcon(it.url)) continue;
     lookupSiteIcon(it.url);
     if (--left <= 0) break;

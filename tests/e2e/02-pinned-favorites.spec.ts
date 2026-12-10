@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect, openApp, newTab, todayRows, pinnedRows, activeRowTitle, visibleFrame, savedState, MOD } from './fixtures';
 
 test.describe('pinned tabs', () => {
@@ -130,5 +131,62 @@ test.describe('favorites', () => {
     await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
     await expect(pinnedRows(page)).toHaveCount(1);
     expect(await activeRowTitle(page)).toBe('b.com');
+  });
+});
+
+async function addSpace(page: Page, name: string) {
+  await page.getByTestId('btn-new-space').click();
+  await page.getByTestId('space-name-input').fill(name);
+  await page.getByTestId('space-done').click();
+  await expect(page.getByTestId('space-editor')).toHaveCount(0);
+}
+
+const spaceBtn = (page: Page, name: string) => page.locator(`[data-testid^="space-"][data-name="${name}"]`);
+
+test.describe('each Space has its own Favorites and pinned folders', () => {
+  test('a Favorite is in the Space it was added in, on the sidebar and on the home page', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await todayRows(page).first().click({ button: 'right' });
+    await page.getByTestId('menu-favorite').click();
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
+    await addSpace(page, 'Work');
+    await expect(page.getByTestId('space-name')).toHaveText('Work');
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(0);
+    await page.getByTestId('btn-new-tab').click();
+    await expect(page.getByTestId('start-page')).toBeVisible();
+    await expect(page.getByTestId('start-favorite')).toHaveCount(0);
+    await spaceBtn(page, 'Home').click();
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
+  });
+
+  test('“Move to Space” moves a Favorite to the end of the other Space’s grid', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await todayRows(page).first().click({ button: 'right' });
+    await page.getByTestId('menu-favorite').click();
+    await addSpace(page, 'Work');
+    await spaceBtn(page, 'Home').click();
+    await page.locator('[data-testid^="fav-"]').click({ button: 'right' });
+    await page.getByTestId('menu-move-space').click();
+    await page.locator('[data-testid^="menu-to-space-"]').first().click();
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(0);
+    await spaceBtn(page, 'Work').click();
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid^="fav-"]')).toHaveAttribute('aria-label', 'a.com');
+  });
+
+  test('a pinned folder made in one Space is not in the other', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await todayRows(page).first().click({ button: 'right' });
+    await page.getByTestId('menu-move-folder').click();
+    await page.getByTestId('menu-new-folder-with').click();
+    await page.getByTestId('rename-input').press('Enter');
+    await expect(page.locator('.folder')).toHaveCount(1);
+    await addSpace(page, 'Work');
+    await expect(page.locator('.folder')).toHaveCount(0);
+    await spaceBtn(page, 'Home').click();
+    await expect(page.locator('.folder')).toHaveCount(1);
   });
 });

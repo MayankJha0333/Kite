@@ -116,7 +116,7 @@ describe('drag and drop', () => {
     expect(ok).toBe(false);
     [s, ok] = run(s, (d) => dropItem(d, f, { type: 'end', list: 'today', spaceId: d.activeSpaceId })); // folders stay pinned
     expect(ok).toBe(false);
-    [s, ok] = run(s, (d) => dropItem(d, f, { type: 'end', list: 'favorites', spaceId: null })); // only tabs in favorites
+    [s, ok] = run(s, (d) => dropItem(d, f, { type: 'end', list: 'favorites', spaceId: d.activeSpaceId })); // only tabs in favorites
     expect(ok).toBe(false);
     [s, ok] = run(s, (d) => dropItem(d, a, { type: 'before', id: a }));
     expect(ok).toBe(false);
@@ -128,7 +128,7 @@ describe('drag and drop', () => {
     [s] = run(s, (d) => addFavorite(d, a));
     [s] = run(s, (d) => addFavorite(d, b));
     [s] = run(s, (d) => dropItem(d, c, { type: 'before', id: b }));
-    expect(s.favorites).toEqual([a, c, b]);
+    expect(s.spaces[0].favorites).toEqual([a, c, b]);
   });
 
   it('drops onto another Space keep the same section', () => {

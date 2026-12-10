@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STARTER_FAVORITES, WELCOME_STEPS, WELCOME_TEXT, firstRunDue, forPlatform, isLastStep, setStarterFavorite, sidebarPlaces, starterFavorite, stepFrom } from '@shared/welcome';
 import { ACTION_CATALOG } from '@shared/commandbar';
-import { createInitialState, HOUR } from '@shared/defaults';
+import { createInitialState, HOUR, makeSpace } from '@shared/defaults';
 import { loadState } from '@shared/persistence';
 import * as ops from '@shared/ops';
 
@@ -73,16 +73,28 @@ describe('starter Favorites', () => {
     expect(starterFavorite(s, wiki.url)).toBeNull();
     setStarterFavorite(s, wiki, true, 1);
     setStarterFavorite(s, tube, true, 2);
-    expect(s.favorites).toHaveLength(2);
+    expect(s.spaces[0].favorites).toHaveLength(2);
     const id = starterFavorite(s, wiki.url)!;
     expect(s.items[id]).toMatchObject({ kind: 'tab', url: wiki.url, homeUrl: wiki.url, title: wiki.name });
     // In order, not opened, and not in history: nobody has been there yet.
-    expect(s.favorites.map((f) => (s.items[f] as { title: string }).title)).toEqual([wiki.name, tube.name]);
+    expect(s.spaces[0].favorites.map((f) => (s.items[f] as { title: string }).title)).toEqual([wiki.name, tube.name]);
     expect(ops.activeItemId(s)).toBeNull();
     expect(s.history).toEqual([]);
     // Ticking twice adds it once.
     setStarterFavorite(s, wiki, true, 3);
-    expect(s.favorites).toHaveLength(2);
+    expect(s.spaces[0].favorites).toHaveLength(2);
+  });
+
+  it('puts a ticked site in the open Space, and only that Space knows it', () => {
+    const s = createInitialState();
+    s.spaces.push(makeSpace('Two', '2'));
+    const wiki = STARTER_FAVORITES[0];
+    s.activeSpaceId = s.spaces[1].id;
+    setStarterFavorite(s, wiki, true, 1);
+    expect(s.spaces[1].favorites).toHaveLength(1);
+    expect(s.spaces[0].favorites).toEqual([]);
+    s.activeSpaceId = s.spaces[0].id;
+    expect(starterFavorite(s, wiki.url)).toBeNull();
   });
 
   it('unticking takes the site out again, leaving nothing behind', () => {
@@ -91,7 +103,7 @@ describe('starter Favorites', () => {
     setStarterFavorite(s, wiki, true, 1);
     const id = starterFavorite(s, wiki.url)!;
     setStarterFavorite(s, wiki, false, 2);
-    expect(s.favorites).toEqual([]);
+    expect(s.spaces[0].favorites).toEqual([]);
     expect(s.items[id]).toBeUndefined();
     expect(s.closed).toEqual([]);
     expect(s.spaces[0].today).toEqual([]);

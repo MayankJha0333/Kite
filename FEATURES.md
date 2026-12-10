@@ -22,7 +22,7 @@ Studied only — no Arc code, text, icons or name are used in Kite.
 | Arc feature | Evidence in Arc | Kite |
 |---|---|---|
 | Vertical sidebar tabs, close/undo, reopen closed tab, rename, duplicate | Menu: Reopen Closed Tab, Rename Current Item, Duplicate | ✅ |
-| Favorites (icon grid, shared across Spaces) | "Drag to add Favorites" | ✅ |
+| Favorites (icon grid, one per Space) | "Drag to add Favorites" | ✅ |
 | Pinned tabs, reset to original URL | Menu: Reset Tab to Original URL | ✅ |
 | Folders: nested, collapse/expand all | Menu: Collapse/Expand All Folders | ✅ |
 | Collapse the whole Pinned section | Menu: Collapse/Expand Pinned Section | ✅ Space menu, Tabs menu, divider chevron; the open pinned tab stays in view |

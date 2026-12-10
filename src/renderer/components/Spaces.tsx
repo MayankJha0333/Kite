@@ -384,7 +384,7 @@ export function SpaceEditor({ id }: { id: ID }) {
         />
         <span>
           <b>Separate logins for this Space</b>
-          <span className="muted">Its own cookies, sign-ins and site data, so you can use a second account on the same sites. Favorites stay shared.</span>
+          <span className="muted">Its own cookies, sign-ins and site data, so you can use a second account on the same sites.</span>
         </span>
       </label>
 

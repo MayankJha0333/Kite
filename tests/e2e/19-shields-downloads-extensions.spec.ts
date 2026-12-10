@@ -292,7 +292,7 @@ test.describe('Extensions panel', () => {
 });
 
 test.describe('Spaces with separate logins, and animation settings', () => {
-  test('a Space’s tabs use its own cookie jar; Favorites and other Spaces use the shared one', async ({ page }) => {
+  test('a Space’s tabs use its own cookie jar; other Spaces use the shared one', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'https://mail.example.com');
     await expect(page.locator('.surface-slot[data-visible] iframe')).toHaveAttribute('data-partition', 'persist:kite');

@@ -1,5 +1,5 @@
-// Helpers for the sidebar tree. A Space has two top-level lists (pinned, today),
-// folders hold children, and Favorites is one flat global list.
+// Helpers for the sidebar tree. A Space has three top-level lists (favorites, pinned, today),
+// folders hold children, and Favorites is a flat list.
 // All functions mutate the state they are given (used inside immer drafts).
 
 import type { AppState, FolderItem, ID, Item, ListName, Location, SplitItem } from './types';
@@ -19,14 +19,12 @@ export function activeSpace(s: AppState) {
 }
 
 /** The live array that holds items at this location. */
-export function listAt(s: AppState, list: ListName, spaceId: ID | null, parentId: ID | null): ID[] {
+export function listAt(s: AppState, list: ListName, spaceId: ID, parentId: ID | null): ID[] {
   if (parentId) {
     const f = s.items[parentId];
     if (!f || f.kind !== 'folder') throw new Error(`Not a folder: ${parentId}`);
     return f.children;
   }
-  if (list === 'favorites') return s.favorites;
-  if (!spaceId) throw new Error('spaceId required');
   return getSpace(s, spaceId)[list];
 }
 
@@ -44,9 +42,9 @@ function search(s: AppState, arr: ID[], id: ID, base: Omit<Location, 'index' | '
 
 /** Where an item sits in the sidebar, or null (e.g. a tab inside a split view). */
 export function locate(s: AppState, id: ID): Location | null {
-  const fav = s.favorites.indexOf(id);
-  if (fav >= 0) return { list: 'favorites', spaceId: null, parentId: null, index: fav };
   for (const sp of s.spaces) {
+    const fav = sp.favorites.indexOf(id);
+    if (fav >= 0) return { list: 'favorites', spaceId: sp.id, parentId: null, index: fav };
     for (const list of ['pinned', 'today'] as const) {
       const r = search(s, sp[list], id, { list, spaceId: sp.id }, null);
       if (r) return r;
@@ -125,7 +123,7 @@ export function purge(s: AppState, id: ID): Item[] {
 /** Top-level-to-leaf order of everything visible in a Space (for ⌘1…⌘9 and next/prev tab). */
 export function flatVisible(s: AppState, spaceId: ID, includeFavorites: boolean): ID[] {
   const sp = getSpace(s, spaceId);
-  const out: ID[] = includeFavorites ? [...s.favorites] : [];
+  const out: ID[] = includeFavorites ? [...sp.favorites] : [];
   const walk = (ids: ID[]) => {
     for (const id of ids) {
       const it = s.items[id];

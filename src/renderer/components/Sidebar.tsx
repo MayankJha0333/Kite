@@ -82,7 +82,7 @@ export function Sidebar() {
   // Rows glide to their new place when the tree changes (see flip.ts): render on every
   // change to items or Favorites, so the measurement runs after each commit.
   const items = useKite((st) => st.s.items);
-  useKite((st) => st.s.favorites);
+  useKite((st) => activeSpace(st.s).favorites);
   const activeId = useKite((st) => st.s.activeBySpace[st.s.activeSpaceId] ?? null);
   // "New Tab" is one thing in the sidebar. The empty tab it opens has no row of its own in
   // Today: while it is the tab on screen, the "New Tab" row is the selected row, and a row

@@ -23,7 +23,6 @@ export function loadState(raw: unknown): AppState {
     spaces: Array.isArray(s.spaces) && s.spaces.some((x) => isObj(x) && typeof (x as { id?: unknown }).id === 'string')
       ? s.spaces.filter((x) => isObj(x) && typeof (x as { id?: unknown }).id === 'string')
       : base.spaces,
-    favorites: Array.isArray(s.favorites) ? s.favorites : [],
     activeSpaceId: typeof s.activeSpaceId === 'string' ? s.activeSpaceId : base.activeSpaceId,
     activeBySpace: isObj(s.activeBySpace) ? (s.activeBySpace as AppState['activeBySpace']) : {},
     archive: Array.isArray(s.archive) ? s.archive : [],
@@ -50,12 +49,22 @@ export function loadState(raw: unknown): AppState {
     icon: sp.icon || '•',
     // Saved files are checked like anything else: bad colours fall back; extras from older versions are dropped.
     theme: sanitizeTheme(sp.theme, defaultTheme(i)),
+    favorites: Array.isArray(sp.favorites) ? sp.favorites : [],
     pinned: Array.isArray(sp.pinned) ? sp.pinned : [],
     today: Array.isArray(sp.today) ? sp.today : [],
     isolated: sp.isolated === true ? true : undefined,
     claude: sp.claude === true ? true : undefined,
     pinnedCollapsed: sp.pinnedCollapsed === true ? true : undefined,
   }));
+  // Before Spaces had their own Favorites there was one list for all; it goes to the Space that was open.
+  const legacyFavorites = (s as { favorites?: unknown }).favorites;
+  if (Array.isArray(legacyFavorites) && legacyFavorites.length) {
+    const home = state.spaces.find((x) => x.id === state.activeSpaceId) ?? state.spaces[0];
+    const moved = legacyFavorites.filter((id): id is ID => typeof id === 'string');
+    home.favorites.push(...moved);
+    // Another Space that had one of them selected no longer holds it.
+    for (const sp of state.spaces) if (sp !== home && moved.includes(state.activeBySpace[sp.id] as ID)) state.activeBySpace[sp.id] = null;
+  }
   // A new default theme reaches everyone once: a Space still on the old default moves to it,
   // one you changed is left alone (see migrateTheme), and any can be changed after.
   const hadVersion = isObj(s.settings) ? (s.settings as { themeVersion?: unknown }).themeVersion : undefined;
@@ -113,7 +122,8 @@ export function repair(s: AppState): void {
     return out;
   };
 
-  s.favorites = clean(s.favorites, false).filter((id) => s.items[id].kind === 'tab');
+  // Favorites are cleaned first, so an id listed in both Favorites and a Space's other lists stays a Favorite.
+  for (const sp of s.spaces) sp.favorites = clean(sp.favorites, false).filter((id) => s.items[id].kind === 'tab');
   for (const sp of s.spaces) {
     sp.pinned = clean(sp.pinned, true);
     sp.today = clean(sp.today, false);

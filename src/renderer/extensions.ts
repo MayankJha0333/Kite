@@ -230,7 +230,7 @@ export async function openExtensionPage(x: ExtensionInfo, which: 'options') {
   }
   const at = ops.activeItemId(s);
   const loc = at ? locate(s, at) : null;
-  const beside = loc && loc.list === 'today' ? { list: 'today' as const, spaceId: loc.spaceId ?? undefined, parentId: loc.parentId, index: loc.index + 1 } : {};
+  const beside = loc && loc.list === 'today' ? { list: 'today' as const, spaceId: loc.spaceId, parentId: loc.parentId, index: loc.index + 1 } : {};
   const id = act((d) => {
     const tab = ops.newTab(d, { url, title: x.name, now: now(), ...beside });
     ops.updateTab(d, tab, { favicon: x.icon, extension: { id: x.id, name: x.name, icon: x.icon, storeId: x.storeId } }, now());
