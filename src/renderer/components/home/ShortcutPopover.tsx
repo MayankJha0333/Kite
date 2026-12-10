@@ -27,7 +27,7 @@ const WIDTH = 296;
 
 export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onDismiss, onRemove, addressError }: Props) {
   const box = useRef<HTMLFormElement>(null);
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const [at, setAt] = useState<{ left: number; top: number; ox: number } | null>(null);
   // Cancel and a click elsewhere fade it out; Esc, Save and Remove take it away at once.
   const exit = usePopoverExit();
 
@@ -38,7 +38,8 @@ export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onDi
     const a = anchor.getBoundingClientRect();
     const p = parent.getBoundingClientRect();
     const left = Math.max(0, Math.min(p.width - WIDTH, a.left + a.width / 2 - p.left - WIDTH / 2));
-    setAt({ left, top: a.bottom - p.top + 6 });
+    // It grows from the thing that opened it, which is not always its own middle (Add sits at the header's end).
+    setAt({ left, top: a.bottom - p.top + 6, ox: a.left + a.width / 2 - p.left - left });
   }, [anchor]);
 
   useEffect(() => {
@@ -59,7 +60,7 @@ export function ShortcutPopover({ draft, anchor, onChange, onSave, onClose, onDi
       aria-label={draft.id ? 'Edit site' : 'Add a site'}
       data-testid="shortcut-editor"
       {...exit.props}
-      style={at ? { left: at.left, top: at.top, width: WIDTH } : { width: WIDTH }}
+      style={at ? { left: at.left, top: at.top, width: WIDTH, transformOrigin: `${at.ox}px 0` } : { width: WIDTH }}
       onSubmit={(e) => {
         e.preventDefault();
         if (!exit.leaving) onSave();

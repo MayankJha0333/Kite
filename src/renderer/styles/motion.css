@@ -21,7 +21,7 @@
 .app[data-motion='reduced'] :is(.cb, .menu) :is(*, *::before, *::after) {
   transition-duration: 0s !important;
 }
-.app[data-motion='reduced'] :is(.toast, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
+.app[data-motion='reduced'] :is(.toast, .site-info, .ext-menu, .ext-dialog) {
   animation: fade-in 140ms ease-out !important;
 }
 .app[data-motion='reduced'] :is(.toast[data-leaving]) {
@@ -35,7 +35,7 @@
 
 /* Sheets are transitions (controls.css): the blanket rule above leaves them only opacity, and
    nothing slides or scales. Their transform is the resting one, in and out. */
-.app[data-motion='reduced'] :is(.sheet-scrim[data-leaving] .sheet, .ext-confirm[data-leaving], .zap-hint[data-leaving]) {
+.app[data-motion='reduced'] :is(.sheet-scrim[data-leaving] .sheet, .peek-scrim[data-leaving] > .peek, .shortcut-pop[data-leaving], .note-link-form[data-leaving], .ext-bar[data-leaving], .ext-confirm[data-leaving], .zap-hint[data-leaving]) {
   transform: none;
 }
 
@@ -53,7 +53,7 @@
   .app :is(.cb, .menu) :is(*, *::before, *::after) {
     transition-duration: 0s !important;
   }
-  .app :is(.toast, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
+  .app :is(.toast, .site-info, .ext-menu, .ext-dialog) {
     animation: fade-in 140ms ease-out !important;
   }
   .app :is(.toast[data-leaving]) {
@@ -64,7 +64,7 @@
     width: 100%;
     opacity: 0.7;
   }
-  .app :is(.sheet-scrim[data-leaving] .sheet, .ext-confirm[data-leaving], .zap-hint[data-leaving]) {
+  .app :is(.sheet-scrim[data-leaving] .sheet, .peek-scrim[data-leaving] > .peek, .shortcut-pop[data-leaving], .note-link-form[data-leaving], .ext-bar[data-leaving], .ext-confirm[data-leaving], .zap-hint[data-leaving]) {
     transform: none;
   }
 }

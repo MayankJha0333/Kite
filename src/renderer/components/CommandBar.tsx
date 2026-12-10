@@ -7,7 +7,7 @@ import {
 import { ACTION_CATALOG, matchRanges, suggest, withInlineCompletion, wordRows, type Suggestion } from '@shared/commandbar';
 import { completeAddress } from '@shared/autocomplete';
 import { formatShortcut } from '@shared/shortcuts';
-import { displayUrl } from '@shared/url';
+import { displayUrl, tidyTitle } from '@shared/url';
 import { getS, setUi, useKite } from '../store';
 import { actions, openUrl, preconnectSoon, selectItem, switchSpaceCmd } from '../commands';
 import { isMac } from '../platform';
@@ -255,7 +255,7 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
                       ) : null}
                     </span>
                     <span className="cb-row-title">
-                      {r.kind === 'search' ? <>Search {r.engine} for “{r.title}”</> : r.kind === 'open' ? <>Open {displayUrl(r.url)}</> : <Highlight text={r.title} query={q} />}
+                      {r.kind === 'search' ? <>Search {r.engine} for “{r.title}”</> : r.kind === 'open' ? <>Open {displayUrl(r.url)}</> : <Highlight text={s.settings.tidyTitles && (r.kind === 'tab' || r.kind === 'history') ? tidyTitle(r.title, r.url) : r.title} query={q} />}
                     </span>
                     {(r.kind === 'tab' || r.kind === 'history') && (
                       <span className="cb-row-sub">

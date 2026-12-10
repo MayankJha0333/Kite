@@ -598,4 +598,48 @@ test.describe('home page suggestions', () => {
     });
     expect(gap).toBeCloseTo(0, 0);
   });
+  test('the home search does not take the keys while a sheet is open: a new Space is named by typing', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'github.com');
+    await page.getByTestId('btn-new-tab').click();
+    await expect(page.getByTestId('start-input')).toBeFocused();
+    await page.getByTestId('btn-new-space').click();
+    await expect(page.getByTestId('space-editor')).toBeVisible();
+    await page.waitForTimeout(150);
+    await expect(page.getByTestId('space-name-input')).toBeFocused();
+    await page.keyboard.press(`${MOD}+a`);
+    await page.keyboard.type('Reading');
+    await expect(page.getByTestId('space-name-input')).toHaveValue('Reading');
+    await expect(page.getByTestId('start-input')).toHaveValue('');
+  });
+  test('the small to-do list fades only while more rows are below', async ({ page }) => {
+    await openApp(page);
+    await addWidget(page, 'todo');
+    const input = page.locator('input[data-testid^="wg-todo-input-"]');
+    const list = page.locator('.wg-todo-list');
+    await input.fill('One');
+    await input.press('Enter');
+    await expect(page.getByTestId('wg-todo-item')).toHaveCount(1);
+    expect(await list.evaluate((e) => e.hasAttribute('data-more'))).toBe(false);
+    for (const t of Array.from({ length: 11 }, (_, i) => `Item ${i}`)) {
+      await input.fill(t);
+      await input.press('Enter');
+    }
+    await expect.poll(() => list.evaluate((e) => e.hasAttribute('data-more'))).toBe(true);
+    expect(await list.evaluate((e) => getComputedStyle(e).maskImage)).toContain('linear-gradient');
+  });
+  test('the engine menu ends at its button and marks the engine in use as a checked radio item', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('btn-new-tab').click();
+    const button = page.getByTestId('home-engine');
+    await button.click();
+    const menu = page.getByTestId('context-menu');
+    await expect(menu).toBeVisible();
+    const [m, b] = await Promise.all([menu.boundingBox(), button.boundingBox()]);
+    expect(m!.x + m!.width).toBeCloseTo(b!.x + b!.width, 0);
+    await expect(page.getByTestId('home-engine-Google')).toHaveAttribute('role', 'menuitemradio');
+    await expect(page.getByTestId('home-engine-Google')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('home-engine-Kagi')).toHaveAttribute('aria-checked', 'false');
+    await expect(menu.locator('.menu-hint')).toHaveCount(0);
+  });
 });

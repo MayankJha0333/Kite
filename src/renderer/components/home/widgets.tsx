@@ -1,7 +1,7 @@
 // The home page's widgets: clock, weather, note, to-do, calendar, focus timer.
 // Each gets its saved data and a `set` that patches it (saved with everything else).
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSun, ListChecks, Pause, Play, Plus, RotateCcw, Snowflake, StickyNote, Sun, Timer, Wind, X, type LucideIcon } from 'lucide-react';
 import type { Widget, WeatherReport, WidgetKind } from '@shared/home';
 import { toF, updateWidget, weatherText } from '@shared/home';
@@ -162,6 +162,21 @@ export function TodoWidget({ data, set, widget }: WidgetProps) {
   // Taking things away offers Undo (as everywhere else).
   const drop = (label: string, next: Todo[]) => undoable(label, (d) => updateWidget(d.home, widget.id, { items: next }));
   const left = items.filter((t) => !t.done).length;
+  // The list fades at its foot only while there is more below it: a short list is never faded.
+  const list = useRef<HTMLUListElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = () => {
+    const el = list.current;
+    if (el) setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 1);
+  };
+  useLayoutEffect(() => {
+    measure();
+    const el = list.current;
+    if (!el) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [items]);
   return (
     <div className="wg-todo">
       <form
@@ -177,7 +192,7 @@ export function TodoWidget({ data, set, widget }: WidgetProps) {
         <input className="input" placeholder="Add a to-do" aria-label="New to-do" value={draft} data-testid={`wg-todo-input-${widget.id}`} onChange={(e) => setDraft(e.target.value)} />
         <button className="icon-btn" aria-label="Add to-do" disabled={!draft.trim()}><Plus size={16} /></button>
       </form>
-      <ul className="wg-todo-list">
+      <ul className="wg-todo-list" ref={list} data-more={more || undefined} onScroll={measure}>
         {items.map((t) => (
           <li key={t.id} data-done={t.done || undefined} data-testid="wg-todo-item">
             <input type="checkbox" className="checkbox" checked={t.done} aria-label={t.done ? 'Mark not done' : 'Mark done'} onChange={() => save(items.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))} />

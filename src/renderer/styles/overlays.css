@@ -128,7 +128,8 @@
 }
 
 .cb-row[data-on] .cb-row-sub {
-  color: color-mix(in srgb, var(--accent-ink) 80%, transparent);
+  color: var(--accent-ink);
+  font-weight: var(--fw-regular);
 }
 
 .cb-row-icon {
@@ -349,6 +350,13 @@
 
 .menu-item.danger:not(:disabled) {
   color: var(--danger);
+}
+
+.menu-check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: -2px;
 }
 
 .menu-hint {

@@ -36,35 +36,12 @@ import { ShortcutPopover, type ShortcutDraft } from './home/ShortcutPopover';
 import { DropZone } from '../dnd';
 import { Highlight } from './CommandBar';
 import { useCustomizeGlide } from './home/useCustomizeGlide';
+import { siteName, tileName } from './home/siteName';
 
 const MAX_TILES = 8;
 const MAX_SUGGESTIONS = 6;
-const MENU_MIN_WIDTH = 200;
 
 type TabItem = Extract<Item, { kind: 'tab' }>;
-
-/** Names people actually call popular sites (the address alone gets these wrong). */
-const KNOWN: Record<string, string> = {
-  'mail.google.com': 'Gmail', 'docs.google.com': 'Docs', 'drive.google.com': 'Drive', 'calendar.google.com': 'Calendar', 'meet.google.com': 'Meet', 'maps.google.com': 'Maps',
-  'news.ycombinator.com': 'Hacker News', 'youtube.com': 'YouTube', 'github.com': 'GitHub', 'gitlab.com': 'GitLab', 'linkedin.com': 'LinkedIn', 'x.com': 'X',
-  'twitter.com': 'X', 'chatgpt.com': 'ChatGPT', 'claude.ai': 'Claude', 'figma.com': 'Figma', 'notion.so': 'Notion', 'web.whatsapp.com': 'WhatsApp',
-  'en.wikipedia.org': 'Wikipedia', 'stackoverflow.com': 'Stack Overflow', 'reddit.com': 'Reddit', 'netflix.com': 'Netflix', 'amazon.com': 'Amazon', 'amazon.in': 'Amazon',
-};
-
-/** A short, human name for a site: a known name, its own short title, or its name from the address. */
-export function siteName(url: string, title?: string): string {
-  const host = hostOf(url).replace(/^www\./, '');
-  const known = KNOWN[host] ?? KNOWN[host.split('.').slice(-2).join('.')];
-  if (known) return known;
-  // "BBC News - Home" is the site's name and a page: the name is what comes before the separator.
-  const t = (title ?? '').split(/\s[-–—|·:]\s/)[0].trim();
-  if (t && t.length <= 22 && !/[./:]/.test(t)) return t;
-  const parts = host.split('.');
-  // bbc.co.uk, abc.net.au: the name is the label before the generic second-level one.
-  const generic = parts.length >= 3 && /^[a-z]{2}$/.test(parts[parts.length - 1]) && /^(co|com|org|net|ac|gov|ne|or)$/.test(parts[parts.length - 2]);
-  const label = generic ? parts[parts.length - 3] : parts.length >= 2 ? parts[parts.length - 2] : parts[0] || url;
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
 
 /**
  * What a page from history says in the suggestions: its own title, then in dimmer type its site
@@ -161,7 +138,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   // Ready to type the moment it appears, and when New Tab or the address bar is clicked again.
   useEffect(() => {
     // (Not from under the first run: while it is open the keyboard belongs to it.)
-    const focus = () => useKite.getState().ui.panel !== 'welcome' && input.current?.focus();
+    // Nor from behind a sheet: the field the person is typing into there (a new Space's name) keeps the keys.
+    const focus = () => useKite.getState().ui.panel !== 'welcome' && !document.querySelector('.sheet-scrim:not([data-leaving])') && input.current?.focus();
     const t = window.setTimeout(focus, 0);
     window.addEventListener('kite:focus-start', focus);
     return () => {
@@ -210,8 +188,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
       { label: 'Open', onSelect: () => openFavorite(f.id) },
       { label: 'Open in New Tab', onSelect: () => openUrl(f.homeUrl ?? f.url, 'new') },
       { separator: true, label: '' },
-      { label: 'Edit Favorite…', testId: 'shortcut-edit', onSelect: () => setEditing({ id: f.id, name: f.customTitle ?? siteName(f.url, f.title), url: f.homeUrl ?? f.url }) },
-      { label: 'Remove from Favorites', danger: true, testId: 'shortcut-remove', onSelect: () => undoable(`Removed “${siteName(f.url, f.customTitle ?? f.title)}” from Favorites`, (d) => void ops.removeFavorite(d, f.id)) },
+      { label: 'Edit Favorite…', testId: 'shortcut-edit', onSelect: () => setEditing({ id: f.id, name: tileName(f.url, f.title, f.customTitle), url: f.homeUrl ?? f.url }) },
+      { label: 'Remove from Favorites', danger: true, testId: 'shortcut-remove', onSelect: () => undoable(`Removed “${tileName(f.url, f.title, f.customTitle)}” from Favorites`, (d) => void ops.removeFavorite(d, f.id)) },
     ]);
   };
 
@@ -227,7 +205,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 
   const removeShortcut = (f: TabItem) => {
     setEditing(null);
-    undoable(`Removed “${siteName(f.url, f.customTitle ?? f.title)}” from Favorites`, (d) => void ops.removeFavorite(d, f.id));
+    undoable(`Removed “${tileName(f.url, f.title, f.customTitle)}” from Favorites`, (d) => void ops.removeFavorite(d, f.id));
     requestAnimationFrame(() => tileFor()?.focus());
   };
 
@@ -272,11 +250,11 @@ export function StartPage({ tabId }: { tabId?: ID }) {
     e.preventDefault();
     e.stopPropagation();
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    // Like a pop-up button's menu it opens aligned to the button's right edge (a menu is at least 200px wide), not hanging off it.
-    openMenu({ clientX: r.right - MENU_MIN_WIDTH, clientY: r.bottom + 4 }, [
+    // Like a pop-up button's menu it opens ending at the button's right edge, and marks the engine in use with a check.
+    openMenu({ clientX: r.right, clientY: r.bottom + 4 }, [
       ...SEARCH_ENGINES.map((en) => ({
         label: en.label,
-        hint: en.template === engine ? '✓' : undefined,
+        checked: en.template === engine,
         testId: `home-engine-${en.label}`,
         onSelect: () => {
           act((d) => updateSettings(d, { searchEngine: en.template, searchEngineChosen: true }));
@@ -286,7 +264,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
       })),
       { separator: true, label: '' },
       { label: 'Other search engine…', onSelect: () => setUi({ panel: 'settings', panelArg: 'links' }) },
-    ]);
+    ], { align: 'end' });
   };
 
 
@@ -488,7 +466,7 @@ type MenuAnchor = { clientX: number; clientY: number; preventDefault?: () => voi
 /** A site as a tile: its icon on a small plate, its name underneath. */
 function Tile({ id, url, title, customTitle, favicon, testId, onOpen, onMenu }: { id?: ID; url: string; title?: string; customTitle?: string; favicon?: string; testId: string; onOpen: () => void; onMenu?: (e: MenuAnchor) => void }) {
   // A name the person chose is shown as typed (the ellipsis handles length); only a site's own title is shortened.
-  const name = customTitle?.trim() || siteName(url, title);
+  const name = tileName(url, title, customTitle);
   return (
     <button className="start-tile" data-testid={testId} data-fav-id={id} title={`${name}\n${displayUrl(url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(url)} onContextMenu={onMenu} aria-haspopup={onMenu ? 'menu' : undefined} onKeyDown={onMenu && ((e) => {
       // Edit and Remove are in the tile's menu, so the keyboard needs a way to open it: Shift+F10, the Menu key or Ctrl+Enter.

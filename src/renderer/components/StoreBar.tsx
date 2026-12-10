@@ -11,6 +11,7 @@ import { setUi, useKite } from '../store';
 import { showExtensionPopup, useExtensionInstall, useExtensions } from '../extensions';
 import { useStorePage } from '../storePage';
 import { ExtensionError, ExtensionReview } from './ExtensionParts';
+import { usePopoverExit } from './usePopoverExit';
 
 /** How long the store's own button has to show itself before the bar offers help. */
 const GRACE_MS = 1200;
@@ -37,6 +38,7 @@ export function StoreBar() {
 function StoreBarFor({ url, id, install }: { url: string; id: string; install: ReturnType<typeof useExtensionInstall> }) {
   const list = useExtensions();
   const [closed, setClosed] = useState(false);
+  const exit = usePopoverExit();
   const [late, setLate] = useState(false);
   const have = list?.find((x) => x.storeId === id);
   // Added: the Add button is gone, so the keyboard moves to Manage instead of falling to the page.
@@ -53,7 +55,7 @@ function StoreBarFor({ url, id, install }: { url: string; id: string; install: R
   if (closed || !list || !late) return null;
   const { preview, cancel } = install;
   return (
-    <div className="ext-bar" data-testid="store-bar" role="region" aria-label="Add this extension to Kite">
+    <div className="ext-bar" {...exit.props} data-testid="store-bar" role="region" aria-label="Add this extension to Kite">
       <div className="ext-bar-line">
         {have ? <Check size={14} aria-hidden="true" /> : <Puzzle size={14} aria-hidden="true" />}
         <span className="ext-bar-text" data-testid={have ? 'store-bar-added' : undefined}>{have ? 'Added to Kite' : 'Add this extension to Kite'}</span>
@@ -65,7 +67,7 @@ function StoreBarFor({ url, id, install }: { url: string; id: string; install: R
         ) : (
           <button className="btn small primary" data-testid="store-bar-add" disabled={install.busy || !!preview} onClick={() => void install.offer(() => bridge.extensionFromStore(url), () => undefined)}>{install.busy && !preview ? 'Getting…' : 'Add to Kite'}</button>
         )}
-        <button className="icon-btn small" aria-label="Hide this bar" title="Hide" data-testid="store-bar-close" onClick={() => { cancel(); setClosed(true); }}><X size={14} /></button>
+        <button className="icon-btn small" aria-label="Hide this bar" title="Hide" data-testid="store-bar-close" onClick={() => { cancel(); exit.leave(() => setClosed(true)); }}><X size={14} /></button>
       </div>
       {install.error && <ExtensionError text={install.error} onRetry={install.retry} />}
     </div>
