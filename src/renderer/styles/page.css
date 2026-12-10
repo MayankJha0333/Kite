@@ -476,7 +476,13 @@ body.resizing .split-divider::after {
   align-items: stretch;
   padding: 12px;
   background: rgba(20, 14, 30, 0.85);
-  animation: fade-in var(--t-pop) var(--ease-out);
+  transition: opacity var(--t-pop) var(--ease-out);
+}
+
+@starting-style {
+  .peek-scrim {
+    opacity: 0;
+  }
 }
 
 .peek {
@@ -490,24 +496,32 @@ body.resizing .split-divider::after {
   box-shadow: 0 14px 22px rgba(0, 0, 0, 0.4);
   /* It grows from the link that opened it when that point is known. */
   transform-origin: var(--peek-origin, 50% 40%);
-  animation: peek-in var(--spring-firm-dur, 225ms) var(--spring-firm, var(--ease-settle));
+  transition:
+    opacity calc(var(--spring-firm-dur, 225ms) * var(--speed, 1)) var(--spring-firm, var(--ease-settle)),
+    transform calc(var(--spring-firm-dur, 225ms) * var(--speed, 1)) var(--spring-firm, var(--ease-settle));
 }
 
-@keyframes peek-in {
-  from {
+@starting-style {
+  .peek {
     opacity: 0;
     transform: scale(0.96);
   }
 }
 
-/* Closed with the pointer: it goes quicker than it came. (Esc just removes it.) */
+/* Closed with the pointer: it goes quicker than it came. (Esc just removes it.) A transition, so a
+   Peek closed mid-entrance turns round from where it is instead of jumping. */
 .peek-scrim[data-leaving] {
   pointer-events: none;
-  animation: fade-out var(--spring-firmFast-dur, 150ms) var(--ease-out) forwards;
+  opacity: 0;
+  transition-duration: calc(var(--spring-firmFast-dur, 150ms) * var(--speed, 1));
+  transition-timing-function: var(--ease-out);
 }
 
 .peek-scrim[data-leaving] > .peek {
-  animation: leave var(--spring-firmFast-dur, 150ms) var(--ease-out) forwards;
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition-duration: calc(var(--spring-firmFast-dur, 150ms) * var(--speed, 1));
+  transition-timing-function: var(--ease-out);
 }
 
 /* The address, for screen readers and tests: Arc draws none. */

@@ -56,7 +56,7 @@ export function Peek() {
     opened.current = null;
     setKey('');
     if (!going.current) return;
-    // The exit normally ends itself (animationend); this is for a window in the background.
+    // The exit normally ends itself (transitionend); this is for a window in the background.
     const t = setTimeout(() => {
       going.current = null;
       redraw((n) => n + 1);
@@ -120,7 +120,7 @@ function PeekWindow({ id, url, onGone }: { id: string; url: string; onGone?: () 
       data-testid={live ? 'peek' : undefined}
       data-leaving={live ? undefined : true}
       onMouseDown={(e) => live && e.target === e.currentTarget && closePeek(true, true)}
-      onAnimationEnd={(e) => !live && e.target === e.currentTarget && onGone()}
+      onTransitionEnd={(e) => !live && e.target === e.currentTarget && e.propertyName === 'opacity' && onGone()}
     >
       <div className="peek" role="dialog" aria-label={title ? `Peek: ${title}` : 'Peek'}>
         {/* Arc draws no bar: the page fills the card, and its three buttons sit outside it, to the right. */}
