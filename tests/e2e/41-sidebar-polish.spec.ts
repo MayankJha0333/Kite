@@ -93,3 +93,27 @@ test.describe('sidebar Spaces', () => {
     expect(peak).toBe(0);
   });
 });
+
+test.describe('sidebar keyboard', () => {
+  test('Ctrl+Tab brings the selected row into view', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 480 });
+    const ids = await seeded(page, { today: 14 });
+    await page.getByTestId(`row-${ids.today[13]}`).scrollIntoViewIfNeeded();
+    await page.getByTestId(`row-${ids.today[13]}`).click();
+    await page.keyboard.press('Control+Tab');
+    await expect(page.getByTestId(`row-${ids.today[13]}`)).not.toHaveAttribute('data-active', 'true');
+    await expect.poll(() =>
+      page.evaluate(() => {
+        const r = document.querySelector('.row[data-active]')!.getBoundingClientRect();
+        const s = document.querySelector('.sb-scroll')!.getBoundingClientRect();
+        return r.top >= s.top - 1 && r.bottom <= s.bottom + 1;
+      }),
+    ).toBe(true);
+  });
+
+  test('with a Favorite open, Tab can still reach the tab list', async ({ page }) => {
+    const ids = await seeded(page, { favorites: 2 });
+    await page.getByTestId(`fav-${ids.favorites[0]}`).click();
+    await expect(page.locator('.sb-scroll [role="treeitem"][tabindex="0"]')).toHaveCount(1);
+  });
+});

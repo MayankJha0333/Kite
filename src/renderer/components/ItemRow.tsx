@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useRef, useState } from 'react';
+import { createContext, Fragment, memo, useContext, useEffect, useRef, useState } from 'react';
 import { Undo2, StickyNote, Columns2, Volume2, VolumeX, PictureInPicture2, MoreHorizontal } from 'lucide-react';
 import { toggleMute } from '../pipRuntime';
 
@@ -15,6 +15,12 @@ import { hostOf } from '@shared/url';
 import { useDragRow } from '../dnd';
 import { splitTitle } from './SplitView';
 import { SFSymbol } from './SFSymbol';
+
+/**
+ * The one row Tab lands on when the open tab is not in the lists (a Favorite is open, or the
+ * blank page): Sidebar names it, so the keyboard can always get into Pinned and Today.
+ */
+export const TreeEntry = createContext<ID | null>(null);
 
 interface Props {
   id: ID;
@@ -70,6 +76,12 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
     return playingTab ? { tab: playingTab, muted: !!st.ui.muted[playingTab], pipped: st.ui.pipped.includes(playingTab) } : null;
   }, shallowEq);
   const drag = useDragRow(id, item?.kind === 'folder');
+  const entry = useContext(TreeEntry) === id;
+  const node = useRef<HTMLElement | null>(null);
+  // Ctrl+Tab and the like can pick a tab that is below the fold: the list follows. Instant, like every key.
+  useEffect(() => {
+    if (active && !document.body.classList.contains('dragging')) node.current?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
   const picked = useKite((st) => st.ui.selected.includes(id));
   const liveTitle = useKite((st) => {
     const it = st.s.items[id];
@@ -78,7 +90,7 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
   if (!item) return null;
   const title = liveTitle;
 
-  if (item.kind === 'folder') return <FolderRow item={item} depth={depth} renaming={renaming} drag={drag} picked={picked} tree={treeAttrs(parentId, last)} />;
+  if (item.kind === 'folder') return <FolderRow item={item} depth={depth} renaming={renaming} drag={drag} picked={picked} entry={entry} tree={treeAttrs(parentId, last)} />;
 
   const awayFromHome = item.kind === 'tab' && !!item.homeUrl && hostOf(item.homeUrl) !== '' && item.url !== item.homeUrl;
   const closable = (closeOnHover || active) && list !== 'favorites';
@@ -87,12 +99,15 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
 
   return (
     <div
-      ref={drag.setRef}
+      ref={(n) => {
+        node.current = n;
+        drag.setRef(n);
+      }}
       {...drag.handlers}
       {...treeAttrs(parentId, last)}
       className="row"
       role="treeitem"
-      tabIndex={active ? 0 : -1}
+      tabIndex={active || entry ? 0 : -1}
       data-flip={id}
       aria-selected={active || picked}
       data-active={active || undefined}
@@ -226,7 +241,7 @@ function ArcFolder({ open }: { open: boolean }) {
   );
 }
 
-function FolderRow({ item, depth, renaming, drag, picked, tree }: { item: Extract<Item, { kind: 'folder' }>; depth: number; renaming: boolean; drag: ReturnType<typeof useDragRow>; picked: boolean; tree: ReturnType<typeof treeAttrs> }) {
+function FolderRow({ item, depth, renaming, drag, picked, entry, tree }: { item: Extract<Item, { kind: 'folder' }>; depth: number; renaming: boolean; drag: ReturnType<typeof useDragRow>; picked: boolean; entry: boolean; tree: ReturnType<typeof treeAttrs> }) {
   // Arc: a closed folder still shows the open tab inside it, just under the folder.
   const peekId = useKite((st) => {
     if (!item.collapsed) return null;
@@ -257,7 +272,7 @@ function FolderRow({ item, depth, renaming, drag, picked, tree }: { item: Extrac
         data-dnd-collapsed={item.collapsed ? 'true' : 'false'}
         className="row folder-row"
         role="treeitem"
-        tabIndex={-1}
+        tabIndex={entry ? 0 : -1}
         data-flip={item.id}
         aria-expanded={!item.collapsed}
         aria-selected={picked}

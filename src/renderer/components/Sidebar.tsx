@@ -1,4 +1,4 @@
-import type { TabItem } from '@shared/types';
+import type { ID, TabItem } from '@shared/types';
 import { Info, Search, ShieldCheck, SlidersHorizontal, Archive, Wand2 } from 'lucide-react';
 import { boostsFor } from '@shared/boosts';
 import * as ops from '@shared/ops';
@@ -9,7 +9,7 @@ import { ARCHIVE_CHOICES, defaultSettings } from '@shared/defaults';
 import { act, setUi, useKite } from '../store';
 import { actions, focusStartPage, selectItem } from '../commands';
 import { desktopChrome, isMac } from '../platform';
-import { ItemRow } from './ItemRow';
+import { ItemRow, TreeEntry } from './ItemRow';
 import { Favorites } from './Favorites';
 import { NewSpaceButton, SpaceBar, SpaceHeader, useSpaceSwipe } from './Spaces';
 import { useEffect, useRef, useState } from 'react';
@@ -102,6 +102,18 @@ export function Sidebar() {
   // Customize, or the Settings it leads to, is open.
   const customizing = useKite((st) => st.ui.panel === 'customize');
   const inSettings = useKite((st) => st.ui.panel === 'settings' || st.ui.panel === 'shortcuts');
+  // Tab lands on the open tab's row. With none in the lists (a Favorite is open, or the blank page), it lands on the first row instead.
+  const treeEntry = useKite((st) => {
+    const sp = activeSpace(st.s);
+    const a = st.s.activeBySpace[sp.id] ?? null;
+    const inTree = (ids: ID[]): boolean => ids.some((id) => {
+      const it = st.s.items[id];
+      return id === a || (it?.kind === 'folder' && inTree(it.children));
+    });
+    const rows = sp.today.filter((id) => !isBlankTab(st.s.items[id]));
+    if (a && (inTree(sp.pinned) || rows.includes(a))) return null;
+    return (sp.pinnedCollapsed ? null : sp.pinned[0]) ?? rows[0] ?? null;
+  });
   const scroll = useRef<HTMLDivElement>(null);
   useFlip(scroll, space.id);
   const lastIndex = useRef(spaceIndex);
@@ -125,6 +137,7 @@ export function Sidebar() {
 
       <div className="sb-scroll" data-testid="sb-scroll" onWheel={onWheel} ref={scroll}>
         <Favorites />
+        <TreeEntry.Provider value={treeEntry}>
         <div className="space-pane" key={space.id} data-dir={dir}>
         <SpaceHeader space={space} />
 
@@ -167,6 +180,7 @@ export function Sidebar() {
           <DropZone zone={{ type: 'end', list: 'today', spaceId: space.id }} className="list-end grow" testId="today-end" />
         </section>
         </div>
+        </TreeEntry.Provider>
       </div>
 
       <footer className="sb-footer">
