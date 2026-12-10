@@ -1,5 +1,6 @@
-import { Component, useRef, type ReactNode } from 'react';
-import { setUi, toast, useKite } from '../store';
+import { Component, useEffect, useState, type ReactNode } from 'react';
+import { setUi, toast, useKite, type Panel } from '../store';
+import { DOCKED, PanelSlot, exitMs, isSheet } from './Sheet';
 import { SpaceEditor } from './Spaces';
 import { ArchivePage } from './ArchivePage';
 import { HistoryPage } from './HistoryPage';
@@ -12,20 +13,48 @@ import { ExtensionsPanel } from './Extensions';
 import { Welcome } from './Welcome';
 import { Customize } from './Customize';
 
-/** Side sheets (Settings, Archive, Boosts, Space editor…). A panel that breaks closes
- *  itself with a message instead of taking the whole window (and your pages) down. */
+type Shown = { panel: NonNullable<Panel>; arg?: string };
+type Ghost = Shown & { handover: boolean };
+const keyOf = (x: Shown | null) => (x ? `${x.panel}:${x.arg ?? ''}` : null);
+
+/** Side sheets (Archive, Boosts, Space editor…). A panel that breaks closes itself with a
+ *  message instead of taking the whole window (and your pages) down.
+ *
+ *  Every way out of a sheet is a change of `ui.panel`, and the exit is drawn from here: the sheet
+ *  that was open stays on screen as a ghost and fades while the next thing arrives. When the
+ *  next thing is another sheet (Boosts list to editor) the window's dim never lets go: the new
+ *  sheet holds it and the old one fades with none of its own. Settings is a page, not a sheet
+ *  (see Stage). */
 export function Panels() {
-  const panel = useKite((st) => st.ui.panel ?? st.ui.leaving?.panel ?? null);
-  // One sheet handing over to the next (Boosts list to editor, Import to Arc import): the window
-  // stays dimmed, only the sheet changes. Worked out while rendering and kept until the next
-  // change, so the attribute never flips in the middle of an animation.
-  const seen = useRef<{ panel: string | null; swap: boolean }>({ panel: null, swap: false });
-  if (panel !== seen.current.panel) seen.current = { panel, swap: !!seen.current.panel && !!panel };
+  const panel = useKite((st) => (isSheet(st.ui.panel) ? st.ui.panel : null));
+  const arg = useKite((st) => (isSheet(st.ui.panel) ? st.ui.panelArg : undefined));
+  const cur: Shown | null = panel ? { panel, arg } : null;
+  const [seen, setSeen] = useState<Shown | null>(cur);
+  const [ghost, setGhost] = useState<Ghost | null>(null);
+  // Worked out while rendering, so the exit starts in the same frame as the change.
+  if (keyOf(cur) !== keyOf(seen)) {
+    setSeen(cur);
+    if (seen) setGhost(exitMs() ? { ...seen, handover: !!cur && !DOCKED.includes(cur.panel) && !DOCKED.includes(seen.panel) } : null);
+    // Opened again while it was still leaving: the same sheet turns round, it does not start over.
+    else if (ghost && keyOf(ghost) === keyOf(cur)) setGhost(null);
+  }
+  useEffect(() => {
+    if (!ghost) return;
+    const t = window.setTimeout(() => setGhost((g) => (g === ghost ? null : g)), exitMs() + 40);
+    return () => window.clearTimeout(t);
+  }, [ghost]);
+  const handover = !!ghost?.handover && !!cur;
+  const slot = (shown: Shown, leaving: boolean, hand: boolean) => (
+    <PanelGuard key={keyOf(shown)!}>
+      <PanelSlot.Provider value={{ ghost: leaving, handover: hand }}>
+        <PanelSwitch panel={shown.panel} arg={shown.arg} />
+      </PanelSlot.Provider>
+    </PanelGuard>
+  );
   return (
-    <div className="panel-host" data-swap={seen.current.swap || undefined}>
-      <PanelGuard key={panel ?? 'none'}>
-        <PanelSwitch />
-      </PanelGuard>
+    <div className="panel-host">
+      {ghost && slot(ghost, true, ghost.handover)}
+      {cur && slot(cur, false, handover)}
     </div>
   );
 }
@@ -45,10 +74,7 @@ export class PanelGuard extends Component<{ children: ReactNode }, { failed: boo
   }
 }
 
-function PanelSwitch() {
-  // A panel that is leaving is still drawn until its exit animation ends (see Sheet.tsx).
-  const panel = useKite((st) => st.ui.panel ?? st.ui.leaving?.panel ?? null);
-  const arg = useKite((st) => (st.ui.panel ? st.ui.panelArg : st.ui.leaving?.panelArg));
+function PanelSwitch({ panel, arg }: { panel: Panel; arg?: string }) {
   if (panel === 'space' && arg) return <SpaceEditor id={arg} />;
   if (panel === 'archive') return <ArchivePage />;
   if (panel === 'history') return <HistoryPage />;

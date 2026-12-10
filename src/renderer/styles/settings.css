@@ -10,8 +10,16 @@
   background: var(--card);
   color: var(--ink);
   container-type: inline-size;
-  /* Opacity only: a whole page that slid or grew would be the loudest thing in the window. */
-  animation: fade-in var(--t-settle) var(--ease-out);
+  /* Opacity only: a whole page that slid or grew would be the loudest thing in the window.
+     A transition, as for sheets: closed in the middle of its entrance (or reopened in the middle
+     of its exit) it turns round from where it is. */
+  transition: opacity var(--t-settle) var(--ease-out);
+}
+
+@starting-style {
+  .kite-page {
+    opacity: 0;
+  }
 }
 
 /* First run: "Color | Picture" is as wide as "Auto | Light | Dark" above it, not the whole column. */
@@ -26,12 +34,13 @@
 
 /* The placeholder while Settings' code loads: nothing to see, so the real page fades in once. */
 .lazy-wait.kite-page {
-  animation: none;
+  transition: none;
   opacity: 0;
 }
 
 .kite-page[data-leaving] {
-  animation: fade-out var(--t-exit) var(--ease-out) forwards;
+  opacity: 0;
+  transition-duration: var(--t-exit);
   pointer-events: none;
 }
 
@@ -482,6 +491,12 @@ fieldset.adb-group {
   animation: fade-in var(--t-pop) var(--ease-out);
 }
 
+/* Pressed: the same answer as the buttons beside it. */
+.set-more > summary:active {
+  background: var(--fill-press);
+  color: var(--ink);
+}
+
 /* Settings search: the matching row is marked for a moment, then lets go. */
 .settings [data-hit] {
   animation: hit-fade calc(var(--t-settle) * 2.5) var(--ease-out);
@@ -847,7 +862,7 @@ fieldset.adb-group {
 }
 
 .cf-dot[data-covered] {
-  translate: 0 12px;
+  translate: calc(var(--dx, 0) * 1px) calc(var(--dy, 0) * 1px);
 }
 
 .cf-dot:active {

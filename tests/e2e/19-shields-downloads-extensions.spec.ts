@@ -326,13 +326,13 @@ test.describe('Spaces with separate logins, and animation settings', () => {
     await page.getByTestId('set-speed').fill('2');
     expect(await cssVar(page, '--speed')).toBe('0.5');
     await page.getByTestId('set-feel-bouncy').click();
-    // The feel is a length factor on the one speed token: Bouncy is 1.25 × the length, at 2× speed.
-    expect(await cssVar(page, '--speed')).toBe('0.625');
+    // The feel is a length factor on the one speed token: Bouncy is 1.5 × the length, at 2× speed.
+    expect(await cssVar(page, '--speed')).toBe('0.75');
     // The bounce lives in the press only: nothing that arrives or leaves overshoots.
     expect(await cssVar(page, '--press-ease')).toContain('1.45');
     // A hard-coded duration elsewhere in the stylesheet follows the speed too.
-    const sheetAnim = await page.getByTestId('settings').evaluate((el) => getComputedStyle(el).animationDuration);
-    expect(parseFloat(sheetAnim)).toBeCloseTo(0.24 * 0.625, 2);
+    const sheetAnim = await page.getByTestId('settings').evaluate((el) => getComputedStyle(el).transitionDuration);
+    expect(parseFloat(sheetAnim)).toBeCloseTo(0.24 * 0.75, 2);
     expect((await savedState(page)).settings).toMatchObject({ motionSpeed: 2, motionFeel: 'bouncy' });
     await page.getByTestId('settings-appearance').click();
     await page.getByTestId('set-reset-appearance').click();
@@ -340,7 +340,7 @@ test.describe('Spaces with separate logins, and animation settings', () => {
     await page.getByTestId('settings-general').click();
     await page.getByTestId('set-motion').click();
     await expect(page.getByTestId('app')).toHaveAttribute('data-motion', 'reduced');
-    // Reduce Motion is gentler, not dead: the page still fades in briefly, but nothing moves.
-    expect(await page.getByTestId('settings').evaluate((el) => [getComputedStyle(el).animationName, getComputedStyle(el).animationDuration])).toEqual(['fade-in', '0.14s']);
+    // Reduce Motion is gentler, not dead: the page still fades briefly (a transition, as for sheets), but nothing moves.
+    expect(await page.getByTestId('settings').evaluate((el) => [getComputedStyle(el).animationName, getComputedStyle(el).transitionProperty, getComputedStyle(el).transitionDuration])).toEqual(['none', expect.stringContaining('opacity'), '0.12s']);
   });
 });

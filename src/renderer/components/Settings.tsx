@@ -6,7 +6,7 @@ import { AdBlockPage } from './AdBlock';
 import { ClaudeSection } from './ClaudeSettings';
 import { ARCHIVE_CHOICES, SEARCH_ENGINES, SHORTCUT_LABELS, DEFAULT_SHORTCUTS, createInitialState } from '@shared/defaults';
 import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts, setShortcut, shortcutConflict, updateSettings, reservedShortcuts, LIMITS, type BackupInfo } from '@shared/settings';
-import { CORNERS, DENSITIES, MARGINS, TEXT_SIZES, cornerOf, marginOf, textSizeOf } from '@shared/customize';
+import { CORNERS, DENSITIES, FEELS, MARGINS, TEXT_SIZES, cornerOf, feelOf, marginOf, textSizeOf } from '@shared/customize';
 import { formatShortcut, shortcutFromEvent } from '@shared/shortcuts';
 import type { Settings as S } from '@shared/types';
 import { activeSpace } from '@shared/tree';
@@ -35,7 +35,7 @@ const SECTIONS: SectionDef[] = [
   { id: 'search', label: 'Search', words: 'search engine google duckduckgo kagi bing brave custom address bar' },
   { id: 'links', label: 'Links from other apps', words: 'link routing default browser links other apps mail slack rules little window' },
   { id: 'tabs', label: 'Tabs, Peek and video', words: 'archive tabs little window memory sleep awake tidy titles pinned peek shift click video picture floating pop out' },
-  { id: 'motion', label: 'Motion and sound', words: 'reduce motion animation feel calm smooth snappy bouncy springy spring speed sound sounds volume audio accessibility' },
+  { id: 'motion', label: 'Motion and sound', words: 'reduce motion animation feel calm snappy bouncy speed sound sounds volume audio accessibility' },
   { id: 'updates', label: 'Updates', words: 'update updates version check new release download github' },
   { id: 'spaces', label: 'Look of this Space', words: 'space theme color colour swatch hue mode dark light auto appearance grain intensity background picture gradient pattern look preset name icon' },
   { id: 'layout', label: 'Layout', words: 'sidebar side left right width spacing density compact regular roomy gap page margin edge floating airy corner corners radius square soft round favorites columns address bar url close buttons hover text size font scale reset' },
@@ -112,11 +112,12 @@ export function SettingsPanel() {
   const target = useKite((x) => {
     // While leaving, keep showing the tab that was open (see Sheet.tsx).
     const panel = x.ui.panel ?? x.ui.leaving?.panel;
-    return panel === 'shortcuts' ? 'shortcuts' : (x.ui.panel ? x.ui.panelArg : x.ui.leaving?.panelArg) ?? '';
+    if (panel === 'shortcuts') return 'shortcuts';
+    // A sheet opened from a row (Link routing, Boosts) sits over Settings: null, keep the tab it was on.
+    return panel === 'settings' ? (x.ui.panel ? x.ui.panelArg : x.ui.leaving?.panelArg) ?? '' : null;
   });
-  // A sheet opened from a row (Link routing, Boosts) sits over Settings: keep the tab it was on.
-  const held = useRef(target);
-  if (target !== 'from-settings') held.current = target;
+  const held = useRef(target ?? '');
+  if (target !== null) held.current = target;
   const { tab, section: jumpTo } = resolveSettings(held.current || undefined);
   const setTab = (id: Tab) => setUi({ panel: 'settings', panelArg: id });
   const [query, setQuery] = useState('');
@@ -233,7 +234,9 @@ function DefaultBrowserPrompt() {
         <b>Make Kite your default browser</b>
         <span>Links from Mail, Messages and other apps then open here, in the Space you choose.</span>
       </span>
-      <button className="btn" style={{ minWidth: 112 }} data-testid="settings-make-default" disabled={asking} onClick={async () => {
+      {/* aria-disabled, not disabled: while it asks, the button keeps keyboard focus. */}
+      <button className="btn" data-testid="settings-make-default" aria-disabled={asking || undefined} onClick={async () => {
+        if (asking) return;
         // The main process answers once the system has (up to 20 s), so what comes back is the truth.
         setAsking(true);
         const ok = await bridge.setDefaultBrowser().catch(() => false);
@@ -241,7 +244,11 @@ function DefaultBrowserPrompt() {
         setIsDefault(!ok ? false : true);
         toast(ok ? 'Kite is now your default browser' : 'Your system didn’t let Kite become the default browser. You can set it in System Settings.');
       }}>
-        {asking ? 'Asking macOS…' : 'Make default'}
+        {/* Both labels share one cell, so the button is as wide as the longer one and never resizes. */}
+        <span className="btn-stack">
+          <span aria-hidden={asking || undefined}>Make default</span>
+          <span aria-hidden={!asking}>Asking macOS…</span>
+        </span>
       </button>
     </div>
   );
@@ -326,7 +333,7 @@ function Links() {
   const routes = useKite((x) => x.s.routes.filter((r) => r.enabled && r.value.trim()).length);
   return (
     <Group title="Links from other apps" desc="Which Space, or a Little window, opens the links you click in Mail, Slack and other apps.">
-      <LinkRow title="Link routing" desc={routes ? `${plural(routes, 'rule')} ${routes === 1 ? 'decides' : 'decide'} where links open.` : 'Links open in the Space you are in. Add a rule to send some elsewhere.'} testId="settings-open-routing" onOpen={() => setUi({ panel: 'routing', panelArg: 'from-settings' })} />
+      <LinkRow title="Link routing" desc={routes ? `${plural(routes, 'rule')} ${routes === 1 ? 'decides' : 'decide'} where links open.` : 'Links open in the Space you are in. Add a rule to send some elsewhere.'} testId="settings-open-routing" onOpen={() => setUi({ panel: 'routing', panelArg: undefined, under: 'links' })} />
     </Group>
   );
 }
@@ -372,7 +379,7 @@ function MotionSound() {
     <Group title="Motion and sound">
       <SwitchRow title="Reduce motion" desc="Things fade instead of sliding. Kite also follows your Mac’s Reduce Motion setting." checked={st.reduceMotion} onChange={(v) => set({ reduceMotion: v })} testId="set-motion" />
       <Row title="Feel" desc="How sheets, panels and the sidebar move." off={st.reduceMotion}>
-        <Segmented testId="set-feel" label="Feel" value={st.motionFeel} onChange={(v) => set({ motionFeel: v })} options={[{ value: 'style', label: 'Calm' }, { value: 'smooth', label: 'Smooth' }, { value: 'snappy', label: 'Snappy' }, { value: 'bouncy', label: 'Bouncy' }, { value: 'spring', label: 'Springy' }]} />
+        <Segmented testId="set-feel" label="Feel" value={feelOf(st.motionFeel)} onChange={(v) => set({ motionFeel: v })} options={FEELS.map((f) => ({ value: f.id, label: f.name }))} />
       </Row>
       <SliderRow k="motionSpeed" label="Speed" shown={speedName} step={0.25} testId="set-speed" off={st.reduceMotion} />
       <SwitchRow title="Interface sounds" desc="Soft sounds for tabs, Spaces and finished downloads." checked={st.sounds} onChange={(v) => set({ sounds: v })} testId="set-sounds" />
@@ -544,8 +551,16 @@ function Security() {
         <Row title={confirm ? 'Clear the ticked data in every Space?' : 'Clear the ticked data'}>
           {confirm ? (
             <>
-              <button className="btn" disabled={clearing} onClick={() => setConfirm(false)}>Cancel</button>
-              <button className="btn danger" data-testid="clear-data-confirm" disabled={clearing} onClick={async () => { setClearing(true); try { await bridge.clearData(what); } finally { setClearing(false); } setConfirm(false); toast('Browsing data cleared in every Space'); }}>{clearing ? 'Clearing…' : 'Clear in every Space'}</button>
+              <button className="btn" aria-disabled={clearing || undefined} onClick={() => { if (clearing) return; setConfirm(false); requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="clear-data"]')?.focus()); }}>Cancel</button>
+              <button className="btn danger" data-testid="clear-data-confirm" aria-disabled={clearing || undefined} onClick={async () => {
+                if (clearing) return;
+                setClearing(true);
+                try { await bridge.clearData(what); } finally { setClearing(false); }
+                setConfirm(false);
+                toast('Browsing data cleared in every Space');
+                // The confirm row is gone: put the keyboard back on the button that opened it.
+                requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="clear-data"]')?.focus());
+              }}>{clearing ? 'Clearing…' : 'Clear in every Space'}</button>
             </>
           ) : (
             <button className="btn danger" data-testid="clear-data" disabled={!what.cookies && !what.cache && !what.storage} onClick={() => setConfirm(true)}>Clear…</button>
@@ -667,7 +682,7 @@ function Extensions() {
   return (
     <Group title="Extensions and Boosts">
       <LinkRow title="Extensions" desc="Add, turn off or remove Chrome extensions." testId="settings-open-extensions" onOpen={() => setUi({ panel: 'extensions' })} />
-      <LinkRow title="Boosts" desc={boosts ? `${plural(boosts, 'Boost')}. Restyle the sites you use, or hide what you never read.` : 'Restyle the sites you use, or hide what you never read.'} testId="settings-open-boosts" onOpen={() => setUi({ panel: 'boosts', panelArg: 'from-settings' })} />
+      <LinkRow title="Boosts" desc={boosts ? `${plural(boosts, 'Boost')}. Restyle the sites you use, or hide what you never read.` : 'Restyle the sites you use, or hide what you never read.'} testId="settings-open-boosts" onOpen={() => setUi({ panel: 'boosts', panelArg: undefined, under: 'extensions' })} />
     </Group>
   );
 }

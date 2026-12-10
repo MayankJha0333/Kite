@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { setUi, useKite } from '../store';
+import { setUi, useKite, type Panel } from '../store';
 import { motionScale } from '../theme';
 import { playSound } from '../sound';
 
@@ -22,7 +22,7 @@ function useEscToClose(close: () => void) {
 }
 
 /** How long a panel's exit takes: the stylesheet's --t-exit (a 120ms fade when motion is reduced). */
-function exitMs(): number {
+export function exitMs(): number {
   const { s } = useKite.getState();
   const reduce = s.settings.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   // Reduced: a plain fade, as long as motion.css's 120ms transition.
@@ -43,44 +43,61 @@ export function useExit(on: boolean): [drawn: boolean, leaving: boolean] {
   return [on || drawn, !on];
 }
 
-/** Close the open panel with its exit animation. Every in-sheet "Done" and "open this" goes through here. */
-export function closePanel() {
-  const { panel, panelArg } = useKite.getState().ui;
+/** Settings and Shortcuts are pages in the page area; every other panel is a sheet. */
+export const isSheet = (p: Panel): boolean => !!p && p !== 'settings' && p !== 'shortcuts';
+
+/** Sheets docked at the side of the window: they have no dim. */
+export const DOCKED: Panel[] = ['customize', 'downloads'];
+
+/** Sheets that open from a Settings row and sit over it (see `ui.under`). */
+export const OVER_SETTINGS: Panel[] = ['routing', 'boosts', 'boost'];
+
+/**
+ * What Panels tells a sheet it draws: whether this one is leaving (kept drawn for its exit after
+ * the panel left the state), and whether it is one half of a hand-over to another sheet, so the
+ * window's dim is held by the new sheet while the old one fades alone.
+ */
+export const PanelSlot = createContext<null | { ghost: boolean; handover: boolean }>(null);
+
+/**
+ * Leave the open panel with its exit, and say where to go: nowhere (the page behind), or another
+ * panel. A sheet's exit is drawn by Panels whichever way it leaves, so this is the only thing
+ * "Done", an action inside a sheet, "open that one instead" and a jump to Settings need. A sheet
+ * opened from a Settings row goes back to Settings when it was not told otherwise.
+ */
+export function closePanel(next?: { panel: Panel; panelArg?: string }) {
+  const { panel, panelArg, under } = useKite.getState().ui;
   if (!panel) return;
-  const ms = exitMs();
-  setUi({ panel: null, panelArg: undefined, leaving: ms ? { panel, panelArg } : null });
+  const to = next ?? (under !== undefined && OVER_SETTINGS.includes(panel) ? { panel: 'settings' as Panel, panelArg: under } : undefined);
+  // Settings and Shortcuts (pages) leave through ui.leaving; a sheet's exit belongs to Panels.
+  const ms = !to && !isSheet(panel) ? exitMs() : 0;
+  setUi({ panel: to?.panel ?? null, panelArg: to?.panelArg, under: to && OVER_SETTINGS.includes(to.panel) ? under : undefined, leaving: ms ? { panel, panelArg } : null });
   if (ms) window.setTimeout(() => setUi((u) => (u.leaving && u.leaving.panel === panel && u.leaving.panelArg === panelArg ? { leaving: null } : {})), ms);
 }
 
 /**
- * Close with a short exit animation (faster than the entrance).
- *
- * Panels in `ui.panel`: the panel leaves the state at once and is drawn a little
- * longer as `ui.leaving`, so opening another panel (or the same one again) during
- * the exit always gets a fresh, fully open panel. Returns whether this panel is
- * the one leaving.
+ * How a sheet is told to leave. Inside Panels, closing is only a change of panel (Panels draws
+ * the exit, so Esc, the close button, the scrim, Done and every hand-over look the same). A
+ * sheet Panels does not draw (the sign-in sheet) plays its exit here, then tells its owner.
  */
-function useLeave(close?: () => void): [boolean, () => void] {
-  const ghost = useKite((st) => st.ui.panel === null && st.ui.leaving !== null);
+function useSheetLeave(onClose?: () => void): [boolean, () => void] {
+  const slot = useContext(PanelSlot);
   const [leavingLocal, setLeavingLocal] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   const leave = useCallback(() => {
+    if (slot) return slot.ghost ? undefined : (onClose ?? closePanel)();
+    if (!onClose) return closePanel();
+    if (leavingLocal || timer.current) return;
     const ms = exitMs();
-    if (close) {
-      // A panel with its own state: play the exit here, then tell it.
-      if (leavingLocal || timer.current) return;
-      if (!ms) return close();
-      setLeavingLocal(true);
-      timer.current = setTimeout(() => {
-        timer.current = null;
-        close();
-      }, ms);
-      return;
-    }
-    closePanel();
-  }, [close, leavingLocal]);
-  return [close ? leavingLocal : ghost, leave];
+    if (!ms) return onClose();
+    setLeavingLocal(true);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      onClose();
+    }, ms);
+  }, [slot, onClose, leavingLocal]);
+  return [slot ? slot.ghost : leavingLocal, leave];
 }
 
 /**
@@ -88,19 +105,20 @@ function useLeave(close?: () => void): [boolean, () => void] {
  * picking any tab goes back to it, and Esc or the close button returns to your page.
  */
 export function Page({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
-  const [leaving, leave] = useLeave();
+  // Settings leaves through ui.leaving (closePanel): drawn a little longer, fading.
+  const leaving = useKite((st) => st.ui.panel === null && st.ui.leaving !== null);
   const ref = useRef<HTMLElement>(null);
   useSheetFocus(ref, false);
   // A sheet opened from a Settings row sits on top: its Esc is the one that counts.
   useEscToClose(
     useCallback(() => {
       const { panel } = useKite.getState().ui;
-      if (panel === 'settings' || panel === 'shortcuts') leave();
-    }, [leave]),
+      if (panel === 'settings' || panel === 'shortcuts') closePanel();
+    }, []),
   );
   return (
     <section ref={ref} tabIndex={-1} className="kite-page" role="region" aria-label={title} data-testid={testId} data-leaving={leaving || undefined}>
-      <button className="icon-btn page-close" aria-label={`Close ${title}`} title={`Close ${title} (esc)`} data-testid="sheet-close" onClick={leave}>
+      <button className="icon-btn page-close" aria-label={`Close ${title}`} title={`Close ${title} (esc)`} data-testid="sheet-close" onClick={() => closePanel()}>
         <X size={16} />
       </button>
       {children}
@@ -161,7 +179,8 @@ export function useSheetClose() {
  * Esc or a click outside closes it.
  */
 export function Sheet({ title, subtitle, children, onClose, testId, size, wide, footer, dock }: { title: React.ReactNode; subtitle?: React.ReactNode; children: React.ReactNode; onClose?: () => void; testId?: string; /** 440, 560 (the default) or 720 wide. */ size?: 'small' | 'medium' | 'large'; /** The old way to ask for the large size. */ wide?: boolean; footer?: React.ReactNode; /** Sits at the side without dimming the window, so the page stays usable behind it. */ dock?: boolean }) {
-  const [leaving, close] = useLeave(onClose);
+  const slot = useContext(PanelSlot);
+  const [leaving, close] = useSheetLeave(onClose);
   useEscToClose(close);
   const ref = useRef<HTMLElement>(null);
   useSheetFocus(ref, !dock);
@@ -169,7 +188,7 @@ export function Sheet({ title, subtitle, children, onClose, testId, size, wide, 
   const width = size ?? (wide ? 'large' : 'medium');
   return (
     <SheetCloseContext.Provider value={close}>
-      <div className="sheet-scrim" data-dock={dock || undefined} data-leaving={leaving || undefined} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div className="sheet-scrim" data-dock={dock || undefined} data-leaving={leaving || undefined} data-handover={slot?.handover || undefined} onMouseDown={(e) => e.target === e.currentTarget && close()}>
         <section ref={ref} className="sheet" data-size={width === 'medium' ? undefined : width} role="dialog" aria-modal={dock ? undefined : 'true'} aria-labelledby={titleId} tabIndex={-1} data-testid={testId}>
           <header className="sheet-head">
             <div>

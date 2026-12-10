@@ -11,6 +11,7 @@ import { FIELD, HUE_SPAN, MAX_DOTS, THEME_PRESETS, addedDot, clampUnit, colourAt
 import { BACKDROPS, backdropPatch } from '@shared/backdrops';
 import { backdropUrl } from '../backdrops';
 import { setSpaceTheme } from '@shared/spaces';
+import { stepAside } from '@shared/customize';
 import type { ID, SpaceTheme, ThemeMode } from '@shared/types';
 import { act, toast, useKite } from '../store';
 import { addImage, ImageError, useImageUrl } from '../images';
@@ -157,6 +158,8 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
     setChosen(pick);
     requestAnimationFrame(() => field.current?.querySelector<HTMLElement>(`[data-dot="${pick}"]`)?.focus());
   };
+  const box = field.current?.getBoundingClientRect();
+  const steps = !drag && box ? stepAside(fs.points, box.width, box.height, DOT_SIZE) : null;
   return (
     <section className="te-sec">
       <div
@@ -173,9 +176,8 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
       >
         {dots.map((c, i) => {
           const p = drag?.i === i ? drag.p : fs.points[i];
-          // A dot that lands on an earlier one steps down by its radius so both stay visible (not while one is dragged).
-          const box = field.current?.getBoundingClientRect();
-          const covered = !drag && !!box && fs.points.slice(0, i).some((q) => Math.hypot((q.x - p.x) * box.width, (q.y - p.y) * box.height) < DOT_SIZE);
+          // A dot that lands on an earlier one steps aside, inside the field, so both stay visible (not while one is dragged).
+          const aside = steps?.[i] ?? null;
           return (
             <button
               key={i}
@@ -190,8 +192,8 @@ function ColourField({ spaceId, theme: t }: { spaceId: ID; theme: SpaceTheme }) 
               data-dot={i}
               data-on={at === i || undefined}
               data-testid={`colour-dot-${i}`}
-              data-covered={covered || undefined}
-              style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, backgroundColor: drag?.i === i ? colourAt(drag.p, fs.vivid) : c }}
+              data-covered={aside ? true : undefined}
+              style={{ ...(aside ? { '--dx': aside.dx, '--dy': aside.dy } : {}), left: `${p.x * 100}%`, top: `${p.y * 100}%`, backgroundColor: drag?.i === i ? colourAt(drag.p, fs.vivid) : c }}
               onPointerDown={(e) => {
                 e.stopPropagation();
                 start(e, i, p);

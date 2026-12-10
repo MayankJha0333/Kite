@@ -44,6 +44,8 @@ export interface UiState {
   peek: null | { url: string; sourceTabId: string | null; title?: string };
   panel: Panel;
   panelArg?: string;
+  /** A sheet opened from a Settings row (Link routing, Boosts) sits over Settings: the tab to go back to. Cleared whenever the sheet closes. */
+  under?: string;
   /** A panel that was just closed, kept on screen while its exit animation plays. */
   leaving: null | { panel: Panel; panelArg?: string };
   toasts: Toast[];

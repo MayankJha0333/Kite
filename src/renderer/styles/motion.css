@@ -21,10 +21,10 @@
 .app[data-motion='reduced'] :is(.cb, .menu) :is(*, *::before, *::after) {
   transition-duration: 0s !important;
 }
-.app[data-motion='reduced'] :is(.kite-page, .toast, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
+.app[data-motion='reduced'] :is(.toast, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
   animation: fade-in 140ms ease-out !important;
 }
-.app[data-motion='reduced'] :is(.kite-page[data-leaving], .toast[data-leaving]) {
+.app[data-motion='reduced'] :is(.toast[data-leaving]) {
   animation: fade-out 100ms ease-out forwards !important;
 }
 .app[data-motion='reduced'] .thread[data-busy]::after {
@@ -53,10 +53,10 @@
   .app :is(.cb, .menu) :is(*, *::before, *::after) {
     transition-duration: 0s !important;
   }
-  .app :is(.kite-page, .toast, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
+  .app :is(.toast, .site-info, .ext-menu, .ext-bar, .ext-dialog) {
     animation: fade-in 140ms ease-out !important;
   }
-  .app :is(.kite-page[data-leaving], .toast[data-leaving]) {
+  .app :is(.toast[data-leaving]) {
     animation: fade-out 100ms ease-out forwards !important;
   }
   .app .thread[data-busy]::after {
