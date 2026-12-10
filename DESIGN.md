@@ -16,7 +16,7 @@ colors:
   night-surface-2: "#242f38"
   night-surface-3: "#27333d"
   signal-red: "#b3261e"
-  signal-red-night: "#ff6b63"
+  signal-red-night: "#ff8a84"
   secure-green: "#1d7a4c"
   secure-green-night: "#5fd08f"
   caution-amber: "#8f5600"
@@ -138,6 +138,10 @@ only while something is in flight (a page loading, a download, the first-run ste
 navigation and controls stay standard macOS: a person who uses Finder and Safari should know
 where everything is before they notice the world.
 
+The default look is the dark Kite look: a lavender-tinted gradient shell (`DEFAULT_THEME` in
+`src/shared/spaceTheme.ts`, #252536 to #332437, accent #7075f8, a little grain). Sea-glass and
+night-chart, below, are the Calm Air palette that a Space can still pick, in either mode.
+
 Rejected by decision: the grey window with one blue accent, and the pastel gradient sidebar.
 Glass and blur are not part of the world; surfaces are paper.
 
@@ -170,7 +174,7 @@ A restrained palette: neutrals tinted from the shell's hue, one accent, three st
   field 5–7% of the ink — so every fill carries the shell's hue.
 
 ### State colors
-- **Signal Red** (#b3261e / #ff6b63): destructive text and icons; never a red field.
+- **Signal Red** (#b3261e / #ff8a84): destructive text and icons; never a red field.
 - **Secure Green** (#1d7a4c / #5fd08f): "connection is secure", things done or blocked.
 - **Caution Amber** (#8f5600 / #f2b34a): warnings.
 
@@ -260,7 +264,8 @@ string's ends. The page card's radius is the user's Corners setting.
 
 ### Sidebar rows
 - 32px regular, 8px radius, title at 400; the selected row is 500 on the selected fill; hover
-  and press fills are instant and rows never scale. Trailing actions (close, more) fade the
+  and press fills are instant; a row sinks very slightly on press (scale 0.992) and lets go on
+  a firm spring (`rowPress` in `src/shared/designTokens.ts`). Trailing actions (close, more) fade the
   title's end instead of re-truncating it. A loading row shows a still 10px ring where its
   icon will be. Icons too dark or too light for the shell sit on a small neutral plate.
 
@@ -270,9 +275,11 @@ string's ends. The page card's radius is the user's Corners setting.
   growing from the corner nearest the pointer. Long menus end in one "More" submenu.
 
 ### Command bar
-- 640px wide, 16px radius, lifted; a 44px input with 15px text and a magnifier; 36px result
-  rows on a neutral selected fill with matched letters in 600. Open tabs rank first; the tab you
-  are on is never listed. Opens and closes with no animation, above sheets.
+- Arc's measured geometry: 766px wide, 12px radius, lifted; a 62.5px input row with 18px text
+  and a magnifier; 46px result rows (13px, 500) at 6px radius, five before the list scrolls. The
+  selected row takes the Space's accent (white text in the Kite look), not a neutral fill. Open
+  tabs rank first; the tab you are on is never listed. Opens and closes with no animation,
+  above sheets.
 
 ### The string (signature)
 - A 2px rounded line in the accent. Indeterminate while a page loads (a segment travelling left
