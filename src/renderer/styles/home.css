@@ -170,8 +170,8 @@
 }
 
 .start-sug-title {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 0 1000 auto;
+  min-width: min(40%, max-content);
   overflow: hidden;
   color: var(--ink);
   font-size: var(--fs-body);
@@ -187,12 +187,12 @@
   font-weight: var(--fw-semibold);
 }
 
-/* As wide as it needs, up to just under half the row: a long title gives way first. */
+/* As wide as it needs: the title gives way first (down to 40% of the row), then the address is cut. */
 .start-sug-meta {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   gap: 5px;
-  max-width: 45%;
   color: var(--ink-3);
   font-size: var(--fs-small);
   line-height: var(--lh-small);
@@ -226,6 +226,18 @@
   margin-bottom: 4px;
 }
 
+/* The section's name, and (once there are Favorites) the Add button at its end. */
+.start-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.start-sec-head > .section-label {
+  margin-bottom: 0;
+}
+
 /* Even cells: every tile is as wide as the column allows, never narrower than --tile-min. */
 .start-sec {
   --tile-min: 96px;
@@ -247,6 +259,10 @@
 /* The empty-state line lies in the drop zone, which reaches past the column by a gap on each side. */
 .start-drop > .start-hint {
   padding: 0 var(--tile-gap);
+}
+
+.start-sec > .start-grid {
+  margin: 0 calc(var(--tile-gap) * -1);
 }
 
 .start-grid {
@@ -430,7 +446,7 @@
   --pic-halo: var(--ink);
 }
 
-.start[data-tone] :is(.start-greet, .start-date, .start-sec > .section-label, .start-tile, .start-hint) {
+.start[data-tone] :is(.start-greet, .start-date, .start-sec .section-label, .start-tile, .start-hint) {
   color: var(--pic-ink);
   text-shadow:
     0 0 6px color-mix(in srgb, var(--pic-halo) 85%, transparent),
@@ -441,7 +457,7 @@
 
 /* Where the halo is not enough (a mid-tone gradient, a busy or bright photograph) the words sit on a matte
    plate in the halo's colour instead. No blur: it is a flat, translucent fill, so the picture still shows. */
-.start[data-plate] :is(.start-date, .start-sec > .section-label, .start-tile-name, .start-hint) {
+.start[data-plate] :is(.start-date, .start-sec .section-label, .start-tile-name, .start-hint) {
   width: fit-content;
   max-width: 100%;
   padding: 1px 6px;

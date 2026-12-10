@@ -53,8 +53,10 @@ const KNOWN: Record<string, string> = {
 /** A short, human name for a site: a known name, its own short title, or its name from the address. */
 export function siteName(url: string, title?: string): string {
   const host = hostOf(url).replace(/^www\./, '');
-  if (KNOWN[host]) return KNOWN[host];
-  const t = (title ?? '').trim();
+  const known = KNOWN[host] ?? KNOWN[host.split('.').slice(-2).join('.')];
+  if (known) return known;
+  // "BBC News - Home" is the site's name and a page: the name is what comes before the separator.
+  const t = (title ?? '').split(/\s[-–—|·:]\s/)[0].trim();
   if (t && t.length <= 22 && !/[./:]/.test(t)) return t;
   const parts = host.split('.');
   // bbc.co.uk, abc.net.au: the name is the label before the generic second-level one.
@@ -129,7 +131,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
     setEditing({ name: '', url: '' });
     setUi({ addingFavorite: false });
   }, [addRequested]);
-  const grid = useRef<HTMLDivElement>(null);
+  const favs = useRef<HTMLElement>(null);
   const page = useRef<HTMLDivElement>(null);
   useCustomizeGlide(page, useKite((st) => st.ui.panel === 'customize'));
   const input = useRef<HTMLInputElement>(null);
@@ -209,7 +211,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
     ]);
   };
 
-  const tileFor = (id?: ID) => grid.current?.querySelector<HTMLElement>(id ? `[data-fav-id="${id}"]` : '[data-testid="start-add-shortcut"]') ?? null;
+  const tileFor = (id?: ID) => favs.current?.querySelector<HTMLElement>(id ? `[data-fav-id="${id}"]` : '[data-testid="start-add-shortcut"]') ?? null;
 
   const closeEditor = () => {
     const id = editing?.id;
@@ -403,17 +405,26 @@ export function StartPage({ tabId }: { tabId?: ID }) {
             )}
           </div>
 
-          <section className="start-sec" aria-label="Favorites">
-            <h2 className="section-label">Favorites</h2>
+          <section className="start-sec" aria-label="Favorites" ref={favs}>
+            <div className="start-sec-head">
+              <h2 className="section-label">Favorites</h2>
+              {favorites.length > 0 && (
+                <button className="btn small ghost" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
+                  <Plus size={14} aria-hidden="true" /> Add
+                </button>
+              )}
+            </div>
             <DropZone zone={{ type: 'end', list: 'favorites', spaceId: activeSpaceId, home: true }} className="start-drop" testId="start-favorites">
-              <div className="start-grid" ref={grid}>
+              <div className="start-grid">
                 {favorites.map((f) => (
                   <Tile key={f.id} id={f.id} url={f.url} title={f.title} customTitle={f.customTitle} favicon={f.favicon} testId="start-favorite" onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
                 ))}
-                <button className="start-tile start-tile-add" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
-                  <span className="start-tile-plate"><Plus size={18} /></span>
-                  <span className="start-tile-name">Add</span>
-                </button>
+                {!favorites.length && (
+                  <button className="start-tile start-tile-add" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
+                    <span className="start-tile-plate"><Plus size={18} /></span>
+                    <span className="start-tile-name">Add</span>
+                  </button>
+                )}
               </div>
               {/* Inside the drop zone: it says "drag a tab here", so a tab dropped on it is taken. */}
               {!favorites.length && !editing && <p className="start-hint" data-testid="start-empty-hint">Add the sites you open every day, or drag a tab here.</p>}
