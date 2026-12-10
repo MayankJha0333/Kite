@@ -161,9 +161,9 @@ export function BoostsList() {
       onClose={back ? () => setUi({ panel: 'settings', panelArg: 'extensions' }) : undefined}
       footer={
         <>
-          <span className="field-inline">
+          <label className="field-inline">
             <Toggle checked={enabled} onChange={(v) => act((d) => void (d.settings.boostsEnabled = v))} testId="boosts-master" label="Boosts on" /> Boosts on
-          </span>
+          </label>
           <span className="spacer" />
           <label className="btn" title="Add the Boosts saved in a file">
             <Upload size={14} /> Import…
