@@ -321,6 +321,7 @@ body.resizing-v * {
   background: transparent;
   color: inherit;
   cursor: default;
+  transition: transform var(--press-dur, var(--t-fast)) var(--press-ease, var(--ease-out));
 }
 
 .pane-btn:disabled {
@@ -329,6 +330,11 @@ body.resizing-v * {
 
 .pane-btn:not(:disabled):hover {
   background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.pane-btn:not(:disabled):active {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  transform: scale(0.97);
 }
 
 /* The address, centered. Its actions come down from it while the pointer (or the keyboard) is on it. */

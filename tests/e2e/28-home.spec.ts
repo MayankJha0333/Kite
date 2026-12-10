@@ -226,6 +226,19 @@ test.describe('home page', () => {
     expect(await page.getByTestId('shortcut-editor').count()).toBe(0);
   });
 
+  test('a tile sinks under a press, and its fill answers a hover in the same frame', async ({ page }) => {
+    await openApp(page);
+    const tile = page.getByTestId('start-add-shortcut');
+    const plate = tile.locator('.start-tile-plate');
+    const box = (await tile.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(tile).toHaveCSS('transition-duration', '0s');
+    await page.mouse.down();
+    await expect(plate).toHaveCSS('transform', /^matrix\(0\.96, 0, 0, 0\.96/);
+    await page.mouse.up();
+    await page.getByTestId('shortcut-editor').getByRole('button', { name: 'Cancel' }).click();
+  });
+
   test('a site is added and edited in a popover anchored to its tile; Enter saves, Esc closes and focus returns', async ({ page }) => {
     await openApp(page);
     await expect(page.getByTestId('start-empty-hint')).toBeVisible();

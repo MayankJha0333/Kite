@@ -294,6 +294,8 @@
 .start-tile:hover {
   background: var(--fill-hover);
   color: var(--ink);
+  /* Hover answers in the same frame; only the way out eases. */
+  transition-duration: var(--t-instant);
 }
 
 .start-tile:active {
@@ -325,6 +327,22 @@
 @media (prefers-reduced-motion: reduce) {
   .start-tile:hover .start-tile-plate {
     transform: none;
+  }
+}
+
+/* A press sinks the plate (it does not travel, so it stays under Reduce Motion, as on .btn). */
+.start-tile:active .start-tile-plate {
+  transform: scale(0.96);
+  transition-duration: var(--t-fast);
+}
+
+.app[data-motion='reduced'] .start-tile:active .start-tile-plate {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-tile:active .start-tile-plate {
+    transform: scale(0.96);
   }
 }
 
