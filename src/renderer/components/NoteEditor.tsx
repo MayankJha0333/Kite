@@ -101,12 +101,13 @@ function Toolbar({ editor, children }: { editor: Editor; children?: React.ReactN
     };
   }, [editor]);
   const c = () => editor.chain().focus();
-  const btn = (label: string, icon: React.ReactNode, on: boolean, run: () => void, testId?: string) => (
+  const btn = (label: string, icon: React.ReactNode, on: boolean, run: () => void, testId?: string, disabled = false) => (
     <button
       className="icon-btn"
       aria-label={label}
       title={label}
       aria-pressed={on}
+      disabled={disabled}
       data-testid={testId}
       // On press, not on click, so the text keeps its selection and its caret.
       onMouseDown={(e) => {
@@ -171,8 +172,8 @@ function Toolbar({ editor, children }: { editor: Editor; children?: React.ReactN
         </form>
       )}
       <span className="spacer" />
-      {btn('Undo', <Undo2 size={16} />, false, () => c().undo().run())}
-      {btn('Redo', <Redo2 size={16} />, false, () => c().redo().run())}
+      {btn('Undo', <Undo2 size={16} />, false, () => c().undo().run(), undefined, !editor.can().undo())}
+      {btn('Redo', <Redo2 size={16} />, false, () => c().redo().run(), undefined, !editor.can().redo())}
       {children && <span className="note-sep" />}
       {children}
     </div>

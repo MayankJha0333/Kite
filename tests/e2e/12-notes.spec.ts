@@ -17,6 +17,25 @@ test.describe('notes', () => {
     expect(note.html).toContain('Pack the kite and snacks');
   });
 
+  test('Undo and Redo are off until there is something to undo or redo; a level-3 heading is not smaller than the text', async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press(`${MOD}+Shift+o`);
+    const undo = page.getByRole('button', { name: 'Undo', exact: true });
+    const redo = page.getByRole('button', { name: 'Redo', exact: true });
+    await expect(undo).toBeDisabled();
+    await expect(redo).toBeDisabled();
+    await page.getByTestId('note-body').click();
+    await page.keyboard.type('### Small heading');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Plain words');
+    await expect(undo).toBeEnabled();
+    await expect(redo).toBeDisabled();
+    const px = (sel: string) => page.locator(sel).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(await px('.note-body h3')).toBeGreaterThanOrEqual(await px('.note-body p'));
+    await page.keyboard.press(`${MOD}+z`);
+    await expect(redo).toBeEnabled();
+  });
+
   test('formatting: toolbar buttons and Markdown shortcuts', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press(`${MOD}+Shift+o`);

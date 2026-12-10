@@ -240,7 +240,7 @@ body.resizing-v * {
 /* ---- split view -------------------------------------------------------------- */
 
 /* Arc's Split View: each pane is its own rounded sheet with its own header, parted by a 10 pt gap
-   the Space's backdrop shows through. The pane that has focus is lit with a blue ring and a lavender header. */
+   the Space's backdrop shows through. Every pane has a hairline edge; the one with focus has a stronger one and a darker header. */
 .card[data-split] {
   background: transparent;
   box-shadow: none;
@@ -262,13 +262,17 @@ body.resizing-v * {
   border-radius: 10px;
 }
 
-.pane-frame[data-focused]::after {
+.pane-frame::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  box-shadow: inset 0 0 0 0.5px var(--line);
   pointer-events: none;
+}
+
+.pane-frame[data-focused]::after {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
 .pane-head {
@@ -717,8 +721,8 @@ body.resizing .split-divider::after {
 .note-body h3 {
   margin: 20px 0 4px;
   color: var(--ink-2);
-  font-size: var(--fs-body);
-  line-height: var(--lh-body);
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
 }
 
 .note-body > :first-child {
