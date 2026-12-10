@@ -75,9 +75,9 @@ export function PipFrameApp() {
     if (cmd.cmd === 'mute') setSt((s) => ({ ...s, muted: !s.muted }));
   };
 
-  // Kite's own Reduce Motion and speed settings, which this window has no way to read itself.
+  // Kite's own Reduce Motion, speed and feel settings, which this window has no way to read itself.
   const motion = st.reduceMotion ? 'reduced' : 'full';
-  const speed = { '--speed': String(1 / (st.motionSpeed || 1)) } as CSSProperties;
+  const speed = { '--speed': String(st.motionScale ?? 1 / (st.motionSpeed || 1)) } as CSSProperties;
   const time = scrub ?? st.t;
   const shown = awake || st.paused || scrub !== null || focusWithin;
   const playLabel = st.paused ? 'Play' : 'Pause';

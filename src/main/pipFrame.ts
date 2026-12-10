@@ -27,8 +27,8 @@ export interface PipFrameDeps {
   media(): Promise<(PipMediaInfo & { title: string; host: string }) | null>;
   /** Mini player: a small snapshot of the video. */
   thumb(): Promise<string | null>;
-  /** Kite's Reduce Motion switch and motion speed, as saved. */
-  motion(): { reduceMotion: boolean; motionSpeed: number };
+  /** Kite's Reduce Motion switch, motion speed and the combined scale of speed and feel, as saved. */
+  motion(): { reduceMotion: boolean; motionSpeed: number; motionScale: number };
   native: {
     find(): { addr: number; frame: Rect } | null;
     setFrame(addr: number, cocoaFrame: Rect, animate: boolean): void;

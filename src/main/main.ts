@@ -535,7 +535,7 @@ function debugLog(msg: string) {
   }
 }
 
-let pipMotion = { at: 0, v: { reduceMotion: false, motionSpeed: 1 } };
+let pipMotion = { at: 0, v: { reduceMotion: false, motionSpeed: 1, motionScale: 1 } };
 /** Kite's controls over the floating video, and its mini player (design D) — macOS. */
 const pipFrame = createPipFrame({
   log: (m) => debugLog(m),

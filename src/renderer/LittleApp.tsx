@@ -13,7 +13,7 @@ import { activeSpace } from '@shared/tree';
 import type { AppState } from '@shared/types';
 import { LITTLE_ACTIONS, type AuthRequest } from '@shared/ipc';
 import { bridge, isElectron, isMac } from './platform';
-import { themeVars, resolveDark } from './theme';
+import { themeVars, resolveDark, motionScale } from './theme';
 import { useSystemDark } from './App';
 import { PageThread, WebSurface } from './components/WebSurface';
 import { surface } from './surfaces';
@@ -82,8 +82,8 @@ export function LittleApp() {
   useEffect(() => {
     if (menu) return setMenuShown(true);
     if (!menuShown) return;
-    const { reduceMotion, motionSpeed } = state?.settings ?? { reduceMotion: false, motionSpeed: 1 };
-    const ms = reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.round(120 / (motionSpeed || 1));
+    const settings = state?.settings;
+    const ms = settings?.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.round(120 * (settings ? motionScale(settings) : 1));
     const t = setTimeout(() => setMenuShown(false), ms);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
