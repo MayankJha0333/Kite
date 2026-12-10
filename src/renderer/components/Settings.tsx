@@ -114,7 +114,10 @@ export function SettingsPanel() {
     const panel = x.ui.panel ?? x.ui.leaving?.panel;
     return panel === 'shortcuts' ? 'shortcuts' : (x.ui.panel ? x.ui.panelArg : x.ui.leaving?.panelArg) ?? '';
   });
-  const { tab, section: jumpTo } = resolveSettings(target || undefined);
+  // A sheet opened from a row (Link routing, Boosts) sits over Settings: keep the tab it was on.
+  const held = useRef(target);
+  if (target !== 'from-settings') held.current = target;
+  const { tab, section: jumpTo } = resolveSettings(held.current || undefined);
   const setTab = (id: Tab) => setUi({ panel: 'settings', panelArg: id });
   const [query, setQuery] = useState('');
   const q = query.trim();

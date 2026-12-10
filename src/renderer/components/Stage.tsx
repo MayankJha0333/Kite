@@ -37,10 +37,11 @@ export function Stage() {
   const loadedRaw = useKite((st) => st.ui.loaded);
   const items = useKite((st) => st.s.items);
   const loaded = useMemo(() => loadedRaw.filter((id) => items[id]?.kind === 'tab'), [loadedRaw, items]);
-  // While Settings plays its exit animation it is still drawn (ui.leaving), then goes.
+  // While Settings plays its exit animation it is still drawn (ui.leaving), then goes. It also
+  // stays under a sheet opened from one of its rows (Link routing, Boosts), as a window under a pane.
   const settingsPage = useKite((st) => {
-    const p = st.ui.panel ?? st.ui.leaving?.panel ?? null;
-    return p === 'settings' || p === 'shortcuts';
+    const open = st.ui.panel ? st.ui : st.ui.leaving ? { panel: st.ui.leaving.panel, panelArg: st.ui.leaving.panelArg } : null;
+    return open !== null && (open.panel === 'settings' || open.panel === 'shortcuts' || open.panelArg === 'from-settings');
   });
   // Going to another tab (or a new one) leaves Settings, like leaving a page. Switching
   // Space keeps it open, so each Space can be styled from Settings.

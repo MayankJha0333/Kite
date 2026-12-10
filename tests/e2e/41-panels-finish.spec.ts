@@ -23,4 +23,20 @@ test.describe('panels: one way in, one way out', () => {
     await expect(page.getByTestId('routing-panel')).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __left: boolean }).__left)).toBe(true);
   });
+
+  test('a sheet opened from a Settings row sits over Settings; Esc closes only the sheet and Settings is not redrawn', async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press('Meta+Comma');
+    await expect(page.getByTestId('settings')).toBeVisible();
+    await page.getByTestId('settings-open-routing').click();
+    await expect(page.getByTestId('routing-panel')).toBeVisible();
+    // Settings is still there, under the sheet.
+    await expect(page.getByTestId('settings')).toBeVisible();
+    await page.getByTestId('settings').evaluate((el) => ((el as HTMLElement & { __same?: boolean }).__same = true));
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('routing-panel')).toHaveCount(0);
+    await expect(page.getByTestId('settings')).toBeVisible();
+    // The same element: it was never unmounted, so it did not fade in again.
+    expect(await page.getByTestId('settings').evaluate((el) => (el as HTMLElement & { __same?: boolean }).__same)).toBe(true);
+  });
 });
