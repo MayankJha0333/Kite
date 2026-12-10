@@ -326,6 +326,10 @@ html.pip-frame-doc #root {
 .pipd[data-shown] .pipd-bottom {
   opacity: 1;
 }
+/* The way out is quicker than the way in. */
+.pipd:not([data-shown]) :is(.pipd-top, .pipd-center, .pipd-bottom) {
+  transition-duration: calc(140ms * var(--speed, 1));
+}
 /* Controls settle in from slightly off their spot as they appear. */
 .pipd:not([data-shown]) .pipd-top {
   transform: translateY(-3px);
@@ -363,10 +367,11 @@ html.pip-frame-doc #root {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  /* no shade over the video, so the letters carry their own edge: a halo, not a drop */
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.5);
   pointer-events: none;
 }
 .pipd-chip {
@@ -379,7 +384,7 @@ html.pip-frame-doc #root {
   gap: 5px;
   color: #fff;
   background: rgba(0, 0, 0, 0.32);
-  font-size: 12.5px !important;
+  font-size: 12px !important;
   font-weight: 600;
   white-space: nowrap;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
@@ -463,8 +468,8 @@ html.pip-frame-doc #root {
   display: grid;
   place-items: center;
   padding-top: 1px;
-  font-size: calc(var(--pip-g) * 0.2);
-  font-weight: 700;
+  font-size: max(9px, calc(var(--pip-g) * 0.2));
+  font-weight: 600;
 }
 .pipd-play:hover,
 .pipd-skip:hover {
@@ -504,7 +509,7 @@ html.pip-frame-doc #root {
   margin-right: auto;
   font-weight: 600;
   font-size: 11px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 .pipd-live::before {
   content: '';
@@ -560,21 +565,24 @@ html.pip-frame-doc #root {
   position: absolute;
   left: 0;
   right: 0;
-  height: 4px;
+  /* Drawn at its thickest and scaled down (never animate a height): 4px at rest, 7px under the mouse. */
+  height: 7px;
+  transform: scaleY(0.57);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.38);
-  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 1px 5px rgba(0, 0, 0, 0.35);
+  /* The unplayed part is a darker well with a pale rim, so the white progress reads on snow and on night footage alike. */
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.55), 0 1px 4px rgba(0, 0, 0, 0.3);
   overflow: hidden;
-  transition: height calc(160ms * var(--speed, 1)) var(--pip-ease, ease);
+  transition: transform calc(160ms * var(--speed, 1)) var(--pip-ease, ease);
+}
+.pipd-bottom .pipd-track {
+  height: 6px;
+  transform: scaleY(0.67);
 }
 .pipd-seek:hover .pipd-track,
 .pipd-seek[data-scrubbing] .pipd-track,
 .pipm[data-scrubbing] .pipd-track {
-  height: 7px;
-}
-.pipd-bottom .pipd-seek:hover .pipd-track,
-.pipd-bottom .pipd-seek[data-scrubbing] .pipd-track {
-  height: 6px;
+  transform: scaleY(1);
 }
 .pipd-fill {
   height: 100%;
@@ -749,7 +757,7 @@ html.pip-frame-doc #root {
   gap: 3px;
 }
 .pipm-title {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   color: #f4f5f7;
@@ -827,12 +835,14 @@ html.pip-frame-doc #root {
   height: 10px;
 }
 .pipm-progress .pipd-track {
-  height: 2px;
+  height: 4px;
+  transform: scaleY(0.5);
   background: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
 }
 .pipm:hover .pipm-progress .pipd-track,
 .pipm[data-scrubbing] .pipm-progress .pipd-track {
-  height: 4px;
+  transform: scaleY(1);
 }
 .pipm-progress .pipd-fill {
   background: rgba(255, 255, 255, 0.85);

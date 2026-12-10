@@ -132,3 +132,28 @@ test.describe('little window menu and search', () => {
     await expect(page.locator('.little-menu')).toHaveCount(0);
   });
 });
+
+test.describe('floating video details', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 470, height: 260 });
+    await page.goto('/?platform=darwin&mode=pip');
+    await page.evaluate(() => window.__kiteTest!.pipFrameState({ mode: 'full', t: 252, d: 660, paused: false, title: 'A video', host: 'youtube.com' }));
+  });
+
+  test('the seek track thickens by scaling, never by animating its height', async ({ page }) => {
+    await page.mouse.move(200, 120);
+    const track = page.locator('.pipd-track').first();
+    await expect(track).toHaveCSS('transition-property', 'transform');
+    const rest = (await track.evaluate((el) => ({ h: el.clientHeight, t: getComputedStyle(el).transform })));
+    await page.getByTestId('pip-seek').hover();
+    await expect(track).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+    expect(await track.evaluate((el) => el.clientHeight)).toBe(rest.h);
+    expect(rest.t).not.toBe('matrix(1, 0, 0, 1, 0, 0)');
+  });
+
+  test('type stays on the scale: 12px labels, 600 skip numerals, and the controls leave quicker than they arrive', async ({ page }) => {
+    await expect(page.getByTestId('pip-host')).toHaveCSS('font-size', '12px');
+    await expect(page.locator('.pipd-skip-n').first()).toHaveCSS('font-weight', '600');
+    await expect(page.locator('.pipd-top')).toHaveCSS('transition-duration', /^0\.14s/);
+  });
+});

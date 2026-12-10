@@ -59,6 +59,7 @@ test.describe('floating video controls (Arc layout)', () => {
 
   test('top bar: Back to Tab left, the site centred, Minimize then Close right, one row of faint chips', async ({ page }) => {
     await page.mouse.move(100, 100);
+    await expect(page.locator('.pipd-top')).toHaveCSS('transform', 'none'); // measured once the bar has settled in
     const back = (await page.getByTestId('pip-frame-back').boundingBox())!;
     const host = (await page.getByTestId('pip-host').boundingBox())!;
     const min = (await page.getByTestId('pip-frame-minimize').boundingBox())!;
