@@ -1306,7 +1306,7 @@
 }
 
 /* A step chosen with the pointer replays a short version of the entrance (the keyboard's is instant). */
-.first-run[data-replay] :is(.first-run-title, .first-run-lede, .first-run-body) {
+.first-run[data-replay] :is(.first-run-mark, .first-run-title, .first-run-lede, .first-run-body) {
   animation: first-run-rise var(--t-settle) var(--ease-out) backwards;
 }
 
@@ -1329,7 +1329,7 @@
   animation: fade-in 140ms ease-out !important;
 }
 
-.app[data-motion='reduced'] .first-run[data-replay] :is(.first-run-title, .first-run-lede, .first-run-body) {
+.app[data-motion='reduced'] .first-run[data-replay] :is(.first-run-mark, .first-run-title, .first-run-lede, .first-run-body) {
   animation: fade-in 140ms ease-out !important;
 }
 
@@ -1338,7 +1338,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app .first-run[data-replay] :is(.first-run-title, .first-run-lede, .first-run-body) {
+  .app .first-run[data-replay] :is(.first-run-mark, .first-run-title, .first-run-lede, .first-run-body) {
     animation: fade-in 140ms ease-out !important;
   }
 

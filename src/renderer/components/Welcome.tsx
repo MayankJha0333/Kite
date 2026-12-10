@@ -40,7 +40,8 @@ export function Welcome() {
 function FirstRun() {
   const [step, setStep] = useState<WelcomeStep>(takeOpeningStep);
   // Only the first run Kite opens by itself, on its first screen, makes an entrance.
-  const [arriving] = useState(() => takeEntrance() && step === 'hello');
+  // Once any step is chosen the entrance is spent: going Back to the first step replays like the others.
+  const [arriving, setArriving] = useState(() => takeEntrance() && step === 'hello');
   const entrance = arriving && step === 'hello';
   const root = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -66,6 +67,7 @@ function FirstRun() {
   // A step the pointer chose plays its own short entrance; one the keyboard chose is instant.
   const [replay, setReplay] = useState(false);
   const go = (to: WelcomeStep, byPointer: boolean) => {
+    setArriving(false);
     setReplay(byPointer);
     setStep(to);
   };
