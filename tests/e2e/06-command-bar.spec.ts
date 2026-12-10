@@ -273,6 +273,28 @@ test.describe('command bar', () => {
     await expect(page.locator('.cb-row[data-kind="history"]')).toHaveCount(1);
   });
 
+  test('history titles are tidied like the home suggestions, unless Tidy titles is off', async ({ page }) => {
+    await openApp(page);
+    const seed = (tidy: boolean) =>
+      page.evaluate(async (t) => {
+        const m = await import(/* @vite-ignore */ '/store.ts');
+        m.act((d: any) => {
+          d.settings.tidyTitles = t;
+          d.history = [{ url: 'https://github.com/kite/design-tokens', title: 'kite/design-tokens: Tokens for Kite · GitHub', visits: 3, lastVisitAt: Date.now() }];
+        });
+      }, tidy);
+    await seed(true);
+    await page.keyboard.press(`${MOD}+t`);
+    await page.getByTestId('cb-input').fill('design-tokens');
+    const title = page.locator('.cb-row[data-kind="history"] .cb-row-title');
+    await expect(title).toHaveText('kite/design-tokens: Tokens for Kite');
+    await page.keyboard.press('Escape');
+    await seed(false);
+    await page.keyboard.press(`${MOD}+t`);
+    await page.getByTestId('cb-input').fill('design-tokens');
+    await expect(title).toHaveText('kite/design-tokens: Tokens for Kite · GitHub');
+  });
+
   test('⌘L shows the URL without suggestions until you type; ⌘Enter opens a new tab instead', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
