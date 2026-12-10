@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displayUrl, hostMatches, hostOf, looksLikeUrl, normalizeInput, tidyTitle } from '@shared/url';
+import { displayAddress, displayUrl, hostMatches, hostOf, looksLikeUrl, normalizeInput, tidyTitle } from '@shared/url';
 
 const DDG = 'https://duckduckgo.com/?q=%s';
 
@@ -59,5 +59,22 @@ describe('tidyTitle', () => {
     ['Home | Notion', 'https://notion.so', 'Home'],
   ])('%s → %s', (title, url, out) => {
     expect(tidyTitle(title, url)).toBe(out);
+  });
+});
+
+describe('displayAddress', () => {
+  it('is the host and path, with no query, fragment, "www." or trailing slash', () => {
+    expect(displayAddress('https://www.youtube.com/watch?v=Vs2fp0239fM&list=PL&index=7')).toBe('youtube.com/watch');
+    expect(displayAddress('https://github.com/kite/tokens/#readme')).toBe('github.com/kite/tokens');
+    expect(displayAddress('https://example.com/?q=1')).toBe('example.com');
+  });
+
+  it('reads escaped letters as letters, and leaves a broken escape as it is', () => {
+    expect(displayAddress('https://de.wikipedia.org/wiki/M%C3%BCnchen')).toBe('de.wikipedia.org/wiki/München');
+    expect(displayAddress('https://a.io/100%25/%E0%A4%A')).toBe('a.io/100%25/%E0%A4%A');
+  });
+
+  it('gives back what is not an address unchanged', () => {
+    expect(displayAddress('not a url')).toBe('not a url');
   });
 });

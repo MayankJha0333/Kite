@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTION_CATALOG, matchRanges, matchScore, searchEngineName, STARTER_ACTIONS, suggest, wordRows, wordSuggestions } from '@shared/commandbar';
+import { ACTION_CATALOG, matchHistory, matchRanges, matchScore, searchEngineName, STARTER_ACTIONS, suggest, wordRows, wordSuggestions } from '@shared/commandbar';
 import { newTab, pinItem, recordVisit, select } from '@shared/ops';
 import { createSpace } from '@shared/spaces';
 import { fresh, run, T0 } from './helpers';
@@ -198,5 +198,41 @@ describe('search engine phrases', () => {
   it('become rows that search the phrase on the chosen engine, even when it looks like an address', () => {
     const rows = wordRows('https://search.example/?q=%s', 'react', ['react.js']);
     expect(rows).toEqual([{ kind: 'word', key: 'word:react.js', title: 'react.js', url: 'https://search.example/?q=react.js' }]);
+  });
+});
+
+describe('matchHistory (the home page\'s suggestions)', () => {
+  const H = 3_600_000;
+  const page = (url: string, title: string, hoursAgo: number) => ({ url, title, visits: 1, lastVisitAt: T0 - hoursAgo * H });
+
+  it('never matches inside a query string or fragment', () => {
+    const history = [page('https://www.youtube.com/watch?v=asd81&list=PLas', 'Lofi beats - YouTube', 1), page('https://example.com/#assets', 'Example', 2)];
+    expect(matchHistory(history, 'as', 6)).toEqual([]);
+    expect(matchHistory(history, 'asd81', 6)).toEqual([]);
+  });
+
+  it('matches the title, the host and the path', () => {
+    const history = [page('https://a.io/', 'Kite design notes', 1), page('https://figma.com/', 'Home', 2), page('https://b.io/assets/logo', 'Logo', 3)];
+    expect(matchHistory(history, 'design', 6).map((h) => h.url)).toEqual(['https://a.io/']);
+    expect(matchHistory(history, 'fig', 6).map((h) => h.url)).toEqual(['https://figma.com/']);
+    expect(matchHistory(history, 'assets', 6).map((h) => h.url)).toEqual(['https://b.io/assets/logo']);
+  });
+
+  it('puts a match at the start of a word or the host before one inside a word, then the latest first', () => {
+    const history = [
+      page('https://a.io/1', 'Airport guide', 0.5),
+      page('https://b.io/2', 'Port of call', 5),
+      page('https://port.example/', 'Home', 9),
+      page('https://c.io/3', 'Sports, not ports first', 2),
+      page('https://d.io/4', 'Passport photos', 1),
+    ];
+    expect(matchHistory(history, 'port', 6).map((h) => h.title)).toEqual(['Sports, not ports first', 'Port of call', 'Home', 'Airport guide', 'Passport photos']);
+  });
+
+  it('keeps to the limit, skips what is not a web page, and has nothing for blank text', () => {
+    const history = [page('kite://settings', 'Settings', 1), ...[1, 2, 3, 4].map((n) => page(`https://s${n}.io/`, `Site ${n}`, n))];
+    expect(matchHistory(history, 'site', 2).map((h) => h.title)).toEqual(['Site 1', 'Site 2']);
+    expect(matchHistory(history, 'settings', 6)).toEqual([]);
+    expect(matchHistory(history, '  ', 6)).toEqual([]);
   });
 });

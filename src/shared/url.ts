@@ -83,6 +83,22 @@ export function displayUrl(url: string): string {
   }
 }
 
+/** Where an address goes, to read rather than copy: host and path, never the query or fragment. "https://www.youtube.com/watch?v=x" → "youtube.com/watch". */
+export function displayAddress(url: string): string {
+  try {
+    const u = new URL(url);
+    let path = u.pathname.replace(/\/+$/, '');
+    try {
+      path = decodeURI(path);
+    } catch {
+      /* a malformed escape: shown as it is */
+    }
+    return `${hostOf(url)}${path}`;
+  } catch {
+    return url;
+  }
+}
+
 /** Fallback favicon letter for a site. */
 export function siteLetter(url: string, title?: string): string {
   const h = hostOf(url);

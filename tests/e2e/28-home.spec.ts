@@ -294,6 +294,25 @@ test.describe('home page', () => {
     await expect(page.locator('[data-testid^="fav-"]')).toHaveCount(1);
   });
 
+  test('with no Favorites, a tab dropped on the “drag a tab here” line is added too', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await page.getByTestId('btn-new-tab').click();
+    const line = page.getByTestId('start-empty-hint');
+    await expect(line).toBeVisible();
+    const row = page.locator('[data-testid^="row-"]').filter({ hasText: /a\.com|A/ }).first();
+    const from = (await row.boundingBox())!;
+    const to = (await line.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 + 20, from.y + from.height / 2, { steps: 3 });
+    await page.mouse.move(to.x + 40, to.y + to.height / 2, { steps: 8 });
+    await expect(page.getByTestId('start-favorites')).toHaveAttribute('data-over', 'true');
+    await page.mouse.up();
+    await expect(page.getByTestId('start-favorite')).toHaveCount(1);
+    await expect(line).toHaveCount(0);
+  });
+
   test('every Favorite is on the home page, not just the first sixteen', async ({ page }) => {
     await openApp(page);
     for (let i = 0; i < 17; i++) {
@@ -401,4 +420,86 @@ test.describe('home page', () => {
     expect((await savedState(page)).spaces[0].theme.backdrop).toBeUndefined();
   });
 
+});
+
+test.describe('home page suggestions', () => {
+  const HOUR = 3_600_000;
+  type Seed = { url: string; title: string; hoursAgo: number };
+
+  /** Replace the history with these pages (visited that many hours ago) and open a new tab's home page. */
+  async function withHistory(page: Page, pages: Seed[]) {
+    await openApp(page);
+    await newTab(page, 'example.com');
+    const s = await savedState(page);
+    s.history = pages.map((p) => ({ url: p.url, title: p.title, visits: 1, lastVisitAt: Date.now() - p.hoursAgo * HOUR }));
+    await page.evaluate((state) => localStorage.setItem('kite-state', JSON.stringify(state)), s);
+    await page.reload();
+    await page.getByTestId('btn-new-tab').click();
+    await expect(page.getByTestId('start-input')).toBeFocused();
+  }
+  const rows = (page: Page) => page.locator('[data-testid="start-suggest"] li[data-kind="history"]');
+
+  test('a page shows its own title, then its site and when you were there, never its query string', async ({ page }) => {
+    await withHistory(page, [
+      { url: 'https://www.youtube.com/watch?v=Vs2fp0239fM&list=PLa0naJOTJoDY&index=7', title: 'Designing Calm Interfaces, Lecture 7 - YouTube', hoursAgo: 2 },
+      { url: 'https://www.youtube.com/watch?v=Qx81mPz0aa1&list=PLa0naJOTJoDY&index=5', title: 'Design Systems at Scale - YouTube', hoursAgo: 30 },
+    ]);
+    await page.getByTestId('start-input').fill('design');
+    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).nth(0).locator('.start-sug-title')).toHaveText('Designing Calm Interfaces, Lecture 7');
+    await expect(rows(page).nth(0).locator('.start-sug-title mark')).toHaveText('Design');
+    await expect(rows(page).nth(0).locator('.start-sug-meta')).toHaveText('YouTube·2 hours ago');
+    await expect(rows(page).nth(1).locator('.start-sug-title')).toHaveText('Design Systems at Scale');
+    await expect(rows(page).nth(1).locator('.start-sug-meta')).toHaveText('YouTube·1 day ago');
+    await expect(page.getByTestId('start-suggest')).not.toContainText('?');
+    await expect(page.getByTestId('start-suggest')).not.toContainText('watch');
+  });
+
+  test('a page with no title of its own is named by its site and says where it goes', async ({ page }) => {
+    await withHistory(page, [
+      { url: 'https://www.youtube.com/@designcourse?sub=1', title: '', hoursAgo: 5 },
+      { url: 'https://github.com/kite/design?tab=readme', title: 'github.com/kite/design?tab=readme', hoursAgo: 6 },
+    ]);
+    await page.getByTestId('start-input').fill('design');
+    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).nth(0).locator('.start-sug-title')).toHaveText('YouTube');
+    await expect(rows(page).nth(0).locator('.start-sug-where')).toHaveText('youtube.com/@designcourse');
+    await expect(rows(page).nth(1).locator('.start-sug-title')).toHaveText('GitHub');
+    await expect(rows(page).nth(1).locator('.start-sug-where')).toHaveText('github.com/kite/design');
+  });
+
+  test('text that is only in a query string finds nothing', async ({ page }) => {
+    await withHistory(page, [{ url: 'https://www.youtube.com/watch?v=Vs2fp0239fM&list=PLa0naJOTJoDY', title: 'Lofi beats - YouTube', hoursAgo: 1 }]);
+    await page.getByTestId('start-input').fill('Vs2fp');
+    await expect(page.getByTestId('start-suggest')).toHaveCount(0);
+    await page.getByTestId('start-input').fill('lofi');
+    await expect(rows(page)).toHaveCount(1);
+  });
+
+  test('a match at the start of a word comes before one inside a word, even an older one', async ({ page }) => {
+    await withHistory(page, [
+      { url: 'https://a.example/airport', title: 'Airport guide', hoursAgo: 1 },
+      { url: 'https://b.example/harbour', title: 'Port of call', hoursAgo: 20 },
+    ]);
+    await page.getByTestId('start-input').fill('port');
+    await expect(rows(page).locator('.start-sug-title')).toHaveText(['Port of call', 'Airport guide']);
+  });
+
+  test('the keyboard picks a row and Enter opens it', async ({ page }) => {
+    await withHistory(page, [
+      { url: 'https://a.example/one', title: 'First notes page', hoursAgo: 1 },
+      { url: 'https://b.example/two', title: 'Second notes page', hoursAgo: 2 },
+    ]);
+    const input = page.getByTestId('start-input');
+    await input.fill('notes');
+    await expect(rows(page)).toHaveCount(2);
+    await input.press('ArrowDown');
+    await input.press('ArrowDown');
+    await expect(rows(page).nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(input).toHaveAttribute('aria-activedescendant', 'start-sug-1');
+    await expect(rows(page).nth(1).locator('.start-sug-enter')).toBeVisible();
+    await expect(rows(page).nth(0).locator('.start-sug-enter')).toHaveCount(0);
+    await input.press('Enter');
+    await expect(page.getByTestId('url-pill')).toHaveText('b.example/two');
+  });
 });

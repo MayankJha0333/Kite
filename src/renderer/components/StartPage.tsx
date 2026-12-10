@@ -10,11 +10,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { CornerDownLeft, Plus, Search } from 'lucide-react';
 import { formatShortcut } from '@shared/shortcuts';
-import type { ID, Item } from '@shared/types';
+import type { HistoryEntry, ID, Item } from '@shared/types';
 import * as ops from '@shared/ops';
-import { displayUrl, hostOf, isNewTabUrl, looksLikeUrl, normalizeInput, searchUrl } from '@shared/url';
+import { displayAddress, displayUrl, hostOf, isNewTabUrl, looksLikeUrl, normalizeInput, searchUrl, tidyTitle } from '@shared/url';
 import { completeAddress } from '@shared/autocomplete';
-import { wordSuggestions } from '@shared/commandbar';
+import { matchHistory, wordSuggestions } from '@shared/commandbar';
+import { agoText } from '@shared/extensions';
 import { SEARCH_ENGINES } from '@shared/defaults';
 import { updateSettings } from '@shared/settings';
 import { BAR_HINT_USES, frequentSites } from '@shared/home';
@@ -33,6 +34,7 @@ import { openMenu } from './ContextMenu';
 import { WidgetLayer } from './home/WidgetLayer';
 import { ShortcutPopover, type ShortcutDraft } from './home/ShortcutPopover';
 import { DropZone } from '../dnd';
+import { Highlight } from './CommandBar';
 
 const MAX_TILES = 8;
 const MAX_SUGGESTIONS = 6;
@@ -60,6 +62,35 @@ export function siteName(url: string, title?: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+/**
+ * What a page from history says in the suggestions: its own title, then in dimmer type its site
+ * and when you were last there. A page with no title of its own (none, its address, or just the
+ * site's name) is named by the site instead, and says where it goes.
+ */
+function HistoryRow({ h, tidy, query }: { h: HistoryEntry; tidy: boolean; query: string }) {
+  const site = siteName(h.url);
+  const raw = h.title.trim();
+  const own = tidy ? tidyTitle(raw, h.url) : raw;
+  const bare = (t: string) => t.toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+  const named = !!own && own.toLowerCase() !== site.toLowerCase() && (/\s/.test(own) || !bare(h.url).startsWith(bare(own)));
+  return (
+    <>
+      <span className="start-sug-title">
+        <Highlight text={named ? own : site} query={query} />
+      </span>
+      <span className="start-sug-meta">
+        <span className="start-sug-where">{named ? site : displayAddress(h.url)}</span>
+        {h.lastVisitAt > 0 && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="start-sug-when">{agoText(h.lastVisitAt, now())}</span>
+          </>
+        )}
+      </span>
+    </>
+  );
+}
+
 function greeting(hour: number): string {
   if (hour < 5) return 'Good night';
   if (hour < 12) return 'Good morning';
@@ -73,6 +104,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const sc = useKite((st) => st.s.settings.shortcuts);
   const engine = useKite((st) => st.s.settings.searchEngine);
   const history = useKite((st) => st.s.history);
+  const tidy = useKite((st) => st.s.settings.tidyTitles);
   const favIds = useKite((st) => activeSpace(st.s).favorites);
   const activeSpaceId = useKite((st) => st.s.activeSpaceId);
   const items = useKite((st) => st.s.items);
@@ -129,11 +161,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 
   const favorites = useMemo(() => favIds.map((id) => items[id]).filter((it): it is TabItem => it?.kind === 'tab'), [favIds, items]);
   const frequent = useMemo(() => (home.showFrequent ? frequentSites(history, new Set(favorites.map((f) => hostOf(f.url))), MAX_TILES) : []), [history, favorites, home.showFrequent]);
-  const matches = useMemo(() => {
-    const t = ic.typed.trim().toLowerCase();
-    if (!t) return [];
-    return history.filter((h) => /^https?:/i.test(h.url) && (h.url.toLowerCase().includes(t) || h.title.toLowerCase().includes(t))).slice(0, MAX_SUGGESTIONS);
-  }, [ic.typed, history]);
+  const matches = useMemo(() => matchHistory(history, ic.typed, MAX_SUGGESTIONS), [ic.typed, history]);
   // Your own matches first, then what the search engine suggests (when that is switched on).
   const rows = useMemo(
     () => [
@@ -339,17 +367,20 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                   <Fragment key={r.url}>
                     {r.word !== null && !rows[i - 1]?.word && <li className="section-label start-sug-label" role="presentation">Search</li>}
                     <li id={`start-sug-${i}`} role="option" aria-selected={i === sel} data-on={i === sel || undefined} data-kind={r.word === null ? 'history' : 'word'} onMouseDown={(e) => { e.preventDefault(); go(r.url); }} onMouseEnter={() => setSel(i)}>
+                      <span className="start-sug-icon" aria-hidden="true">
+                        {r.history ? <SiteIcon url={r.history.url} title={r.history.title} size={18} /> : <Search size={16} />}
+                      </span>
                       {r.history ? (
-                        <>
-                          <SiteIcon url={r.history.url} title={r.history.title} size={16} />
-                          <span className="start-sug-title">{siteName(r.history.url, r.history.title)}</span>
-                          <span className="start-sug-url">{displayUrl(r.history.url)}</span>
-                        </>
+                        <HistoryRow h={r.history} tidy={tidy} query={ic.typed} />
                       ) : (
-                        <>
-                          <Search size={16} aria-hidden="true" />
-                          <span className="start-sug-title">{r.word}</span>
-                        </>
+                        <span className="start-sug-title">
+                          <Highlight text={r.word ?? ''} query={ic.typed} />
+                        </span>
+                      )}
+                      {i === sel && (
+                        <kbd className="kbd start-sug-enter" aria-hidden="true">
+                          <CornerDownLeft size={11} />
+                        </kbd>
                       )}
                     </li>
                   </Fragment>
@@ -370,8 +401,9 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                   <span className="start-tile-name">Add</span>
                 </button>
               </div>
+              {/* Inside the drop zone: it says "drag a tab here", so a tab dropped on it is taken. */}
+              {!favorites.length && !editing && <p className="start-hint" data-testid="start-empty-hint">Add the sites you open every day, or drag a tab here.</p>}
             </DropZone>
-            {!favorites.length && !editing && <p className="start-hint" data-testid="start-empty-hint">Add the sites you open every day, or drag a tab here.</p>}
             {editing && (
               <ShortcutPopover
                 draft={editing}

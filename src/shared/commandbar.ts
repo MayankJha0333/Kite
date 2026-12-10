@@ -1,10 +1,10 @@
 // What the command bar suggests for what you type.
 
-import type { AppState, ID } from './types';
+import type { AppState, HistoryEntry, ID } from './types';
 import { SEARCH_ENGINES } from './defaults';
 import { activeItemId, displayTitle } from './ops';
 import { flatVisible, ownerSplit, locate } from './tree';
-import { displayUrl, hostOf, isNewTabUrl, looksLikeUrl, normalizeInput, searchUrl as searchPageUrl } from './url';
+import { displayAddress, displayUrl, hostOf, isNewTabUrl, looksLikeUrl, normalizeInput, searchUrl as searchPageUrl } from './url';
 
 export interface ActionDef {
   id: string;
@@ -217,6 +217,24 @@ const STRONG = 80;
 const GOOD = 50;
 
 const tier = (score: number) => (score >= STRONG ? 3 : score >= GOOD ? 2 : 1);
+
+/**
+ * The pages you have been to that match what is typed, for a list that shows only pages (the
+ * home page's). Matched on the title, the host and the path, never the query or fragment, so
+ * two letters don't find every video id. A match at the start of the title, of one of its
+ * words, or of the host comes before one inside a word; equal ones, the latest visit first.
+ */
+export function matchHistory(history: readonly HistoryEntry[], query: string, limit: number): HistoryEntry[] {
+  if (!query.trim()) return [];
+  const hits: { h: HistoryEntry; onWord: boolean }[] = [];
+  for (const h of history) {
+    if (!/^https?:/i.test(h.url)) continue;
+    const score = Math.max(matchScore(query, h.title), matchScore(query, hostOf(h.url)), matchScore(query, displayAddress(h.url), false));
+    if (score > 0) hits.push({ h, onWord: score >= GOOD });
+  }
+  hits.sort((a, b) => Number(b.onWord) - Number(a.onWord) || b.h.lastVisitAt - a.h.lastVisitAt);
+  return hits.slice(0, limit).map((x) => x.h);
+}
 
 export interface SuggestOptions {
   limit?: number;

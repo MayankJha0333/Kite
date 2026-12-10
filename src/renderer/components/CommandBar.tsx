@@ -23,7 +23,7 @@ export function CommandBar() {
 }
 
 /** `loose` follows the match that put the row in the list; an address is only ever matched as typed. */
-function Highlight({ text, query, loose = true }: { text: string; query: string; loose?: boolean }) {
+export function Highlight({ text, query, loose = true }: { text: string; query: string; loose?: boolean }) {
   const ranges = matchRanges(query, text, loose);
   if (!ranges.length) return <>{text}</>;
   const parts: React.ReactNode[] = [];

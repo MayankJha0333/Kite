@@ -132,48 +132,88 @@
   left: 0;
   right: 0;
   margin: 0;
-  padding: 5px;
+  padding: 6px;
   list-style: none;
   border-radius: var(--r-lg);
   background: var(--surface-2);
   box-shadow: var(--elev-2);
 }
 
+/* One line a row: the page's title, then in dimmer type its site and when you were there. */
 .start-suggest li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: var(--h-md);
-  padding: 0 8px;
-  border-radius: var(--r-xs);
+  gap: 10px;
+  height: 40px;
+  padding: 0 10px;
+  /* Concentric with the menu: its 12px less the 6px padding. */
+  border-radius: var(--r-sm);
   cursor: default;
 }
 
 .start-suggest li[data-on] {
-  background: var(--fill-hover);
+  background: var(--fill-selected);
 }
 
 .start-suggest li.start-sug-label {
   height: auto;
-  padding: 8px 8px 4px;
+  padding: 10px 10px 4px;
+}
+
+.start-sug-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--ink-2);
 }
 
 .start-sug-title {
-  flex: none;
-  max-width: 50%;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.start-sug-url {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
+/* What you typed, where it matched: heavier, not colored (as in the command bar). */
+.start-sug-title mark {
+  background: none;
+  color: inherit;
+  font-weight: var(--fw-semibold);
+}
+
+/* As wide as it needs, up to just under half the row: a long title gives way first. */
+.start-sug-meta {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  max-width: 45%;
   color: var(--ink-3);
   font-size: var(--fs-small);
+  line-height: var(--lh-small);
   white-space: nowrap;
+}
+
+.start-sug-where {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.start-sug-when {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Enter's key on the selected row. */
+.start-sug-enter {
+  flex: none;
+  margin-left: auto;
 }
 
 /* ---- Favorites and Frequently visited ---- */
@@ -202,6 +242,11 @@
 .start-drop[data-over] {
   background: var(--fill-hover);
   box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* The empty-state line lies in the drop zone, which reaches past the column by a gap on each side. */
+.start-drop > .start-hint {
+  padding: 0 var(--tile-gap);
 }
 
 .start-grid {
