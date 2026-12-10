@@ -458,14 +458,22 @@
   color: var(--ink);
   font-weight: var(--fw-medium);
   white-space: nowrap;
+  transition:
+    background-color var(--t-fast) var(--ease-out),
+    transform var(--press-dur, var(--t-fast)) var(--press-ease, var(--ease-out));
 }
 
 .toast-action:hover {
   background: var(--fill-hover);
+  transition-duration: var(--t-instant), var(--press-dur, var(--t-fast));
 }
 
 .toast-action:active {
   background: var(--fill-press);
+  transform: scale(0.97);
+  transition:
+    transform var(--t-fast) var(--ease-out),
+    background-color 0s;
 }
 
 /* Dismiss: a small tab on the corner, shown while the pointer or the keyboard is on the toast. */
