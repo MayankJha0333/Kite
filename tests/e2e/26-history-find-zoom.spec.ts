@@ -63,6 +63,9 @@ test.describe('find in page', () => {
     await page.getByTestId('find-input').fill('zzzqqq');
     await expect(page.getByTestId('find-count')).toHaveText('No matches');
     await expect(page.getByTestId('find-bar')).toHaveAttribute('data-none', 'true');
+    // With nothing to step to, Previous and Next are off.
+    await expect(page.getByRole('button', { name: 'Previous match' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Next match' })).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('find-bar')).toHaveCount(0);
   });
@@ -170,5 +173,36 @@ test.describe('view page source', () => {
     // Typing view-source: in the command bar does the same.
     await newTab(page, 'view-source:https://other.com');
     await expect(page.getByTestId('url-pill')).toContainText('view-source:other.com');
+  });
+  test('a huge source shows its first lines at once and fills in the rest, with readable line numbers', async ({ page }) => {
+    const total = 30000;
+    // The simulated page's source becomes a very long one.
+    await page.route(/\/platform\.ts/, async (route) => {
+      const res = await route.fetch();
+      const big = `pageSource: async () => ({ value: { text: '<p>line</p>\\n'.repeat(${total} - 1), status: 200, contentType: 'text/html', truncated: false } }), pageSourceSim: async (url) =>`;
+      const body = (await res.text()).replace('pageSource: async (url) =>', big);
+      await route.fulfill({ response: res, body });
+    });
+    await page.addInitScript(() => {
+      const w = window as unknown as { firstRows: number };
+      w.firstRows = 0;
+      new MutationObserver(() => {
+        if (!w.firstRows) w.firstRows = document.querySelectorAll('[data-testid=source-text] tr').length;
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await openApp(page);
+    await newTab(page, 'https://source.com/page');
+    await page.evaluate(() => (window as any).__kiteTest.shortcut('viewSource'));
+    await expect(page.getByTestId('source-text').locator('tr')).toHaveCount(total, { timeout: 30000 });
+    expect(await page.evaluate(() => (window as unknown as { firstRows: number }).firstRows)).toBeLessThanOrEqual(1500);
+    const ln = page.locator('.source-ln').first();
+    expect(await ln.evaluate((el) => getComputedStyle(el).color)).toBe(await page.evaluate(() => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--ink-3)';
+      document.querySelector('.app')!.appendChild(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    }));
   });
 });

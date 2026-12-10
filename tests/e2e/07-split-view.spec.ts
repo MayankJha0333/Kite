@@ -187,6 +187,17 @@ test.describe('split view', () => {
     expect(Math.round(right.left - left.right)).toBe(10);
   });
 
+  test('every pane has a hairline edge; the focused one has the stronger one', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'p1.com');
+    await splitWith(page, 'p2.com');
+    const edges = await page.locator('.pane-frame').evaluateAll((els) => els.map((e) => ({ focused: e.hasAttribute('data-focused'), shadow: getComputedStyle(e, '::after').boxShadow })));
+    expect(edges).toHaveLength(2);
+    for (const e of edges) expect(e.shadow).not.toBe('none');
+    const [on, off] = [edges.find((e) => e.focused)!, edges.find((e) => !e.focused)!];
+    expect(on.shadow).not.toBe(off.shadow);
+  });
+
   test('up to 4 panes; a fifth is refused', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'p1.com');

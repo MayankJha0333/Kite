@@ -206,6 +206,39 @@ test.describe('home page', () => {
     await expect(page.getByTestId('start-input')).toBeFocused();
   });
 
+  test('the Favorite popover fades out on Cancel and on a click away, and goes at once on Esc', async ({ page }) => {
+    await openApp(page);
+    const pop = page.getByTestId('shortcut-editor');
+    await page.getByTestId('start-add-shortcut').click();
+    await expect(pop).toBeVisible();
+    await pop.getByRole('button', { name: 'Cancel' }).click();
+    await expect(pop).toHaveAttribute('data-leaving', 'true');
+    await expect(pop).toHaveCount(0);
+    await page.getByTestId('start-add-shortcut').click();
+    await expect(pop).toBeVisible();
+    await expect(pop).not.toHaveAttribute('data-leaving', 'true');
+    await page.getByTestId('start-input').click();
+    await expect(pop).toHaveAttribute('data-leaving', 'true');
+    await expect(pop).toHaveCount(0);
+    await page.getByTestId('start-add-shortcut').click();
+    await expect(pop).toBeVisible();
+    await page.keyboard.press('Escape');
+    expect(await page.getByTestId('shortcut-editor').count()).toBe(0);
+  });
+
+  test('a tile sinks under a press, and its fill answers a hover in the same frame', async ({ page }) => {
+    await openApp(page);
+    const tile = page.getByTestId('start-add-shortcut');
+    const plate = tile.locator('.start-tile-plate');
+    const box = (await tile.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(tile).toHaveCSS('transition-duration', '0s');
+    await page.mouse.down();
+    await expect(plate).toHaveCSS('transform', /^matrix\(0\.96, 0, 0, 0\.96/);
+    await page.mouse.up();
+    await page.getByTestId('shortcut-editor').getByRole('button', { name: 'Cancel' }).click();
+  });
+
   test('a site is added and edited in a popover anchored to its tile; Enter saves, Esc closes and focus returns', async ({ page }) => {
     await openApp(page);
     await expect(page.getByTestId('start-empty-hint')).toBeVisible();
@@ -375,7 +408,7 @@ test.describe('home page', () => {
     await expect(page.getByTestId('empty-state')).toHaveAttribute('data-tone', 'dark');
     // Aurora is too busy for a halo alone: its words sit on a plate (a translucent fill, no blur).
     await expect(page.getByTestId('empty-state')).toHaveAttribute('data-plate', 'true');
-    await expect(page.locator('.start-sec > .section-label').first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(page.locator('.start-sec .section-label').first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(page.getByTestId('start-bg')).toHaveCSS('background-image', /aurora.*\.jpg/);
     await expect(page.getByTestId('app')).toHaveAttribute('data-backdrop', 'aurora');
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
@@ -501,5 +534,64 @@ test.describe('home page suggestions', () => {
     await expect(rows(page).nth(0).locator('.start-sug-enter')).toHaveCount(0);
     await input.press('Enter');
     await expect(page.getByTestId('url-pill')).toHaveText('b.example/two');
+  });
+  test('the suggestions close when the field loses focus and return with it', async ({ page }) => {
+    await withHistory(page, [{ url: 'https://a.example/one', title: 'First notes page', hoursAgo: 1 }]);
+    const input = page.getByTestId('start-input');
+    await input.fill('notes');
+    await expect(rows(page)).toHaveCount(1);
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('start-suggest')).toHaveCount(0);
+    await expect(input).toHaveAttribute('aria-expanded', 'false');
+    await input.click();
+    await expect(rows(page)).toHaveCount(1);
+  });
+
+  test('with a row chosen the field gives up its completion and its Return key; the row has the only one', async ({ page }) => {
+    await withHistory(page, [
+      { url: 'https://github.com/kite', title: 'Kite on GitHub', hoursAgo: 1 },
+      { url: 'https://gist.github.com/x', title: 'A gist', hoursAgo: 2 },
+    ]);
+    const input = page.getByTestId('start-input');
+    await input.pressSequentially('git');
+    await expect(input).toHaveValue(/^git.+/);
+    await expect(page.locator('.start-search > .kbd')).toHaveCount(1);
+    await input.press('ArrowDown');
+    await expect(input).toHaveValue('git');
+    await expect(page.locator('.start-search > .kbd')).toHaveCount(0);
+    await expect(page.locator('.start-sug-enter')).toHaveCount(1);
+  });
+  test('a site is named once, in its own capitals: a subdomain of a known site, and the name before a title separator', async ({ page }) => {
+    await withHistory(page, [
+      { url: 'https://gist.github.com/someone/0123', title: 'someone’s gist', hoursAgo: 1 },
+      { url: 'https://www.bbc.co.uk/news', title: 'BBC News - Home', hoursAgo: 2 },
+    ]);
+    await openCustomize(page);
+    await page.getByTestId('cz-frequent').click();
+    await closeCustomize(page);
+    await expect(page.getByTestId('start-site').locator('.start-tile-name')).toHaveText(['GitHub', 'BBC News']);
+  });
+
+  test('an address is cut only when the row is full, and both tile grids share their columns', async ({ page }) => {
+    await withHistory(page, [{ url: 'https://gist.github.com/someone/0123456789abcdef0123456789abcdef', title: 'A short gist', hoursAgo: 3 }]);
+    await page.getByTestId('start-input').fill('gist');
+    const where = rows(page).first().locator('.start-sug-where');
+    await expect(where).toBeVisible();
+    expect(await where.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // Add sits in the Favorites header once there is a Favorite, never alone on a row of tiles.
+    await page.getByTestId('start-input').fill('');
+    await expect(page.locator('.start-tile-add')).toHaveCount(1);
+    await page.getByTestId('start-add-shortcut').click();
+    await page.getByTestId('shortcut-url').fill('example.org');
+    await page.getByTestId('shortcut-save').click();
+    await expect(page.getByTestId('start-favorite')).toHaveCount(1);
+    await expect(page.locator('.start-tile-add')).toHaveCount(0);
+    await expect(page.locator('.start-sec-head [data-testid="start-add-shortcut"]')).toBeVisible();
+    await openCustomize(page);
+    await page.getByTestId('cz-frequent').click();
+    await closeCustomize(page);
+    const left = async (id: string) => (await page.getByTestId(id).first().boundingBox())!.x;
+    expect(await left('start-site')).toBeCloseTo(await left('start-favorite'), 0);
   });
 });

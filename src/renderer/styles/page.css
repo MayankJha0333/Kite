@@ -240,7 +240,7 @@ body.resizing-v * {
 /* ---- split view -------------------------------------------------------------- */
 
 /* Arc's Split View: each pane is its own rounded sheet with its own header, parted by a 10 pt gap
-   the Space's backdrop shows through. The pane that has focus is lit with a blue ring and a lavender header. */
+   the Space's backdrop shows through. Every pane has a hairline edge; the one with focus has a stronger one and a darker header. */
 .card[data-split] {
   background: transparent;
   box-shadow: none;
@@ -262,13 +262,17 @@ body.resizing-v * {
   border-radius: 10px;
 }
 
-.pane-frame[data-focused]::after {
+.pane-frame::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  box-shadow: inset 0 0 0 0.5px var(--line);
   pointer-events: none;
+}
+
+.pane-frame[data-focused]::after {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
 .pane-head {
@@ -321,6 +325,7 @@ body.resizing-v * {
   background: transparent;
   color: inherit;
   cursor: default;
+  transition: transform var(--press-dur, var(--t-fast)) var(--press-ease, var(--ease-out));
 }
 
 .pane-btn:disabled {
@@ -329,6 +334,11 @@ body.resizing-v * {
 
 .pane-btn:not(:disabled):hover {
   background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.pane-btn:not(:disabled):active {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  transform: scale(0.97);
 }
 
 /* The address, centered. Its actions come down from it while the pointer (or the keyboard) is on it. */
@@ -466,7 +476,13 @@ body.resizing .split-divider::after {
   align-items: stretch;
   padding: 12px;
   background: rgba(20, 14, 30, 0.85);
-  animation: fade-in var(--t-pop) var(--ease-out);
+  transition: opacity var(--t-pop) var(--ease-out);
+}
+
+@starting-style {
+  .peek-scrim {
+    opacity: 0;
+  }
 }
 
 .peek {
@@ -480,24 +496,32 @@ body.resizing .split-divider::after {
   box-shadow: 0 14px 22px rgba(0, 0, 0, 0.4);
   /* It grows from the link that opened it when that point is known. */
   transform-origin: var(--peek-origin, 50% 40%);
-  animation: peek-in var(--spring-firm-dur, 225ms) var(--spring-firm, var(--ease-settle));
+  transition:
+    opacity calc(var(--spring-firm-dur, 225ms) * var(--speed, 1)) var(--spring-firm, var(--ease-settle)),
+    transform calc(var(--spring-firm-dur, 225ms) * var(--speed, 1)) var(--spring-firm, var(--ease-settle));
 }
 
-@keyframes peek-in {
-  from {
+@starting-style {
+  .peek {
     opacity: 0;
     transform: scale(0.96);
   }
 }
 
-/* Closed with the pointer: it goes quicker than it came. (Esc just removes it.) */
+/* Closed with the pointer: it goes quicker than it came. (Esc just removes it.) A transition, so a
+   Peek closed mid-entrance turns round from where it is instead of jumping. */
 .peek-scrim[data-leaving] {
   pointer-events: none;
-  animation: fade-out var(--spring-firmFast-dur, 150ms) var(--ease-out) forwards;
+  opacity: 0;
+  transition-duration: calc(var(--spring-firmFast-dur, 150ms) * var(--speed, 1));
+  transition-timing-function: var(--ease-out);
 }
 
 .peek-scrim[data-leaving] > .peek {
-  animation: leave var(--spring-firmFast-dur, 150ms) var(--ease-out) forwards;
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition-duration: calc(var(--spring-firmFast-dur, 150ms) * var(--speed, 1));
+  transition-timing-function: var(--ease-out);
 }
 
 /* The address, for screen readers and tests: Arc draws none. */
@@ -606,7 +630,23 @@ body.resizing .split-divider::after {
   background: var(--surface-2);
   box-shadow: var(--elev-2);
   transform-origin: 0 0;
-  animation: arrive var(--t-pop) var(--ease-out);
+  transition:
+    opacity var(--t-pop) var(--ease-out),
+    transform var(--t-pop) var(--ease-out);
+}
+
+@starting-style {
+  .note-link-form {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+.note-link-form[data-leaving] {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition-duration: var(--t-exit);
+  pointer-events: none;
 }
 
 .note-link-form .input {
@@ -695,8 +735,8 @@ body.resizing .split-divider::after {
 .note-body h3 {
   margin: 20px 0 4px;
   color: var(--ink-2);
-  font-size: var(--fs-body);
-  line-height: var(--lh-body);
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
 }
 
 .note-body > :first-child {
@@ -1289,11 +1329,17 @@ body.resizing .split-divider::after {
   width: 1%;
   padding: 0 12px 0 16px;
   background: var(--card);
-  color: var(--ink-4);
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   text-align: right;
   vertical-align: top;
   user-select: none;
+}
+
+/* Only the rows in view are laid out and painted. */
+.source-table tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(18px * var(--scale, 1));
 }
 
 .source-code {

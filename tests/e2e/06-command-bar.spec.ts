@@ -122,6 +122,25 @@ test.describe('command bar', () => {
     expect(await contrastOn(page, '.cb-row[data-on] .cb-row-title', '.cb')).toBeGreaterThanOrEqual(4.5);
   });
 
+  test("outside the Kite look the selected row takes the Space's accent, and a dark Space's bar is matte", async ({ page }) => {
+    await openApp(page);
+    await openLook(page);
+    await page.getByTestId('preset-quiet').click();
+    await expect(page.locator('.app')).not.toHaveAttribute('data-look', 'kite');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press(`${MOD}+t`);
+    const look = await page.locator('.cb-row[data-on]').evaluate((row) => {
+      const probe = document.createElement('i');
+      probe.style.backgroundColor = 'var(--accent)';
+      document.querySelector('.app')!.appendChild(probe);
+      const accent = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { fill: getComputedStyle(row).backgroundColor, accent, blur: getComputedStyle(document.querySelector('.cb')!).backdropFilter };
+    });
+    expect(look.fill).toBe(look.accent);
+    if (await page.locator('.app[data-theme="dark"]').count()) expect(look.blur).toBe('none');
+  });
+
   test('Tab completes the selected row into the box; Esc first takes back what was typed, then closes', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'github.com/kite/kite');

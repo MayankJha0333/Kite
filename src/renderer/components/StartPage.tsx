@@ -35,9 +35,11 @@ import { WidgetLayer } from './home/WidgetLayer';
 import { ShortcutPopover, type ShortcutDraft } from './home/ShortcutPopover';
 import { DropZone } from '../dnd';
 import { Highlight } from './CommandBar';
+import { useCustomizeGlide } from './home/useCustomizeGlide';
 
 const MAX_TILES = 8;
 const MAX_SUGGESTIONS = 6;
+const MENU_MIN_WIDTH = 200;
 
 type TabItem = Extract<Item, { kind: 'tab' }>;
 
@@ -52,8 +54,10 @@ const KNOWN: Record<string, string> = {
 /** A short, human name for a site: a known name, its own short title, or its name from the address. */
 export function siteName(url: string, title?: string): string {
   const host = hostOf(url).replace(/^www\./, '');
-  if (KNOWN[host]) return KNOWN[host];
-  const t = (title ?? '').trim();
+  const known = KNOWN[host] ?? KNOWN[host.split('.').slice(-2).join('.')];
+  if (known) return known;
+  // "BBC News - Home" is the site's name and a page: the name is what comes before the separator.
+  const t = (title ?? '').split(/\s[-–—|·:]\s/)[0].trim();
   if (t && t.length <= 22 && !/[./:]/.test(t)) return t;
   const parts = host.split('.');
   // bbc.co.uk, abc.net.au: the name is the label before the generic second-level one.
@@ -112,12 +116,17 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const theme = useKite((st) => activeSpace(st.s).theme);
   const backdrop = theme.backdrop;
   const [sel, setSel] = useState(-1);
+  // The suggestions belong to the field: they close when it loses focus and come back with it.
+  const [open, setOpen] = useState(false);
   const [editing, setEditingDraft] = useState<ShortcutDraft | null>(null);
   const [addressError, setAddressError] = useState(false);
   // Opening, closing or editing the popover clears a stale "not an address" message.
+  // Each opening is its own popover, so one still fading out is replaced, not reused.
+  const [session, setSession] = useState(0);
   const setEditing = (d: ShortcutDraft | null) => {
     setAddressError(false);
     setEditingDraft(d);
+    if (d) setSession((n) => n + 1);
   };
   // Customize's "Add to Favorites…" asks for the popover through the UI state; it is taken once.
   const addRequested = useKite((st) => st.ui.addingFavorite);
@@ -126,7 +135,9 @@ export function StartPage({ tabId }: { tabId?: ID }) {
     setEditing({ name: '', url: '' });
     setUi({ addingFavorite: false });
   }, [addRequested]);
-  const grid = useRef<HTMLDivElement>(null);
+  const favs = useRef<HTMLElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  useCustomizeGlide(page, useKite((st) => st.ui.panel === 'customize'));
   const input = useRef<HTMLInputElement>(null);
   const ic = useInlineCompletion(input, '', (text) => completeAddress(getS(), text));
   const suggestWords = useKite((st) => st.s.settings.searchSuggestions);
@@ -204,7 +215,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
     ]);
   };
 
-  const tileFor = (id?: ID) => grid.current?.querySelector<HTMLElement>(id ? `[data-fav-id="${id}"]` : '[data-testid="start-add-shortcut"]') ?? null;
+  const tileFor = (id?: ID) => favs.current?.querySelector<HTMLElement>(id ? `[data-fav-id="${id}"]` : '[data-testid="start-add-shortcut"]') ?? null;
 
   const closeEditor = () => {
     const id = editing?.id;
@@ -261,7 +272,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
     e.preventDefault();
     e.stopPropagation();
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    openMenu({ clientX: r.left, clientY: r.bottom + 4 }, [
+    // Like a pop-up button's menu it opens aligned to the button's right edge (a menu is at least 200px wide), not hanging off it.
+    openMenu({ clientX: r.right - MENU_MIN_WIDTH, clientY: r.bottom + 4 }, [
       ...SEARCH_ENGINES.map((en) => ({
         label: en.label,
         hint: en.template === engine ? '✓' : undefined,
@@ -293,7 +305,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const barKeys = formatShortcut(sc.commandBar, isMac);
 
   return (
-    <div className="start" data-testid={tabId ? 'start-page' : 'empty-state'} data-backdrop={bg ? bg.id : undefined} data-tone={tone} data-plate={(bg && bg.plate) || undefined} onContextMenu={pageMenu}>
+    <div className="start" ref={page} data-testid={tabId ? 'start-page' : 'empty-state'} data-backdrop={bg ? bg.id : undefined} data-tone={tone} data-plate={(bg && bg.plate) || undefined} onContextMenu={pageMenu}>
       {/* The chart's contour lines on the plain page; a Space's picture or gradient takes their place. */}
       {bg ? <div className="start-bg" aria-hidden="true" data-testid="start-bg" style={{ backgroundImage: bg.image }} /> : <div className="contour-field" aria-hidden="true" />}
       <div className="start-scroll">
@@ -323,11 +335,18 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                 spellCheck={false}
                 {...ic.props}
                 role="combobox"
-                aria-expanded={rows.length > 0}
+                aria-expanded={open && rows.length > 0}
                 aria-controls="start-suggest"
                 aria-activedescendant={sel >= 0 ? `start-sug-${sel}` : undefined}
-                onFocus={() => setRing(tabbed.current)}
-                onBlur={() => setRing(false)}
+                onFocus={() => {
+                  setRing(tabbed.current);
+                  setOpen(true);
+                }}
+                onBlur={() => {
+                  setRing(false);
+                  setOpen(false);
+                  setSel(-1);
+                }}
                 onChange={(e) => {
                   ic.props.onChange(e);
                   setSel(-1);
@@ -337,9 +356,11 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                   if (e.nativeEvent.isComposing || e.keyCode === 229 || ic.onKeyDown(e)) return;
                   if (e.key === 'ArrowDown' && rows.length) {
                     e.preventDefault();
+                    ic.dismiss();
                     setSel((i) => (i + 1) % rows.length);
                   } else if (e.key === 'ArrowUp' && rows.length) {
                     e.preventDefault();
+                    ic.dismiss();
                     setSel((i) => (i <= 0 ? rows.length - 1 : i - 1));
                   } else if (e.key === 'Enter') {
                     e.preventDefault();
@@ -351,7 +372,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                   }
                 }}
               />
-              {ic.shown && (
+              {ic.shown && sel < 0 && (
                 <kbd className="kbd" aria-hidden="true">
                   <CornerDownLeft size={11} />
                 </kbd>
@@ -361,7 +382,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                 <span>{engineName(engine)}</span>
               </button>
             </label>
-            {rows.length > 0 && (
+            {open && rows.length > 0 && (
               <ul className="start-suggest" id="start-suggest" role="listbox" data-testid="start-suggest">
                 {rows.map((r, i) => (
                   <Fragment key={r.url}>
@@ -389,23 +410,33 @@ export function StartPage({ tabId }: { tabId?: ID }) {
             )}
           </div>
 
-          <section className="start-sec" aria-label="Favorites">
-            <h2 className="section-label">Favorites</h2>
+          <section className="start-sec" aria-label="Favorites" ref={favs}>
+            <div className="start-sec-head">
+              <h2 className="section-label">Favorites</h2>
+              {favorites.length > 0 && (
+                <button className="btn small ghost" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
+                  <Plus size={14} aria-hidden="true" /> Add
+                </button>
+              )}
+            </div>
             <DropZone zone={{ type: 'end', list: 'favorites', spaceId: activeSpaceId, home: true }} className="start-drop" testId="start-favorites">
-              <div className="start-grid" ref={grid}>
+              <div className="start-grid">
                 {favorites.map((f) => (
                   <Tile key={f.id} id={f.id} url={f.url} title={f.title} customTitle={f.customTitle} favicon={f.favicon} testId="start-favorite" onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
                 ))}
-                <button className="start-tile start-tile-add" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
-                  <span className="start-tile-plate"><Plus size={18} /></span>
-                  <span className="start-tile-name">Add</span>
-                </button>
+                {!favorites.length && (
+                  <button className="start-tile start-tile-add" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
+                    <span className="start-tile-plate"><Plus size={18} /></span>
+                    <span className="start-tile-name">Add</span>
+                  </button>
+                )}
               </div>
               {/* Inside the drop zone: it says "drag a tab here", so a tab dropped on it is taken. */}
               {!favorites.length && !editing && <p className="start-hint" data-testid="start-empty-hint">Add the sites you open every day, or drag a tab here.</p>}
             </DropZone>
             {editing && (
               <ShortcutPopover
+                key={session}
                 draft={editing}
                 anchor={tileFor(editing.id)}
                 onChange={(d) => {
