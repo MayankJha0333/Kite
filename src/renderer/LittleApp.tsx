@@ -427,7 +427,7 @@ export function LittleApp() {
           }}
         />
       )}
-      <Toasts />
+      <Toasts full />
     </div>
   );
 }

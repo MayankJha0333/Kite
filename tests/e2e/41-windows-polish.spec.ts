@@ -1,0 +1,43 @@
+import { test, expect, openApp, newTab, MOD } from './fixtures';
+
+test.describe('toasts', () => {
+  test('the stack settles when a toast goes: the one left slides to its place, it does not hop', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await page.evaluate(() => window.__kiteTest!.shortcut('copyUrl'));
+    await page.keyboard.press(`${MOD}+w`);
+    const toasts = page.getByTestId('toast');
+    await expect(toasts).toHaveCount(2);
+    // The arrival's own slide has finished before we look.
+    await page.waitForFunction(() => !document.getAnimations().some((a) => (a.effect as KeyframeEffect).getKeyframes().some((k) => 'translate' in k)));
+    // Watch every frame for a translate animation on the toast that stays.
+    await page.evaluate(() => {
+      const w = window as unknown as { __slid: boolean };
+      w.__slid = false;
+      const tick = () => {
+        const el = document.querySelector('[data-testid="toast"]:not([data-leaving])');
+        if (el?.getAnimations().some((a) => (a.effect as KeyframeEffect).getKeyframes().some((k) => 'translate' in k))) w.__slid = true;
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    await toasts.last().getByLabel('Dismiss').click();
+    await expect(toasts).toHaveCount(1);
+    expect(await page.evaluate(() => (window as unknown as { __slid: boolean }).__slid)).toBe(true);
+  });
+});
+
+test.describe('little window toast', () => {
+  test('is centred on the window, not pushed over by a sidebar that is not there', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 600 });
+    await page.goto('/?platform=darwin&mode=little&url=' + encodeURIComponent('https://read.example/story'));
+    await expect(page.getByTestId('little-url')).toContainText('read.example');
+    await page.evaluate(() => window.__kiteTest!.shortcut('copyUrl'));
+    const toast = page.getByTestId('toast');
+    await expect(toast).toBeVisible();
+    await expect.poll(async () => {
+      const b = (await toast.boundingBox())!;
+      return Math.round(b.x + b.width / 2);
+    }).toBe(450);
+  });
+});
