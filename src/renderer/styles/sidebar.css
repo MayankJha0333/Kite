@@ -566,6 +566,17 @@ body.dragging .pin-slot {
   opacity: 1;
 }
 
+/* At rest the Space's hidden buttons take no room from its name (a long name uses all of it); pointed at or focused,
+   they come back and the end of the name fades under them as a row's title does. */
+.space-header:not(:hover, :focus-within, :focus-visible) :is(.space-more, .sb-pin-toggle[aria-expanded='true']) {
+  position: absolute;
+  right: 0;
+}
+
+.space-header:is(:hover, :focus-within, :focus-visible) .space-name {
+  mask-image: linear-gradient(to left, transparent 0, #000 24px);
+}
+
 /* Text buttons in a label row: Clear, and the Pinned section's fold. */
 .sb-pin-toggle,
 .sb-clear {

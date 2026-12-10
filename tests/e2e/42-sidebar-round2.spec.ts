@@ -130,3 +130,26 @@ test.describe('picked rows', () => {
     expect(shadow).toContain('inset');
   });
 });
+
+test.describe('the Space header', () => {
+  test('a long name uses the room the hidden buttons would take, and fades under them when pointed at', async ({ page }) => {
+    const { ids: _ids, ...state } = sidebarState();
+    state.spaces[0].name = 'A very long Space name that cannot fit';
+    await openApp(page, { state });
+    await page.mouse.move(600, 500);
+    const name = page.getByTestId('space-name');
+    const rest = (await name.boundingBox())!.width;
+    await page.getByTestId('space-header').hover();
+    await expect.poll(async () => (await name.boundingBox())!.width).toBeLessThan(rest - 20);
+    await expect(page.getByTestId('space-menu')).toBeVisible();
+    expect(await name.evaluate((el) => getComputedStyle(el).maskImage)).toContain('linear-gradient');
+  });
+
+  test('Tab reaches the Space menu button once, not the header as well', async ({ page }) => {
+    await openApp(page);
+    expect(await page.getByTestId('space-header').getAttribute('tabindex')).toBe('-1');
+    await page.getByTestId('space-menu').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menu')).toBeVisible();
+  });
+});
