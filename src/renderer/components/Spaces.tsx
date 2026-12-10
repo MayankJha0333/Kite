@@ -343,7 +343,11 @@ export function useSpaceSwipe() {
 export const EMOJIS = ['🪁', '🏠', '💼', '🎨', '📚', '🧪', '🎧', '🌿', '🔥', '⭐', '🚀', '🧭', '🍳', '🎮', '💡', '🛠️', '📈', '✈️', '🧘', '🐙', '🌙', '☕', '🎬', '🗂️'];
 
 export function SpaceEditor({ id }: { id: ID }) {
-  const space = useKite((st) => st.s.spaces.find((x) => x.id === id));
+  const live = useKite((st) => st.s.spaces.find((x) => x.id === id));
+  // A Space deleted from here (Delete Space, or closing an untouched new one) stays drawn while the sheet fades out.
+  const last = useRef(live);
+  if (live) last.current = live;
+  const space = live ?? last.current;
   const count = useKite((st) => st.s.spaces.length);
   const settings = useKite((st) => st.s.settings);
   const systemDark = useSystemDark();

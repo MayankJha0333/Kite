@@ -5,6 +5,7 @@ import { sanitizeHome } from './home';
 // Loading saved state safely: fill in anything missing, drop anything broken.
 
 import { ARC_PAGE_RADIUS, ARC_SIDEBAR_WIDTH } from './arcLayout';
+import { feelOf } from './customize';
 import { createInitialState, defaultSettings, DEFAULT_SHORTCUTS, defaultTheme, LAYOUT_VERSION, STATE_VERSION } from './defaults';
 import type { AppState, ID, Item } from './types';
 
@@ -42,7 +43,8 @@ export function loadState(raw: unknown): AppState {
   state.settings.sounds = state.settings.sounds !== false;
   if (!Array.isArray(state.settings.pinnedExtensions)) state.settings.pinnedExtensions = [];
   if (!(state.settings.motionSpeed >= 0.5 && state.settings.motionSpeed <= 2)) state.settings.motionSpeed = 1;
-  if (!['style', 'smooth', 'snappy', 'bouncy', 'spring'].includes(state.settings.motionFeel)) state.settings.motionFeel = 'style';
+  // Older versions also offered Smooth and Springy, which ran like Calm: a saved one loads as Calm.
+  state.settings.motionFeel = feelOf(state.settings.motionFeel);
   state.spaces = state.spaces.map((sp, i) => ({
     ...sp,
     name: sp.name || `Space ${i + 1}`,

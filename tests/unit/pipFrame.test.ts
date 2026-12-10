@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragTo, fromCocoa, miniBounds, resizeTo, savedMotion, toCocoa, MINI_SIZE, MIN_VIDEO_WIDTH, PIP_FEEL_SCALE } from '@shared/pipFrame';
+import { dragTo, fromCocoa, miniBounds, resizeTo, savedMotion, toCocoa, MINI_SIZE, MIN_VIDEO_WIDTH } from '@shared/pipFrame';
 import { FEEL_SCALE, motionScale } from '../../src/renderer/theme';
 import { formatTime, isPipMediaCommand, isThumb, MEDIA_STATE_SCRIPT, pipMediaScript, PIP_REENTER_SCRIPT, PIP_TO_MINI_SCRIPT, PIP_UNMUTE_VIDEO_SCRIPT } from '@shared/pip';
 
@@ -156,9 +156,6 @@ describe('controlling the floating video', () => {
 });
 
 describe('the floating video\u2019s motion scale', () => {
-  it('matches the renderer\u2019s FEEL_SCALE', () => {
-    expect(PIP_FEEL_SCALE).toEqual(FEEL_SCALE);
-  });
   it('is the feel\u2019s factor over the speed, as motionScale says', () => {
     for (const motionFeel of Object.keys(FEEL_SCALE) as (keyof typeof FEEL_SCALE)[]) {
       const settings = { reduceMotion: false, motionSpeed: 2, motionFeel };

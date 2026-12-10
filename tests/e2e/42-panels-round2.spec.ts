@@ -222,7 +222,7 @@ test.describe('Motion feels: one list in Settings and in Customize', () => {
     await expect(page.getByTestId('cz-feel-snappy')).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('a feel an older version saved (Smooth) loads as Calm, in the saved file too', async ({ page }) => {
+  test('a feel an older version saved (Smooth) loads as Calm, and the next save writes Calm', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
     const state = await savedState(page);
@@ -232,6 +232,8 @@ test.describe('Motion feels: one list in Settings and in Customize', () => {
     await expect(page.getByTestId('sidebar')).toBeVisible();
     await openSettings(page, 'motion');
     await expect(page.getByTestId('set-feel-style')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await newTab(page, 'b.com');
     await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('kite-state')!))).settings.motionFeel).toBe('style');
   });
 });

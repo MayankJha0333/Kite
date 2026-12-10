@@ -3,7 +3,7 @@
 import type { Settings, SpaceTheme } from '@shared/types';
 import { ARC_SPRINGS, hexToHsl, hslToHex, p3, springDuration, springEasing } from '@shared/designTokens';
 import { backdropUrl } from './backdrops';
-import { feelOf } from '@shared/customize';
+import { FEEL_SCALE, feelOf } from '@shared/customize';
 import { CALM_AIR, grainOf } from '@shared/spaceTheme';
 
 type RGB = [number, number, number];
@@ -59,7 +59,7 @@ const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
  * versions offered, were the same as Calm or Bouncy to the eye: a saved one reads as Calm
  * (`feelOf`).
  */
-export const FEEL_SCALE: Record<Settings['motionFeel'], number> = { style: 1, smooth: 1, spring: 1, snappy: 0.6, bouncy: 1.5 };
+export { FEEL_SCALE };
 
 /** Multiplier on every duration for these settings: the feel's length factor, divided by the speed (2× speed halves it). Code that times its own motion reads this. */
 export const motionScale = (s: Pick<Settings, 'motionFeel' | 'motionSpeed'>): number => FEEL_SCALE[feelOf(s.motionFeel)] / (s.motionSpeed || 1);

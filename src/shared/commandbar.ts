@@ -23,7 +23,7 @@ export const ACTION_CATALOG: ActionDef[] = [
   { id: 'duplicateTab', title: 'Duplicate Tab', keywords: 'copy clone again' },
   { id: 'addFavorite', title: 'Add Tab to Favorites', keywords: 'favourite star' },
   { id: 'removeFavorite', title: 'Remove Tab from Favorites', keywords: 'favourite unstar' },
-  { id: 'copyUrl', title: 'Copy URL', keywords: 'link clipboard' },
+  { id: 'copyUrl', title: 'Copy Link', keywords: 'url address clipboard' },
   { id: 'copyMarkdown', title: 'Copy URL as Markdown', keywords: 'link clipboard md title' },
   { id: 'sleepOthers', title: 'Put Other Tabs to Sleep', keywords: 'memory ram unload discard free speed' },
   { id: 'muteAll', title: 'Mute All Tabs', keywords: 'sound audio silence quiet' },

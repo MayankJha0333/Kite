@@ -51,6 +51,12 @@ export const textSizeOf = (scale: number): TextSizeId => nearest(TEXT_SIZES, sca
 /** The feel shown as picked, and the one that runs: a saved `smooth` or `spring` (older versions offered them; they felt like Calm and Bouncy) is Calm. */
 export const feelOf = (feel: MotionFeel): MotionFeel => (FEELS.some((f) => f.id === feel) ? feel : 'style');
 
+/**
+ * How long each feel makes everything take: a factor on every duration. `smooth` and `spring` are kept
+ * for saved values from older versions and run as Calm (see `feelOf`).
+ */
+export const FEEL_SCALE: Record<MotionFeel, number> = { style: 1, smooth: 1, spring: 1, snappy: 0.6, bouncy: 1.5 };
+
 /** What “Reset” puts back: only the settings this panel can change. */
 export function customizeDefaults(): Pick<Settings, 'sidebarSide' | 'density' | 'radius' | 'gap' | 'motionFeel' | 'reduceMotion'> {
   const d = defaultSettings();

@@ -267,3 +267,16 @@ describe('page margin default', () => {
     expect(again.settings.gap).toBe(0);
   });
 });
+
+describe('motion feels from older versions', () => {
+  it('Smooth and Springy load as Calm; the three current feels and nonsense are handled', () => {
+    const load = (motionFeel: unknown) => loadState({ settings: { motionFeel } }).settings.motionFeel;
+    expect(load('smooth')).toBe('style');
+    expect(load('spring')).toBe('style');
+    expect(load('snappy')).toBe('snappy');
+    expect(load('bouncy')).toBe('bouncy');
+    expect(load('style')).toBe('style');
+    expect(load('wobbly')).toBe('style');
+    expect(load(7)).toBe('style');
+  });
+});

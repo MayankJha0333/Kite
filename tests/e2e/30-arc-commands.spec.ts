@@ -203,12 +203,12 @@ test.describe('toasts', () => {
   test('one message shown twice stays one toast; it waits under the pointer and can be dismissed', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
-    await runAction(page, 'Copy URL');
+    await runAction(page, 'Copy Link');
     const toast = page.getByTestId('toast').filter({ hasText: 'Copied link' });
     await expect(toast).toBeVisible();
     await expect(page.locator('.toasts')).toHaveAttribute('role', 'status');
     await toast.evaluate((el) => el.setAttribute('data-first', ''));
-    await runAction(page, 'Copy URL');
+    await runAction(page, 'Copy Link');
     // The same toast, in place: it was not taken away and put back.
     await expect(page.getByTestId('toast')).toHaveCount(1);
     await expect(toast).toHaveAttribute('data-first', '');
@@ -221,7 +221,7 @@ test.describe('toasts', () => {
     await page.waitForTimeout(800);
     await expect(toast).toBeVisible();
     await expect(toast).toHaveCount(0, { timeout: 6000 });
-    await runAction(page, 'Copy URL');
+    await runAction(page, 'Copy Link');
     await toast.hover();
     await toast.getByRole('button', { name: 'Dismiss' }).click();
     await expect(toast).toHaveCount(0);
