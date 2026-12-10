@@ -27,6 +27,8 @@ export interface PipFrameDeps {
   media(): Promise<(PipMediaInfo & { title: string; host: string }) | null>;
   /** Mini player: a small snapshot of the video. */
   thumb(): Promise<string | null>;
+  /** Kite's Reduce Motion switch and motion speed, as saved. */
+  motion(): { reduceMotion: boolean; motionSpeed: number };
   native: {
     find(): { addr: number; frame: Rect } | null;
     setFrame(addr: number, cocoaFrame: Rect, animate: boolean): void;
@@ -112,7 +114,7 @@ export function createPipFrame(deps: PipFrameDeps) {
       return;
     }
     missing = 0;
-    send({ mode: mode === 'mini' ? 'mini' : 'full', t: m.t, d: m.d, paused: m.paused, muted: !!m.muted, title: m.title, host: m.host, thumb, rounded });
+    send({ mode: mode === 'mini' ? 'mini' : 'full', t: m.t, d: m.d, paused: m.paused, muted: !!m.muted, title: m.title, host: m.host, thumb, rounded, ...deps.motion() });
   }
 
   async function pollThumb() {

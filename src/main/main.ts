@@ -39,7 +39,7 @@ import { isHtmlFile, isLocalPage } from './localPage';
 import { hostOf } from '../shared/url';
 import { findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
 import { createPipFrame } from './pipFrame';
-import { PIP_FRAME_ACTIONS, RESIZE_EDGES, type PipFrameAction, type ResizeEdge } from '../shared/pipFrame';
+import { PIP_FRAME_ACTIONS, RESIZE_EDGES, savedMotion, type PipFrameAction, type ResizeEdge } from '../shared/pipFrame';
 import { isPipMediaCommand, isThumb, MEDIA_STATE_SCRIPT, pipMediaScript, PIP_REENTER_SCRIPT, PIP_THUMB_SCRIPT, PIP_TO_MINI_SCRIPT, PIP_UNMUTE_VIDEO_SCRIPT } from '../shared/pip';
 import { createNetwork } from './network';
 import { createDownloads } from './downloads';
@@ -535,6 +535,7 @@ function debugLog(msg: string) {
   }
 }
 
+let pipMotion = { at: 0, v: { reduceMotion: false, motionSpeed: 1 } };
 /** Kite's controls over the floating video, and its mini player (design D) — macOS. */
 const pipFrame = createPipFrame({
   log: (m) => debugLog(m),
@@ -554,6 +555,11 @@ const pipFrame = createPipFrame({
       /* not a web page */
     }
     return { ...m, muted: wc.isAudioMuted() || !!m.muted, title: wc.getTitle(), host };
+  },
+  motion: () => {
+    // Read from the saved state, at most every 2 seconds (the controls are told on every poll).
+    if (Date.now() - pipMotion.at > 2000) pipMotion = { at: Date.now(), v: savedMotion(storage.load()) };
+    return pipMotion.v;
   },
   thumb: async () => {
     const t = await runInPipPage(PIP_THUMB_SCRIPT, false);

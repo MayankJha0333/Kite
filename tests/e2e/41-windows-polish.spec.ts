@@ -60,3 +60,24 @@ test.describe('interface sounds', () => {
     expect(await page.evaluate(() => (window as unknown as { __kiteSounds: string[] }).__kiteSounds)).toEqual([]);
   });
 });
+
+test.describe("Kite's own Reduce Motion reaches the other windows", () => {
+  test('the floating video stops its animations and fades only', async ({ page }) => {
+    await page.setViewportSize({ width: 470, height: 260 });
+    await page.goto('/?platform=darwin&mode=pip');
+    await expect(page.getByTestId('pip-frame')).toBeAttached();
+    const send = (v: object) => page.evaluate((s) => window.__kiteTest!.pipFrameState({ mode: 'full', t: 10, d: 100, paused: false, title: 'A video', host: 'youtube.com', ...s }), v);
+    await send({});
+    await expect(page.getByTestId('pip-frame')).toHaveAttribute('data-motion', 'full');
+    await send({ reduceMotion: true, motionSpeed: 2 });
+    await expect(page.getByTestId('pip-frame')).toHaveAttribute('data-motion', 'reduced');
+    await expect(page.getByTestId('pip-frame')).toHaveCSS('--speed', '0.5');
+    await expect(page.locator('.pipd-center')).toHaveCSS('transition-property', /^opacity, background-color, color$/);
+  });
+
+  test('the little window carries the switch on its root', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('kite-state', JSON.stringify({ version: 1, settings: { reduceMotion: true } })));
+    await page.goto('/?platform=darwin&mode=little&url=' + encodeURIComponent('https://read.example/story'));
+    await expect(page.getByTestId('little')).toHaveAttribute('data-motion', 'reduced');
+  });
+});

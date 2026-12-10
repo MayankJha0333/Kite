@@ -836,6 +836,13 @@ html.pip-frame-doc #root {
   transform: scale(1);
 }
 
+/* Kite's own Reduce Motion switch: nothing travels or spins, the controls just fade. */
+:is(.pipd, .pipm-wrap)[data-motion='reduced'] * {
+  transition-duration: 120ms !important;
+  transition-property: opacity, background-color, color !important;
+  animation: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pipd *,
   .pipm * {

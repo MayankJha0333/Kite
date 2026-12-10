@@ -203,7 +203,7 @@ export function LittleApp() {
     const move = (by: 1 | -1) => rows.length && setSelKey(rows[(sel + by + rows.length) % rows.length].key);
     const open = (r: Suggestion | undefined) => (r && 'url' in r ? go(r.url) : go(ic.shown));
     return (
-      <div className="app little-app little-blank" style={vars as React.CSSProperties} data-theme={dark ? 'dark' : 'light'} data-testid="little" data-electron={isElectron || undefined} data-mac={isMac || undefined}>
+      <div className="app little-app little-blank" style={vars as React.CSSProperties} data-theme={dark ? 'dark' : 'light'} data-motion={state.settings.reduceMotion ? 'reduced' : 'full'} data-testid="little" data-electron={isElectron || undefined} data-mac={isMac || undefined}>
         <header className="little-search drag">
           <SFSymbol name="magnifyingglass" size={17} scale="small" color="var(--ink)" className="little-search-icon" />
           <form
@@ -274,7 +274,7 @@ export function LittleApp() {
   }
 
   return (
-    <div className="app little-app" style={vars as React.CSSProperties} data-theme={dark ? 'dark' : 'light'} data-testid="little" data-electron={isElectron || undefined} data-mac={isMac || undefined}>
+    <div className="app little-app" style={vars as React.CSSProperties} data-theme={dark ? 'dark' : 'light'} data-motion={state.settings.reduceMotion ? 'reduced' : 'full'} data-testid="little" data-electron={isElectron || undefined} data-mac={isMac || undefined}>
       <div className="grain" aria-hidden="true" />
       <header className="little-bar drag">
         <div className="little-bar-inner no-drag">
