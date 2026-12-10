@@ -48,7 +48,7 @@ export function SpaceHeader({ space }: { space: Space }) {
       data-testid="space-header"
       data-renaming={renaming || undefined}
       role="button"
-      tabIndex={0}
+      tabIndex={-1} // the ⋯ button is the keyboard's way to the same menu
       aria-haspopup="menu"
       aria-label={`${space.name} Space options`}
       title="Double-click to rename · right-click for options"
