@@ -202,6 +202,7 @@ test.describe('first run', () => {
     expect(await page.getByTestId('welcome').evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation).length)).toBe(0);
     await page.getByTestId('welcome-back').click();
     await page.getByTestId('welcome-skip').click();
+    await expect(page.getByTestId('welcome')).toHaveCount(0); // it fades out first
     await page.keyboard.press(`${MOD}+t`);
     await page.getByTestId('cb-input').fill('Welcome to Kite');
     await page.getByTestId('cb-input').press('Enter');
