@@ -1,7 +1,7 @@
 // "View Page Source": the HTML of a web page as the server sent it, with line numbers.
 // Lives at kite://source/<url>, so it is a tab like any other (webviews refuse view-source:).
 
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { RotateCw, Copy, WrapText } from 'lucide-react';
 import { bridge } from '../platform';
 import { toast } from '../store';
@@ -11,7 +11,21 @@ import { displayUrl } from '@shared/url';
 type Fetched = { text: string; status: number; contentType: string; truncated: boolean };
 /** A page's first lines are drawn at once; the rest follow in the browser's idle time, so a huge source never freezes the window. */
 const FIRST_LINES = 1500;
-const MORE_LINES = 2000;
+/** Rows are drawn in memoized chunks of this many lines, so each idle step draws only the new ones. */
+const CHUNK = 500;
+
+const Chunk = memo(function Chunk({ from, rows }: { from: number; rows: string[] }) {
+  return (
+    <>
+      {rows.map((l, i) => (
+        <tr key={from + i}>
+          <td className="source-ln">{from + i + 1}</td>
+          <td className="source-code">{l || ' '}</td>
+        </tr>
+      ))}
+    </>
+  );
+});
 
 /** Sources already fetched this session (a tab shows the same source again instantly). */
 const cache = new Map<string, Fetched>();
@@ -39,11 +53,12 @@ export function SourceView({ url, partition }: { url: string; partition: string 
   }, [url, partition, seq]);
 
   const lines = useMemo(() => (data ? data.text.replace(/\r\n?/g, '\n').split('\n') : []), [data]);
+  const chunks = useMemo(() => Array.from({ length: Math.ceil(lines.length / CHUNK) }, (_, k) => lines.slice(k * CHUNK, (k + 1) * CHUNK)), [lines]);
   const [shown, setShown] = useState(FIRST_LINES);
   useEffect(() => setShown(FIRST_LINES), [lines]);
   useEffect(() => {
     if (shown >= lines.length) return;
-    const more = () => setShown((n) => Math.min(lines.length, n + MORE_LINES));
+    const more = () => setShown((n) => Math.min(lines.length, n + 2 * CHUNK));
     if (typeof requestIdleCallback !== 'function') {
       const t = setTimeout(more, 16);
       return () => clearTimeout(t);
@@ -78,11 +93,8 @@ export function SourceView({ url, partition }: { url: string; partition: string 
         <div className="source-scroll">
           <table className="source-table" data-testid="source-text">
             <tbody>
-              {lines.slice(0, shown).map((l, i) => (
-                <tr key={i}>
-                  <td className="source-ln">{i + 1}</td>
-                  <td className="source-code">{l || ' '}</td>
-                </tr>
+              {chunks.slice(0, Math.ceil(shown / CHUNK)).map((rows, k) => (
+                <Chunk key={k} from={k * CHUNK} rows={rows} />
               ))}
             </tbody>
           </table>
