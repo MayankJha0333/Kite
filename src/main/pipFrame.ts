@@ -96,7 +96,9 @@ export function createPipFrame(deps: PipFrameDeps) {
       minimizable: false,
       maximizable: false,
       fullscreenable: false,
-      focusable: false,
+      // Takes the keyboard when clicked, so the arrows, Space, J / L and M work on the video.
+      // Chromium's video window under it never can (objcPanel.ts): focus there showed its own controls.
+      focusable: true,
       acceptFirstMouse: true, // the first click on a button works even though Kite is in the background
       skipTaskbar: true,
       show: false,

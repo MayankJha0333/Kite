@@ -419,7 +419,7 @@ test('floating video controls (design D): play/pause, minimize to the mini playe
   const frameWin = (fn: string) =>
     app.evaluate(({ BrowserWindow }, f) => {
       const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('mode=pip'))!;
-      return f === 'bounds' ? w.getBounds() : f === 'visible' ? w.isVisible() : w.isFocusable();
+      return f === 'bounds' ? w.getBounds() : f === 'visible' ? w.isVisible() : f === 'focused' ? w.isFocused() : w.isFocusable();
     }, fn);
 
   // Pop it out by switching tabs.
@@ -431,9 +431,11 @@ test('floating video controls (design D): play/pause, minimize to the mini playe
   await expect.poll(() => app.windows().some((p) => p.url().includes('mode=pip'))).toBe(true);
   const frame = app.windows().find((p) => p.url().includes('mode=pip'))!;
   await frame.waitForSelector('[data-testid=pip-frame][data-mode=full]');
-  // Covers the video window exactly (Kite does the resizing), never takes focus.
+  // Covers the video window exactly (Kite does the resizing). It takes the keyboard when clicked
+  // (the video's keys), but appearing never takes focus.
   expect(await frameWin('bounds')).toMatchObject({ x: 200, y: 200, width: 480, height: 270 });
-  expect(await frameWin('focusable')).toBe(false);
+  expect(await frameWin('focusable')).toBe(true);
+  expect(await frameWin('focused')).toBe(false);
   // It reads the real video: this test video is a live stream, so "Live" and no slider.
   await expect(frame.getByText('Live')).toBeAttached({ timeout: 5000 });
 

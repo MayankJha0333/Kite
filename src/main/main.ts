@@ -192,7 +192,7 @@ function setupFeatures() {
     ask: () => prefs.askWhereToSave,
     connections: () => prefs.downloadConnections,
     session: (partition) => ensureJar(partition),
-    window: () => BrowserWindow.getFocusedWindow() ?? mainWindow,
+    window: () => focusedAppWindow(),
     onChange: (list) => toMain('downloads-state', list),
     onDone: (entry) => {
       toMain('download-done', entry);
@@ -509,6 +509,12 @@ function createMainWindow(): BrowserWindow {
 
 function isKiteWindow(w: BrowserWindow) {
   return w === mainWindow || littleWindows.has(w);
+}
+
+/** The focused Kite window for menus and dialogs: the floating video's controls take the keyboard, but never these. */
+function focusedAppWindow(): BrowserWindow | null {
+  const w = BrowserWindow.getFocusedWindow();
+  return w && !pipFrame.isFrameWindow(w) ? w : mainWindow;
 }
 
 // ---- Picture-in-picture -------------------------------------------------------
@@ -1296,7 +1302,7 @@ function setupVault() {
   // The throwaway key is for the test suite only: a released app keeps using the Keychain whatever its environment says.
   const testKey = !!process.env.KITE_TEST && !app.isPackaged;
   vault = new Vault({ storage: new Storage(app.getPath('userData'), 'passwords.json'), cipher: testKey ? createTestCipher() : keychainCipher });
-  const parent = () => BrowserWindow.getFocusedWindow() ?? mainWindow;
+  const parent = () => focusedAppWindow();
   passwords = setupPasswords({
     vault,
     authenticate: askMacOwner,
@@ -1890,7 +1896,7 @@ function setupIpc() {
  */
 function buildAppMenu() {
   const send = (action: string) => () => {
-    const w = BrowserWindow.getFocusedWindow() ?? mainWindow;
+    const w = focusedAppWindow();
     if (w) sendShortcut(w.webContents, action);
   };
   const keyOf = (action: string): Partial<Electron.MenuItemConstructorOptions> => {
@@ -1903,7 +1909,7 @@ function buildAppMenu() {
   const sep = (): Electron.MenuItemConstructorOptions => ({ type: 'separator' });
   /** Developer Tools for the page on screen (so a devtools extension's panels, like React's, load with it). */
   const pageDevTools = () => {
-    const host = BrowserWindow.getFocusedWindow() ?? mainWindow;
+    const host = focusedAppWindow();
     const shown = host === mainWindow && activeTabId() ? allWebContents.fromId(activeTabId()) : null;
     // Failing that, the page shown in the focused window: the most recently focused webview it hosts.
     const inWindow = host ? [...pages].filter(([, p]) => p.host === host.webContents).map(([id]) => allWebContents.fromId(id)).filter((w): w is WebContents => !!w && !w.isDestroyed()) : [];
