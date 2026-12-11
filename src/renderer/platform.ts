@@ -46,6 +46,8 @@ export interface TestHooks {
   exported: { name: string; text: string }[];
   arcFileText: string | null;
   now: number | null;
+  /** How long a simulated page takes to load (ms), so a test can see a page snapshot cover it. */
+  loadDelayMs: number;
   /** Simulate switching to another app (false) and back (true). */
   windowFocus(focused: boolean): void;
   /** Floating-video controls: buttons clicked, media commands, drags, and pushing its state. */
@@ -152,6 +154,7 @@ function makeWebBridge(): KiteBridge {
     exported: [],
     arcFileText: null,
     now: null,
+    loadDelayMs: 0,
     windowFocus: (f) => void windowFocus(f),
     pipFrameActions: [],
     pipFrameMedia: [],

@@ -8,6 +8,8 @@ import { registerSurface, type SurfaceHandle } from '../surfaces';
 import { fakeFavicon, fakePageHtml, fakeTitle } from '../fakePage';
 import { DEFAULT_PARTITION } from '@shared/profiles';
 import { PAGE_GONE } from '@shared/shields';
+import { SNAPSHOT_WIDTH, emptyTrail, trailCommit, trailTarget } from '@shared/snapshots';
+import { usePageSnapshots } from '../pageSnapshot';
 
 export interface SurfaceEvents {
   onNavigate(url: string): void;
@@ -38,6 +40,8 @@ interface Props extends SurfaceEvents {
   partition?: string;
   /** The colour scheme the page sees (its Space's, when the Space is always light or dark); null follows the system. */
   scheme?: 'light' | 'dark' | null;
+  /** Keep pictures of this page to cover it when it comes back (Back, Forward, waking). Off for Claude's Space and for pages that are not tabs. */
+  snapshots?: boolean;
 }
 
 /** A load shorter than this shows no string at all: nothing flashes for an instant page. */
@@ -107,7 +111,7 @@ export function WebSurface(props: Props) {
   return isElectron ? <ElectronSurface {...props} /> : <SimulatedSurface {...props} />;
 }
 
-function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITION, scheme = null, ...ev }: Props) {
+function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITION, scheme = null, snapshots = false, ...ev }: Props) {
   const readyId = useRef<number | null>(null);
   const schemeRef = useRef(scheme);
   schemeRef.current = scheme;
@@ -115,10 +119,36 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
   const evRef = useRef(ev);
   evRef.current = ev;
   const src = useRef(initialUrl);
+  const layer = usePageSnapshots(id, snapshots, visible, initialUrl);
+  const layerRef = useRef(layer);
+  layerRef.current = layer;
 
   useEffect(() => {
     const wv = ref.current!;
     let wcId: number | null = null;
+    // The pages this webview has been to, to know what Back and Forward will land on.
+    let trail = emptyTrail();
+    let step: -1 | 0 | 1 = 0;
+    // A small JPEG of what the page shows now (the webview draws it; nothing is read from the page).
+    const grab = async (): Promise<string | null> => {
+      const img = await wv.capturePage();
+      if (!img || img.isEmpty()) return null;
+      const small = img.getSize().width > SNAPSHOT_WIDTH ? img.resize({ width: SNAPSHOT_WIDTH, quality: 'good' }) : img;
+      return `data:image/jpeg;base64,${small.toJPEG(62).toString('base64')}`;
+    };
+    const snap = () => {
+      try {
+        layerRef.current.remember(grab, wv.getURL());
+      } catch {
+        /* not ready yet */
+      }
+    };
+    const go = (to: -1 | 1) => {
+      const target = trailTarget(trail, to);
+      snap();
+      step = to;
+      if (target) layerRef.current.cover(target);
+    };
     let zoom = 0;
     const nav = () => {
       try {
@@ -128,9 +158,20 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
       }
     };
     const handle: SurfaceHandle = {
-      load: (url) => void wv.loadURL(url).catch(() => undefined),
-      back: () => wv.canGoBack() && wv.goBack(),
-      forward: () => wv.canGoForward() && wv.goForward(),
+      load: (url) => {
+        snap();
+        void wv.loadURL(url).catch(() => undefined);
+      },
+      back: () => {
+        if (!wv.canGoBack()) return;
+        go(-1);
+        wv.goBack();
+      },
+      forward: () => {
+        if (!wv.canGoForward()) return;
+        go(1);
+        wv.goForward();
+      },
       reload: () => wv.reload(),
       hardReload: () => wv.reloadIgnoringCache(),
       stop: () => wv.stop(),
@@ -155,6 +196,7 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
         if (wcId !== null) await bridge.pipExit(wcId);
       },
       setMuted: (m) => wv.setAudioMuted(m),
+      snapshot: snap,
     };
     const unregister = registerSurface(id, handle);
     const onReady = () => {
@@ -164,13 +206,21 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
       bridge.setPageScheme(wcId, schemeRef.current);
       nav();
       evRef.current.onReady(handle, wv.getURL());
+      layerRef.current.ready();
     };
     const onNavigate = (e: Electron.DidNavigateEvent) => {
+      trail = trailCommit(trail, e.url, step);
+      step = 0;
+      layerRef.current.committed(e.url);
       evRef.current.onNavigate(e.url);
       nav();
     };
     const onInPage = (e: Electron.DidNavigateInPageEvent) => {
       if (e.isMainFrame) {
+        trail = trailCommit(trail, e.url, step);
+        step = 0;
+        layerRef.current.committed(e.url);
+        layerRef.current.ready(true);
         evRef.current.onNavigate(e.url);
         nav();
       }
@@ -183,11 +233,16 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
       if (e.isMainFrame && e.errorCode !== -3) evRef.current.onFail?.({ code: e.errorCode, desc: e.errorDescription, url: e.validatedURL });
     };
     const onStartNav = (e: Electron.DidStartNavigationEvent) => {
-      if (e.isMainFrame && !e.isInPlace) evRef.current.onFail?.(null);
+      if (!e.isMainFrame || e.isInPlace) return;
+      evRef.current.onFail?.(null);
+      // The page being left is still on screen: picture it for the way back.
+      snap();
     };
     const onStop = () => {
       evRef.current.onLoading(false);
       nav();
+      layerRef.current.ready(true);
+      layerRef.current.settled(grab, () => wv.getURL());
     };
     const onConsole = (e: Electron.ConsoleMessageEvent) => {
       const m = parseLinkMessage(e.message, NONCE);
@@ -258,39 +313,54 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
   }, [scheme]);
 
   return (
-    <webview
-      ref={ref as never}
-      className="surface"
-      data-testid={`surface-${id}`}
-      data-tab={id}
-      data-visible={visible ? 'true' : 'false'}
-      src={src.current}
-      partition={partition}
-      allowpopups={'true' as never}
-      webpreferences="contextIsolation=yes, sandbox=yes"
-    />
+    <>
+      <webview
+        ref={ref as never}
+        className="surface"
+        data-testid={`surface-${id}`}
+        data-tab={id}
+        data-visible={visible ? 'true' : 'false'}
+        src={src.current}
+        partition={partition}
+        allowpopups={'true' as never}
+        webpreferences="contextIsolation=yes, sandbox=yes"
+      />
+      {layer.node}
+    </>
   );
 }
 
 /** Test mode: a generated page in an iframe that behaves like a small website. */
-function SimulatedSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITION, scheme: _scheme, ...ev }: Props) {
+function SimulatedSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITION, scheme: _scheme, snapshots = false, ...ev }: Props) {
   const ref = useRef<HTMLIFrameElement | null>(null);
   const evRef = useRef(ev);
   evRef.current = ev;
   const hist = useRef<{ stack: string[]; i: number }>({ stack: [initialUrl], i: 0 });
   const css = useRef(new Map<string, HTMLStyleElement>());
+  const layer = usePageSnapshots(id, snapshots, visible, initialUrl);
+  const layerRef = useRef(layer);
+  layerRef.current = layer;
 
   useEffect(() => {
     const frame = ref.current!;
     let seq = 0;
+    let loadTimer: ReturnType<typeof setTimeout> | undefined;
     const current = () => hist.current.stack[hist.current.i];
+    // A stand-in picture: a tiny SVG naming the page, so tests can tell which page it shows.
+    const grab = async () => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="40"><text x="2" y="20">${current()}</text></svg>`)}`;
+    const snap = () => layerRef.current.remember(grab, current());
     const report = () => evRef.current.onNav(hist.current.i > 0, hist.current.i < hist.current.stack.length - 1);
     const render = () => {
       evRef.current.onLoading(true);
       css.current.clear();
-      frame.srcdoc = fakePageHtml(current());
+      clearTimeout(loadTimer);
+      const html = fakePageHtml(current());
+      const delay = window.__kiteTest?.loadDelayMs ?? 0;
+      if (delay > 0) loadTimer = setTimeout(() => (frame.srcdoc = html), delay);
+      else frame.srcdoc = html;
     };
     const go = (url: string) => {
+      snap();
       const h = hist.current;
       h.stack = [...h.stack.slice(0, h.i + 1), url];
       h.i = h.stack.length - 1;
@@ -300,13 +370,17 @@ function SimulatedSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITI
       load: (url) => go(url),
       back: () => {
         if (hist.current.i > 0) {
+          snap();
           hist.current.i--;
+          layerRef.current.cover(current());
           render();
         }
       },
       forward: () => {
         if (hist.current.i < hist.current.stack.length - 1) {
+          snap();
           hist.current.i++;
+          layerRef.current.cover(current());
           render();
         }
       },
@@ -382,6 +456,7 @@ function SimulatedSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITI
         const doc = frame.contentDocument;
         if (doc) doc.body.dataset.muted = m ? '1' : '0';
       },
+      snapshot: snap,
     };
     const unregister = registerSurface(id, handle);
     const onLoad = () => {
@@ -428,11 +503,15 @@ function SimulatedSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITI
       evRef.current.onFavicon(fakeFavicon(url));
       evRef.current.onLoading(false);
       report();
+      layerRef.current.committed(url);
       evRef.current.onReady(handle, url);
+      layerRef.current.ready();
+      layerRef.current.settled(grab, current);
     };
     frame.addEventListener('load', onLoad);
     render();
     return () => {
+      clearTimeout(loadTimer);
       unregister();
       evRef.current.onLoading(false);
       frame.removeEventListener('load', onLoad);
@@ -440,14 +519,17 @@ function SimulatedSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITI
   }, [id]);
 
   return (
-    <iframe
-      ref={ref}
-      className="surface"
-      title={`page-${id}`}
-      data-testid={`surface-${id}`}
-      data-visible={visible ? 'true' : 'false'}
-      data-partition={partition}
-      sandbox="allow-same-origin allow-scripts"
-    />
+    <>
+      <iframe
+        ref={ref}
+        className="surface"
+        title={`page-${id}`}
+        data-testid={`surface-${id}`}
+        data-visible={visible ? 'true' : 'false'}
+        data-partition={partition}
+        sandbox="allow-same-origin allow-scripts"
+      />
+      {layer.node}
+    </>
   );
 }
