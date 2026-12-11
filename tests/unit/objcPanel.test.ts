@@ -62,6 +62,7 @@ describeWithObjc('floating video window hooks (Objective-C runtime)', () => {
   add(NSWin, 'setCollectionBehavior:', (s: number, _c: number, v: number) => void (st(Number(s)).behavior = Number(v)), T.SetU, 'v@:Q');
   add(NSWin, 'styleMask', () => 32776, T.GetU, 'Q@:');
   add(NSWin, '_isNonactivatingPanel', () => false, T.GetB, 'c@:');
+  add(NSWin, 'canBecomeKeyWindow', () => true, T.GetB, 'c@:');
   add(NSWin, '_setPreventsActivation:', (s: number, _c: number, v: boolean) => void (st(Number(s)).prevents = !!v), T.SetB, 'v@:c');
   add(NSWin, 'setHidesOnDeactivate:', (s: number, _c: number, v: boolean) => void (st(Number(s)).hides = !!v), T.SetB, 'v@:c');
   regPair(NSWin);
@@ -99,6 +100,7 @@ describeWithObjc('floating video window hooks (Objective-C runtime)', () => {
   });
   const nonAct = (o: number) => !!call(o, '_isNonactivatingPanel', T.GetB);
   const mask = (o: number) => Number(call(o, 'styleMask', T.GetU));
+  const canKey = (o: number) => !!call(o, 'canBecomeKeyWindow', T.GetB);
   const behavior = (o: number) => Number(call(o, 'collectionBehavior', T.GetU));
   /** What Chromium does when it builds its floating video window, before showing it. */
   const chromiumSetsUp = (o: number, order: 'behavior-first' | 'level-first') => {
@@ -126,6 +128,7 @@ describeWithObjc('floating video window hooks (Objective-C runtime)', () => {
       expect(behavior(w)).toBe(1 | 4 | 32 | NS.FullScreenAuxiliary); // over full-screen apps
       expect(st(w).prevents).toBe(true); // clicking it doesn't bring Kite forward
       expect(st(w).hides).toBe(false);
+      expect(canKey(w)).toBe(false); // focus would bring up Chromium's own controls
       expect(String(className(w))).toBe('NSKVONotifying_NativeWidgetMacFramelessNSWindow'); // class never swapped
     }
   });
@@ -151,6 +154,8 @@ describeWithObjc('floating video window hooks (Objective-C runtime)', () => {
     call(menu, 'setCollectionBehavior:', T.SetU, 2);
     expect(isPanel(menu)).toBe(false);
     expect(nonAct(menu)).toBe(false);
+    expect(canKey(menu)).toBe(true);
+    expect(canKey(kite)).toBe(true);
     expect(mask(menu)).toBe(32776);
   });
 
