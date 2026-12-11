@@ -65,6 +65,15 @@ describe('pop-out script inside the page', () => {
     expect(lastWindow.__kitePipVideo).toBe(big); // remembered for the floating controls and mini player
   });
 
+  it('pops out a video whose site turned picture-in-picture off', async () => {
+    const v = video({ disablePictureInPicture: true });
+    v.requestPictureInPicture = async () => {
+      if (v.disablePictureInPicture) throw Object.assign(new Error('disabled'), { name: 'InvalidStateError' });
+    };
+    expect(await runEnter(page([v]))).toBe('ok');
+    expect(v.disablePictureInPicture).toBe(false);
+  });
+
   it('a playing video that is still loading (buffering) can pop out', async () => {
     expect(await runEnter(page([video({ readyState: 1 })]))).toBe('ok');
     expect(await runEnter(page([video({ readyState: 0 })]))).toMatch(/^skipped/);

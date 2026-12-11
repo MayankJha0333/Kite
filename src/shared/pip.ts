@@ -65,7 +65,7 @@ export const PIP_ENTER_SCRIPT = `(async () => {
   if (document.pictureInPictureElement) return 'already';
   const all = Array.from(document.querySelectorAll('video'));
   if (!all.length) return 'none';
-  const usable = (v) => !v.ended && v.readyState >= 1 && v.videoWidth > 0 && !v.disablePictureInPicture &&
+  const usable = (v) => !v.ended && v.readyState >= 1 && v.videoWidth > 0 &&
     ((!v.muted && v.volume > 0) || v.clientWidth >= 480);
   // Stopped a split second ago (the switch itself paused it, whatever the cause), or
   // stopped in the last two seconds without a click or key from you.
@@ -78,6 +78,8 @@ export const PIP_ENTER_SCRIPT = `(async () => {
   if (!vids.length) { vids = all.filter((v) => justStopped(v) && usable(v)).sort(bySize); resume = vids.length > 0; }
   if (!vids.length) return 'skipped ' + all.map((v) => (v.paused ? (v.__kiteUserPause ? 'paused-by-you' : 'paused') : 'playing') + '/' + v.readyState + '/' + v.clientWidth + (v.muted ? '/muted' : '')).join(',');
   try {
+    // A site's "no picture-in-picture" flag doesn't stop you (as with Chrome's own Picture-in-Picture extension).
+    vids[0].disablePictureInPicture = false;
     await vids[0].requestPictureInPicture();
     window.__kitePipVideo = vids[0]; // remembered for the floating controls and the mini player
     if (resume) { try { await vids[0].play(); } catch (e) {} return 'ok (resumed)'; }
@@ -184,7 +186,7 @@ export const PIP_REENTER_SCRIPT = `(async () => {
   const v = ${PIP_VIDEO};
   if (!v) return 'none';
   if (document.pictureInPictureElement === v) return 'already';
-  try { await v.requestPictureInPicture(); return 'ok'; } catch (e) { return 'error ' + (e && e.message); }
+  try { v.disablePictureInPicture = false; await v.requestPictureInPicture(); return 'ok'; } catch (e) { return 'error ' + (e && e.message); }
 })()`;
 
 /** Minimize → mini player: leave the floating window but keep playing in the tab. */

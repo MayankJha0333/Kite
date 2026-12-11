@@ -75,7 +75,16 @@ export function Stage() {
   }, [active]);
 
   // Pages that should be on screen must be mounted even if not yet in the loaded list.
-  const mounted = useMemo(() => Array.from(new Set([...loaded, ...Object.keys(rects)])).filter((id) => items[id]?.kind === 'tab'), [loaded, rects, items]);
+  // Each keeps its place among them: `loaded` puts the tab you open last, and React moves an
+  // element it reorders. A moved <webview> starts over, so the tab you came back to lost its Back history.
+  const order = useRef<ID[]>([]);
+  const mounted = useMemo(() => {
+    const want = new Set([...loaded, ...Object.keys(rects)].filter((id) => items[id]?.kind === 'tab'));
+    const kept = order.current.filter((id) => want.has(id));
+    for (const id of want) if (!kept.includes(id)) kept.push(id);
+    order.current = kept;
+    return kept;
+  }, [loaded, rects, items]);
 
   return (
     <main className="stage" data-testid="stage">

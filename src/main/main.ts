@@ -2201,6 +2201,10 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
+    // Look addresses up through macOS, like Safari, not Chromium's own DNS client and its
+    // automatic DNS-over-HTTPS: those keep their own copy of the network's DNS settings,
+    // which lagged after a VPN was turned off (sites failed with "not found" for a while).
+    app.configureHostResolver({ enableBuiltInResolver: false, secureDnsMode: 'off' });
     storage = new Storage(app.getPath('userData'));
     try {
       storage.snapshot(); // a dated copy per day, kept for a week
