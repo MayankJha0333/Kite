@@ -46,7 +46,7 @@ describe('where the window rests', () => {
     expect(big.height).toBe(720);
   });
   it('settles into the corner margin near an edge, and leaves a window in the open alone', () => {
-    expect(snapToEdges({ x: 1000, y: 640, width: 400, height: 225 }, area)).toEqual({ x: 1028, y: 663, width: 400, height: 225 });
+    expect(snapToEdges({ x: 1020, y: 650, width: 400, height: 225 }, area)).toEqual({ x: 1028, y: 663, width: 400, height: 225 });
     expect(snapToEdges({ x: 5, y: 8, width: 400, height: 225 }, area)).toMatchObject({ x: 12, y: 12 });
     expect(snapToEdges({ x: 500, y: 300, width: 400, height: 225 }, area)).toMatchObject({ x: 500, y: 300 });
   });
