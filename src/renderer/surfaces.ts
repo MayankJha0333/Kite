@@ -27,6 +27,8 @@ export interface SurfaceHandle {
   popOutVideo(): Promise<boolean>;
   returnVideo(): Promise<void>;
   setMuted(muted: boolean): void;
+  /** Take a picture of the page as it is now, for the cover shown when it comes back (pageSnapshot.tsx). */
+  snapshot(): void;
 }
 
 const surfaces = new Map<ID, SurfaceHandle>();

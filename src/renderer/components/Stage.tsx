@@ -243,6 +243,7 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
         key={partition}
         partition={partition}
         scheme={scheme}
+        snapshots={!claude}
         id={id}
         initialUrl={item.url}
         visible={visible}

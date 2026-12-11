@@ -69,11 +69,17 @@ export function preconnectSoon(target: string | null) {
 }
 
 /** Warm a tab's site when the pointer reaches it, if its page isn't loaded (asleep, or never opened this run). */
+let warmTimer: ReturnType<typeof setTimeout> | null = null;
 export function warmTab(id: ID) {
-  const s = getS();
-  const it = s.items[id];
-  if (it?.kind !== 'tab' || !/^https?:\/\//i.test(it.url) || getUi().loaded.includes(id)) return;
-  bridge.preconnect(it.url, partitionForTab(s, id));
+  // Only a pointer that rests on the row warms it, not one sweeping across the list.
+  if (warmTimer) clearTimeout(warmTimer);
+  warmTimer = setTimeout(() => {
+    warmTimer = null;
+    const s = getS();
+    const it = s.items[id];
+    if (it?.kind !== 'tab' || !/^https?:\/\//i.test(it.url) || getUi().loaded.includes(id)) return;
+    bridge.preconnect(it.url, partitionForTab(s, id));
+  }, 120);
 }
 
 /** A few seconds after launch: open connections to this Space's pinned and favourite sites, so the first click on each is quick. */
@@ -186,6 +192,9 @@ export function selectItem(id: ID, opts?: { keepSettings?: boolean }) {
   // but switching Space does not, so you can style each Space from Settings.
   const p = useKite.getState().ui.panel;
   if (!opts?.keepSettings && (p === 'settings' || p === 'shortcuts')) setUi({ panel: null, panelArg: undefined });
+  // The page being left is still drawn: picture it now, for when this tab is opened again.
+  const leaving = activeId();
+  if (leaving && leaving !== id) surface(leaving)?.snapshot();
   act((d) => ops.select(d, id, now()));
   const it = getS().items[id];
   if (it?.kind === 'tab') markLoaded(id);
