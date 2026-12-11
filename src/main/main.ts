@@ -547,7 +547,7 @@ const pipFrame = createPipFrame({
     if (!pip) return null;
     const wc = allWebContents.fromId(pip.wcId);
     if (!wc || wc.isDestroyed()) return null;
-    const m = (await runInPipPage(MEDIA_STATE_SCRIPT, false)) as { t: number; d: number; paused: boolean; muted?: boolean; pip: boolean } | null;
+    const m = (await runInPipPage(MEDIA_STATE_SCRIPT, false)) as { t: number; d: number; paused: boolean; muted?: boolean; rate?: number; volume?: number; ended?: boolean; waiting?: boolean; pip: boolean } | null;
     if (!m) return null;
     let host = '';
     try {
@@ -566,6 +566,22 @@ const pipFrame = createPipFrame({
     const t = await runInPipPage(PIP_THUMB_SCRIPT, false);
     return isThumb(t) ? t : null;
   },
+  memory: {
+    load: () => {
+      try {
+        return JSON.parse(readFileSync(join(app.getPath('userData'), 'pip-frame.json'), 'utf8')) as Record<string, unknown>;
+      } catch {
+        return {};
+      }
+    },
+    save: (v) => {
+      try {
+        writeFileSync(join(app.getPath('userData'), 'pip-frame.json'), JSON.stringify(v));
+      } catch {
+        /* the spot just isn't remembered */
+      }
+    },
+  },
   native: {
     find: () => findPipWindow(debugLog),
     setFrame: (addr, f, animate) => setPipWindowFrame(debugLog, addr, f, animate),
@@ -575,6 +591,8 @@ const pipFrame = createPipFrame({
     round: (addr, r) => roundPipWindowIfSafe(debugLog, addr, r),
   },
 });
+/** Speed picked in the floating window this session (null: never changed). */
+let pipSessionRate: number | null = null;
 /** The page whose video is floating right now (however it got there). */
 let currentPip: { wcId: number; tabId: string; host: WebContents } | null = null;
 
@@ -619,6 +637,8 @@ async function enterPip(wcId: number): Promise<string> {
       if (pipPopped(st)) {
         const page = pages.get(wcId);
         if (page) currentPip = { wcId, tabId: page.tabId, host: page.host };
+        // The speed you chose in the floating window carries to the next video that floats this session.
+        if (pipSessionRate !== null) void runInPipPage(pipMediaScript({ cmd: 'rate', rate: pipSessionRate }), true);
         if (isMac) {
           // Keep the video on top of every app and desktop, even full-screen ones,
           // and put Kite's frame (border + buttons) around it.
@@ -1705,13 +1725,14 @@ function setupIpc() {
   on('pip-frame:media', (e, cmd: unknown) => {
     if (!pipFrame.isFrameWindow(BrowserWindow.fromWebContents(e.sender)) || !isPipMediaCommand(cmd)) return;
     if (cmd.cmd === 'mute') return void toggleFloatingMute().then(() => pipFrame.refresh());
+    if (cmd.cmd === 'rate') pipSessionRate = cmd.rate;
     void runInPipPage(pipMediaScript(cmd), true).then(() => pipFrame.refresh());
   });
   // Drag on the video: move the floating window; drag an edge or corner: resize it.
   on('pip-frame:drag', (e, phase: unknown, edge: unknown) => {
     if (!pipFrame.isFrameWindow(BrowserWindow.fromWebContents(e.sender))) return;
     if (phase === 'start') pipFrame.startDrag(RESIZE_EDGES.includes(edge as ResizeEdge) ? (edge as ResizeEdge) : 'move');
-    else pipFrame.endDrag();
+    else pipFrame.releaseDrag();
   });
   on('pip-frame:action', (e, action: PipFrameAction) => {
     if (!pipFrame.isFrameWindow(BrowserWindow.fromWebContents(e.sender)) || !PIP_FRAME_ACTIONS.includes(action)) return;

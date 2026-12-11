@@ -2,6 +2,7 @@
 // (you switch tabs or switch to another app), it pops out into a floating
 // window you can move anywhere; when you come back, it returns to the page.
 
+import { isRate } from './pipControls';
 import type { ID } from './types';
 
 export interface PipSettings {
@@ -123,11 +124,21 @@ const PIP_VIDEO = `(document.pictureInPictureElement || (window.__kitePipVideo &
 export const MEDIA_STATE_SCRIPT = `(() => {
   const v = ${PIP_VIDEO};
   if (!v) return null;
-  return { t: v.currentTime || 0, d: Number.isFinite(v.duration) ? v.duration : 0, paused: !!v.paused, muted: !!v.muted || v.volume === 0, pip: document.pictureInPictureElement === v };
+  return { t: v.currentTime || 0, d: Number.isFinite(v.duration) ? v.duration : 0, paused: !!v.paused, muted: !!v.muted || v.volume === 0, pip: document.pictureInPictureElement === v,
+    rate: v.playbackRate || 1, volume: v.volume, ended: !!v.ended, waiting: !v.paused && !v.ended && v.readyState < 3 };
 })()`;
 
 /** Commands from the floating video's buttons. 'mute' mutes or unmutes the video's whole tab, as Arc does. */
-export type PipMediaCommand = { cmd: 'toggle' } | { cmd: 'play' } | { cmd: 'pause' } | { cmd: 'seek'; t: number } | { cmd: 'skip'; by: number } | { cmd: 'mute' };
+export type PipMediaCommand =
+  | { cmd: 'toggle' }
+  | { cmd: 'play' }
+  | { cmd: 'pause' }
+  | { cmd: 'seek'; t: number }
+  | { cmd: 'skip'; by: number }
+  | { cmd: 'mute' }
+  | { cmd: 'rate'; rate: number }
+  | { cmd: 'volume'; by: number }
+  | { cmd: 'replay' };
 /** The commands that run inside the page (mute is done on the tab, by the main process). */
 export type PipPlaybackCommand = Exclude<PipMediaCommand, { cmd: 'mute' }>;
 
@@ -136,6 +147,9 @@ export function isPipMediaCommand(c: unknown): c is PipMediaCommand {
   if (!c || typeof c !== 'object') return false;
   const o = c as Record<string, unknown>;
   if (o.cmd === 'toggle' || o.cmd === 'play' || o.cmd === 'pause' || o.cmd === 'mute') return true;
+  if (o.cmd === 'replay') return true;
+  if (o.cmd === 'rate') return isRate(o.rate);
+  if (o.cmd === 'volume') return typeof o.by === 'number' && Number.isFinite(o.by) && Math.abs(o.by) <= 1;
   if (o.cmd === 'seek') return typeof o.t === 'number' && Number.isFinite(o.t) && o.t >= 0;
   if (o.cmd === 'skip') return typeof o.by === 'number' && Number.isFinite(o.by) && Math.abs(o.by) <= 600;
   return false;
@@ -150,7 +164,13 @@ export function pipMediaScript(c: PipPlaybackCommand): string {
         ? `await v.play();`
         : c.cmd === 'pause'
           ? `v.pause();`
-          : c.cmd === 'seek'
+          : c.cmd === 'replay'
+            ? `v.currentTime = 0; await v.play();`
+            : c.cmd === 'rate'
+              ? `v.playbackRate = ${Number(c.rate)};`
+              : c.cmd === 'volume'
+                ? `if (${Number(c.by)} > 0) v.muted = false; v.volume = Math.max(0, Math.min(1, Math.round(((v.volume || 0) + (${Number(c.by)})) * 100) / 100));`
+                : c.cmd === 'seek'
             ? `v.currentTime = Math.min(${Number(c.t)}, Number.isFinite(v.duration) ? v.duration : ${Number(c.t)});`
             : `v.currentTime = Math.max(0, Math.min((v.currentTime || 0) + (${Number(c.by)}), Number.isFinite(v.duration) ? v.duration : Infinity));`;
   return `(async () => { const v = ${PIP_VIDEO}; if (!v) return false; try { ${body} } catch (e) {} return true; })()`;

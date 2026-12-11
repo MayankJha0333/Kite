@@ -9,6 +9,7 @@
 // The video window itself is found and moved through macWindows.ts (macOS only).
 
 import { BrowserWindow, screen } from 'electron';
+import { clampToArea, isRememberedFrame, rememberFrame, restoreFrame, snapToEdges, type RememberedFrame } from '../shared/pipControls';
 import { dragTo, fromCocoa, miniBounds, resizeTo, toCocoa, VIDEO_RADIUS, type PipFrameMode, type PipFrameState, type Rect, type ResizeEdge } from '../shared/pipFrame';
 
 export interface PipMediaInfo {
@@ -16,6 +17,10 @@ export interface PipMediaInfo {
   d: number;
   paused: boolean;
   muted?: boolean;
+  rate?: number;
+  volume?: number;
+  ended?: boolean;
+  waiting?: boolean;
   pip: boolean;
 }
 
@@ -29,6 +34,8 @@ export interface PipFrameDeps {
   thumb(): Promise<string | null>;
   /** Kite's Reduce Motion switch, motion speed and the combined scale of speed and feel, as saved. */
   motion(): { reduceMotion: boolean; motionSpeed: number; motionScale: number };
+  /** Where the window was left, per display (kept between runs). */
+  memory: { load(): Record<string, unknown>; save(v: Record<string, RememberedFrame>): void };
   native: {
     find(): { addr: number; frame: Rect } | null;
     setFrame(addr: number, cocoaFrame: Rect, animate: boolean): void;
@@ -60,6 +67,17 @@ export function createPipFrame(deps: PipFrameDeps) {
   /** Did the video window get rounded corners (then the shade is curved to match)? */
   let rounded = false;
   let last: PipFrameState | null = null;
+
+  const displayKey = (r: Rect) => String(screen.getDisplayMatching(r).id);
+  let remembered: Record<string, RememberedFrame> | null = null;
+  const memory = () => (remembered ??= Object.fromEntries(Object.entries(deps.memory.load()).filter(([, v]) => isRememberedFrame(v))) as Record<string, RememberedFrame>);
+
+  /** Where a new video window should sit: where you left it on that screen, if it fits; otherwise where it opened. */
+  function restored(opened: Rect): Rect {
+    const display = screen.getDisplayMatching(opened);
+    const m = memory()[String(display.id)];
+    return m ? restoreFrame(m, opened.height / Math.max(1, opened.width), display.workArea) : opened;
+  }
 
   const mainScreenHeight = () => screen.getPrimaryDisplay().bounds.height;
   /** Where the mouse is (tests swap in a pretend mouse to drive the same drag code). */
@@ -114,7 +132,7 @@ export function createPipFrame(deps: PipFrameDeps) {
       return;
     }
     missing = 0;
-    send({ mode: mode === 'mini' ? 'mini' : 'full', t: m.t, d: m.d, paused: m.paused, muted: !!m.muted, title: m.title, host: m.host, thumb, rounded, ...deps.motion() });
+    send({ mode: mode === 'mini' ? 'mini' : 'full', t: m.t, d: m.d, paused: m.paused, muted: !!m.muted, rate: m.rate, volume: m.volume, ended: m.ended, waiting: m.waiting, title: m.title, host: m.host, thumb, rounded, ...deps.motion() });
   }
 
   async function pollThumb() {
@@ -141,7 +159,16 @@ export function createPipFrame(deps: PipFrameDeps) {
 
   /** Put the controls over the video window at `cocoaFrame`. */
   function place(addr: number, cocoaFrame: Rect) {
-    const outer = fromCocoa(cocoaFrame, mainScreenHeight());
+    let outer = fromCocoa(cocoaFrame, mainScreenHeight());
+    if (addr !== pipAddr || mode !== 'full') {
+      // A video window that just opened goes back where you last left it on this screen.
+      const back = restored(outer);
+      if (!same(back, outer)) {
+        deps.native.setFrame(addr, toCocoa(back, mainScreenHeight()), false);
+        outer = back;
+        deps.log(`frame: reopened where you left it (${back.x},${back.y} ${back.width}×${back.height})`);
+      }
+    }
     const inner = outer; // covers the whole video
     if (addr !== pipAddr || mode !== 'full') {
       const w = deps.native.step(
@@ -263,12 +290,29 @@ export function createPipFrame(deps: PipFrameDeps) {
     drag = null;
   }
 
+  /** You let go: a moved window settles into the edge margin near a screen edge, and the spot is remembered for this display. */
+  function releaseDrag() {
+    const d = drag;
+    endDrag();
+    if (!d || mode !== 'full' || !pipAddr || !pipBounds || same(pipBounds, d.start)) return;
+    const area = screen.getDisplayMatching(pipBounds).workArea;
+    const settled = d.kind === 'move' ? snapToEdges(pipBounds, area) : clampToArea(pipBounds, area);
+    if (!same(settled, pipBounds)) {
+      pipBounds = settled;
+      deps.native.setFrame(pipAddr, toCocoa(settled, mainScreenHeight()), false);
+      win?.setBounds(settled);
+    }
+    memory()[displayKey(settled)] = rememberFrame(settled, screen.getDisplayMatching(settled).workArea);
+    deps.memory.save(memory());
+  }
+
   return {
     showSoon,
     hide,
     toMini,
     startDrag,
     endDrag,
+    releaseDrag,
     /** Refresh the time and play state right after a button press. */
     refresh: () => void pollMedia(),
     mode: () => mode,

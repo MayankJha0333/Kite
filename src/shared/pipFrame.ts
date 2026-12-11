@@ -85,6 +85,14 @@ export interface PipFrameState {
   paused: boolean;
   /** The video's tab is muted (or the video itself is). */
   muted?: boolean;
+  /** Playback speed (1 is normal). */
+  rate?: number;
+  /** 0..1. */
+  volume?: number;
+  /** The video reached its end: show Replay rather than a black frame. */
+  ended?: boolean;
+  /** Playing but waiting for data. */
+  waiting?: boolean;
   title: string;
   host: string;
   /** Mini player: a small snapshot of the video (JPEG data URL). */

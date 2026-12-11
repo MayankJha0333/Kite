@@ -93,6 +93,10 @@ describe('controlling the floating video', () => {
       duration: 660,
       paused: false,
       isConnected: true,
+      playbackRate: 1,
+      volume: 1,
+      ended: false,
+      readyState: 4,
       play: async () => void (v.paused = false),
       pause: () => void (v.paused = true),
       requestPictureInPicture: async () => undefined,
@@ -103,7 +107,7 @@ describe('controlling the floating video', () => {
 
   it('reads where the video is', () => {
     const v = video();
-    expect(page(v).run(MEDIA_STATE_SCRIPT)).toEqual({ t: 100, d: 660, paused: false, muted: false, pip: true });
+    expect(page(v).run(MEDIA_STATE_SCRIPT)).toEqual({ t: 100, d: 660, paused: false, muted: false, pip: true, rate: 1, volume: 1, ended: false, waiting: false });
     // Muted by the page, or turned all the way down: the speaker button shows muted.
     expect(page(video({ muted: true })).run(MEDIA_STATE_SCRIPT).muted).toBe(true);
     expect(page(video({ volume: 0 })).run(MEDIA_STATE_SCRIPT).muted).toBe(true);
@@ -130,6 +134,28 @@ describe('controlling the floating video', () => {
     await p.run(pipMediaScript({ cmd: 'seek', t: 4 }));
     await p.run(pipMediaScript({ cmd: 'skip', by: -10 }));
     expect(v.currentTime).toBe(0); // not before the start
+  });
+
+  it('speed, volume and replay', async () => {
+    const v = video({ muted: true, volume: 0.5 });
+    const p = page(v);
+    await p.run(pipMediaScript({ cmd: 'rate', rate: 1.5 }));
+    expect(v.playbackRate).toBe(1.5);
+    await p.run(pipMediaScript({ cmd: 'volume', by: 0.1 }));
+    expect(v.volume).toBe(0.6);
+    expect(v.muted).toBe(false); // turning it up un-mutes the video
+    await p.run(pipMediaScript({ cmd: 'volume', by: -1 }));
+    expect(v.volume).toBe(0);
+    v.currentTime = 660;
+    v.paused = true;
+    await p.run(pipMediaScript({ cmd: 'replay' }));
+    expect(v.currentTime).toBe(0);
+    expect(v.paused).toBe(false);
+    expect(isPipMediaCommand({ cmd: 'rate', rate: 99 })).toBe(false);
+    expect(isPipMediaCommand({ cmd: 'rate', rate: 1.25 })).toBe(true);
+    expect(isPipMediaCommand({ cmd: 'volume', by: 5 })).toBe(false);
+    expect(page(video({ ended: true, paused: true })).run(MEDIA_STATE_SCRIPT)).toMatchObject({ ended: true });
+    expect(page(video({ readyState: 1 })).run(MEDIA_STATE_SCRIPT)).toMatchObject({ waiting: true });
   });
 
   it('unmuting the tab also unmutes the video if the page had silenced it', async () => {
