@@ -55,6 +55,7 @@ function buildId(): string {
 function crashGuard(name: string, what: string) {
   const file = () => join(app.getPath('userData'), name);
   let disabled: boolean | null = null;
+  let told = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let quitHooked = false;
   const clear = () => {
@@ -66,25 +67,32 @@ function crashGuard(name: string, what: string) {
       /* already gone */
     }
   };
+  /** Read the last run's marker, once, before this run leaves its own (or it would read its own as a crash). */
+  const settle = (): boolean => {
+    if (disabled !== null) return disabled;
+    disabled = false;
+    try {
+      if (existsSync(file())) {
+        if (readFileSync(file(), 'utf8') === buildId()) disabled = true;
+        else unlinkSync(file());
+      }
+    } catch {
+      /* ignore */
+    }
+    return disabled;
+  };
   return {
     /** Did this step crash Kite last time (same build)? */
     isOff(log: Log): boolean {
-      if (disabled !== null) return disabled;
-      disabled = false;
-      try {
-        if (existsSync(file())) {
-          if (readFileSync(file(), 'utf8') === buildId()) {
-            disabled = true;
-            log(`${what}: turned off — Kite closed unexpectedly while doing this last time`);
-          } else unlinkSync(file());
-        }
-      } catch {
-        /* ignore */
+      if (settle() && !told) {
+        told = true;
+        log(`${what}: turned off — Kite closed unexpectedly while doing this last time`);
       }
-      return disabled;
+      return !!disabled;
     },
     /** About to do the risky step: leave a marker that's cleared if Kite survives it. */
     arm() {
+      settle();
       if (!timer) {
         try {
           writeFileSync(file(), buildId());
@@ -322,7 +330,7 @@ export function findPipWindow(log: Log): { addr: number; frame: Rect } | null {
 
 export function setPipWindowFrame(log: Log, addr: number, cocoaFrame: Rect, animate: boolean) {
   const o = load(log);
-  if (!o) return;
+  if (!o || frameGuard.isOff(log)) return;
   try {
     frameGuard.arm();
     o.setFrame(addr, cocoaFrame, animate);
