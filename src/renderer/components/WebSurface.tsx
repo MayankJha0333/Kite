@@ -134,7 +134,15 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
       const img = await wv.capturePage();
       if (!img || img.isEmpty()) return null;
       const small = img.getSize().width > SNAPSHOT_WIDTH ? img.resize({ width: SNAPSHOT_WIDTH, quality: 'good' }) : img;
-      return `data:image/jpeg;base64,${small.toJPEG(62).toString('base64')}`;
+      // The image arrives without Buffer here: redraw the small PNG as a JPEG, a fifth of the size.
+      const png = new Image();
+      png.src = small.toDataURL();
+      await png.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = png.naturalWidth;
+      canvas.height = png.naturalHeight;
+      canvas.getContext('2d')!.drawImage(png, 0, 0);
+      return canvas.toDataURL('image/jpeg', 0.62);
     };
     const snap = () => {
       try {
