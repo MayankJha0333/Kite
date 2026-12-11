@@ -566,6 +566,22 @@ const pipFrame = createPipFrame({
     const t = await runInPipPage(PIP_THUMB_SCRIPT, false);
     return isThumb(t) ? t : null;
   },
+  memory: {
+    load: () => {
+      try {
+        return JSON.parse(readFileSync(join(app.getPath('userData'), 'pip-frame.json'), 'utf8')) as Record<string, unknown>;
+      } catch {
+        return {};
+      }
+    },
+    save: (v) => {
+      try {
+        writeFileSync(join(app.getPath('userData'), 'pip-frame.json'), JSON.stringify(v));
+      } catch {
+        /* the spot just isn't remembered */
+      }
+    },
+  },
   native: {
     find: () => findPipWindow(debugLog),
     setFrame: (addr, f, animate) => setPipWindowFrame(debugLog, addr, f, animate),
@@ -1716,7 +1732,7 @@ function setupIpc() {
   on('pip-frame:drag', (e, phase: unknown, edge: unknown) => {
     if (!pipFrame.isFrameWindow(BrowserWindow.fromWebContents(e.sender))) return;
     if (phase === 'start') pipFrame.startDrag(RESIZE_EDGES.includes(edge as ResizeEdge) ? (edge as ResizeEdge) : 'move');
-    else pipFrame.endDrag();
+    else pipFrame.releaseDrag();
   });
   on('pip-frame:action', (e, action: PipFrameAction) => {
     if (!pipFrame.isFrameWindow(BrowserWindow.fromWebContents(e.sender)) || !PIP_FRAME_ACTIONS.includes(action)) return;
