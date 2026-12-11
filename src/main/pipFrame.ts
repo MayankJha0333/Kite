@@ -16,6 +16,10 @@ export interface PipMediaInfo {
   d: number;
   paused: boolean;
   muted?: boolean;
+  rate?: number;
+  volume?: number;
+  ended?: boolean;
+  waiting?: boolean;
   pip: boolean;
 }
 
@@ -114,7 +118,7 @@ export function createPipFrame(deps: PipFrameDeps) {
       return;
     }
     missing = 0;
-    send({ mode: mode === 'mini' ? 'mini' : 'full', t: m.t, d: m.d, paused: m.paused, muted: !!m.muted, title: m.title, host: m.host, thumb, rounded, ...deps.motion() });
+    send({ mode: mode === 'mini' ? 'mini' : 'full', t: m.t, d: m.d, paused: m.paused, muted: !!m.muted, rate: m.rate, volume: m.volume, ended: m.ended, waiting: m.waiting, title: m.title, host: m.host, thumb, rounded, ...deps.motion() });
   }
 
   async function pollThumb() {

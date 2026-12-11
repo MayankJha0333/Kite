@@ -522,8 +522,77 @@ html.pip-frame-doc #root {
   box-shadow: 0 0 0 3px rgba(255, 69, 58, 0.25);
 }
 
+/* Playback speed: a small word beside the speaker, straight on the video. */
+.pipd-rate {
+  flex: none;
+  min-width: 34px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 6px;
+  background: none;
+  color: #fff;
+  font-weight: 600;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.5);
+  transition: transform calc(160ms * var(--speed, 1)) var(--ease-out);
+}
+.pipd-rate:hover {
+  transform: scale(1.08);
+}
+.pipd-rate:active {
+  transform: scale(0.94);
+}
+.pipd-play svg[data-testid='pip-replay'] {
+  width: 100%;
+  height: 100%;
+  filter: none;
+}
+
+/* Buffering: a thin ring turning in the middle, behind the controls. */
+.pipd-spinner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  filter: var(--pip-glyph-shadow);
+  pointer-events: none;
+  animation: pipd-turn calc(900ms * var(--speed, 1)) linear infinite;
+}
+@keyframes pipd-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* While buffering the spinner takes the middle; the play button steps aside unless you reach for it. */
+.pipd-spinner ~ .pipd-center {
+  opacity: 0;
+}
+
+/* A brief note for a key with no button of its own (volume, speed). */
+.pipd-hud {
+  position: absolute;
+  left: 50%;
+  top: 44px;
+  translate: -50% 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  font-weight: 600;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
 /* ---- Small videos: just the essentials (Arc's compact size class) ---- */
 .pipd[data-size='compact'] .pipd-skip,
+.pipd[data-size='compact'] .pipd-rate,
 .pipd[data-size='compact'] .pipd-total,
 .pipd[data-size='compact'] .pipd-chip-label {
   display: none;

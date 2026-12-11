@@ -11,11 +11,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowUpLeft, Maximize2, Minus, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX, X } from 'lucide-react';
 import { formatTime } from '@shared/pip';
+import { BUTTON_SKIP, clampVolume, cycleRate, formatRate, mapPipKey } from '@shared/pipControls';
 import { RESIZE_EDGES, type PipFrameState, type ResizeEdge } from '@shared/pipFrame';
 import { bridge } from './platform';
 
-/** Seconds the skip buttons and the arrow keys jump. */
-const SKIP_SECONDS = 15;
+/** Seconds the skip buttons jump (the arrow keys jump less, see pipControls). */
+const SKIP_SECONDS = BUTTON_SKIP;
 const HIDE_AFTER_MS = 2200;
 /** Below this width (or height) the controls switch to their compact layout. */
 const COMPACT = { width: 340, height: 190 } as const;
@@ -27,6 +28,9 @@ export function PipFrameApp() {
   const [scrub, setScrub] = useState<number | null>(null);
   // Keyboard focus inside the frame keeps its controls on screen, so Tab never lands on one you can't see.
   const [focusWithin, setFocusWithin] = useState(false);
+  // A brief note for a key press with no button of its own to show it (volume, speed).
+  const [hud, setHud] = useState<string | null>(null);
+  const hudTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sleepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragging = useRef(false);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -73,15 +77,23 @@ export function PipFrameApp() {
     if (cmd.cmd === 'skip') setSt((s) => ({ ...s, t: Math.max(0, Math.min(s.d || Infinity, s.t + cmd.by)) }));
     if (cmd.cmd === 'seek') setSt((s) => ({ ...s, t: cmd.t }));
     if (cmd.cmd === 'mute') setSt((s) => ({ ...s, muted: !s.muted }));
+    if (cmd.cmd === 'rate') setSt((s) => ({ ...s, rate: cmd.rate }));
+    if (cmd.cmd === 'volume') setSt((s) => ({ ...s, volume: clampVolume((s.volume ?? 1) + cmd.by), muted: false }));
+    if (cmd.cmd === 'replay') setSt((s) => ({ ...s, ended: false, paused: false, t: 0 }));
+  };
+  const note = (text: string) => {
+    setHud(text);
+    if (hudTimer.current) clearTimeout(hudTimer.current);
+    hudTimer.current = setTimeout(() => setHud(null), 1100);
   };
 
   // Kite's own Reduce Motion, speed and feel settings, which this window has no way to read itself.
   const motion = st.reduceMotion ? 'reduced' : 'full';
   const speed = { '--speed': String(st.motionScale ?? 1 / (st.motionSpeed || 1)) } as CSSProperties;
   const time = scrub ?? st.t;
-  const shown = awake || st.paused || scrub !== null || focusWithin;
-  const playLabel = st.paused ? 'Play' : 'Pause';
-  const PlayIcon = st.paused ? Play : Pause;
+  const shown = awake || st.paused || st.ended || scrub !== null || focusWithin;
+  const playLabel = st.ended ? 'Replay' : st.paused ? 'Play' : 'Pause';
+  const PlayIcon = st.ended ? RotateCcw : st.paused ? Play : Pause;
   const muteLabel = st.muted ? 'Unmute' : 'Mute';
 
   if (st.mode === 'mini') {
@@ -110,7 +122,7 @@ export function PipFrameApp() {
             </div>
           </div>
           <div className="pipm-actions">
-            <button className="pipm-play" data-testid="pip-play" aria-label={playLabel} title={playLabel} onClick={() => media({ cmd: 'toggle' })}>
+            <button className="pipm-play" data-testid="pip-play" aria-label={playLabel} title={playLabel} onClick={() => media({ cmd: st.ended ? 'replay' : 'toggle' })}>
               <PlayIcon size={14} fill="currentColor" strokeWidth={0} />
             </button>
             <button className="pipm-btn" data-testid="pip-frame-show" aria-label="Show video" title="Show video" onClick={() => bridge.pipFrameAction('show')}>
@@ -149,13 +161,15 @@ export function PipFrameApp() {
       onKeyDown={(e) => {
         const target = e.target as HTMLElement;
         if (e.metaKey || e.ctrlKey || e.altKey || target.closest('input')) return;
-        if (e.key === ' ' && !target.closest('button')) {
-          e.preventDefault();
-          media({ cmd: 'toggle' });
-        } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && st.d > 0) {
-          e.preventDefault();
-          media({ cmd: 'skip', by: e.key === 'ArrowLeft' ? -SKIP_SECONDS : SKIP_SECONDS });
-        }
+        // On a button, Space and Enter are that button's own press.
+        if (e.key === ' ' && target.closest('button')) return;
+        const a = mapPipKey(e.key, e.shiftKey, { seekable: st.d > 0, ended: !!st.ended, rate: st.rate ?? 1 });
+        if (!a) return;
+        e.preventDefault();
+        if (a.kind === 'frame') return bridge.pipFrameAction(a.action);
+        media(a.cmd);
+        if (a.cmd.cmd === 'rate') note(formatRate(a.cmd.rate));
+        if (a.cmd.cmd === 'volume') note(`Volume ${Math.round(clampVolume((st.volume ?? 1) + a.cmd.by) * 100)}%`);
       }}
       onPointerDown={(e) => {
         // Drag anywhere that isn't a control: move the video.
@@ -191,11 +205,19 @@ export function PipFrameApp() {
         </div>
       </div>
 
+      {st.waiting && !st.ended && <span className="pipd-spinner" data-testid="pip-buffering" role="status" aria-label="Buffering" />}
+      {hud && (
+        <span className="pipd-hud" data-testid="pip-hud" role="status">
+          {hud}
+        </span>
+      )}
+
       <div className="pipd-center">
         {st.d > 0 && (
           <SkipButton by={-SKIP_SECONDS} testId="pip-skip-back" label={`Back ${SKIP_SECONDS} seconds`} onSkip={() => media({ cmd: 'skip', by: -SKIP_SECONDS })} />
         )}
-        <button className="pipd-play" data-testid="pip-play" aria-label={playLabel} title={playLabel} onClick={() => media({ cmd: 'toggle' })}>
+        <button className="pipd-play" data-testid="pip-play" aria-label={playLabel} title={playLabel} onClick={() => media({ cmd: st.ended ? 'replay' : 'toggle' })}>
+          {st.ended ? <RotateCcw strokeWidth={2.25} data-testid="pip-replay" /> : (
           <svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">
             {st.paused ? (
               <path d="M20 9 L20 55 L54 32 Z" stroke="currentColor" strokeWidth="8" strokeLinejoin="round" />
@@ -206,6 +228,7 @@ export function PipFrameApp() {
               </>
             )}
           </svg>
+          )}
         </button>
         {st.d > 0 && (
           <SkipButton by={SKIP_SECONDS} testId="pip-skip-fwd" label={`Forward ${SKIP_SECONDS} seconds`} onSkip={() => media({ cmd: 'skip', by: SKIP_SECONDS })} />
@@ -218,6 +241,19 @@ export function PipFrameApp() {
         ) : (
           <span className="pipd-live">Live</span>
         )}
+        <button
+          className="pipd-rate"
+          data-testid="pip-rate"
+          aria-label={`Speed ${formatRate(st.rate ?? 1)}`}
+          title="Playback speed"
+          onClick={() => {
+            const next = cycleRate(st.rate ?? 1);
+            media({ cmd: 'rate', rate: next });
+            note(formatRate(next));
+          }}
+        >
+          {formatRate(st.rate ?? 1)}
+        </button>
         <button className="pipd-mute" data-testid="pip-mute" aria-label={muteLabel} title={muteLabel} aria-pressed={!!st.muted} onClick={() => media({ cmd: 'mute' })}>
           {st.muted ? <VolumeX size={15} strokeWidth={2.2} /> : <Volume2 size={15} strokeWidth={2.2} />}
         </button>

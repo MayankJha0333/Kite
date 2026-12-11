@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, openApp, newTab } from './fixtures';
 
 // Kite's floating video controls (laid out like Arc's) — in their own see-through window.
-const state = (page: Page, s: Partial<{ mode: 'full' | 'mini'; t: number; d: number; paused: boolean; muted: boolean; title: string; host: string; thumb: string; rounded: boolean }>) =>
+const state = (page: Page, s: Partial<{ mode: 'full' | 'mini'; t: number; d: number; paused: boolean; muted: boolean; rate: number; volume: number; ended: boolean; waiting: boolean; title: string; host: string; thumb: string; rounded: boolean }>) =>
   page.evaluate((v) => window.__kiteTest!.pipFrameState({ mode: 'full', t: 252, d: 660, paused: false, title: 'A video', host: 'youtube.com', ...v }), s);
 const hooks = (page: Page) => page.evaluate(() => ({ actions: window.__kiteTest!.pipFrameActions, media: window.__kiteTest!.pipFrameMedia, drags: window.__kiteTest!.pipFrameDrags }));
 
@@ -35,11 +35,69 @@ test.describe('floating video controls (Arc layout)', () => {
     await page.keyboard.press('Space');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowLeft');
-    expect((await hooks(page)).media).toEqual([{ cmd: 'toggle' }, { cmd: 'skip', by: 15 }, { cmd: 'skip', by: -15 }]);
+    expect((await hooks(page)).media).toEqual([{ cmd: 'toggle' }, { cmd: 'skip', by: 5 }, { cmd: 'skip', by: -5 }]);
     // On a button, Space is that button's own press, not a second toggle.
     await page.getByTestId('pip-mute').focus();
     await page.keyboard.press('Space');
     expect((await hooks(page)).media.at(-1)).toEqual({ cmd: 'mute' });
+  });
+
+  test('keys: J and L skip 15, Up and Down change the volume, M mutes, < and > change speed, Esc closes', async ({ page }) => {
+    await page.getByTestId('pip-frame').focus();
+    for (const k of ['j', 'l', 'ArrowUp', 'ArrowDown', 'm', 'Shift+>', 'Shift+<', 'Escape']) await page.keyboard.press(k);
+    const h = await hooks(page);
+    expect(h.media).toEqual([
+      { cmd: 'skip', by: -15 },
+      { cmd: 'skip', by: 15 },
+      { cmd: 'volume', by: 0.1 },
+      { cmd: 'volume', by: -0.1 },
+      { cmd: 'mute' },
+      { cmd: 'rate', rate: 1.25 },
+      { cmd: 'rate', rate: 1 },
+    ]);
+    expect(h.actions).toEqual(['close']);
+    await expect(page.getByTestId('pip-hud')).toHaveText('1x');
+  });
+
+  test('a live stream ignores the skip keys', async ({ page }) => {
+    await state(page, { d: 0 });
+    await page.getByTestId('pip-frame').focus();
+    await page.keyboard.press('ArrowRight');
+    expect((await hooks(page)).media).toEqual([]);
+  });
+
+  test('the speed button steps through 0.5x to 2x and wraps', async ({ page }) => {
+    await state(page, { rate: 1 });
+    await page.mouse.move(200, 120);
+    await page.mouse.move(210, 125);
+    const rate = page.getByTestId('pip-rate');
+    await expect(rate).toHaveText('1x');
+    await rate.click();
+    expect((await hooks(page)).media.at(-1)).toEqual({ cmd: 'rate', rate: 1.25 });
+    await expect(rate).toHaveText('1.25x');
+    await state(page, { rate: 2 });
+    await rate.click();
+    expect((await hooks(page)).media.at(-1)).toEqual({ cmd: 'rate', rate: 0.5 });
+  });
+
+  test('an ended video offers Replay instead of a black frame, and Space replays', async ({ page }) => {
+    await state(page, { ended: true, paused: true, t: 660 });
+    await expect(page.getByTestId('pip-frame')).toHaveAttribute('data-shown');
+    await expect(page.getByTestId('pip-play')).toHaveAttribute('aria-label', 'Replay');
+    await page.getByTestId('pip-play').click();
+    expect((await hooks(page)).media.at(-1)).toEqual({ cmd: 'replay' });
+    await state(page, { ended: true, paused: true, t: 660 });
+    await page.getByTestId('pip-frame').focus();
+    await page.keyboard.press('Space');
+    expect((await hooks(page)).media.at(-1)).toEqual({ cmd: 'replay' });
+  });
+
+  test('a spinner shows while the video waits for data', async ({ page }) => {
+    await expect(page.getByTestId('pip-buffering')).toHaveCount(0);
+    await state(page, { waiting: true });
+    await expect(page.getByTestId('pip-buffering')).toBeVisible();
+    await state(page, { waiting: false });
+    await expect(page.getByTestId('pip-buffering')).toHaveCount(0);
   });
 
   test('is set in the system face, and its focus ring is white, not the browser blue', async ({ page }) => {
