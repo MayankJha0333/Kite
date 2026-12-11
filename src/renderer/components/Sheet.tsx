@@ -178,7 +178,7 @@ export function useSheetClose() {
  * body scrolls by itself, and its footer is right-aligned with the primary button last.
  * Esc or a click outside closes it.
  */
-export function Sheet({ title, subtitle, children, onClose, testId, size, wide, footer, dock }: { title: React.ReactNode; subtitle?: React.ReactNode; children: React.ReactNode; onClose?: () => void; testId?: string; /** 440, 560 (the default) or 720 wide. */ size?: 'small' | 'medium' | 'large'; /** The old way to ask for the large size. */ wide?: boolean; footer?: React.ReactNode; /** Sits at the side without dimming the window, so the page stays usable behind it. */ dock?: boolean }) {
+export function Sheet({ title, subtitle, children, onClose, testId, size, wide, footer, dock, hero, style }: { title: React.ReactNode; subtitle?: React.ReactNode; children: React.ReactNode; onClose?: () => void; testId?: string; /** 440, 560 (the default) or 720 wide. */ size?: 'small' | 'medium' | 'large'; /** The old way to ask for the large size. */ wide?: boolean; footer?: React.ReactNode; /** Sits at the side without dimming the window, so the page stays usable behind it. */ dock?: boolean; /** A picture across the top (the Space editor's preview). The title and close button sit over it, in its `--hero-ink`. */ hero?: React.ReactNode; /** Custom properties for everything in the sheet (a Space's own accent, `--hero-ink`). */ style?: React.CSSProperties }) {
   const slot = useContext(PanelSlot);
   const [leaving, close] = useSheetLeave(onClose);
   useEscToClose(close);
@@ -189,7 +189,8 @@ export function Sheet({ title, subtitle, children, onClose, testId, size, wide, 
   return (
     <SheetCloseContext.Provider value={close}>
       <div className="sheet-scrim" data-dock={dock || undefined} data-leaving={leaving || undefined} data-handover={slot?.handover || undefined} onMouseDown={(e) => e.target === e.currentTarget && close()}>
-        <section ref={ref} className="sheet" data-size={width === 'medium' ? undefined : width} role="dialog" aria-modal={dock ? undefined : 'true'} aria-labelledby={titleId} tabIndex={-1} data-testid={testId}>
+        <section ref={ref} className="sheet" data-size={width === 'medium' ? undefined : width} data-hero={hero ? '' : undefined} style={style} role="dialog" aria-modal={dock ? undefined : 'true'} aria-labelledby={titleId} tabIndex={-1} data-testid={testId}>
+          {hero}
           <header className="sheet-head">
             <div>
               <h2 className="sheet-title" id={titleId}>{title}</h2>

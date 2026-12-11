@@ -37,7 +37,7 @@ import { findAction, isTextEditingShortcut, toAccelerator } from '../shared/shor
 import { LITTLE_ACTIONS, type OpenRequest } from '../shared/ipc';
 import { isHtmlFile, isLocalPage } from './localPage';
 import { hostOf } from '../shared/url';
-import { findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
+import { findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, moveKeyboardOffPipWindow, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
 import { createPipFrame } from './pipFrame';
 import { PIP_FRAME_ACTIONS, RESIZE_EDGES, savedMotion, type PipFrameAction, type ResizeEdge } from '../shared/pipFrame';
 import { isPipMediaCommand, isThumb, MEDIA_STATE_SCRIPT, pipMediaScript, PIP_REENTER_SCRIPT, PIP_THUMB_SCRIPT, PIP_TO_MINI_SCRIPT, PIP_UNMUTE_VIDEO_SCRIPT } from '../shared/pip';
@@ -594,6 +594,7 @@ const pipFrame = createPipFrame({
     step: (name, fn, fallback) => frameStep(debugLog, name, fn, fallback),
     ignoreMouse: (addr) => ignoreMouseOnPipWindow(debugLog, addr),
     keepIgnoringMouse: (addr) => keepPipWindowIgnoringMouse(debugLog, addr),
+    moveKeyboardOff: (addr, controls) => moveKeyboardOffPipWindow(debugLog, addr, controls),
     round: (addr, r) => roundPipWindowIfSafe(debugLog, addr, r),
   },
 });

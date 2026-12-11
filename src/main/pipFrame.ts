@@ -43,6 +43,8 @@ export interface PipFrameDeps {
     ignoreMouse(addr: number): void;
     /** Re-check that the video window still ignores the mouse; true if it had to be fixed. */
     keepIgnoringMouse(addr: number): boolean;
+    /** If the video window has the keyboard, give it to Kite's controls; true if it did. */
+    moveKeyboardOff(addr: number, controls: BrowserWindow): boolean;
     /** Round the video window's corners if that's safe; true if it did. */
     round(addr: number, radius: number): boolean;
     /** Run a risky step under the crash safety net (logged; skipped if it crashed last time). */
@@ -97,7 +99,8 @@ export function createPipFrame(deps: PipFrameDeps) {
       maximizable: false,
       fullscreenable: false,
       // Takes the keyboard when clicked, so the arrows, Space, J / L and M work on the video.
-      // Chromium's video window under it never can (objcPanel.ts): focus there showed its own controls.
+      // When Chromium's video window under it gets the keyboard, it moves here (follow, below):
+      // focus there showed Chromium's own controls.
       focusable: true,
       acceptFirstMouse: true, // the first click on a button works even though Kite is in the background
       skipTaskbar: true,
@@ -207,6 +210,7 @@ export function createPipFrame(deps: PipFrameDeps) {
     const p = deps.native.find();
     if (!p || p.addr !== pipAddr) return hide('video window closed');
     if (deps.native.keepIgnoringMouse(p.addr)) deps.log('frame: the video window was taking the mouse again — switched off');
+    if (win && !win.isDestroyed() && deps.native.moveKeyboardOff(p.addr, win)) deps.log('frame: the video window had the keyboard — moved to Kite’s controls');
     const before = pipBounds;
     place(p.addr, p.frame);
     if (before && pipBounds && (before.width !== pipBounds.width || before.height !== pipBounds.height)) {

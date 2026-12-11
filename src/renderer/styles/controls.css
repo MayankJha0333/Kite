@@ -1250,6 +1250,40 @@ select.input:disabled {
   width: min(720px, 100%);
 }
 
+/* A sheet with a picture across the top (the Space editor): the title and the close button
+   sit over it, in the picture's own ink (--hero-ink). */
+.sheet[data-hero] {
+  position: relative;
+  overflow: hidden;
+}
+
+.sheet[data-hero] > .sheet-head {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  padding: 12px 12px 0 20px;
+  pointer-events: none;
+}
+
+.sheet[data-hero] > .sheet-head > * {
+  pointer-events: auto;
+}
+
+.sheet[data-hero] .sheet-title {
+  color: var(--hero-ink, var(--ink));
+  font-size: var(--fs-body);
+}
+
+.sheet[data-hero] > .sheet-head .icon-btn {
+  border-radius: var(--r-full);
+  background-color: color-mix(in srgb, var(--hero-ink, var(--ink)) 12%, transparent);
+  color: var(--hero-ink, var(--ink));
+}
+
+.sheet[data-hero] > .sheet-head .icon-btn:hover {
+  background-color: color-mix(in srgb, var(--hero-ink, var(--ink)) 20%, transparent);
+}
+
 /* The sheet itself takes focus when nothing inside asks for it; that needs no ring. */
 .sheet:focus {
   outline: none;
@@ -2450,67 +2484,416 @@ select.input:disabled {
    their own files as they restyle them. (The theme editor's, Customize's, Shields' and
    site permissions' pieces now live in settings.css.) */
 
-/* The Space editor. */
-.space-preview {
+/* The Space editor (Edit Space). A stage across the top paints the Space as it will look: its
+   colours or picture, a soft light of its accent from below, the contour field, and a small
+   window with its name, icon and accent. Below: the name, the icon and colour pickers side by
+   side, and the Space's two settings as cards. Everything in the stage takes the Space's ink. */
+.space-stage {
+  position: relative;
+  flex: none;
+  height: 236px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.space-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(110% 90% at 50% 125%, color-mix(in srgb, var(--stage-accent) 30%, transparent), transparent 62%);
+}
+
+.space-stage-contours {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.09;
+}
+
+.space-window {
+  position: absolute;
+  top: 52px;
+  left: 50%;
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  height: 104px;
-  padding: 16px 18px;
+  gap: 8px;
+  width: min(460px, calc(100% - 48px));
+  height: 164px;
+  padding: 8px;
   border-radius: var(--r-lg);
-  box-shadow: inset 0 0 0 1px var(--line);
+  /* the stage's own colours or picture, so the window reads as this Space */
+  background: inherit;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.42), 0 0 0 0.5px color-mix(in srgb, currentColor 24%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  transform: translateX(-50%);
+}
+
+.space-window-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  width: 132px;
+  min-width: 0;
+  padding: 4px 2px;
+}
+
+.space-window-lights {
+  display: flex;
+  gap: 5px;
+  padding: 2px 4px 6px;
+}
+
+.space-window-lights > i {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-full);
+  background: #ff5f57;
+}
+
+.space-window-lights > i:nth-child(2) {
+  background: #febc2e;
+}
+
+.space-window-lights > i:nth-child(3) {
+  background: #28c840;
+}
+
+.space-window-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 6px 6px;
 }
 
 .space-preview-icon {
-  font-size: var(--fs-display);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  font-size: 13px;
+  line-height: 1;
 }
 
 .space-preview-name {
-  font-family: var(--font);
+  overflow: hidden;
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-micro);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.space-window-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-xs);
+}
+
+.space-window-tab[data-on] {
+  background: color-mix(in srgb, currentColor 13%, transparent);
+}
+
+.space-window-tab > i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 35%, transparent);
+}
+
+.space-window-tab[data-on] > i {
+  background: var(--stage-accent);
+}
+
+.space-window-tab > b {
+  width: 50%;
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.space-window-tab[data-on] > b {
+  width: 76%;
+  background: color-mix(in srgb, currentColor 58%, transparent);
+}
+
+.space-window-tab:last-child > b {
+  width: 66%;
+}
+
+/* A web page: drawn light whatever the Space, as most pages are. */
+.space-window-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border-radius: var(--r-md);
+  background: #f4f6f5;
+}
+
+.space-window-page > b {
+  width: 40%;
+  height: 12px;
+  border-radius: 4px;
+  background: #1c2523;
+}
+
+.space-window-page > i {
+  width: 78%;
+  height: 6px;
+  border-radius: 3px;
+  background: #d5dcd9;
+}
+
+.space-window-page > i + i {
+  width: 62%;
+}
+
+.space-window-page > em {
+  width: 92px;
+  height: 22px;
+  margin-top: 8px;
+  border-radius: var(--r-sm);
+  background: var(--stage-accent);
+}
+
+.sheet[data-hero] > .sheet-body:has(.space-id) {
+  gap: 22px;
+  padding: 20px 24px 24px;
+}
+
+.space-id {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.space-medallion {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 0 0 1px var(--line);
+  font-size: 28px;
+  line-height: 1;
+}
+
+.space-medallion svg {
+  width: 28px;
+  height: 23px;
+}
+
+.space-id-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.space-id-name > .field-label {
+  color: var(--ink-3);
+  font-size: var(--fs-micro);
+  line-height: var(--lh-micro);
+}
+
+.input.space-name {
+  height: 36px;
+  padding: 0 10px;
   font-size: var(--fs-large);
   font-weight: var(--fw-semibold);
   line-height: var(--lh-large);
 }
 
+.space-pickers {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 28px;
+}
+
+.space-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.space-pick-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.space-pick-value {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--fs-micro);
+  line-height: var(--lh-micro);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .emoji-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 4px;
 }
 
 .emoji {
-  height: var(--h-lg);
+  height: 36px;
+  padding: 0;
   border: 0;
   border-radius: var(--r-md);
-  background: transparent;
-  font-size: var(--fs-title);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  font-size: 18px;
+  line-height: 1;
 }
 
 .emoji:hover {
-  background: var(--fill-hover);
+  background-color: var(--fill-hover);
 }
 
+/* Chosen: the selected fill and a hairline, never the accent (DESIGN.md, The Five Jobs Rule). */
 .emoji[data-on] {
-  background: var(--fill-selected);
+  background-color: var(--fill-selected);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
 .emoji-input {
-  height: var(--h-lg);
+  height: 36px;
   padding: 0;
+  font-size: 15px;
   text-align: center;
 }
 
-.space-isolated {
-  align-items: flex-start;
-  padding: 10px 12px;
-  border-radius: var(--r-lg);
-  background: var(--fill-hover);
+.space-orbs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  justify-items: center;
 }
 
-.space-isolated > span {
+.space-orb {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2), 0 2px 6px rgb(0 0 0 / 0.25);
+  transition: transform var(--t-fast) var(--ease-out);
+}
+
+/* A little light on each orb, so it reads as a thing to pick up. */
+.space-orb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.5), transparent 45%);
+}
+
+.space-orb:hover {
+  transform: scale(1.06);
+}
+
+.space-orb[data-on] {
+  box-shadow: 0 0 0 2px var(--surface-3), 0 0 0 4px var(--ink), 0 6px 16px rgb(0 0 0 / 0.3);
+}
+
+.space-more {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-small);
+}
+
+.space-more:hover {
+  text-decoration: underline;
+}
+
+.space-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.space-card {
   display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: var(--fill-field);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.space-card-plate {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-md);
+  background: var(--fill-selected);
+  color: var(--ink-2);
+}
+
+.space-card-text {
+  display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+  min-width: 0;
+}
+
+.space-card-text > b {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-body);
+}
+
+.space-card-text > span {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.input.space-card-select {
+  align-self: flex-start;
+  width: auto;
+  height: var(--h-sm);
+  margin-top: 6px;
+}
+
+.space-done .kbd {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  box-shadow: none;
+  color: inherit;
+}
+
+@media (max-width: 760px) {
+  .space-pickers,
+  .space-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .space-badge {

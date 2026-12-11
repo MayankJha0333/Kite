@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, MoreHorizontal, UserRoundCog } from 'lucide-react';
+import { Archive, ChevronDown, ChevronRight, MoreHorizontal, UserRoundCog } from 'lucide-react';
 import type { ID, Space } from '@shared/types';
 import { ARCHIVE_CHOICES } from '@shared/defaults';
-import { createSpace, deleteSpace, updateSpace, moveSpace } from '@shared/spaces';
+import { createSpace, deleteSpace, updateSpace, moveSpace, setSpaceTheme } from '@shared/spaces';
+import { THEME_PRESETS, presetOf, presetPatch } from '@shared/spaceTheme';
 import { spaceToFolder } from '@shared/folders';
 import { act, getS, setUi, toast, useKite, type ContextMenuItem } from '../store';
 import { actions, resetSpaceTabsCmd, undoable, switchSpaceCmd } from '../commands';
 import { togglePinnedSection } from '@shared/ops';
 import { openMenu } from './ContextMenu';
 import { DropZone } from '../dnd';
-import { Sheet, Field, Toggle, closePanel } from './Sheet';
-import { themeVars } from '../theme';
+import { Sheet, Toggle, closePanel } from './Sheet';
+import { contrast, themeVars } from '../theme';
 import { useImageUrl } from '../images';
 import { useSystemDark } from '../systemDark';
 import { backdropById } from '@shared/backdrops';
-import { now } from '../platform';
+import { isMac, now } from '../platform';
 import { SFSymbol } from './SFSymbol';
 
 /** The icon a Space gets when nobody chose one. Arc draws its own planet there. */
@@ -342,6 +343,26 @@ export function useSpaceSwipe() {
 
 export const EMOJIS = ['🪁', '🏠', '💼', '🎨', '📚', '🧪', '🎧', '🌿', '🔥', '⭐', '🚀', '🧭', '🍳', '🎮', '💡', '🛠️', '📈', '✈️', '🧘', '🐙', '🌙', '☕', '🎬', '🗂️'];
 
+/** The first looks, offered in the Space editor as one set of colour orbs. Every look, and the colour field, are in Look. */
+const QUICK_LOOKS = THEME_PRESETS.slice(0, 8);
+
+/** The contour field behind the editor's preview (DESIGN.md's signature): still lines in the Space's ink. */
+function Contours() {
+  return (
+    <svg className="space-stage-contours" viewBox="0 0 720 236" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      {[56, 96, 136, 176, 216, 256].map((ry, i) => (
+        <ellipse key={ry} cx="360" cy="244" rx={130 + i * 80} ry={ry} />
+      ))}
+    </svg>
+  );
+}
+
+/**
+ * Edit Space. A stage across the top shows the Space as it will look (its colours or picture,
+ * its accent, its name and icon) on a small window over the contour field; below are the name,
+ * the icon, the colour, and the Space's two settings as cards. Every change applies at once:
+ * Done (or Return in the name, or ⌘↵) only closes.
+ */
 export function SpaceEditor({ id }: { id: ID }) {
   const live = useKite((st) => st.s.spaces.find((x) => x.id === id));
   // A Space deleted from here (Delete Space, or closing an untouched new one) stays drawn while the sheet fades out.
@@ -350,8 +371,20 @@ export function SpaceEditor({ id }: { id: ID }) {
   const space = live ?? last.current;
   const count = useKite((st) => st.s.spaces.length);
   const settings = useKite((st) => st.s.settings);
+  const activeTheme = useKite((st) => st.s.spaces.find((x) => x.id === st.s.activeSpaceId)?.theme);
   const systemDark = useSystemDark();
   const photoUrl = useImageUrl(space?.theme.photo?.id);
+  // ⌘↵ (Ctrl+↵) finishes from anywhere in the sheet, as Return does in the name.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || !(isMac ? e.metaKey : e.ctrlKey)) return;
+      e.preventDefault();
+      keepFresh();
+      closePanel();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
   if (!space) return null;
   // The Look is edited in Customize, which always edits the active Space: make this one active first.
   const openLook = () => {
@@ -360,12 +393,78 @@ export function SpaceEditor({ id }: { id: ID }) {
     setUi({ panel: 'customize', panelArg: undefined });
   };
   const t = space.theme;
-  // Painted by the same function as the window, so the card shows what the Space will look like.
+  // Painted by the same function as the window, so the stage shows what the Space will look like.
   const look = themeVars(t, settings, systemDark, { photoUrl });
+  const backdrop = t.backdrop || t.photo ? `linear-gradient(${look['--wash']}, ${look['--wash']}), ${look['--backdrop']}` : look['--backdrop'];
+  // The sheet wears this Space's accent (Done, the switch, the focus ring) when it reads on the sheet as
+  // it is drawn now: the window around it may be painted by another Space, light where this one is dark.
+  const here = activeTheme ? themeVars(activeTheme, settings, systemDark) : look;
+  const ownAccent = contrast(look['--accent'], here['--surface-3']) >= 3;
+  const sheetStyle = {
+    '--hero-ink': look['--ink'],
+    ...(ownAccent ? { '--accent': look['--accent'], '--accent-ink': look['--accent-ink'], '--accent-soft': look['--accent-soft'] } : {}),
+  } as React.CSSProperties;
+  const preset = presetOf(t);
+  const chosen = Math.max(0, QUICK_LOOKS.findIndex((p) => p.id === preset));
+  const lookName = THEME_PRESETS.find((p) => p.id === preset)?.name ?? (t.photo ? 'Your picture' : t.backdrop ? backdropById(t.backdrop)?.name ?? 'Picture' : 'Your own');
+  // As in Look: Calm Air keeps the light or dark you set; the others bring their own.
+  const pickLook = (pid: string) => act((d) => setSpaceTheme(d, id, pid === 'quiet' ? { ...presetPatch(pid), mode: t.mode } : presetPatch(pid)));
+  // One tab stop for the orbs; the arrow keys move the choice, as in a native radio group.
+  const roveLooks = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const by = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!by) return;
+    e.preventDefault();
+    const next = (i + by + QUICK_LOOKS.length) % QUICK_LOOKS.length;
+    pickLook(QUICK_LOOKS[next].id);
+    (e.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
+  };
+  const hero = (
+    <div className="space-stage space-preview" data-tone={t.backdrop ? backdropById(t.backdrop)?.tone : undefined} style={{ background: backdrop, color: look['--ink'], ['--stage-accent' as string]: look['--accent'] }}>
+      <Contours />
+      <div className="space-window" aria-hidden="true">
+        <div className="space-window-side">
+          {isMac && (
+            <span className="space-window-lights">
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
+          <span className="space-window-title">
+            <span className="space-preview-icon">
+              <SpaceIcon icon={space.icon} />
+            </span>
+            <span className="space-preview-name">{space.name}</span>
+          </span>
+          <span className="space-window-tab" data-on>
+            <i />
+            <b />
+          </span>
+          <span className="space-window-tab">
+            <i />
+            <b />
+          </span>
+          <span className="space-window-tab">
+            <i />
+            <b />
+          </span>
+        </div>
+        <div className="space-window-page">
+          <b />
+          <i />
+          <i />
+          <em />
+        </div>
+      </div>
+    </div>
+  );
   return (
     <Sheet
       title="Edit Space"
       testId="space-editor"
+      size="large"
+      hero={hero}
+      style={sheetStyle}
       onClose={() => {
         setUi({ panel: null });
         dropFreshIfUntouched(id);
@@ -378,85 +477,133 @@ export function SpaceEditor({ id }: { id: ID }) {
             </button>
           )}
           <span className="spacer" />
-          <button className="btn primary" data-testid="space-done" onClick={() => (keepFresh(), closePanel())}>
+          <button className="btn primary space-done" data-testid="space-done" onClick={() => (keepFresh(), closePanel())}>
             Done
+            <kbd className="kbd" aria-hidden="true">{isMac ? '⌘↵' : 'Ctrl ↵'}</kbd>
           </button>
         </>
       }
     >
-      <div className="space-preview" data-tone={t.backdrop ? backdropById(t.backdrop)?.tone : undefined} style={{ background: t.backdrop || t.photo ? `linear-gradient(${look['--wash']}, ${look['--wash']}), ${look['--backdrop']}` : look['--backdrop'], color: look['--ink'] }}>
-        <span className="space-preview-icon"><SpaceIcon icon={space.icon} /></span>
-        <span className="space-preview-name">{space.name}</span>
+      <div className="space-id">
+        <span className="space-medallion" style={{ background: backdrop, color: look['--ink'] }} aria-hidden="true">
+          <SpaceIcon icon={space.icon} />
+        </span>
+        <label className="space-id-name">
+          <span className="field-label">Name</span>
+          <input
+            className="input space-name"
+            data-testid="space-name-input"
+            defaultValue={space.name}
+            autoFocus
+            onChange={(e) => act((d) => updateSpace(d, id, { name: e.target.value }))}
+            onKeyDown={(e) => e.key === 'Enter' && (keepFresh(), closePanel())}
+          />
+        </label>
       </div>
 
-      <Field label="Name">
-        <input
-          className="input"
-          data-testid="space-name-input"
-          defaultValue={space.name}
-          autoFocus
-          onChange={(e) => act((d) => updateSpace(d, id, { name: e.target.value }))}
-          onKeyDown={(e) => e.key === 'Enter' && (keepFresh(), closePanel())}
-        />
-      </Field>
+      <div className="space-pickers">
+        <section className="space-pick" aria-label="Icon">
+          <div className="space-pick-head">
+            <h3 className="section-label">Icon</h3>
+            <span className="space-pick-value">Pick one or type any emoji</span>
+          </div>
+          <div className="emoji-grid">
+            {EMOJIS.map((e) => (
+              <button key={e} type="button" className="emoji" aria-label={e} aria-pressed={space.icon === e} data-on={space.icon === e || undefined} onClick={(ev) => { ev.preventDefault(); act((d) => updateSpace(d, id, { icon: e })); }}>
+                {e}
+              </button>
+            ))}
+            <input
+              className="input emoji-input"
+              placeholder="+"
+              aria-label="Type any emoji"
+              data-testid="space-icon-input"
+              onChange={(e) => {
+                // One character as a person sees it: a family or a flag is several code points but one icon.
+                const g = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(e.target.value)][0]?.segment;
+                if (!g) return;
+                e.target.value = g;
+                act((d) => updateSpace(d, id, { icon: g }));
+              }}
+            />
+          </div>
+        </section>
 
-      <Field label="Icon" hint="Pick one or type any emoji">
-        <div className="emoji-grid">
-          {EMOJIS.map((e) => (
-            <button key={e} className="emoji" data-on={space.icon === e || undefined} onClick={(ev) => { ev.preventDefault(); act((d) => updateSpace(d, id, { icon: e })); }}>
-              {e}
-            </button>
-          ))}
-          <input
-            className="input emoji-input"
-            placeholder="✎"
-            data-testid="space-icon-input"
-            onChange={(e) => {
-              // One character as a person sees it: a family or a flag is several code points but one icon.
-              const g = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(e.target.value)][0]?.segment;
-              if (!g) return;
-              e.target.value = g;
-              act((d) => updateSpace(d, id, { icon: g }));
+        <section className="space-pick" aria-label="Color">
+          <div className="space-pick-head">
+            <h3 className="section-label">Color</h3>
+            <span className="space-pick-value" data-testid="space-look-name">{lookName}</span>
+          </div>
+          <div className="space-orbs" role="radiogroup" aria-label="Colors">
+            {QUICK_LOOKS.map((p, i) => (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                className="space-orb"
+                aria-checked={preset === p.id}
+                aria-label={p.name}
+                title={p.name}
+                tabIndex={i === chosen ? 0 : -1}
+                data-on={preset === p.id || undefined}
+                data-testid={`space-orb-${p.id}`}
+                style={p.gradient ? { backgroundImage: `linear-gradient(${p.gradient.angle}deg, ${p.gradient.colors.join(', ')})` } : { backgroundColor: p.base }}
+                onKeyDown={(e) => roveLooks(e, i)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  pickLook(p.id);
+                }}
+              />
+            ))}
+          </div>
+          <button type="button" className="space-more" data-testid="space-look" onClick={openLook}>
+            Picture, intensity and grain…
+          </button>
+        </section>
+      </div>
+
+      <div className="space-cards">
+        <div className="space-card">
+          <span className="space-card-plate">
+            <UserRoundCog size={15} aria-hidden="true" />
+          </span>
+          <span className="space-card-text">
+            <b>Separate logins</b>
+            <span>Own cookies and sign-ins, so you can use a second account on the same sites.</span>
+          </span>
+          <Toggle
+            checked={!!space.isolated}
+            testId="space-isolated"
+            label="Separate logins for this Space"
+            onChange={(isolated) => {
+              act((d) => updateSpace(d, id, { isolated }));
+              toast(isolated ? `“${space.name}” now has its own logins and cookies. Its tabs reloaded.` : `“${space.name}” shares logins with your other Spaces again. Its tabs reloaded.`);
             }}
           />
         </div>
-      </Field>
-
-      <Field label="Look" hint="Color, picture, mode, intensity and grain">
-        <button type="button" className="btn" data-testid="space-look" onClick={openLook}>Look…</button>
-      </Field>
-
-      <label className="field-inline space-isolated">
-        <span>
-          <b>Separate logins for this Space</b>
-          <span className="muted">Its own cookies, sign-ins and site data, so you can use a second account on the same sites.</span>
-        </span>
-        <Toggle
-          checked={!!space.isolated}
-          testId="space-isolated"
-          label="Separate logins for this Space"
-          onChange={(isolated) => {
-            act((d) => updateSpace(d, id, { isolated }));
-            toast(isolated ? `“${space.name}” now has its own logins and cookies. Its tabs reloaded.` : `“${space.name}” shares logins with your other Spaces again. Its tabs reloaded.`);
-          }}
-        />
-      </label>
-
-      <Field label="Archive unused tabs after" hint="Overrides the global setting for this Space">
-        <select
-          className="input"
-          data-testid="space-archive"
-          value={space.archiveAfterMs === undefined ? 'global' : String(space.archiveAfterMs)}
-          onChange={(e) => act((d) => updateSpace(d, id, { archiveAfterMs: e.target.value === 'global' ? undefined : e.target.value === 'null' ? null : Number(e.target.value) }))}
-        >
-          <option value="global">Same as Settings</option>
-          {ARCHIVE_CHOICES.map((c) => (
-            <option key={c.label} value={String(c.ms)}>
-              {c.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+        <label className="space-card">
+          <span className="space-card-plate">
+            <Archive size={15} aria-hidden="true" />
+          </span>
+          <span className="space-card-text">
+            <b>Archive unused tabs</b>
+            <span>Overrides Settings for this Space</span>
+            <select
+              className="input space-card-select"
+              data-testid="space-archive"
+              value={space.archiveAfterMs === undefined ? 'global' : String(space.archiveAfterMs)}
+              onChange={(e) => act((d) => updateSpace(d, id, { archiveAfterMs: e.target.value === 'global' ? undefined : e.target.value === 'null' ? null : Number(e.target.value) }))}
+            >
+              <option value="global">Same as Settings</option>
+              {ARCHIVE_CHOICES.map((c) => (
+                <option key={c.label} value={String(c.ms)}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+      </div>
     </Sheet>
   );
 }

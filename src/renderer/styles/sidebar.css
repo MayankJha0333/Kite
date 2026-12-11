@@ -623,11 +623,6 @@ body.dragging .pin-slot {
   background-color: var(--fill-press);
 }
 
-.field-inline.space-isolated {
-  display: flex;
-  justify-content: space-between;
-}
-
 .space-rename {
   font-weight: var(--fw-semibold);
 }

@@ -419,6 +419,27 @@ export function keepPipWindowIgnoringMouse(log: Log, addr: number): boolean {
   }
 }
 
+/**
+ * Chromium shows its own controls (under Kite's) while its video window has the
+ * keyboard, and keeps the arrow keys. It has to stay able to take the keyboard: when
+ * it couldn't, macOS stopped showing it over other apps. So when it has it, the
+ * keyboard moves to Kite's controls on top. True if it moved.
+ */
+export function moveKeyboardOffPipWindow(log: Log, addr: number, controls: BrowserWindow): boolean {
+  const o = load(log);
+  if (!o) return false;
+  try {
+    if (!o.sendBool(addr, o.sel('isKeyWindow'))) return false;
+    const view = Number(controls.getNativeWindowHandle().readBigUInt64LE(0)); // an NSView
+    const w = view ? o.send(view, o.sel('window')) : 0;
+    if (!w) return false;
+    o.call(w, o.sel('makeKeyWindow'));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 
 /** Tests: everything about the floating video window that macOS knows. null if there's none. */
 export function inspectPipWindow(log: Log) {
