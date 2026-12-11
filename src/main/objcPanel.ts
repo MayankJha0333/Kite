@@ -62,8 +62,6 @@ const withBits = (v: number, add: number, clear = 0) => ((v | add) & ~clear) >>>
 const panels = new Set<number>();
 /** Classes whose styleMask is already overridden. */
 const styled = new Set<number>();
-/** Classes whose canBecomeKeyWindow is already overridden. */
-const keyless = new Set<number>();
 // Registered callbacks must live as long as the classes using them.
 const keep: unknown[] = [];
 let hooked = false;
@@ -101,24 +99,6 @@ function overrideStyleMask(rt: ClassRuntime, obj: number) {
 }
 
 /**
- * Marked windows never take the keyboard: given focus (Kite active with no window of
- * its own in front), Chromium shows its own video controls under Kite's and keeps them
- * up until focus leaves. Overridden on the window's class like styleMask.
- */
-function refuseKey(rt: ClassRuntime, obj: number) {
-  const cls = rt.objectGetClass(obj);
-  if (keyless.has(cls)) return;
-  const { koffi } = rt;
-  const { GetBool } = types(koffi);
-  const sel = rt.sel('canBecomeKeyWindow');
-  const prev = rt.getImp(cls, sel);
-  const imp = koffi.register((self: number, cmd: number) => (panels.has(Number(self)) ? false : !!koffi.call(prev, GetBool, self, cmd)), koffi.pointer(GetBool));
-  keep.push(imp);
-  rt.replaceMethod(cls, sel, imp, 'c@:');
-  keyless.add(cls);
-}
-
-/**
  * Mark a window as a panel. `reapply` pushes its collection behaviour through
  * the hook again (not needed when called from inside that hook).
  */
@@ -127,7 +107,6 @@ function mark(rt: ClassRuntime, obj: number, reapply: boolean, why: string): str
   opts?.onMark?.();
   panels.add(obj);
   overrideStyleMask(rt, obj);
-  refuseKey(rt, obj);
   rt.setBool(obj, rt.sel('setHidesOnDeactivate:'), false);
   // What NSPanel does for "clicking me doesn't bring the app forward".
   const prevent = rt.sel('_setPreventsActivation:');
