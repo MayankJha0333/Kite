@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab, savedState, MOD, openCustomize, closeCustomize, addWidgetInPanel, openLook } from './fixtures';
+import { test, expect, openApp, newTab, savedState, MOD, openCustomize, closeCustomize, addWidgetInPanel, openLook, clearWidgets } from './fixtures';
 
 async function addWidget(page: Page, kind: string) {
   await openCustomize(page);
@@ -10,23 +10,20 @@ async function addWidget(page: Page, kind: string) {
 const widgets = (page: Page) => page.locator('[data-testid^="widget-"]:not([data-testid^="widget-menu"]):not([data-testid^="widget-size"])');
 
 test.describe('home page', () => {
-  test('sites show their real icon in suggestions and tiles; frequently visited is off until asked for', async ({ page }) => {
+  test('sites show their real icon in suggestions and tiles; frequently visited is on from the start', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'github.com');
     await newTab(page, 'github.com/kite');
     await page.getByTestId('btn-new-tab').click();
-    // Off by default: no "Frequently visited" section.
-    await expect(page.getByTestId('start-sites')).toHaveCount(0);
+    // On from the start: the sites just visited are there.
+    await expect(page.getByTestId('start-sites')).toBeVisible();
     // A typed suggestion shows the icon the site reported, not a letter.
     await page.getByTestId('start-input').fill('git');
     const sug = page.getByTestId('start-suggest').getByRole('option').first();
     await expect(sug.locator('img.site-icon')).toHaveCount(1);
     await expect(sug.locator('.site-icon.letter')).toHaveCount(0);
     await page.getByTestId('start-input').fill('');
-    // Turn Frequently visited on: its tile carries the same icon.
-    await openCustomize(page);
-    await page.getByTestId('cz-frequent').click();
-    await closeCustomize(page);
+    // Its tile carries the same icon.
     await expect(page.getByTestId('start-site').first().locator('img.site-icon')).toHaveCount(1);
     expect((await savedState(page)).history.find((h: { url: string }) => h.url.includes('github.com'))?.favicon).toMatch(/^data:image\/svg/);
     // A shortcut typed by hand (never opened): the site is asked for its icon once, and the tile shows it.
@@ -39,6 +36,7 @@ test.describe('home page', () => {
 
   test('widgets are added from Customize, keep their place, and are saved', async ({ page }) => {
     await openApp(page);
+    await clearWidgets(page);
     await expect(page.getByTestId('empty-state')).toBeVisible();
     await addWidget(page, 'clock');
     await expect(widgets(page)).toHaveCount(1);
@@ -61,6 +59,7 @@ test.describe('home page', () => {
 
   test('a widget can be dragged to a new place, resized and removed', async ({ page }) => {
     await openApp(page);
+    await clearWidgets(page);
     await addWidget(page, 'clock');
     const w = widgets(page).first();
     const before = (await w.boundingBox())!;
@@ -91,6 +90,7 @@ test.describe('home page', () => {
   test('widgets sit on the page’s column grid, never overlap, and the page scrolls instead of cutting them off', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 640 });
     await openApp(page);
+    await clearWidgets(page);
     for (const k of ['clock', 'weather', 'todo', 'calendar', 'note', 'timer']) await addWidget(page, k);
     await expect(widgets(page)).toHaveCount(6);
     await page.waitForTimeout(300);
@@ -123,6 +123,7 @@ test.describe('home page', () => {
 
   test('a right-click on the page opens the Customize panel; the clock’s options live in its own menu', async ({ page }) => {
     await openApp(page);
+    await clearWidgets(page);
     await page.getByTestId('empty-state').click({ button: 'right', position: { x: 40, y: 300 } });
     await expect(page.getByTestId('customize')).toBeVisible();
     await addWidgetInPanel(page, 'clock');
@@ -136,6 +137,7 @@ test.describe('home page', () => {
 
   test('the weather widget asks for a place, then shows the forecast with switchable units', async ({ page }) => {
     await openApp(page);
+    await clearWidgets(page);
     await addWidget(page, 'weather');
     await page.locator('input[data-testid^="wg-weather-place-"]').fill('lisbon');
     await page.keyboard.press('Enter');
@@ -150,6 +152,7 @@ test.describe('home page', () => {
 
   test('to-do, calendar and timer widgets work', async ({ page }) => {
     await openApp(page);
+    await clearWidgets(page);
     await addWidget(page, 'todo');
     await page.locator('input[data-testid^="wg-todo-input-"]').fill('Fly the kite');
     await page.keyboard.press('Enter');
@@ -168,6 +171,7 @@ test.describe('home page', () => {
 
   test('removing a widget from its own menu offers Undo, and so do the to-do list\'s removals', async ({ page }) => {
     await openApp(page);
+    await clearWidgets(page);
     await addWidget(page, 'note');
     await page.locator('textarea[data-testid^="wg-note-"]').fill('Remember the milk');
     await page.locator('[data-testid^="widget-menu-"]').first().click();
@@ -186,6 +190,7 @@ test.describe('home page', () => {
 
   test('the focus timer keeps counting while another page is open', async ({ page }) => {
     await openApp(page);
+    await clearWidgets(page);
     await addWidget(page, 'timer');
     await page.getByTestId('wg-timer-start').click();
     await expect(page.getByTestId('wg-timer')).toHaveAttribute('data-running', 'true');
@@ -358,6 +363,7 @@ test.describe('home page', () => {
 
   test('a widget\'s options button is a visible, 24px target', async ({ page }) => {
     await openApp(page);
+    await clearWidgets(page);
     await addWidget(page, 'clock');
     const more = page.locator('[data-testid^="widget-menu-"]');
     const box = (await more.boundingBox())!;
@@ -400,6 +406,7 @@ test.describe('home page', () => {
 
   test('a picture from the Customize panel becomes the Space theme: home page, window frame and new tabs all show it', async ({ page }) => {
     await openApp(page);
+    await clearWidgets(page);
     await openCustomize(page);
     await page.getByTestId('theme-tab-picture').click();
     await page.getByTestId('backdrop-aurora').click();
@@ -419,9 +426,6 @@ test.describe('home page', () => {
     await page.getByTestId('btn-new-tab').click();
     await expect(page.getByTestId('start-page')).toHaveAttribute('data-backdrop', 'aurora');
     await expect(widgets(page)).toHaveCount(1);
-    await openCustomize(page);
-    await page.getByTestId('cz-frequent').click();
-    await closeCustomize(page);
     expect((await savedState(page)).home.showFrequent).toBe(true);
     // Back to plain colours.
     await openCustomize(page);
@@ -567,13 +571,11 @@ test.describe('home page suggestions', () => {
       { url: 'https://gist.github.com/someone/0123', title: 'someone’s gist', hoursAgo: 1 },
       { url: 'https://www.bbc.co.uk/news', title: 'BBC News - Home', hoursAgo: 2 },
     ]);
-    await openCustomize(page);
-    await page.getByTestId('cz-frequent').click();
-    await closeCustomize(page);
+    // Frequently visited is on from the start.
     await expect(page.getByTestId('start-site').locator('.start-tile-name')).toHaveText(['GitHub', 'BBC News']);
   });
 
-  test('an address is cut only when the row is full, and both tile grids share their columns', async ({ page }) => {
+  test('an address is cut only when the row is full, and Frequently visited lines up with the search field', async ({ page }) => {
     await withHistory(page, [{ url: 'https://gist.github.com/someone/0123456789abcdef0123456789abcdef', title: 'A short gist', hoursAgo: 3 }]);
     await page.getByTestId('start-input').fill('gist');
     const where = rows(page).first().locator('.start-sug-where');
@@ -588,13 +590,10 @@ test.describe('home page suggestions', () => {
     await expect(page.getByTestId('start-favorite')).toHaveCount(1);
     await expect(page.locator('.start-tile-add')).toHaveCount(0);
     await expect(page.locator('.start-sec-head [data-testid="start-add-shortcut"]')).toBeVisible();
-    await openCustomize(page);
-    await page.getByTestId('cz-frequent').click();
-    await closeCustomize(page);
-    // Both measured in one frame: the column may still be gliding back after Customize closes.
+    // Frequently visited is on from the start. Both measured in one frame.
     const gap = await page.evaluate(() => {
       const left = (id: string) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().left;
-      return left('start-site') - left('start-favorite');
+      return left('start-site') - document.querySelector('.start-search')!.getBoundingClientRect().left;
     });
     expect(gap).toBeCloseTo(0, 0);
   });
@@ -614,6 +613,7 @@ test.describe('home page suggestions', () => {
   });
   test('the small to-do list fades only while more rows are below', async ({ page }) => {
     await openApp(page);
+    await clearWidgets(page);
     await addWidget(page, 'todo');
     const input = page.locator('input[data-testid^="wg-todo-input-"]');
     const list = page.locator('.wg-todo-list');

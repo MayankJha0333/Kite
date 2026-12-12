@@ -84,6 +84,7 @@ function Shell() {
       data-look={(theme.arc && theme.gradient && dark && 'kite') || undefined}
       data-side={settings.sidebarSide}
       data-density={settings.density}
+      data-style={settings.uiStyle}
       data-collapsed={collapsed || undefined}
       data-sidebar-peek={(collapsed && sidebarPeek) || undefined}
       data-motion={settings.reduceMotion ? 'reduced' : 'full'}

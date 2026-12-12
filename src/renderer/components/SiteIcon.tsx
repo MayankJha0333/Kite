@@ -9,6 +9,8 @@ import { useKite } from '../store';
 
 /**
  * A page's favicon, or its first letter on a neutral tile when there isn't one.
+ * Shown large (20px and up), the icon Kite ships for a popular site comes first: it is drawn at 64px,
+ * where a page's own icon is usually meant for 16px and blurs on a tile.
  * Without one of its own, it takes the icon any tab or history entry reported for the same
  * site; failing that, the icon Kite ships for the most popular sites (bundledIcons.ts), which
  * needs no network; failing that it asks the site itself for its icon once, so a shortcut typed
@@ -17,11 +19,17 @@ import { useKite } from '../store';
  * An icon that would vanish against the window (GitHub's dark mark on a dark sidebar) is
  * marked with its tone, and the stylesheet sits it on a small plate.
  */
+/** From this size up an icon is shown large, and a shipped logo beats the page's own small icon. */
+const LARGE = 20;
+
 export function SiteIcon({ url, favicon, title, size = 16 }: { url: string; favicon?: string; title?: string; size?: number }) {
   const [broken, setBroken] = useState<string[]>([]);
   const known = useKite((st) => (favicon ? undefined : knownFavicon(st.s, url)));
   const shipped = bundledIcon(url);
-  const src = [favicon, known, shipped].find((c) => c && !broken.includes(c));
+  // A page's own icon is usually drawn for 16px. Where the icon is shown large (a Favorite's tile, a
+  // card on the home page) the sharp 64px logo Kite ships for the site comes first, when there is one.
+  const order = size >= LARGE ? [shipped, favicon, known] : [favicon, known, shipped];
+  const src = order.find((c) => c && !broken.includes(c));
   const wantsLookup = !src && !isNewTabUrl(url) && !sourceTarget(url) && !extensionUrlOwner(url);
   const tone = useIconTone(src);
   const letterShown = useRef(false);

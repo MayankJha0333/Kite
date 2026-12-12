@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addWidget, BAR_HINT_USES, columnsFor, defaultHome, freeSpot, frequentSites, layoutWidgets, moveWidget, removeWidget, resizeWidget, sanitizeHome, updateWidget, weatherText, MAX_WIDGETS, PITCH_X, PITCH_Y, type Widget } from '@shared/home';
+import { addWidget, BAR_HINT_USES, columnsFor, defaultHome, freeSpot, frequentSites, layoutWidgets, moveWidget, removeWidget, resizeWidget, sanitizeHome, updateWidget, weatherText, MAX_WIDGETS, PITCH_X, PITCH_Y, type Widget, HOME_DEFAULTS_VERSION, starterWidgets } from '@shared/home';
 import { loadState } from '@shared/persistence';
 import { createInitialState } from '@shared/defaults';
 
@@ -20,12 +20,27 @@ function noOverlap(ws: Widget[], cols?: number): boolean {
 }
 
 describe('home page state', () => {
-  it('starts empty on the Space colors, and saved files are checked on load', () => {
-    expect(defaultHome()).toEqual({ widgets: [], showGreeting: true, showFrequent: false, showHints: false, firstRunSeen: false, barUses: 0 });
+  it('starts with the Clock, To-do and Note in one row, and saved files are checked on load', () => {
+    expect(defaultHome()).toEqual({ widgets: starterWidgets(), showGreeting: true, showFrequent: true, showHints: true, firstRunSeen: false, barUses: 0, defaultsVersion: HOME_DEFAULTS_VERSION });
+    expect(defaultHome().widgets.map((w) => [w.kind, w.size])).toEqual([['clock', 'small'], ['todo', 'small'], ['note', 'small']]);
+    expect(noOverlap(defaultHome().widgets)).toBe(true);
     expect(loadState(null).home).toEqual(defaultHome());
-    const h = sanitizeHome({ widgets: [{ id: 'a', kind: 'clock', x: 20.4, y: -1, size: 'huge', data: { h24: true } }, { id: 'b', kind: 'nope' }, 'junk'], scene: 'mars', showFrequent: true });
+    const h = sanitizeHome({ widgets: [{ id: 'a', kind: 'clock', x: 20.4, y: -1, size: 'huge', data: { h24: true } }, { id: 'b', kind: 'nope' }, 'junk'], scene: 'mars', showFrequent: true, defaultsVersion: HOME_DEFAULTS_VERSION });
     expect(h.widgets).toEqual([{ id: 'a', kind: 'clock', x: 20, y: 0, size: 'small', data: { h24: true } }]);
     expect(h.showFrequent).toBe(true);
+  });
+
+  it('a page saved before the starting contents gets them once, and keeps what was changed after', () => {
+    // Saved by an older Kite: no widgets, Frequently visited and the hints off as they started then.
+    const old = sanitizeHome({ widgets: [], showFrequent: false, showHints: false, firstRunSeen: true });
+    expect(old.widgets).toEqual(starterWidgets());
+    expect(old).toMatchObject({ showFrequent: true, showHints: true, defaultsVersion: HOME_DEFAULTS_VERSION });
+    // Widgets someone placed are never replaced.
+    const placed = sanitizeHome({ widgets: [{ id: 'a', kind: 'timer', x: 0, y: 0, size: 'small', data: {} }] });
+    expect(placed.widgets.map((w) => w.kind)).toEqual(['timer']);
+    // After that, an emptied page and switched-off sections stay as they were left.
+    const later = sanitizeHome({ widgets: [], showFrequent: false, showHints: false, defaultsVersion: HOME_DEFAULTS_VERSION });
+    expect(later).toMatchObject({ widgets: [], showFrequent: false, showHints: false });
   });
 
   it('only a brand-new profile is due the first run and the command-bar hint', () => {
@@ -45,7 +60,7 @@ describe('home page state', () => {
   });
 
   it('new widgets take the first free cell, left to right then down, and never overlap', () => {
-    const home = defaultHome();
+    const home = { ...defaultHome(), widgets: [] as Widget[] };
     const a = addWidget(home, 'clock')!;
     const b = addWidget(home, 'note')!;
     expect(home.widgets.map((w) => w.id)).toEqual([a, b]);
@@ -61,7 +76,7 @@ describe('home page state', () => {
   });
 
   it('a dropped widget lands on the nearest cell and whatever was there makes room', () => {
-    const home = defaultHome();
+    const home = { ...defaultHome(), widgets: [] as Widget[] };
     const a = addWidget(home, 'clock')!;
     const b = addWidget(home, 'note')!;
     // Dropped a little off the second cell: it snaps onto it, and the note that was there moves along.
@@ -78,7 +93,7 @@ describe('home page state', () => {
   });
 
   it('resize keeps the grid tidy; update and remove work', () => {
-    const home = defaultHome();
+    const home = { ...defaultHome(), widgets: [] as Widget[] };
     const a = addWidget(home, 'todo')!;
     const b = addWidget(home, 'clock')!;
     resizeWidget(home, a, 'large');
@@ -93,7 +108,7 @@ describe('home page state', () => {
 
   it('a narrow window lays the same widgets out in fewer columns, in reading order', () => {
     expect([columnsFor(640), columnsFor(406), columnsFor(300)]).toEqual([3, 2, 1]);
-    const home = defaultHome();
+    const home = { ...defaultHome(), widgets: [] as Widget[] };
     const ids = (['clock', 'note', 'timer', 'weather', 'calendar'] as const).map((k) => addWidget(home, k)!);
     expect(cells(home.widgets, 2)).toEqual({ [ids[0]]: [0, 0], [ids[1]]: [1, 0], [ids[2]]: [0, 1], [ids[3]]: [0, 2], [ids[4]]: [0, 3] });
     expect(noOverlap(home.widgets, 2)).toBe(true);
@@ -116,7 +131,7 @@ describe('home page state', () => {
   });
 
   it('stops at the widget limit', () => {
-    const home = defaultHome();
+    const home = { ...defaultHome(), widgets: [] as Widget[] };
     for (let i = 0; i < MAX_WIDGETS; i++) expect(addWidget(home, 'note')).not.toBeNull();
     expect(addWidget(home, 'note')).toBeNull();
     expect(noOverlap(home.widgets)).toBe(true);
@@ -151,7 +166,7 @@ describe('frequently visited', () => {
 
   it('keeps a calendar at a size that shows a whole month', () => {
     expect(sanitizeHome({ widgets: [{ id: 'c', kind: 'calendar', size: 'small' }, { id: 'k', kind: 'clock', size: 'wide' }] }).widgets.map((w) => w.size)).toEqual(['tall', 'wide']);
-    const h = defaultHome();
+    const h = { ...defaultHome(), widgets: [] as Widget[] };
     h.widgets.push({ id: 'c', kind: 'calendar', x: 0, y: 0, size: 'tall', data: {} });
     resizeWidget(h, 'c', 'wide');
     expect(h.widgets[0].size).toBe('tall');

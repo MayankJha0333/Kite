@@ -4,7 +4,7 @@
 
 import { ARC_PAGE_RADIUS } from './arcLayout';
 import { defaultSettings } from './defaults';
-import type { Density, MotionFeel, Settings } from './types';
+import type { Density, MotionFeel, Settings, UiStyle } from './types';
 
 export type CornerId = 'square' | 'soft' | 'round';
 export const CORNERS: readonly { id: CornerId; name: string; radius: number }[] = [
@@ -36,6 +36,15 @@ export const DENSITIES: readonly { id: Density; name: string }[] = [
   { id: 'roomy', name: 'Roomy' },
 ];
 
+/** Kite's two styles: Studio, calm raised paper; Halo, deeper and rounder with a soft glow (see looks.css). */
+export const STYLES: readonly { id: UiStyle; name: string }[] = [
+  { id: 'studio', name: 'Studio' },
+  { id: 'halo', name: 'Halo' },
+];
+
+/** A saved or typed style that Kite knows, else Studio. */
+export const styleOf = (v: unknown): UiStyle => (v === 'halo' ? 'halo' : 'studio');
+
 export const FEELS: readonly { id: MotionFeel; name: string }[] = [
   { id: 'style', name: 'Calm' },
   { id: 'snappy', name: 'Snappy' },
@@ -58,9 +67,9 @@ export const feelOf = (feel: MotionFeel): MotionFeel => (FEELS.some((f) => f.id 
 export const FEEL_SCALE: Record<MotionFeel, number> = { style: 1, smooth: 1, spring: 1, snappy: 0.6, bouncy: 1.5 };
 
 /** What “Reset” puts back: only the settings this panel can change. */
-export function customizeDefaults(): Pick<Settings, 'sidebarSide' | 'density' | 'radius' | 'gap' | 'motionFeel' | 'reduceMotion'> {
+export function customizeDefaults(): Pick<Settings, 'uiStyle' | 'sidebarSide' | 'density' | 'radius' | 'gap' | 'motionFeel' | 'reduceMotion'> {
   const d = defaultSettings();
-  return { sidebarSide: d.sidebarSide, density: d.density, radius: d.radius, gap: d.gap, motionFeel: d.motionFeel, reduceMotion: d.reduceMotion };
+  return { uiStyle: d.uiStyle, sidebarSide: d.sidebarSide, density: d.density, radius: d.radius, gap: d.gap, motionFeel: d.motionFeel, reduceMotion: d.reduceMotion };
 }
 
 /**

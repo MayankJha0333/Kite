@@ -1,4 +1,4 @@
-import { test, expect, openApp, newTab, savedState, openCustomize, closeCustomize, addWidgetInPanel } from './fixtures';
+import { test, expect, openApp, newTab, savedState, openCustomize, closeCustomize, addWidgetInPanel, clearWidgets } from './fixtures';
 import type { Page } from '@playwright/test';
 
 const panel = (page: Page) => page.getByTestId('customize');
@@ -16,6 +16,7 @@ const spaceBtn = (page: Page, name: string) => page.locator(`[data-testid^="spac
 test.describe('Customize: one panel', () => {
   test('the home page button and a right-click on the page open the panel, not a menu', async ({ page }) => {
     await openApp(page);
+    await clearWidgets(page);
     await openCustomize(page);
     await expect(page.getByTestId('context-menu')).toHaveCount(0);
     for (const id of ['cz-look', 'cz-home', 'cz-widgets-section', 'cz-window']) await expect(panel(page).getByTestId(id)).toBeVisible();
@@ -74,6 +75,7 @@ test.describe('Customize: one panel', () => {
 
   test('widgets: list, add (with the limit), remove with Undo, remove all with Undo', async ({ page }) => {
     await openApp(page);
+    await clearWidgets(page);
     await openCustomize(page);
     await expect(panel(page).getByTestId('cz-widgets-empty')).toBeVisible();
     await expect(panel(page).getByTestId('cz-widgets-clear')).toBeDisabled();

@@ -24,6 +24,19 @@ export async function openCustomize(page: Page) {
   await expect(page.getByTestId('customize')).toBeVisible();
 }
 
+/**
+ * Empty the home page of its starter widgets (a new profile starts with Clock, To-do and Note), for
+ * tests that count widgets from zero. Clears from Customize, then dismisses the Undo toast.
+ */
+export async function clearWidgets(page: Page) {
+  await openCustomize(page);
+  await page.getByTestId('customize').getByTestId('cz-widgets-clear').click();
+  await expect(page.getByTestId('customize').getByTestId('cz-widget')).toHaveCount(0);
+  await page.getByTestId('toast').getByRole('button', { name: 'Dismiss' }).click();
+  await expect(page.getByTestId('toast')).toHaveCount(0);
+  await closeCustomize(page);
+}
+
 /** Close the Customize panel (it sits over the right of the page) once the change is made. */
 export async function closeCustomize(page: Page) {
   await page.getByTestId('customize').getByTestId('sheet-close').click();

@@ -6,7 +6,7 @@ import { AdBlockPage } from './AdBlock';
 import { ClaudeSection } from './ClaudeSettings';
 import { ARCHIVE_CHOICES, SEARCH_ENGINES, SHORTCUT_LABELS, DEFAULT_SHORTCUTS, createInitialState } from '@shared/defaults';
 import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts, setShortcut, shortcutConflict, updateSettings, reservedShortcuts, LIMITS, type BackupInfo } from '@shared/settings';
-import { CORNERS, DENSITIES, FEELS, MARGINS, TEXT_SIZES, cornerOf, feelOf, marginOf, textSizeOf } from '@shared/customize';
+import { CORNERS, DENSITIES, FEELS, MARGINS, STYLES, TEXT_SIZES, cornerOf, feelOf, marginOf, styleOf, textSizeOf } from '@shared/customize';
 import { formatShortcut, shortcutFromEvent } from '@shared/shortcuts';
 import type { Settings as S } from '@shared/types';
 import { activeSpace } from '@shared/tree';
@@ -38,7 +38,7 @@ const SECTIONS: SectionDef[] = [
   { id: 'motion', label: 'Motion and sound', words: 'reduce motion animation feel calm snappy bouncy speed sound sounds volume audio accessibility' },
   { id: 'updates', label: 'Updates', words: 'update updates version check new release download github' },
   { id: 'spaces', label: 'Look of this Space', words: 'space theme color colour swatch hue mode dark light auto appearance grain intensity background picture gradient pattern look preset name icon' },
-  { id: 'layout', label: 'Layout', words: 'sidebar side left right width spacing density compact regular roomy gap page margin edge floating airy corner corners radius square soft round favorites columns address bar url close buttons hover text size font scale reset' },
+  { id: 'layout', label: 'Layout', words: 'style studio halo look glow sidebar side left right width spacing density compact regular roomy gap page margin edge floating airy corner corners radius square soft round favorites columns address bar url close buttons hover text size font scale reset' },
   { id: 'adblock', label: 'Shields', words: 'shields ads ad block blocker adblock adguard ublock easylist filters lists trackers cookie notices banners popups annoyances social widgets malware phishing language exceptions allowlist invert custom lists user rules tracking parameters utm referrer referer search queries webrtc ip leak cookies lifetime fingerprinting amp redirects statistics update' },
   { id: 'security', label: 'Connection, downloads and your data', words: 'https secure connection gpc global privacy control do not track downloads save accelerate permissions camera microphone location notifications clear browsing data cache cookies history site data' },
   { id: 'keys', label: 'Keyboard shortcuts', words: 'shortcut shortcuts keys hotkey keyboard record' },
@@ -447,6 +447,9 @@ function Layout() {
   return (
     <>
       <Group title={<>Layout <Scope id="layout">All Spaces</Scope></>}>
+        <Row title="Style" desc="Studio is calm, raised paper. Halo is deeper and rounder, with a soft glow.">
+          <Segmented testId="set-style" label="Style" value={styleOf(st.uiStyle)} onChange={(v) => set({ uiStyle: v })} options={STYLES.map((x) => ({ value: x.id, label: x.name }))} />
+        </Row>
         <Row title="Sidebar">
           <Segmented testId="set-side" label="Sidebar side" value={st.sidebarSide} onChange={(v) => set({ sidebarSide: v })} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} />
         </Row>

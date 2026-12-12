@@ -153,6 +153,7 @@ export function defaultSettings(): Settings {
     soundVolume: 0.4,
     motionSpeed: 1,
     motionFeel: 'style',
+    uiStyle: 'studio',
     themeVersion: THEME_VERSION,
     layoutVersion: LAYOUT_VERSION,
     shields: defaultShields(),

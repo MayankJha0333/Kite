@@ -157,6 +157,8 @@ export interface RouteRule {
 export type SidebarSide = 'left' | 'right';
 export type Density = 'compact' | 'comfortable' | 'roomy';
 export type MotionFeel = 'style' | 'smooth' | 'snappy' | 'bouncy' | 'spring';
+/** The look of Kite's own surfaces: Studio (calm, raised paper) or Halo (deeper, rounder, with a soft glow). */
+export type UiStyle = 'studio' | 'halo';
 
 export interface Settings {
   sidebarSide: SidebarSide;
@@ -199,6 +201,8 @@ export interface Settings {
   motionSpeed: number;
   /** The feel of animations: the style's own, or one you pick. */
   motionFeel: MotionFeel;
+  /** Studio or Halo: how Kite's tabs, sheets, menus and pages are drawn (see looks.css). */
+  uiStyle: UiStyle;
   /** Which default theme this copy of Kite has had applied (see THEME_VERSION). */
   themeVersion?: number;
   /** Which default page layout this copy of Kite has had applied (see LAYOUT_VERSION). */

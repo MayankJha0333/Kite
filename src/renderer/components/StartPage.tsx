@@ -8,7 +8,7 @@
 // It is simply there the moment a new tab opens: nothing on it animates in.
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { CornerDownLeft, Plus, Search } from 'lucide-react';
+import { CornerDownLeft, Palette, Plus, Search } from 'lucide-react';
 import { formatShortcut } from '@shared/shortcuts';
 import type { HistoryEntry, ID, Item } from '@shared/types';
 import * as ops from '@shared/ops';
@@ -37,6 +37,7 @@ import { DropZone } from '../dnd';
 import { Highlight } from './CommandBar';
 import { useCustomizeGlide } from './home/useCustomizeGlide';
 import { siteName, tileName } from './home/siteName';
+import { SpaceIcon } from './Spaces';
 
 const MAX_TILES = 8;
 const MAX_SUGGESTIONS = 6;
@@ -91,6 +92,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const items = useKite((st) => st.s.items);
   const home = useKite((st) => st.s.home);
   const theme = useKite((st) => activeSpace(st.s).theme);
+  const spaceName = useKite((st) => activeSpace(st.s).name);
+  const spaceIcon = useKite((st) => activeSpace(st.s).icon);
   const backdrop = theme.backdrop;
   const [sel, setSel] = useState(-1);
   // The suggestions belong to the field: they close when it loses focus and come back with it.
@@ -284,11 +287,25 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 
   return (
     <div className="start" ref={page} data-testid={tabId ? 'start-page' : 'empty-state'} data-backdrop={bg ? bg.id : undefined} data-tone={tone} data-plate={(bg && bg.plate) || undefined} onContextMenu={pageMenu}>
-      {/* The chart's contour lines on the plain page; a Space's picture or gradient takes their place. */}
-      {bg ? <div className="start-bg" aria-hidden="true" data-testid="start-bg" style={{ backgroundImage: bg.image }} /> : <div className="contour-field" aria-hidden="true" />}
+      {/* A Space's picture or gradient behind the page. The chart's contour lines and a soft light of the
+          accent from above are drawn on the plain page and over a gradient; a picture stands alone. */}
+      {bg && <div className="start-bg" aria-hidden="true" data-testid="start-bg" style={{ backgroundImage: bg.image }} />}
+      {(!bg || bg.id === 'gradient') && (
+        <>
+          <div className="contour-field" aria-hidden="true" />
+          <div className="start-glow" aria-hidden="true" />
+        </>
+      )}
       <div className="start-scroll">
         <div className="start-top">
-          <button className="btn small ghost start-customize" title="Change the look, the page and the window" data-testid="home-customize" onClick={actions.customize}>
+          <button className="start-pill start-space" title="Edit this Space" data-testid="home-space" onClick={actions.editSpace}>
+            <span className="start-space-icon" aria-hidden="true">
+              <SpaceIcon icon={spaceIcon} />
+            </span>
+            <span className="start-space-name">{spaceName}</span>
+          </button>
+          <button className="start-pill start-customize" title="Change the look, the page and the window" data-testid="home-customize" onClick={actions.customize}>
+            <Palette size={13} aria-hidden="true" />
             Customize
           </button>
         </div>
@@ -437,9 +454,9 @@ export function StartPage({ tabId }: { tabId?: ID }) {
           {frequent.length > 0 && (
             <section className="start-sec" aria-label="Frequently visited">
               <h2 className="section-label">Frequently visited</h2>
-              <div className="start-grid" data-testid="start-sites">
+              <div className="start-cards" data-testid="start-sites">
                 {frequent.map((h) => (
-                  <Tile key={h.url} url={h.url} title={h.title} favicon={h.favicon} testId="start-site" onOpen={() => go(h.url)} />
+                  <SiteCard key={h.url} h={h} onOpen={() => go(h.url)} />
                 ))}
               </div>
             </section>
@@ -450,6 +467,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 
         {home.showHints && (
           <footer className="start-foot">
+            {barKeys && <span><kbd className="kbd">{barKeys}</kbd> Find a tab or page</span>}
             <span><kbd className="kbd">{formatShortcut(sc.newNote, isMac)}</kbd> New note</span>
             <span><kbd className="kbd">{formatShortcut(sc.toggleSidebar, isMac)}</kbd> Hide sidebar</span>
             <span><kbd className="kbd">{formatShortcut(sc.settings, isMac)}</kbd> Settings</span>
@@ -462,6 +480,23 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 
 /** Where a menu opens: a right-click's point, or (from the keyboard) the tile's lower edge. */
 type MenuAnchor = { clientX: number; clientY: number; preventDefault?: () => void; stopPropagation?: () => void };
+
+/** A site you often visit, as a card: its icon, its name, then its address and when you were last there. */
+function SiteCard({ h, onOpen }: { h: HistoryEntry; onOpen: () => void }) {
+  const name = tileName(h.url, h.title);
+  return (
+    <button className="start-card" data-testid="start-site" title={`${name}\n${displayUrl(h.url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(h.url)}>
+      <SiteIcon url={h.url} favicon={h.favicon} title={h.title} size={20} />
+      <span className="start-card-text">
+        <span className="start-tile-name">{name}</span>
+        <span className="start-card-meta">
+          {displayAddress(h.url)}
+          {h.lastVisitAt > 0 && <> · {agoText(h.lastVisitAt, now())}</>}
+        </span>
+      </span>
+    </button>
+  );
+}
 
 /** A site as a tile: its icon on a small plate, its name underneath. */
 function Tile({ id, url, title, customTitle, favicon, testId, onOpen, onMenu }: { id?: ID; url: string; title?: string; customTitle?: string; favicon?: string; testId: string; onOpen: () => void; onMenu?: (e: MenuAnchor) => void }) {
@@ -476,7 +511,7 @@ function Tile({ id, url, title, customTitle, favicon, testId, onOpen, onMenu }: 
       }
     })}>
       <span className="start-tile-plate">
-        <SiteIcon url={url} favicon={favicon} title={title} size={32} />
+        <SiteIcon url={url} favicon={favicon} title={title} size={28} />
       </span>
       <span className="start-tile-name">{name}</span>
     </button>

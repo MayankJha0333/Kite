@@ -14,6 +14,7 @@
    page.css         page area: card, load bar, find bar, split view, Peek, notes, site info,
                     load error, crash screen, page source
    windows.css      little window and the floating video window
+   looks.css        the two styles, Studio and Halo: light, depth and roundness over every surface
    motion.css       Reduce Motion (Kite's switch and the system's), for every surface
 
    The rule: a surface's styles live only in its file; anything shared goes in
@@ -33,4 +34,5 @@
 @import './home.css';
 @import './page.css';
 @import './windows.css';
+@import './looks.css';
 @import './motion.css';

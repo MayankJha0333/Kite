@@ -150,6 +150,10 @@ function fitAccent(source: string, dark: boolean, surfaces: string[]): string {
   return c;
 }
 
+/** How far Halo takes a dark Space's papers toward black, and the black it goes toward (a little blue, so it stays cool). */
+const HALO_BLACK = '#05070a';
+const HALO_DEPTH = 0.45;
+
 /** Where the window's backdrop gradient is sampled, in percent: five fixed colour stops, so any gradient (and no gradient) is the same shape and one can fade into another. */
 const BACKDROP_AT = [0, 25, 50, 75, 100];
 
@@ -174,7 +178,12 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
   const t = Math.max(0, Math.min(1, theme.intensity));
   const k = tone.tint[0] + t * (tone.tint[1] - tone.tint[0]);
   // Every colour is drawn mixed with the base, by the intensity, so text stays readable.
-  const paint = (c: string) => (arc ? c : mix(base, c, k));
+  // Halo draws a dark Space deeper: every paper goes most of the way toward black, so the
+  // window reads as near-black glass and the Space's colour stays as a tint. (Light Spaces keep
+  // their paper; Halo is then only rounder and softer, in looks.css.)
+  const halo = settings.uiStyle === 'halo' && dark;
+  const deep = (c: string) => (halo ? mix(c, HALO_BLACK, HALO_DEPTH) : c);
+  const paint = (c: string) => deep(arc ? c : mix(base, c, k));
   const g = theme.gradient;
   // A gradient you made is painted like the plain colour: its stops mixed with the base by the intensity.
   const stops = g ? g.colors.map(paint) : null;
@@ -203,8 +212,8 @@ export function themeVars(theme: SpaceTheme, settings: Settings, systemDark: boo
     }
     return hslToHex(srcH, sat, (lo + hi) / 2);
   };
-  const card = tint(tone.card);
-  const surfaces = tone.surfaces.map(tint);
+  const card = deep(tint(tone.card));
+  const surfaces = tone.surfaces.map((x) => deep(tint(x)));
   const papers = [a, b, chromeMid, card, ...surfaces];
   const accent = fitAccent(theme.colors[1], dark, [chromeMid, card, ...surfaces]);
   const picture = theme.photo ? opts.photoUrl ?? undefined : theme.backdrop ? backdropUrl(theme.backdrop) : undefined;

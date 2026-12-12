@@ -64,7 +64,11 @@ test.describe('New Tab opens a new-tab page', () => {
     await newTab(page, 'https://github.com');
     await newTab(page, 'https://example.com');
     await page.getByTestId('btn-new-tab').click();
-    // Frequently visited is off until asked for.
+    // Frequently visited is on from the start; switched off in Customize, it goes.
+    await expect(page.getByTestId('start-site')).toHaveCount(2);
+    await openCustomize(page);
+    await page.getByTestId('cz-frequent').click();
+    await closeCustomize(page);
     await expect(page.getByTestId('start-site')).toHaveCount(0);
     await openCustomize(page);
     await page.getByTestId('cz-frequent').click();

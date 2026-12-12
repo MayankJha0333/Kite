@@ -1992,6 +1992,7 @@ function buildAppMenu() {
         item('Zoom to Actual Size', 'zoomReset'),
         sep(),
         item('Switch Light / Dark Appearance', 'toggleTheme'),
+        item('Switch Style: Studio / Halo', 'toggleStyle'),
         item('Show / Hide Sidebar', 'toggleSidebar'),
         item('Add Split View', 'newSplit'),
         item('Separate Split View', 'unsplit'),

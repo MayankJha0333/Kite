@@ -67,6 +67,7 @@ export const ACTION_CATALOG: ActionDef[] = [
   { id: 'customize', title: 'Customize Kite', keywords: 'look layout theme appearance sidebar density corners margin motion personalise personalize preset' },
   { id: 'welcome', title: 'Welcome to Kite', keywords: 'tour setup start onboarding theme preset first' },
   { id: 'toggleTheme', title: 'Toggle Light / Dark', keywords: 'theme appearance night' },
+  { id: 'toggleStyle', title: 'Switch Style: Studio / Halo', keywords: 'style look studio halo glow appearance premium' },
   { id: 'findInPage', title: 'Find in Page', keywords: 'search' },
   { id: 'reload', title: 'Reload Page', keywords: 'refresh' },
   { id: 'hardReload', title: 'Force Refresh the Page', keywords: 'reload cache hard' },

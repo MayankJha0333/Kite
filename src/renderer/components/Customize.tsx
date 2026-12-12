@@ -6,7 +6,7 @@
 
 import { useId, useState } from 'react';
 import { Plus, X } from 'lucide-react';
-import { CORNERS, DENSITIES, FEELS, MARGINS, cornerOf, customizeDefaults, feelOf, marginOf } from '@shared/customize';
+import { CORNERS, DENSITIES, FEELS, MARGINS, STYLES, cornerOf, customizeDefaults, feelOf, marginOf, styleOf } from '@shared/customize';
 import { WIDGET_KINDS, addWidget, defaultHome, removeWidget, type WidgetKind } from '@shared/home';
 import { updateSettings } from '@shared/settings';
 import { setSpaceTheme } from '@shared/spaces';
@@ -161,6 +161,9 @@ export function Customize() {
         </CzSection>
 
         <CzSection title="Window" reach={ALL_SPACES} testId="cz-window">
+          <Line label="Style">
+            <Segmented fill testId="cz-style" label="Style" value={styleOf(settings.uiStyle)} onChange={(uiStyle) => set({ uiStyle })} options={STYLES.map((x) => ({ value: x.id, label: x.name }))} />
+          </Line>
           <Line label="Sidebar">
             <Segmented fill testId="cz-side" label="Sidebar side" value={settings.sidebarSide} onChange={(sidebarSide) => set({ sidebarSide })} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} />
           </Line>

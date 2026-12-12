@@ -17,6 +17,7 @@ import type { AppState } from '@shared/types';
 import { surface } from './surfaces';
 import { bridge, now } from './platform';
 import { sleepAllBut } from '@shared/sleep';
+import { updateSettings } from '@shared/settings';
 import { addRoute, updateRoute } from '@shared/routing';
 import { checkForUpdateNow, openUpdate } from './updateRuntime';
 
@@ -525,6 +526,11 @@ export const actions: Record<string, () => void> = {
   checkUpdates: () => void checkUpdatesCmd(),
   renameSpace: () => setUi({ renamingSpace: getS().activeSpaceId }),
   editSpace: () => setUi({ panel: 'space', panelArg: getS().activeSpaceId }),
+  toggleStyle: () => {
+    const next = getS().settings.uiStyle === 'halo' ? 'studio' : 'halo';
+    act((d) => updateSettings(d, { uiStyle: next }));
+    toast(next === 'halo' ? 'Style: Halo' : 'Style: Studio');
+  },
   toggleTheme: () =>
     act((d) => {
       const sp = d.spaces.find((x) => x.id === d.activeSpaceId)!;

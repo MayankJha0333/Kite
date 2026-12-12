@@ -2,7 +2,7 @@
 
 import { DEFAULT_SHORTCUTS, defaultSettings } from './defaults';
 import type { AppState, Settings } from './types';
-import { feelOf } from './customize';
+import { feelOf, styleOf } from './customize';
 import { sanitizeShields } from './shields';
 import { loadState, serialize } from './persistence';
 
@@ -30,6 +30,7 @@ export function updateSettings(s: AppState, patch: Partial<Settings>): void {
   next.shields = sanitizeShields(next.shields);
   // Calm, Snappy or Bouncy: a feel an older version saved (smooth, springy) or a damaged value is Calm.
   next.motionFeel = feelOf(next.motionFeel);
+  next.uiStyle = styleOf(next.uiStyle);
   for (const k of ['httpsOnly', 'sendGpc', 'askWhereToSave', 'sounds', 'searchSuggestions'] as const) next[k] = !!next[k];
   // On unless switched off: a browser that never hears about security fixes is the bigger risk.
   next.checkForUpdates = next.checkForUpdates !== false;
@@ -41,7 +42,7 @@ export function updateSettings(s: AppState, patch: Partial<Settings>): void {
 /** Layout, text size, motion and sound back to defaults (keeps shortcuts, archive and search choices). */
 export function resetAppearance(s: AppState): void {
   const d = defaultSettings();
-  const keys: (keyof Settings)[] = ['sidebarSide', 'sidebarWidth', 'density', 'fontScale', 'radius', 'gap', 'showUrlBar', 'showTabCloseOnHover', 'favoritesColumns', 'reduceMotion', 'motionSpeed', 'motionFeel', 'sounds', 'soundVolume'];
+  const keys: (keyof Settings)[] = ['sidebarSide', 'sidebarWidth', 'density', 'fontScale', 'radius', 'gap', 'showUrlBar', 'showTabCloseOnHover', 'favoritesColumns', 'reduceMotion', 'motionSpeed', 'motionFeel', 'uiStyle', 'sounds', 'soundVolume'];
   for (const k of keys) (s.settings as unknown as Record<string, unknown>)[k] = d[k];
 }
 
@@ -130,6 +131,7 @@ export function readBackup(text: string): BackupInfo {
   if (typeof rawState.items !== 'object' || !Array.isArray(rawState.spaces)) throw new Error('That backup is damaged or empty.');
   const state = loadState(r.state);
   state.settings.motionFeel = feelOf(state.settings.motionFeel);
+  state.settings.uiStyle = styleOf(state.settings.uiStyle);
   let scriptsRemoved = 0;
   for (const b of state.boosts) {
     if (b.js?.trim()) scriptsRemoved++;

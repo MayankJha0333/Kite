@@ -34,7 +34,16 @@ export interface HomeState {
   firstRunSeen: boolean;
   /** How often the command bar has been opened, counted only until the page stops hinting at it. */
   barUses: number;
+  /** Which starting contents this page has had (see HOME_DEFAULTS_VERSION). */
+  defaultsVersion: number;
 }
+
+/**
+ * Bumped when what a home page starts with changes. A page saved before gets the new starting
+ * contents once (see sanitizeHome); anything changed after that is kept.
+ * 1: the Clock, To-do and Note widgets, with Frequently visited and the shortcut hints on.
+ */
+export const HOME_DEFAULTS_VERSION = 1;
 
 /** The start page reminds a new person of the command bar until they have opened it this often. */
 export const BAR_HINT_USES = 3;
@@ -62,10 +71,24 @@ export const WIDGET_SPAN: Record<WidgetSize, [number, number]> = { small: [1, 1]
 export const WIDGET_PX: Record<WidgetSize, [number, number]> = { small: [CELL_W, CELL_H], wide: [CELL_W * 2 + GAP, CELL_H], tall: [CELL_W, CELL_H * 2 + GAP], large: [CELL_W * 2 + GAP, CELL_H * 2 + GAP] };
 export const MAX_WIDGETS = 12;
 
-/** A brand-new profile: nothing placed, the first run not yet shown, the command bar not yet used. */
+/**
+ * What a new home page starts with, in one row: the time, a short to-do list and a note. Each can be
+ * moved, resized or removed, and others added, in Customize. Fixed ids, so a new page is the same every time.
+ */
+export function starterWidgets(): Widget[] {
+  return [
+    { id: 'wg-start-clock', kind: 'clock', x: 0, y: 0, size: 'small', data: {} },
+    { id: 'wg-start-todo', kind: 'todo', x: PITCH_X, y: 0, size: 'small', data: {} },
+    { id: 'wg-start-note', kind: 'note', x: 2 * PITCH_X, y: 0, size: 'small', data: {} },
+  ];
+}
+
+/**
+ * A brand-new profile: the starter widgets, the greeting, Frequently visited (it fills in as you
+ * browse) and the shortcut hints; the first run not yet shown, the command bar not yet used.
+ */
 export function defaultHome(): HomeState {
-  // Frequently visited starts hidden: it is a list of where you have been, shown only when you ask.
-  return { widgets: [], showGreeting: true, showFrequent: false, showHints: false, firstRunSeen: false, barUses: 0 };
+  return { widgets: starterWidgets(), showGreeting: true, showFrequent: true, showHints: true, firstRunSeen: false, barUses: 0, defaultsVersion: HOME_DEFAULTS_VERSION };
 }
 
 const MAX_PX = 8000;
@@ -86,11 +109,15 @@ export function sanitizeHome(raw: unknown): HomeState {
         .slice(0, MAX_WIDGETS)
         .map((w) => ({ id: w.id, kind: w.kind, x: clampPx(w.x), y: clampPx(w.y), size: sizesFor(w.kind).includes(w.size) ? w.size : WIDGET_KINDS.find((k) => k.id === w.kind)!.size, data: w.data && typeof w.data === 'object' && !Array.isArray(w.data) ? { ...w.data } : {} }))
     : [];
+  // A page saved before its starting contents existed gets them once: the starter widgets if it
+  // has none, and Frequently visited and the shortcut hints switched on (they used to start off).
+  const current = typeof o.defaultsVersion === 'number' && o.defaultsVersion >= HOME_DEFAULTS_VERSION;
   return {
-    widgets,
+    widgets: current || widgets.length ? widgets : starterWidgets(),
     showGreeting: typeof o.showGreeting === 'boolean' ? o.showGreeting : d.showGreeting,
-    showFrequent: typeof o.showFrequent === 'boolean' ? o.showFrequent : d.showFrequent,
-    showHints: typeof o.showHints === 'boolean' ? o.showHints : d.showHints,
+    showFrequent: current && typeof o.showFrequent === 'boolean' ? o.showFrequent : d.showFrequent,
+    showHints: current && typeof o.showHints === 'boolean' ? o.showHints : d.showHints,
+    defaultsVersion: HOME_DEFAULTS_VERSION,
     firstRunSeen: typeof o.firstRunSeen === 'boolean' ? o.firstRunSeen : d.firstRunSeen,
     barUses: typeof o.barUses === 'number' && o.barUses >= 0 ? Math.min(BAR_HINT_USES, Math.round(o.barUses)) : d.barUses,
   };

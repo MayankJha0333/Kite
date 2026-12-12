@@ -1,0 +1,208 @@
+/* Kite's two styles, picked in Customize › Window, Settings › Appearance › Layout, or with
+   "Switch Style" in the command bar (settings.uiStyle, set on .app as data-style).
+
+   A style never moves anything: sizes, places and what shows when stay each surface's own.
+   It only changes how things are drawn.
+
+   Studio  calm, raised paper. Anything raised (the open tab, a Space, a tile, a sheet, a
+           menu, a settings card) catches a line of light along its top edge and sits on a
+           soft shadow. The start page gets a larger greeting and a deeper search box.
+   Halo    the same, deeper and rounder. A dark Space goes near-black (theme.ts), the radii
+           grow, fields and the search box turn into pills, and things that are on (a
+           switch, the primary button, a focused search box) carry a soft glow of the accent.
+
+   The Five Jobs Rule still holds: selection is never drawn in the accent, in either style. */
+
+/* ---- both styles ------------------------------------------------------------ */
+
+.app[data-style] {
+  /* the line of light along a raised thing's top edge */
+  --lit: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --lit-strong: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  /* the shadow under a raised thing that lies in a list (the open tab, a tile) */
+  --lift: 0 1px 2px rgb(0 0 0 / 0.2), 0 8px 18px -8px rgb(0 0 0 / 0.42);
+  /* the long, soft part of --lift alone, for things that keep their own shadow under it */
+  --drop: 0 8px 18px -8px rgb(0 0 0 / 0.42);
+  --rim: 0 0 0 0.5px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.app[data-style][data-theme='light'] {
+  --lit: inset 0 1px 0 rgb(255 255 255 / 0.65);
+  --lit-strong: inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --lift: 0 1px 2px rgb(0 0 0 / 0.08), 0 6px 14px -8px rgb(0 0 0 / 0.2);
+  --drop: 0 6px 14px -8px rgb(0 0 0 / 0.2);
+}
+
+/* The open tab: a raised pill, lit from above, on its own shadow (--shadow-chosen) and a soft drop. */
+.app[data-style] .row[data-active] {
+  background-image: linear-gradient(rgb(255 255 255 / 0.07), rgb(255 255 255 / 0));
+  box-shadow: var(--lit-strong), var(--shadow-chosen), var(--drop);
+  font-weight: var(--fw-medium);
+}
+
+.app[data-style] .row[data-active][data-picked] {
+  box-shadow: var(--lit-strong), var(--shadow-chosen), inset 0 0 0 1px var(--line-strong), var(--drop);
+}
+
+/* While Settings is open the sidebar's tab isn't what you're looking at (sidebar.css). */
+.app[data-style][data-page] .row[data-active]:not(:hover) {
+  background-image: none;
+  box-shadow: none;
+  font-weight: var(--fw-regular);
+}
+
+/* Favicons sit on the row with a hint of depth; an asleep tab's icon steps back. */
+.app[data-style] .row .site-icon:not([data-tone]) {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.22));
+}
+
+.app[data-style] .row[data-asleep] .site-icon {
+  opacity: 0.72;
+  filter: grayscale(0.7);
+}
+
+/* A row's own buttons (close, sound, back to the pinned page) are round. */
+.app[data-style] .row-btn::before {
+  border-radius: var(--r-full);
+}
+
+/* A faint guide down the side of an open folder's tabs (top-level folders only). */
+.app[data-style] .folder > .folder-children:not(.folder-peek) {
+  position: relative;
+}
+
+.app[data-style] .folder > .folder-children:not(.folder-peek)::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 18px;
+  width: 1px;
+  border-radius: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+
+.app[data-style] .folder .folder > .folder-children::before {
+  display: none;
+}
+
+.app[data-style] :is(.space-dot[data-active], .fav, .url-pill, .settings-tab[data-on]) {
+  box-shadow: var(--lit), var(--rim);
+}
+
+/* The chosen segment: its own pill, or the pill an equal-width track slides (controls.css). */
+.app[data-style] :is(.segmented:not(.fill) > button:is([data-on], [aria-checked='true'], [aria-selected='true'], [aria-pressed='true']), .segmented.fill::before) {
+  box-shadow: var(--lit), var(--elev-1);
+}
+
+.app[data-style] .btn.primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28);
+}
+
+/* Sheets, menus and pop-ups: lit along the top, on their own elevation. */
+.app[data-style] .sheet {
+  box-shadow: var(--lit), var(--elev-3);
+}
+
+.app[data-style] :is(.menu, .start-suggest, .shortcut-pop) {
+  box-shadow: var(--lit), var(--elev-2);
+}
+
+.app[data-style] .menu-item {
+  border-radius: calc(var(--r-xs) + 2px);
+}
+
+/* The start page draws itself as designed (home.css); a style adds only its light and its menus. */
+.app[data-style] .start-suggest {
+  border-radius: calc(var(--r-lg) + 4px);
+}
+
+.app[data-style] .start-suggest li[data-on] {
+  box-shadow: var(--lit), var(--rim);
+}
+
+
+/* Settings and Customize. */
+.app[data-style] .set-card {
+  border-radius: calc(var(--r-lg) + 2px);
+  box-shadow: var(--lit), var(--elev-1);
+}
+
+.app[data-style] .settings-page-title {
+  letter-spacing: -0.015em;
+}
+
+.app[data-style] .cz-reach {
+  border-radius: var(--r-full);
+}
+
+/* ---- Halo ------------------------------------------------------------------- */
+
+.app[data-style='halo'] {
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 26px -10px rgb(0 0 0 / 0.6);
+  --drop: 0 12px 26px -10px rgb(0 0 0 / 0.6);
+  /* the glow of something that is on */
+  --halo: 0 0 18px -2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.app[data-style='halo'][data-theme='light'] {
+  --lift: 0 1px 2px rgb(0 0 0 / 0.08), 0 10px 22px -10px rgb(0 0 0 / 0.22);
+  --drop: 0 10px 22px -10px rgb(0 0 0 / 0.22);
+  --halo: 0 0 16px -2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.app[data-style='halo'] .row {
+  border-radius: 14px;
+}
+
+.app[data-style='halo'] .row[data-active] {
+  background-image: linear-gradient(rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.02));
+}
+
+/* Fields become pills. */
+.app[data-style='halo'] :is(.url-pill, .start-search, .search-field) {
+  border-radius: var(--r-full);
+}
+
+.app[data-style='halo'] .start-search {
+  height: calc(58px * var(--scale, 1));
+  padding-left: 22px;
+}
+
+.app[data-style='halo'] .start-search:focus-within {
+  box-shadow: var(--lit), 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent), 0 0 0 6px var(--accent-soft), var(--halo), 0 18px 40px -16px rgb(0 0 0 / 0.5);
+}
+
+.app[data-style='halo'] :is(.start-tile-plate, .widget) {
+  border-radius: 20px;
+}
+
+.app[data-style='halo'] :is(.space-dot[data-active], .segmented, .segmented > button, .segmented.fill::before) {
+  border-radius: var(--r-full);
+}
+
+.app[data-style='halo'] .settings-tab {
+  border-radius: 14px;
+}
+
+.app[data-style='halo'] .space-dot[data-active] {
+  background-image: linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.03));
+  box-shadow: var(--lit-strong), var(--rim), var(--lift);
+}
+
+/* What is on glows. */
+.app[data-style='halo'] .toggle:is([data-on], [aria-checked='true']) {
+  box-shadow: var(--halo);
+}
+
+.app[data-style='halo'] .btn.primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), var(--halo);
+}
+
+.app[data-style='halo'] .menu-item {
+  border-radius: 9px;
+}

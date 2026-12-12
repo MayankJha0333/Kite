@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppWindow, Archive, ArrowLeft, ArrowRight, Camera, Clock, Code, Columns2, Command, Copy, Download, Folder, Globe, Import, Keyboard, Moon, PanelLeft, Pencil, PictureInPicture2, Pin,
-  Plus, Printer, Puzzle, RefreshCw, RotateCw, Save, Search, Settings, Shield, SlidersHorizontal, Star, StickyNote, Trash2, Undo2, Volume2, VolumeX, Waypoints, X, Zap, ZoomIn, ZoomOut,
+  Plus, Printer, Puzzle, RefreshCw, RotateCw, Save, Search, Settings, Shield, SlidersHorizontal, Sparkles, Star, StickyNote, Trash2, Undo2, Volume2, VolumeX, Waypoints, X, Zap, ZoomIn, ZoomOut,
   type LucideIcon,
 } from 'lucide-react';
 import { ACTION_CATALOG, matchRanges, suggest, withInlineCompletion, wordRows, type Suggestion } from '@shared/commandbar';
@@ -47,7 +47,7 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   print: Printer, savePage: Save, viewSource: Code, zoomIn: ZoomIn, zoomOut: ZoomOut, zoomReset: Search, toggleSidebar: PanelLeft,
   collapseFolders: Folder, expandFolders: Folder, settings: Settings, shortcutsPanel: Keyboard, boostEditor: Zap, boostsPanel: Zap,
   routingPanel: Waypoints, routeSiteHere: Waypoints, downloadsPanel: Download, extensionsPanel: Puzzle, privacyPanel: Shield, toggleShields: Shield,
-  siteInfo: Shield, importArc: Import, importBrowser: Import, customize: SlidersHorizontal, toggleTheme: Moon, findInPage: Search, reload: RotateCw, hardReload: RotateCw,
+  siteInfo: Shield, importArc: Import, importBrowser: Import, customize: SlidersHorizontal, toggleTheme: Moon, toggleStyle: Sparkles, findInPage: Search, reload: RotateCw, hardReload: RotateCw,
   stopLoading: X, resetToHome: Undo2, setHomeHere: Pin, resetSpaceTabs: Undo2, togglePinnedSection: Pin, clearCookiesRefresh: Trash2,
   clearCacheRefresh: Trash2, capture: Camera, captureFull: Camera, setDefaultBrowser: Globe, checkUpdates: RefreshCw, popOutVideo: PictureInPicture2,
 };
