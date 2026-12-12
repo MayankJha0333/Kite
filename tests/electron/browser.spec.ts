@@ -61,6 +61,27 @@ test.beforeAll(async () => {
         return send('text/plain', ['[Adblock Plus 2.0]', '! Title: Test Base', '||adnet.test^', '127.0.0.1##.sponsored-box', '127.0.0.1##+js(set-constant, kiteAdsAllowed, true)', '127.0.0.1#@#.keep-me'].join('\r\n'));
       return send('text/plain', `! Title: ${list[1]}\n! nothing here`);
     }
+    if (path.startsWith('/click-trap'))
+      return send(
+        'text/html',
+        `<!doctype html><title>Click Trap</title>
+         <style>body{margin:0} #bar{position:absolute;top:40%;left:10%;width:80%;height:40px;background:#888}
+           .trap{position:fixed;top:0;left:0;width:100%;height:100%;z-index:2147483000;display:block;background:transparent}</style>
+         <div id="bar"></div>
+         <script>
+           window.hovers = 0;
+           document.getElementById('bar').addEventListener('mouseover', () => window.hovers++);
+           // What a video site does after you press play: an empty, see-through link over everything,
+           // and a full-page notice you can read and click (that one is not a trap).
+           window.layTraps = () => {
+             const a = document.createElement('a'); a.className = 'trap'; a.id = 'trap'; a.href = '/ad-click'; a.target = '_blank';
+             document.body.append(a);
+             const n = document.createElement('a'); n.id = 'notice'; n.href = '/notice'; n.textContent = 'Read our notice';
+             n.style.cssText = 'position:fixed;inset:0;background:transparent;display:none';
+             document.body.append(n);
+           };
+         </script>`,
+      );
     if (path.startsWith('/shield-full'))
       return send(
         'text/html',
@@ -204,6 +225,19 @@ test('Shields, full pipeline: lists download and build off-thread; page fixes ru
   await expect.poll(() => requests.some((r) => r.startsWith('/shield-full?again'))).toBe(true);
   await win.waitForTimeout(500);
   expect(requests.some((r) => r.startsWith('/mine/'))).toBe(false);
+});
+
+test('Shields: an invisible link laid over the whole page (a click trap) lets the mouse through to the page', async () => {
+  await open(win, url('/click-trap'));
+  await expect(row(win, 'Click Trap')).toHaveCount(1, { timeout: 15000 });
+  await inPage(win, 'layTraps()');
+  const at = `(() => { const r = document.getElementById('bar').getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).id; })()`;
+  // The page under the trap gets the mouse again: what is under the pointer is the page's own bar.
+  await expect.poll(() => inPage(win, at)).toBe('bar');
+  expect(await inPage(win, `getComputedStyle(document.getElementById('trap')).pointerEvents`)).toBe('none');
+  // A full-page link with words in it is something you can see and mean to click: left alone.
+  await inPage(win, `document.getElementById('trap').remove(), document.getElementById('notice').style.display = 'block'`);
+  await expect.poll(() => inPage(win, at)).toBe('notice');
 });
 
 test('downloads: a file is saved with progress in the list; a program asks first and is not kept when refused', async () => {

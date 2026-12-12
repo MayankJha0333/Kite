@@ -12,6 +12,7 @@ import { ipcRenderer, webFrame } from 'electron';
 import { farbleScript } from '../shared/fingerprint';
 import { scopedScriptlet } from '../shared/shields';
 import { startPageForms } from './pageForms';
+import { colorAlpha, isClickTrap } from '../shared/clickTrap';
 import { STORE_ASK, STORE_REPLY, webstoreStubScript } from '../shared/webstoreStub';
 import { storeDetailId } from '../shared/storeUrl';
 
@@ -99,6 +100,47 @@ function start() {
   for (const s of fixes.scripts) void webFrame.executeJavaScript(scopedScriptlet(s)).catch(() => undefined);
   if (fixes.css) webFrame.insertCSS(fixes.css, { cssOrigin: 'user' });
   if (fixes.watch) watch(url);
+  disarmClickTraps();
+}
+
+/** Click traps (see clickTrap.ts) ignore the mouse, whenever the page lays one. */
+function disarmClickTraps() {
+  const check = (a: Element) => {
+    if (!(a instanceof HTMLAnchorElement) || a.dataset.kiteTrap) return;
+    const cs = getComputedStyle(a);
+    if (cs.position !== 'fixed' && cs.position !== 'absolute') return; // cheap first: most links are in the page's flow
+    const r = a.getBoundingClientRect();
+    const trap = isClickTrap({
+      tag: a.tagName,
+      position: cs.position,
+      width: r.width,
+      height: r.height,
+      viewportWidth: innerWidth,
+      viewportHeight: innerHeight,
+      hasContent: !!a.textContent?.trim() || !!a.querySelector('img, video, canvas, svg, iframe, picture'),
+      backgroundAlpha: colorAlpha(cs.backgroundColor),
+      backgroundImage: cs.backgroundImage !== 'none',
+      opacity: parseFloat(cs.opacity),
+    });
+    if (!trap) return;
+    a.dataset.kiteTrap = '1';
+    a.style.setProperty('pointer-events', 'none', 'important');
+  };
+  const scan = (root: Element) => {
+    if (root.tagName === 'A') check(root);
+    for (const a of root.getElementsByTagName('a')) check(a);
+  };
+  const begin = () => {
+    if (document.body) scan(document.body);
+    new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.type === 'attributes') check(r.target as Element);
+        else for (const n of r.addedNodes) if (n instanceof Element) scan(n);
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', begin, { once: true });
+  else begin();
 }
 
 function watch(url: string) {

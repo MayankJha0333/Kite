@@ -463,7 +463,7 @@ export const BUILTIN_FILTERS = [
   'indexww.com', 'lijit.com', 'revcontent.com', 'mgid.com', 'exoclick.com', 'adcolony.com', 'branch.io', 'amplitude.com', 'clarity.ms',
 ]
   .map((d) => `||${d}^$third-party`)
-  .concat(['##.adsbygoogle', '##ins.adsbygoogle', '##[id^="google_ads_iframe"]', '##[id^="div-gpt-ad"]', '##.ad-banner', '##.ad-container', '##a[href*="doubleclick.net"]'])
+  .concat(['##.adsbygoogle', '##ins.adsbygoogle', '##[id^="google_ads_iframe"]', '##[id^="div-gpt-ad"]', '##.ad-banner', '##.ad-container', '##.ad-square-overlay', '##a[href*="doubleclick.net"]'])
   .join('\n');
 
 /** The most common tracking parameters, stripped even before the full list has loaded. */

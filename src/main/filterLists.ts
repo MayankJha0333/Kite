@@ -148,7 +148,8 @@ export function createFilterLists(deps: ListDeps) {
 
   /** A name for exactly this set of lists, versions and rules. */
   function keyFor(sources: ListSource[], userRules: string): string {
-    const parts = [String(ENGINE_VERSION), ...sources.filter(has).map((s) => `${s.id}@${meta[s.id].updatedAt}`), `res@${existsSync(resourcesFile) ? (meta.__resources?.updatedAt ?? 0) : 0}`, `u${hashString(userRules)}:${userRules.length}`];
+    // Kite's own rules are part of it too: a new version with changed built-in rules rebuilds.
+    const parts = [String(ENGINE_VERSION), `b${hashString(`${BUILTIN_FILTERS}\n${BUILTIN_PARAMS}`)}`, ...sources.filter(has).map((s) => `${s.id}@${meta[s.id].updatedAt}`), `res@${existsSync(resourcesFile) ? (meta.__resources?.updatedAt ?? 0) : 0}`, `u${hashString(userRules)}:${userRules.length}`];
     return `${hashString(parts.join('|')).toString(36)}-${parts.length}`;
   }
 
