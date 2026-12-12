@@ -47,6 +47,8 @@ export interface PipFrameDeps {
     moveKeyboardOff(addr: number, controls: BrowserWindow): boolean;
     /** Round the video window's corners if that's safe; true if it did. */
     round(addr: number, radius: number): boolean;
+    /** For the debug log: the video window's and the controls' state as macOS sees it. */
+    describe?(addr: number, controls: BrowserWindow): string | null;
     /** Run a risky step under the crash safety net (logged; skipped if it crashed last time). */
     step<T>(name: string, fn: () => T, fallback: T): T;
   };
@@ -58,6 +60,8 @@ export function createPipFrame(deps: PipFrameDeps) {
   let win: BrowserWindow | null = null;
   let mode: PipFrameMode | 'hidden' = 'hidden';
   let pipAddr = 0;
+  /** The last state written to the debug log, to write only changes. */
+  let lastState: string | null = null;
   /** The video window's own bounds (screen coordinates). */
   let pipBounds: Rect | null = null;
   let followTimer: ReturnType<typeof setInterval> | null = null;
@@ -211,6 +215,9 @@ export function createPipFrame(deps: PipFrameDeps) {
     if (!p || p.addr !== pipAddr) return hide('video window closed');
     if (deps.native.keepIgnoringMouse(p.addr)) deps.log('frame: the video window was taking the mouse again — switched off');
     if (win && !win.isDestroyed() && deps.native.moveKeyboardOff(p.addr, win)) deps.log('frame: the video window had the keyboard — moved to Kite’s controls');
+    const state = win && !win.isDestroyed() ? deps.native.describe?.(p.addr, win) : null;
+    if (state && state !== lastState) deps.log(`frame: state ${state} at ${pipBounds ? `${pipBounds.x},${pipBounds.y} ${pipBounds.width}×${pipBounds.height}` : '?'}`);
+    lastState = state ?? lastState;
     const before = pipBounds;
     place(p.addr, p.frame);
     if (before && pipBounds && (before.width !== pipBounds.width || before.height !== pipBounds.height)) {

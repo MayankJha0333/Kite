@@ -440,6 +440,27 @@ export function moveKeyboardOffPipWindow(log: Log, addr: number, controls: Brows
   }
 }
 
+/**
+ * For the debug log: what macOS says about the video window and Kite's controls on top of it
+ * (keyboard, mouse, level, front-to-back order), as one line. null if it can't be read.
+ */
+export function describePipWindows(log: Log, addr: number, controls: BrowserWindow): string | null {
+  const o = load(log);
+  if (!o) return null;
+  try {
+    const view = Number(controls.getNativeWindowHandle().readBigUInt64LE(0)); // an NSView
+    const c = view ? o.send(view, o.sel('window')) : 0;
+    const idx = o.sel('orderedIndex');
+    const one = (w: number) =>
+      `key ${o.sendBool(w, o.sel('isKeyWindow'))} main ${o.sendBool(w, o.sel('isMainWindow'))} visible ${o.sendBool(w, o.sel('isVisible'))} ` +
+      `mouse ${o.sendBool(w, o.sel('ignoresMouseEvents')) ? 'ignored' : 'taken'} level ${o.sendLevel(w, o.sel('level'))} order ${o.sendBoolArg(w, o.sel('respondsToSelector:'), idx) ? o.sendLevel(w, idx) : '?'}`;
+    const app = o.send(o.cls('NSApplication'), o.sel('sharedApplication'));
+    const key = o.send(app, o.sel('keyWindow'));
+    return `video [${one(addr)}] controls [${c ? one(c) : 'none'}] app ${o.sendBool(app, o.sel('isActive')) ? 'active' : 'inactive'} keyWindow ${key ? (key === addr ? 'video' : key === c ? 'controls' : o.className(key)) : 'none'}`;
+  } catch (err) {
+    return `unreadable: ${(err as Error).message}`;
+  }
+}
 
 /** Tests: everything about the floating video window that macOS knows. null if there's none. */
 export function inspectPipWindow(log: Log) {

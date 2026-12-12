@@ -37,7 +37,7 @@ import { findAction, isTextEditingShortcut, toAccelerator } from '../shared/shor
 import { LITTLE_ACTIONS, type OpenRequest } from '../shared/ipc';
 import { isHtmlFile, isLocalPage } from './localPage';
 import { hostOf } from '../shared/url';
-import { findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, moveKeyboardOffPipWindow, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
+import { describePipWindows, findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, moveKeyboardOffPipWindow, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
 import { createPipFrame } from './pipFrame';
 import { PIP_FRAME_ACTIONS, RESIZE_EDGES, savedMotion, type PipFrameAction, type ResizeEdge } from '../shared/pipFrame';
 import { isPipMediaCommand, isThumb, MEDIA_STATE_SCRIPT, pipMediaScript, PIP_REENTER_SCRIPT, PIP_THUMB_SCRIPT, PIP_TO_MINI_SCRIPT, PIP_UNMUTE_VIDEO_SCRIPT } from '../shared/pip';
@@ -533,8 +533,9 @@ function errorLog(msg: string) {
 }
 
 /** When running from source, every pop-out attempt is written to kite-debug.log. */
+const debugLogOn = () => !app.isPackaged || !!process.env.KITE_DEBUG_LOG;
 function debugLog(msg: string) {
-  if (app.isPackaged && !process.env.KITE_DEBUG_LOG) return;
+  if (!debugLogOn()) return;
   try {
     appendFileSync(process.env.KITE_DEBUG_LOG || join(app.getAppPath(), 'kite-debug.log'), `${new Date().toISOString()} ${msg}\n`);
   } catch {
@@ -596,6 +597,7 @@ const pipFrame = createPipFrame({
     keepIgnoringMouse: (addr) => keepPipWindowIgnoringMouse(debugLog, addr),
     moveKeyboardOff: (addr, controls) => moveKeyboardOffPipWindow(debugLog, addr, controls),
     round: (addr, r) => roundPipWindowIfSafe(debugLog, addr, r),
+    describe: (addr, controls) => (debugLogOn() ? describePipWindows(debugLog, addr, controls) : null),
   },
 });
 /** Speed picked in the floating window this session (null: never changed). */
