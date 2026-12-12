@@ -121,6 +121,12 @@ export interface HistoryEntry {
   lastVisitAt: number;
   /** The page's icon as it last reported it, so history, suggestions and tiles show the site, not a letter. */
   favicon?: string;
+  /**
+   * The Space it was visited in: each Space has its own history (see spaceHistory). Entries saved
+   * before history was kept per Space, imported ones, and pages from a Little window have none,
+   * and every Space sees them.
+   */
+  spaceId?: ID;
 }
 
 export interface Boost {

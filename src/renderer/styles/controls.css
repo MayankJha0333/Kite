@@ -925,6 +925,18 @@ select.input:disabled {
 }
 
 /* Rows under one small heading (a day in History, a section in Downloads). */
+/* History's search field, with the choice of this Space's history or every Space's beside it. */
+.history-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.history-tools > .search-field {
+  flex: 1;
+  min-width: 0;
+}
+
 .list-group {
   display: flex;
   flex-direction: column;

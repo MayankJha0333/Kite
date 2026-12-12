@@ -4,6 +4,7 @@ import type { AppState, HistoryEntry, ID } from './types';
 import { SEARCH_ENGINES } from './defaults';
 import { activeItemId, displayTitle } from './ops';
 import { flatVisible, ownerSplit, locate } from './tree';
+import { spaceHistory } from './history';
 import { displayAddress, displayUrl, hostOf, isNewTabUrl, looksLikeUrl, normalizeInput, searchUrl as searchPageUrl } from './url';
 
 export interface ActionDef {
@@ -297,7 +298,8 @@ export function suggest(s: AppState, query: string, o: SuggestOptions = {}): Sug
     if (!loc) continue;
     add({ kind: 'note', key: `note:${it.id}`, title: it.title, itemId: it.id, spaceId: loc.spaceId, spaceName: spaceName(loc.spaceId) }, matchScore(q, it.title), loc.list === 'today' ? 0 : 1);
   }
-  for (const h of s.history.slice(0, 2000)) {
+  // This Space's own history (and what belongs to no Space), not every Space's.
+  for (const h of spaceHistory(s.history, s.activeSpaceId).slice(0, 2000)) {
     if (openUrls.has(h.url)) continue;
     const host = hostOf(h.url);
     if (DEDUPE_BY_TITLE.some((d) => host === d || host.endsWith(`.${d}`))) {

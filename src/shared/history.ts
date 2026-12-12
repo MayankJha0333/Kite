@@ -1,7 +1,7 @@
 // Browsing history: the pages you visited, searchable and grouped by day.
 // Recording happens in ops.ts (recordVisit); this file reads and prunes it.
 
-import type { AppState, HistoryEntry } from './types';
+import type { AppState, HistoryEntry, ID } from './types';
 
 export interface HistoryGroup {
   label: string;
@@ -53,13 +53,41 @@ export function countHistory(entries: HistoryEntry[], query = ''): number {
   return entries.filter((h) => historyMatches(h, query)).length;
 }
 
-export function deleteHistoryEntry(s: AppState, url: string): void {
-  s.history = s.history.filter((h) => h.url !== url);
+/** True when a Space sees this entry: visited in it, or from before history was kept per Space. */
+export const seenIn = (h: HistoryEntry, spaceId: ID): boolean => !h.spaceId || h.spaceId === spaceId;
+
+/**
+ * The history one Space sees, newest first as stored: the pages visited in it, and the entries
+ * that belong to no Space. A page in both (an old visit and a new one) is one entry, with the
+ * visits added up and the latest visit's title. Without a Space, all history.
+ */
+export function spaceHistory(entries: HistoryEntry[], spaceId: ID | undefined): HistoryEntry[] {
+  if (!spaceId) return entries;
+  const out: HistoryEntry[] = [];
+  const at = new Map<string, number>();
+  for (const h of entries) {
+    if (!seenIn(h, spaceId)) continue;
+    const i = at.get(h.url);
+    if (i === undefined) {
+      at.set(h.url, out.length);
+      out.push(h);
+      continue;
+    }
+    const o = out[i];
+    const newer = h.lastVisitAt > o.lastVisitAt ? h : o;
+    out[i] = { ...newer, visits: o.visits + h.visits, lastVisitAt: Math.max(o.lastVisitAt, h.lastVisitAt), title: newer.title || o.title || h.title, favicon: newer.favicon ?? o.favicon ?? h.favicon };
+  }
+  return out;
 }
 
-/** Remove everything visited in the last `ms` milliseconds (null = everything). */
-export function clearHistorySince(s: AppState, now: number, ms: number | null): number {
+/** Forget a page: in one Space (and the entries that belong to none), or with no Space given, everywhere. */
+export function deleteHistoryEntry(s: AppState, url: string, spaceId?: ID): void {
+  s.history = s.history.filter((h) => h.url !== url || (spaceId !== undefined && !seenIn(h, spaceId)));
+}
+
+/** Remove everything visited in the last `ms` milliseconds (null = everything): in one Space (and the entries that belong to none), or with no Space given, everywhere. */
+export function clearHistorySince(s: AppState, now: number, ms: number | null, spaceId?: ID): number {
   const before = s.history.length;
-  s.history = ms === null ? [] : s.history.filter((h) => h.lastVisitAt < now - ms);
+  s.history = s.history.filter((h) => (spaceId !== undefined && !seenIn(h, spaceId)) || (ms !== null && h.lastVisitAt < now - ms));
   return before - s.history.length;
 }

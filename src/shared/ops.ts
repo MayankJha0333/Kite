@@ -34,8 +34,8 @@ export function newTab(s: AppState, o: NewTabOpts): ID {
     lastActiveAt: o.now,
   };
   s.items[id] = tab;
-  recordVisit(s, o.url, tab.title, o.now);
   const spaceId = o.spaceId ?? s.activeSpaceId;
+  recordVisit(s, o.url, tab.title, o.now, spaceId);
   const list = o.list ?? 'today';
   if (list !== 'today') tab.homeUrl = o.url;
   if (o.openerId && s.items[o.openerId]?.kind === 'tab') tab.openerId = o.openerId;
@@ -120,14 +120,16 @@ export function updateTab(s: AppState, id: ID, patch: Partial<Pick<TabItem, 'url
     if (patch.favicon === undefined && hostOf(patch.url!) !== hostOf(t.url)) t.favicon = undefined;
     t.url = patch.url!;
   }
+  // The Space the tab is in (none for a Little window): its history is the one this visit goes to.
+  const spaceId = patch.title !== undefined || urlChanged ? locate(s, id)?.spaceId : undefined;
   if (patch.title !== undefined && patch.title.trim()) {
     t.title = patch.title;
-    const h = s.history.find((x) => x.url === t.url);
+    const h = s.history.find((x) => x.url === t.url && x.spaceId === spaceId);
     if (h) h.title = patch.title;
   }
   if (patch.favicon !== undefined) t.favicon = patch.favicon || undefined;
   if (patch.extension) t.extension = patch.extension;
-  if (urlChanged) recordVisit(s, t.url, patch.title ?? t.title, now);
+  if (urlChanged) recordVisit(s, t.url, patch.title ?? t.title, now, spaceId);
   if (patch.favicon) rememberFavicon(s, t.url, patch.favicon);
 }
 
@@ -162,9 +164,10 @@ export function rememberFavicon(s: AppState, url: string, favicon: string): void
   }
 }
 
-export function recordVisit(s: AppState, url: string, title: string, now: number): void {
+/** A visit to a page, in a Space's own history (with no Space, in the history every Space sees). */
+export function recordVisit(s: AppState, url: string, title: string, now: number, spaceId?: ID): void {
   if (!/^https?:/i.test(url)) return;
-  const h = s.history.find((x) => x.url === url);
+  const h = s.history.find((x) => x.url === url && x.spaceId === spaceId);
   if (h) {
     h.visits += 1;
     h.lastVisitAt = now;
@@ -173,7 +176,7 @@ export function recordVisit(s: AppState, url: string, title: string, now: number
     // A new entry starts with the icon already known for its site.
     const host = hostOf(url);
     const known = host ? s.history.find((x) => x.favicon && hostOf(x.url) === host)?.favicon : undefined;
-    s.history.unshift({ url, title, visits: 1, lastVisitAt: now, ...(known ? { favicon: known } : {}) });
+    s.history.unshift({ url, title, visits: 1, lastVisitAt: now, ...(known ? { favicon: known } : {}), ...(spaceId ? { spaceId } : {}) });
     if (s.history.length > MAX_HISTORY) s.history.length = MAX_HISTORY;
   }
 }

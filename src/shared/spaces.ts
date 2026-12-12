@@ -30,6 +30,8 @@ export function deleteSpace(s: AppState, id: ID, now: number): boolean {
   for (const item of [...sp.favorites, ...sp.pinned, ...sp.today]) archiveItem(s, item, now, 'manual');
   s.spaces.splice(i, 1);
   delete s.activeBySpace[id];
+  // Its history goes with it: no other Space ever saw those pages.
+  s.history = s.history.filter((h) => h.spaceId !== id);
   for (const r of s.routes) if (r.target.type === 'space' && r.target.spaceId === id) r.enabled = false;
   if (s.activeSpaceId === id) s.activeSpaceId = s.spaces[Math.max(0, i - 1)].id;
   return true;

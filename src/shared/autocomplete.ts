@@ -3,6 +3,7 @@
 // history, open tabs and Favorites. Pure and offline.
 
 import type { AppState } from './types';
+import { spaceHistory } from './history';
 
 export interface CompletionCandidate {
   url: string;
@@ -108,7 +109,7 @@ function keptSites(s: Pick<AppState, 'items' | 'spaces'>): CompletionCandidate[]
   return out;
 }
 
-/** What to complete the typed address to, from this person's own history, tabs and Favorites. */
-export function completeAddress(s: Pick<AppState, 'history' | 'items' | 'spaces'>, typed: string, now = Date.now()): string | null {
-  return inlineCompletion(typed, [s.history, keptSites(s)], now);
+/** What to complete the typed address to, from this Space's own history, tabs and Favorites. */
+export function completeAddress(s: Pick<AppState, 'history' | 'items' | 'spaces'> & Partial<Pick<AppState, 'activeSpaceId'>>, typed: string, now = Date.now()): string | null {
+  return inlineCompletion(typed, [spaceHistory(s.history, s.activeSpaceId), keptSites(s)], now);
 }

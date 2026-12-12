@@ -19,6 +19,7 @@ import { agoText } from '@shared/extensions';
 import { SEARCH_ENGINES } from '@shared/defaults';
 import { updateSettings } from '@shared/settings';
 import { BAR_HINT_USES, frequentSites } from '@shared/home';
+import { spaceHistory } from '@shared/history';
 import { backdropById } from '@shared/backdrops';
 import { activeSpace } from '@shared/tree';
 import { backdropUrl } from '../backdrops';
@@ -85,10 +86,12 @@ const engineName = (template: string) => SEARCH_ENGINES.find((e) => e.template =
 export function StartPage({ tabId }: { tabId?: ID }) {
   const sc = useKite((st) => st.s.settings.shortcuts);
   const engine = useKite((st) => st.s.settings.searchEngine);
-  const history = useKite((st) => st.s.history);
+  const allHistory = useKite((st) => st.s.history);
   const tidy = useKite((st) => st.s.settings.tidyTitles);
   const favIds = useKite((st) => activeSpace(st.s).favorites);
   const activeSpaceId = useKite((st) => st.s.activeSpaceId);
+  // Frequently visited and the suggestions come from this Space's own history.
+  const history = useMemo(() => spaceHistory(allHistory, activeSpaceId), [allHistory, activeSpaceId]);
   const items = useKite((st) => st.s.items);
   const home = useKite((st) => st.s.home);
   const theme = useKite((st) => activeSpace(st.s).theme);

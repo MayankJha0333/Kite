@@ -143,14 +143,16 @@ export function searchFromPreferences(prefsJson: string): SearchChoice | null {
 /** One list from two: by address, the busier count and the later visit win, and the newer page's title and icon are kept. */
 export function mergeHistory(existing: HistoryEntry[], incoming: HistoryEntry[], cap = 5000): HistoryEntry[] {
   const byUrl = new Map<string, HistoryEntry>();
+  // Keyed by Space and address: a page visited in two Spaces stays two entries.
+  const keyOf = (e: HistoryEntry) => `${e.spaceId ?? ''}|${e.url}`;
   for (const e of [...existing, ...incoming]) {
-    const have = byUrl.get(e.url);
+    const have = byUrl.get(keyOf(e));
     if (!have) {
-      byUrl.set(e.url, { ...e });
+      byUrl.set(keyOf(e), { ...e });
       continue;
     }
     const newer = e.lastVisitAt > have.lastVisitAt ? e : have;
-    byUrl.set(e.url, { ...newer, title: newer.title || have.title, favicon: newer.favicon ?? have.favicon, visits: Math.max(have.visits, e.visits), lastVisitAt: Math.max(have.lastVisitAt, e.lastVisitAt) });
+    byUrl.set(keyOf(e), { ...newer, title: newer.title || have.title, favicon: newer.favicon ?? have.favicon, visits: Math.max(have.visits, e.visits), lastVisitAt: Math.max(have.lastVisitAt, e.lastVisitAt) });
   }
   return [...byUrl.values()].sort((a, b) => b.lastVisitAt - a.lastVisitAt).slice(0, cap);
 }

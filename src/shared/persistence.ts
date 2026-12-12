@@ -90,6 +90,9 @@ export function loadState(raw: unknown): AppState {
   const oldScene = isObj(s.home) ? (s.home as { scene?: unknown }).scene : undefined;
   const sp = state.spaces.find((x) => x.id === state.activeSpaceId) ?? state.spaces[0];
   if (isBackdrop(oldScene) && sp && !sp.theme.backdrop) sp.theme = sanitizeTheme({ ...sp.theme, ...backdropPatch(oldScene) }, sp.theme);
+  // History is kept per Space: an entry for a Space that no longer exists is dropped.
+  const spaceIds = new Set(state.spaces.map((x) => x.id));
+  state.history = state.history.filter((h) => !h.spaceId || spaceIds.has(h.spaceId));
   repair(state);
   return state;
 }

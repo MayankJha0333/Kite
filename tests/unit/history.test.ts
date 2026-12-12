@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { clearHistorySince, countHistory, deleteHistoryEntry, groupHistory, historyMatches } from '@shared/history';
+import { clearHistorySince, countHistory, deleteHistoryEntry, groupHistory, historyMatches, spaceHistory } from '@shared/history';
 import { createInitialState } from '@shared/defaults';
-import { recordVisit } from '@shared/ops';
+import { newTab, recordVisit } from '@shared/ops';
+import { createSpace, deleteSpace } from '@shared/spaces';
+import { suggest } from '@shared/commandbar';
+import { completeAddress } from '@shared/autocomplete';
+import { loadState } from '@shared/persistence';
+import { mergeHistory } from '@shared/browserImport';
 import type { HistoryEntry } from '@shared/types';
 
 const HOUR = 3_600_000;
@@ -62,8 +67,8 @@ describe('site icons', () => {
     const s = createInitialState();
     const id = newTab(s, { url: 'https://github.com/a', now: 1 });
     updateTab(s, id, { url: 'https://github.com/a', title: 'A' }, 2);
-    recordVisit(s, 'https://github.com/a', 'A', 2);
-    recordVisit(s, 'https://github.com/b', 'B', 3);
+    recordVisit(s, 'https://github.com/a', 'A', 2, s.activeSpaceId);
+    recordVisit(s, 'https://github.com/b', 'B', 3, s.activeSpaceId);
     updateTab(s, id, { favicon: 'data:icon' }, 4);
     expect(s.history.map((h) => h.favicon)).toEqual(['data:icon', 'data:icon']);
     recordVisit(s, 'https://github.com/c', 'C', 5);
@@ -125,5 +130,75 @@ describe('iconFromHtml', () => {
     expect(iconFromHtml('<link rel="icon" href="/i.svg"><link rel="icon" sizes="512x512" href="/i.png">', 'https://e.com/')).toBe('https://e.com/i.svg');
     expect(iconFromHtml('<link rel="stylesheet" href="/s.css">', 'https://example.com/')).toBeNull();
     expect(iconFromHtml('<link rel="icon" href="javascript:alert(1)">', 'https://example.com/')).toBeNull();
+  });
+});
+
+describe('each Space keeps its own history', () => {
+  const twoSpaces = () => {
+    const s = createInitialState();
+    const home = s.activeSpaceId;
+    const work = createSpace(s, { name: 'Work' });
+    return { s, home, work };
+  };
+
+  it('a page opened in a Space is recorded in that Space, and the same page in two Spaces is two entries', () => {
+    const { s, home, work } = twoSpaces();
+    newTab(s, { url: 'https://a.com/', now: 1, spaceId: home });
+    newTab(s, { url: 'https://a.com/', now: 2, spaceId: work });
+    newTab(s, { url: 'https://b.com/', now: 3, spaceId: work });
+    expect(s.history.filter((h) => h.url === 'https://a.com/').map((h) => h.spaceId).sort()).toEqual([home, work].sort());
+    expect(spaceHistory(s.history, home).map((h) => h.url)).toEqual(['https://a.com/']);
+    expect(spaceHistory(s.history, work).map((h) => h.url)).toEqual(['https://b.com/', 'https://a.com/']);
+  });
+
+  it('entries from before history was kept per Space are seen in every Space, merged with that Space’s own visits', () => {
+    const { s, home, work } = twoSpaces();
+    s.history = [{ url: 'https://old.com/', title: 'Old', visits: 3, lastVisitAt: 1 }];
+    recordVisit(s, 'https://old.com/', 'Old, again', 5, work);
+    expect(spaceHistory(s.history, home)).toEqual([{ url: 'https://old.com/', title: 'Old', visits: 3, lastVisitAt: 1 }]);
+    expect(spaceHistory(s.history, work)).toMatchObject([{ url: 'https://old.com/', title: 'Old, again', visits: 4, lastVisitAt: 5 }]);
+  });
+
+  it('suggestions and address completion come from this Space only', () => {
+    const { s, home, work } = twoSpaces();
+    recordVisit(s, 'https://github.com/kite', 'Kite repo', 1, work);
+    s.activeSpaceId = home;
+    expect(suggest(s, 'kite repo').some((r) => r.kind === 'history')).toBe(false);
+    expect(completeAddress(s, 'githu', 10)).toBeNull();
+    s.activeSpaceId = work;
+    expect(suggest(s, 'kite repo').some((r) => r.kind === 'history')).toBe(true);
+    expect(completeAddress(s, 'githu', 10)).not.toBeNull();
+  });
+
+  it('removing and clearing reach one Space (and what belongs to none), or every Space', () => {
+    const { s, home, work } = twoSpaces();
+    recordVisit(s, 'https://a.com/', 'A', 1, home);
+    recordVisit(s, 'https://a.com/', 'A', 2, work);
+    deleteHistoryEntry(s, 'https://a.com/', home);
+    expect(s.history.map((h) => h.spaceId)).toEqual([work]);
+    recordVisit(s, 'https://b.com/', 'B', 3, home);
+    expect(clearHistorySince(s, 10, null, work)).toBe(1);
+    expect(s.history.map((h) => h.url)).toEqual(['https://b.com/']);
+    expect(clearHistorySince(s, 10, null)).toBe(1);
+    expect(s.history).toEqual([]);
+  });
+
+  it('a Space’s history goes with it, and a saved entry for a Space that is gone is dropped on load', () => {
+    const { s, home, work } = twoSpaces();
+    recordVisit(s, 'https://a.com/', 'A', 1, home);
+    recordVisit(s, 'https://w.com/', 'W', 2, work);
+    deleteSpace(s, work, 3);
+    expect(s.history.map((h) => h.url)).toEqual(['https://a.com/']);
+    const saved = JSON.parse(JSON.stringify(s));
+    saved.history.push({ url: 'https://gone.com/', title: 'Gone', visits: 1, lastVisitAt: 4, spaceId: 'space_gone000000' });
+    expect(loadState(saved).history.map((h) => h.url)).toEqual(['https://a.com/']);
+  });
+
+  it('importing history keeps pages visited in different Spaces apart', () => {
+    const merged = mergeHistory(
+      [{ url: 'https://a.com/', title: 'A', visits: 1, lastVisitAt: 2, spaceId: 'space_x' }],
+      [{ url: 'https://a.com/', title: 'A', visits: 5, lastVisitAt: 1 }],
+    );
+    expect(merged.map((h) => h.spaceId ?? null)).toEqual(['space_x', null]);
   });
 });
