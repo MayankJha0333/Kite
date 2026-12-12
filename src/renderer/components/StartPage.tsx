@@ -155,7 +155,12 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   }, []);
 
   const favorites = useMemo(() => favIds.map((id) => items[id]).filter((it): it is TabItem => it?.kind === 'tab'), [favIds, items]);
-  const frequent = useMemo(() => (home.showFrequent ? frequentSites(history, new Set(favorites.map((f) => hostOf(f.url))), MAX_TILES) : []), [history, favorites, home.showFrequent]);
+  // Tiles are the sites visited in this Space only: history from before Spaces kept their own
+  // (shared by every Space) still shows in the suggestions, but would make every Space's tiles the same.
+  const frequent = useMemo(
+    () => (home.showFrequent ? frequentSites(allHistory.filter((h) => h.spaceId === activeSpaceId), new Set(favorites.map((f) => hostOf(f.url))), MAX_TILES) : []),
+    [allHistory, activeSpaceId, favorites, home.showFrequent],
+  );
   const matches = useMemo(() => matchHistory(history, ic.typed, MAX_SUGGESTIONS), [ic.typed, history]);
   // Your own matches first, then what the search engine suggests (when that is switched on).
   const rows = useMemo(

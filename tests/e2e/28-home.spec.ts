@@ -461,14 +461,15 @@ test.describe('home page', () => {
 
 test.describe('home page suggestions', () => {
   const HOUR = 3_600_000;
-  type Seed = { url: string; title: string; hoursAgo: number };
+  /** shared: from before history was kept per Space (no Space), else visited in the Space that is open. */
+  type Seed = { url: string; title: string; hoursAgo: number; shared?: boolean };
 
   /** Replace the history with these pages (visited that many hours ago) and open a new tab's home page. */
   async function withHistory(page: Page, pages: Seed[]) {
     await openApp(page);
     await newTab(page, 'example.com');
     const s = await savedState(page);
-    s.history = pages.map((p) => ({ url: p.url, title: p.title, visits: 1, lastVisitAt: Date.now() - p.hoursAgo * HOUR }));
+    s.history = pages.map((p) => ({ url: p.url, title: p.title, visits: 1, lastVisitAt: Date.now() - p.hoursAgo * HOUR, ...(p.shared ? {} : { spaceId: s.activeSpaceId }) }));
     await page.evaluate((state) => localStorage.setItem('kite-state', JSON.stringify(state)), s);
     await page.reload();
     await page.getByTestId('btn-new-tab').click();
@@ -597,6 +598,18 @@ test.describe('home page suggestions', () => {
     });
     expect(gap).toBeCloseTo(0, 0);
   });
+  test('Frequently visited shows only the sites visited in this Space; older shared history is still suggested', async ({ page }) => {
+    await withHistory(page, [
+      { url: 'https://here.example/', title: 'Visited in this Space', hoursAgo: 1 },
+      { url: 'https://before.example/', title: 'From before Spaces kept their own', hoursAgo: 2, shared: true },
+    ]);
+    const tiles = page.getByTestId('start-site');
+    await expect(tiles).toHaveCount(1);
+    await expect(tiles.first()).toHaveAttribute('title', /here\.example/);
+    await page.getByTestId('start-input').fill('before');
+    await expect(rows(page)).toHaveCount(1);
+  });
+
   test('the home search does not take the keys while a sheet is open: a new Space is named by typing', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'github.com');
