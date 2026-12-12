@@ -440,6 +440,17 @@ export function moveKeyboardOffPipWindow(log: Log, addr: number, controls: Brows
   }
 }
 
+/** Is a mouse button held down right now (anywhere)? False if it can't be read. */
+export function mouseButtonDown(log: Log): boolean {
+  const o = load(log);
+  if (!o) return false;
+  try {
+    return o.send(o.cls('NSEvent'), o.sel('pressedMouseButtons')) !== 0;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * For the debug log: what macOS says about the video window and Kite's controls on top of it
  * (keyboard, mouse, level, front-to-back order), as one line. null if it can't be read.

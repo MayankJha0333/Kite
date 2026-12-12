@@ -37,7 +37,7 @@ import { findAction, isTextEditingShortcut, toAccelerator } from '../shared/shor
 import { LITTLE_ACTIONS, type OpenRequest } from '../shared/ipc';
 import { isHtmlFile, isLocalPage } from './localPage';
 import { hostOf } from '../shared/url';
-import { describePipWindows, findPipWindow, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, moveKeyboardOffPipWindow, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
+import { describePipWindows, findPipWindow, mouseButtonDown, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, moveKeyboardOffPipWindow, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
 import { createPipFrame } from './pipFrame';
 import { PIP_FRAME_ACTIONS, RESIZE_EDGES, savedMotion, type PipFrameAction, type ResizeEdge } from '../shared/pipFrame';
 import { isPipMediaCommand, isThumb, MEDIA_STATE_SCRIPT, pipMediaScript, PIP_REENTER_SCRIPT, PIP_THUMB_SCRIPT, PIP_TO_MINI_SCRIPT, PIP_UNMUTE_VIDEO_SCRIPT } from '../shared/pip';
@@ -2240,7 +2240,27 @@ if (!gotLock) {
       if (isMac) pipFrame.showSoon(); // also frames a video the site popped out itself
       void autoPipOnLeave('app inactive');
     });
-    app.on('did-become-active', () => debugLog('app active again'));
+    app.on('did-become-active', () => {
+      debugLog('app active again');
+      if (!isMac) return;
+      // ⌘Tab or the Dock: macOS gives the keyboard back to whichever Kite window last had it. When
+      // that is the floating video's controls (they float on every desktop), Kite's own window is
+      // never brought forward: you stay on this desktop, and the video doesn't go back to its tab.
+      // Only a click on the controls is meant to give them the keyboard.
+      const frame = pipFrame.frameInfo().bounds;
+      const at = screen.getCursorScreenPoint();
+      const clickedControls = !!frame && mouseButtonDown(debugLog) && at.x >= frame.x && at.x < frame.x + frame.width && at.y >= frame.y && at.y < frame.y + frame.height;
+      if (clickedControls) return;
+      setTimeout(() => {
+        const w = BrowserWindow.getFocusedWindow();
+        if (!w || !pipFrame.isFrameWindow(w)) return;
+        const main = ensureMainWindow();
+        if (main.isMinimized()) main.restore();
+        main.show();
+        main.focus();
+        debugLog('app active again: the keyboard went to the video controls — Kite’s window brought forward instead');
+      }, 50);
+    });
   });
 
   app.on('window-all-closed', () => {
