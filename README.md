@@ -35,7 +35,7 @@ from Arc.
 
 ### Opening Kite for the first time
 
-Kite is signed ad-hoc, not with an Apple Developer ID, so Apple can't check it and macOS
+Kite is signed with its own certificate, not an Apple Developer ID, so Apple can't check it and macOS
 holds it back until you say it's fine. That is expected, and it takes about a minute. These
 steps are for macOS 15 (Sequoia) and later:
 
@@ -49,13 +49,15 @@ steps are for macOS 15 (Sequoia) and later:
 5. A last alert asks **Open “Kite”?** Click **Open Anyway** once more. Kite opens, and macOS
    won't ask again for this version.
 
-You repeat steps 2 to 5 once after each update, because every new download is checked again.
+You only do this for the first install. After that Kite updates itself (see below). A copy you install by hand from a new download is checked again.
 
 Kite checks GitHub's list of releases once a day and tells you when a newer version is out
 (Settings → General → Updates, or Kite → Check for Updates…); nothing about you or your
-browsing is sent. **Download Update** saves the installer inside Kite and then tells you what
-to do: quit Kite, open the file, and drag Kite to Applications, choosing **Replace**. Kite
-can't replace itself until builds are signed.
+browsing is sent. **Download Update** downloads the new version in the background (through
+update.electronjs.org) and asks you to restart; choose Later and it installs the next time you
+quit Kite. If that doesn't work, Kite saves the installer instead and tells you what to do:
+quit Kite, open the file, and drag Kite to Applications, choosing **Replace**. Builds from
+before this one can't update themselves; install the next version by hand once.
 All versions are on the [releases page](https://github.com/MayankJha0333/M-Arc/releases).
 
 ## Screenshots
@@ -196,7 +198,7 @@ On macOS, allow **Screen Recording** for your terminal (System Settings → Priv
 | When | What happens |
 |---|---|
 | Push to `main`, or a pull request into `main` | `npm run test:report` on **macOS, Linux and Windows**; each report is kept with the run and its summary shows on the run page |
-| All three pass on `main` | **Kite.dmg + Kite.zip** (Apple Silicon and Intel, ad-hoc signed) are built and kept with the run |
+| All three pass on `main` | **Kite.dmg + Kite.zip** (Apple Silicon and Intel, self-signed) are built and kept with the run |
 | Push a version tag, e.g. `git tag v0.2.0 && git push --tags` | Same, plus a **GitHub Release** with the app attached |
 
 To stop anything untested reaching `main`: GitHub → Settings → Branches → add a rule for `main` →

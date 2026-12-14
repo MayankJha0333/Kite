@@ -169,8 +169,8 @@ Laid out after Arc's floating-video controls (names read from Arc 1.171's binary
 
 ## Known limitations
 
-- **Unsigned builds.** There is no Apple Developer ID or Windows code-signing certificate in this repository. macOS users must allow it once in System Settings → Privacy & Security → Open Anyway (see the README); Windows SmartScreen will warn. To sign: set `CSC_LINK`/`CSC_KEY_PASSWORD` (and `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` for notarisation) in CI and remove `CSC_IDENTITY_AUTO_DISCOVERY: 'false'` from the workflow.
-- **Updates are offered, not installed.** Kite checks GitHub releases daily (can be switched off) and hands over the installer. Installing in place (`electron-updater`) needs a signed build.
+- **Self-signed builds.** There is no Apple Developer ID or Windows code-signing certificate in this repository. The macOS app is signed with Kite's own self-signed certificate (`scripts/sign-mac.cjs`), which Apple does not know, so macOS users must allow the first install once in System Settings → Privacy & Security → Open Anyway (see the README); Windows SmartScreen will warn. To sign with a Developer ID: set `CSC_LINK`/`CSC_KEY_PASSWORD` (and `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` for notarisation) in CI, drop the `afterPack` hook and set `mac.identity` again; installed copies will then need one manual install, because Squirrel only accepts the certificate they were signed with.
+- **Updates install in place on macOS.** Kite checks GitHub releases daily (can be switched off). When a newer one exists, Download Update hands it to Electron's `autoUpdater` (Squirrel.Mac) through update.electronjs.org, which serves this repo's release zips. Squirrel only accepts a build signed by the same certificate as the running one, so every release is signed with the one certificate below. Kite asks to restart when the download is ready, and installs it on the next quit otherwise. If anything fails it falls back to the installer download. Builds made before this one were signed ad hoc and need one manual install. **Keep the key**: if `kite-signing.p12` is lost or replaced, no installed copy can update itself in place again.
 - **Windows and Linux are built but less exercised.** CI runs the full test suite on all three systems, but the floating-video window (panel level, mouse pass-through) is macOS-only; elsewhere the video simply floats as a normal window. The Linux build target is a directory in CI; AppImage/deb packaging is configured but not yet produced by CI.
 - **Passwords and autofill** are not built in; the system password manager (Passwords on macOS) works in pages.
 - **Private windows** do not exist; a Space with "separate logins" is the closest thing and keeps no history exemption.
@@ -180,8 +180,10 @@ Laid out after Arc's floating-video controls (names read from Arc 1.171's binary
 
 ## Release steps
 
+Once, before the first signed release: `node scripts/make-signing-cert.mjs` makes the certificate in `~/.kite-signing` (it refuses to replace an existing one). Back that folder up, then `gh secret set KITE_SIGN_P12 < <(base64 -i ~/.kite-signing/kite-signing.p12)` and `gh secret set KITE_SIGN_P12_PASSWORD < ~/.kite-signing/kite-signing.password`. The release workflow fails without them.
+
 1. `npm version <x.y.z>` (updates `package.json`; the version shows in About and the menu).
 2. `npm run test:report` (every check; writes `test-report/`).
 3. `npm run dist` on macOS; `npm run dist:linux` on Linux; `npm run dist:win` on Windows.
-4. `npm run test:packaged` against the produced app.
+4. `npm run test:packaged` against the produced app, and `npm run test:update` to prove an installed build updates itself (builds three throwaway versions and launches Kite; run it alone).
 5. `git tag vX.Y.Z && git push --tags` — CI builds and attaches the macOS app to a GitHub Release.
