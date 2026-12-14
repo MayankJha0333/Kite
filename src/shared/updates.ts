@@ -26,6 +26,16 @@ export interface UpdateInfo {
   inPlace?: boolean;
 }
 
+/** Where an update stands, as the main process knows it and the sidebar and Settings show it. */
+export type UpdateStatus =
+  | { kind: 'none' }
+  /** Kite is fetching it itself; nothing is shown yet. */
+  | { kind: 'downloading'; update: UpdateInfo }
+  /** Downloaded: restarting installs it (it also installs on quit). */
+  | { kind: 'ready'; update: UpdateInfo }
+  /** Kite can't install this one itself: the installer is offered. */
+  | { kind: 'available'; update: UpdateInfo };
+
 /** "v1.2.3" or "1.2.3-beta.1" as numbers; null when it is not a version. */
 export function parseVersion(text: string): { parts: [number, number, number]; pre: string } | null {
   const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(text.trim());

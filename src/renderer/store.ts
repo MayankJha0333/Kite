@@ -42,6 +42,10 @@ export interface ContextMenuItem {
 
 export interface UiState {
   ready: boolean;
+  /** Where the update stands (see shared/updates.ts); the sidebar banner and Settings read it. */
+  update: import('@shared/updates').UpdateStatus;
+  /** The version whose banner was closed: it stays away until the next launch. */
+  updateDismissed: string | null;
   commandBar: null | { mode: 'new' | 'edit'; initial: string; target?: 'split' };
   peek: null | { url: string; sourceTabId: string | null; title?: string };
   panel: Panel;
@@ -106,6 +110,8 @@ export const useKite = create<Store>((set, get) => ({
   s: createInitialState(),
   ui: {
     ready: false,
+    update: { kind: 'none' },
+    updateDismissed: null,
     commandBar: null,
     peek: null,
     panel: null,

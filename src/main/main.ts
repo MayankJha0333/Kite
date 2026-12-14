@@ -53,9 +53,9 @@ import { createTestCipher } from './passwords/testCipher';
 import { keychainCipher } from './passwords/keychain';
 import { askMacOwner, cancelMacOwnerPrompt } from './passwords/macAuth';
 import { Vault } from './passwords/vault';
-import { canUpdateInPlace, checkForUpdate, downloadInPlace, restartToUpdate } from './updates';
+import { checkForUpdate, downloadInPlace, restartToUpdate } from './updates';
 import { pollUntil } from './poll';
-import { isUpdateUrl, type UpdateInfo } from '../shared/updates';
+import { isUpdateUrl, type UpdateInfo, type UpdateStatus } from '../shared/updates';
 import { setupClaude } from './claude';
 import { setupBrowserImport } from './browserImport';
 import { clientHints } from './clientHints';
@@ -791,7 +791,7 @@ const testHooks = process.env.KITE_TEST
       isMac,
       network: () => network,
       downloads: () => downloads,
-      downloadUpdate: (u: UpdateInfo) => downloadUpdate(u),
+      downloadUpdate: (u: UpdateInfo) => downloadInstaller(u),
       extensions: () => extensions,
       engine: () => engine,
       permissions: () => permissions,
@@ -1825,19 +1825,27 @@ function setupIpc() {
     packaged: app.isPackaged,
   }));
   on('app:reveal-data', () => shell.showItemInFolder(storage.file));
-  // Updates: the UI asks (once a day when the setting is on, or from "Check now") and opens
-  // the installer's page; only links to a GitHub release are ever opened.
+  // Updates: the UI asks (once a day when the setting is on, or from "Check now"). A newer
+  // Kite that can install itself downloads in the background and the sidebar says when it is
+  // ready; any other opens the installer's page. Only links to a GitHub release are ever opened.
   // Test runs never call out to GitHub.
   handle('update:check', async () => {
     if (process.env.KITE_TEST && !process.env.KITE_TEST_UPDATE_SERVER) return { value: null };
     const found = await checkForUpdate();
-    if (!found.error) knownUpdate = found.value ?? null;
+    if (!found.error) {
+      knownUpdate = found.value ?? null;
+      if (found.value) offerUpdate(found.value);
+    }
     return found;
   });
+  handle('update:status', () => updateStatus);
   on('update:open', (_e, url: string) => {
     if (typeof url !== 'string' || !isUpdateUrl(url)) return;
-    if (knownUpdate && (url === knownUpdate.downloadUrl || url === knownUpdate.pageUrl)) downloadUpdate(knownUpdate);
+    if (knownUpdate && (url === knownUpdate.downloadUrl || url === knownUpdate.pageUrl)) downloadInstaller(knownUpdate);
     else void shell.openExternal(url).catch(() => undefined);
+  });
+  on('update:restart', () => {
+    if (updateStatus.kind === 'ready') restartToUpdate();
   });
   on('page:print', (e, id: number) => pageOf(e, id)?.print());
   // "View Page Source": the HTML as the server sent it (not the live DOM), through the Space's cookie jar.
@@ -2075,20 +2083,24 @@ const updateDownloads = new Map<string, UpdateInfo>();
 /** The newest update a check found, so the UI's "Download Update" can be told apart from opening a web page. */
 let knownUpdate: UpdateInfo | null = null;
 
-/** The version whose "ready to install" dialog is already on its way, so two clicks show one. */
-let updateDialogFor: string | null = null;
+/** Where the update stands; the window is told each time it changes. */
+let updateStatus: UpdateStatus = { kind: 'none' };
+function setUpdateStatus(status: UpdateStatus) {
+  updateStatus = status;
+  toMain('update-status', status);
+}
 
-/** Install in place when Kite can, and otherwise (or when that fails) hand over the installer. */
-function downloadUpdate(update: UpdateInfo) {
-  if (!canUpdateInPlace()) return downloadInstaller(update);
-  if (updateDialogFor === update.version) return;
-  updateDialogFor = update.version;
+/** A check found `update`: download it in the background when Kite can install it itself, and otherwise offer the installer. */
+function offerUpdate(update: UpdateInfo) {
+  if ((updateStatus.kind === 'downloading' || updateStatus.kind === 'ready') && updateStatus.update.version === update.version) return;
+  if (!update.inPlace) return setUpdateStatus({ kind: 'available', update });
+  setUpdateStatus({ kind: 'downloading', update });
+  const current = () => updateStatus.kind !== 'none' && updateStatus.update.version === update.version;
   downloadInPlace(update).then(
-    () => void updateReady(update).finally(() => (updateDialogFor = null)),
+    () => current() && setUpdateStatus({ kind: 'ready', update }),
     (e) => {
-      updateDialogFor = null;
       debugLog(`update: installing in place failed, offering the installer: ${e instanceof Error ? e.message : String(e)}`);
-      downloadInstaller(update);
+      if (current()) setUpdateStatus({ kind: 'available', update });
     },
   );
 }
@@ -2098,20 +2110,6 @@ function downloadInstaller(update: UpdateInfo) {
   if (!update.downloadUrl) return void shell.openExternal(update.pageUrl).catch(() => undefined);
   updateDownloads.set(update.downloadUrl, update);
   downloads.downloadLink(ensureJar(PARTITION), update.downloadUrl);
-}
-
-async function updateReady(update: UpdateInfo) {
-  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
-  const opts = {
-    type: 'info' as const,
-    message: `Kite ${update.version} is ready to install`,
-    detail: 'Restart Kite to finish. Choose Later and it installs the next time you quit Kite.',
-    buttons: ['Restart Now', 'Later'],
-    defaultId: 0,
-    cancelId: 1,
-  };
-  const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
-  if (res.response === 0) restartToUpdate();
 }
 
 async function updateDownloaded(update: UpdateInfo, path: string) {
@@ -2154,15 +2152,36 @@ async function checkForUpdatesFromMenu() {
   const update = found.value;
   knownUpdate = update ?? null;
   if (!update) return void dialog.showMessageBox({ type: 'info', message: 'Kite is up to date', detail: `You have Kite ${app.getVersion()}, the newest version.` });
+  offerUpdate(update);
+  if (updateStatus.kind === 'ready') {
+    const res = await dialog.showMessageBox({
+      type: 'info',
+      message: `Kite ${update.version} is ready to install`,
+      detail: 'Restart Kite to finish. Choose Later and it installs the next time you quit Kite.',
+      buttons: ['Restart Now', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (res.response === 0) restartToUpdate();
+    return;
+  }
+  if (update.inPlace) {
+    return void dialog.showMessageBox({
+      type: 'info',
+      message: `Kite ${update.version} is available`,
+      detail: `You have ${app.getVersion()}. Kite is downloading it in the background. “Restart to Update” appears at the bottom of the sidebar when it’s ready.${update.notes ? `\n\n${update.notes}` : ''}`,
+      buttons: ['OK'],
+    });
+  }
   const res = await dialog.showMessageBox({
     type: 'info',
     message: `Kite ${update.version} is available`,
-    detail: `You have ${app.getVersion()}. ${update.inPlace ? 'Kite downloads it in the background and asks to restart when it’s ready.' : `After it downloads: ${updateSteps().replace(/^Quit/, 'quit')}`}${update.notes ? `\n\n${update.notes}` : ''}`,
+    detail: `You have ${app.getVersion()}. After it downloads: ${updateSteps().replace(/^Quit/, 'quit')}${update.notes ? `\n\n${update.notes}` : ''}`,
     buttons: ['Download Update', 'Not Now'],
     defaultId: 0,
     cancelId: 1,
   });
-  if (res.response === 0) downloadUpdate(update);
+  if (res.response === 0) downloadInstaller(update);
 }
 
 // ---- app lifecycle -------------------------------------------------------

@@ -231,6 +231,11 @@ export interface KiteBridge {
   checkForUpdate(): Promise<Result<import('./updates').UpdateInfo | null>>;
   /** Open an update's installer or its release page in the default browser (GitHub links only). */
   openUpdate(url: string): void;
+  /** Where the update stands: Kite downloads one in the background and says when it is ready to install. */
+  updateStatus(): Promise<import('./updates').UpdateStatus>;
+  onUpdateStatus(cb: (v: import('./updates').UpdateStatus) => void): () => void;
+  /** Quit and start the downloaded update (only when its status is ready). */
+  restartToUpdate(): void;
   /** Show Kite's data folder in the system file manager. */
   revealData(): void;
   /** The system print dialog for a page. */

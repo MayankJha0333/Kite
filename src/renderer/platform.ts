@@ -62,6 +62,8 @@ export interface TestHooks {
   prefs: import('@shared/ipc').Prefs | null;
   windowButtons: { visible: boolean; x: number; y: number }[];
   windowState(v: { fullscreen: boolean }): void;
+  /** Push where the update stands, as the main process would. */
+  updateStatus(v: import('@shared/updates').UpdateStatus): void;
   calls: string[];
   /** The box each extension pop-up was asked to open under, in order. */
   popupAnchors: { x: number; y: number; w: number; h: number }[];
@@ -105,6 +107,8 @@ function makeWebBridge(): KiteBridge {
   const focusTab = new Emitter<string>();
   const tabMuted = new Emitter<{ tabId: string; muted: boolean }>();
   const windowState = new Emitter<{ fullscreen: boolean }>();
+  const updateStatus = new Emitter<import('@shared/updates').UpdateStatus>();
+  let lastUpdateStatus: import('@shared/updates').UpdateStatus = { kind: 'none' };
   const shieldsCount = new Emitter<{ tabId: string; count: number }>();
   const shieldsStatus = new Emitter<import('@shared/ipc').ShieldsStatus>();
   const downloadsState = new Emitter<import('@shared/downloads').DownloadEntry[]>();
@@ -165,6 +169,10 @@ function makeWebBridge(): KiteBridge {
     prefs: null,
     windowButtons: [],
     windowState: (v) => windowState.emit(v),
+    updateStatus: (v) => {
+      lastUpdateStatus = v;
+      updateStatus.emit(v);
+    },
     calls: [],
     popupAnchors: [],
     setExtensionActions: (list) => {
@@ -274,6 +282,9 @@ function makeWebBridge(): KiteBridge {
     // In the browser test mode there is nothing to update; tests set `hooks.update` to pretend there is.
     checkForUpdate: async () => ({ value: hooks.update ?? null }),
     openUpdate: (url) => void hooks.calls.push(`openUpdate:${url}`),
+    updateStatus: async () => lastUpdateStatus,
+    onUpdateStatus: (cb) => updateStatus.on(cb),
+    restartToUpdate: () => void hooks.calls.push('restartToUpdate'),
     revealData: () => void hooks.calls.push('revealData'),
     printPage: () => void hooks.calls.push('print'),
     capturePage: async (_id, full) => {
