@@ -50,8 +50,8 @@ Ad and tracker blocking, fast downloads and floating video are built in rather t
 - Not built: private windows, several main windows, tab hover previews, passwords and
   autofill, translate, import from Chrome or Safari.
 - Left out on purpose: accounts, sync, AI features.
-- DRM video: Widevine through castlabs' Electron (`electron` in package.json). Netflix also needs the
-  app VMP-signed through castlabs EVS (a free account); until then it refuses with M7111-1957.
+- DRM video: Widevine through castlabs' Electron (`electron` in package.json). Netflix refuses a user
+  agent naming Kite (M7111-1957), so netflix.com gets Chrome's plain one (`PLAIN_UA_SITES` in main.ts).
 - Auto-update is allowed for signed security updates (owner decision, 25 November 2026).
   It needs a signed build; today's builds are unsigned.
 - Stack: Electron, React 18, TypeScript, zustand, plain CSS. State is one local JSON file.

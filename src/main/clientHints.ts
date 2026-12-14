@@ -14,7 +14,7 @@ const HIGH_ENTROPY = ['architecture', 'bitness', 'formFactors', 'fullVersionList
 // finished loading. Service workers are left out: Electron never answers a command sent to one.
 const AUTO_ATTACH = { autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: 'service_worker', exclude: true }, {}] };
 
-export function clientHints(userAgent: () => string, log: (m: string) => void) {
+export function clientHints(userAgent: (url: string) => string, log: (m: string) => void) {
   let meta: UaMetadata | null = null;
   let learning: Promise<UaMetadata | null> | null = null;
   const kept = new WeakSet<WebContents>();
@@ -39,9 +39,9 @@ export function clientHints(userAgent: () => string, log: (m: string) => void) {
     return learning;
   }
 
-  function apply(wc: WebContents, m: UaMetadata, session?: string) {
+  function apply(wc: WebContents, m: UaMetadata, session?: string, url = wc.getURL()) {
     const send = (method: string, params: object) => void wc.debugger.sendCommand(method, params, session).catch(() => undefined);
-    send('Emulation.setUserAgentOverride', { userAgent: userAgent(), userAgentMetadata: m });
+    send('Emulation.setUserAgentOverride', { userAgent: userAgent(url), userAgentMetadata: m });
     send('Target.setAutoAttach', AUTO_ATTACH);
   }
 
@@ -72,6 +72,10 @@ export function clientHints(userAgent: () => string, log: (m: string) => void) {
       apply(wc, meta, params.sessionId);
     });
     dbg.on('detach', () => setTimeout(() => !wc.isDestroyed() && void attach(wc, onReattach), 50));
+    // A few sites get a different user agent (see main.ts): switch it as the tab heads there or leaves.
+    wc.on('did-start-navigation', (d) => {
+      if (d.isMainFrame && !d.isSameDocument && meta && dbg.isAttached() && userAgent(d.url) !== userAgent(wc.getURL())) apply(wc, meta, undefined, d.url);
+    });
     void attach(wc);
   }
 
