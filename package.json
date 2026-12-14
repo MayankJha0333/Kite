@@ -48,7 +48,7 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
-    "electron": "~45.5.0",
+    "electron": "github:castlabs/electron-releases#v45.5.0+wvcus",
     "electron-builder": "^26.18.1",
     "electron-chrome-extensions": "^4.10.0",
     "esbuild": "^0.24.0",
@@ -84,6 +84,9 @@
     ],
     "asar": true,
     "afterPack": "scripts/sign-mac.cjs",
+    "electronDownload": {
+      "mirror": "https://github.com/castlabs/electron-releases/releases/download/"
+    },
     "mac": {
       "category": "public.app-category.productivity",
       "target": [

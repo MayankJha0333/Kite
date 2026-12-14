@@ -48,8 +48,10 @@ Ad and tracker blocking, fast downloads and floating video are built in rather t
   Shields (ad/tracker blocking), accelerated downloads, floating video, History, a home page
   with widgets, Chrome extensions (partial), import from Arc.
 - Not built: private windows, several main windows, tab hover previews, passwords and
-  autofill, DRM video, translate, import from Chrome or Safari.
+  autofill, translate, import from Chrome or Safari.
 - Left out on purpose: accounts, sync, AI features.
+- DRM video: Widevine through castlabs' Electron (`electron` in package.json). Netflix also needs the
+  app VMP-signed through castlabs EVS (a free account); until then it refuses with M7111-1957.
 - Auto-update is allowed for signed security updates (owner decision, 25 November 2026).
   It needs a signed build; today's builds are unsigned.
 - Stack: Electron, React 18, TypeScript, zustand, plain CSS. State is one local JSON file.

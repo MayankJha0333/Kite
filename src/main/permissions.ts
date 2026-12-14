@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { hostOf } from '../shared/url';
 import type { SitePermission } from '../shared/ipc';
 
-const ALWAYS_OK = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'window-management']);
+// mediaKeySystem: copy-protected video (Netflix), which Chrome also allows without asking.
+const ALWAYS_OK = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'window-management', 'mediaKeySystem']);
 /** What a camera-or-microphone request asks for, in words. */
 const mediaLabel = (types: readonly string[] | undefined) => {
   const video = types?.includes('video');

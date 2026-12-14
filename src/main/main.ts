@@ -5,6 +5,7 @@ import {
   BrowserWindow,
   clipboard,
   ClipboardItem,
+  components,
   dialog,
   globalShortcut,
   ipcMain,
@@ -2255,6 +2256,13 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
+    // Widevine, from castlabs' Electron, lets copy-protected video (Netflix, Prime Video, Spotify)
+    // play. It installs or updates itself in the background, so launch never waits on the network;
+    // a page opened before it is ready plays after a reload.
+    components.whenReady().then(
+      () => debugLog(`widevine: ${JSON.stringify(components.status())}`),
+      (err: Error) => errorLog(`Widevine could not be installed: ${err.message}`),
+    );
     // Look addresses up through macOS, like Safari, not Chromium's own DNS client and its
     // automatic DNS-over-HTTPS: those keep their own copy of the network's DNS settings,
     // which lagged after a VPN was turned off (sites failed with "not found" for a while).
