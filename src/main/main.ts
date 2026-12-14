@@ -633,6 +633,9 @@ let pipTargets: string[] = [];
 let pipTargetsHost: WebContents | null = null;
 /** The page whose video we popped out because you left Kite. */
 let pipLeft: { wcId: number; tabId: string; host: WebContents } | null = null;
+/** Pages whose floating video you closed, at the address they had: leaving Kite won't pop them out again until they move on. */
+const pipClosed = new Map<number, string>();
+const pipClosedHere = (wcId: number) => pipClosed.get(wcId) === allWebContents.fromId(wcId)?.getURL();
 
 function pageForTab(tabId: string, host: WebContents) {
   let found: number | null = null;
@@ -712,6 +715,10 @@ async function leaveNow(host: WebContents, why: string) {
   for (const tabId of pipTargets) {
     const wcId = pageForTab(tabId, host);
     if (wcId === null) continue;
+    if (pipClosedHere(wcId)) {
+      debugLog(`leave (${why}): tab ${tabId} → skipped (you closed its floating video)`);
+      continue;
+    }
     const status = await enterPip(wcId);
     debugLog(`leave (${why}): tab ${tabId} → ${status} (${Date.now() - t0}ms)`);
     if (pipPopped(status)) {
@@ -783,6 +790,8 @@ async function pipFrameAction(action: PipFrameAction) {
   // close: the video goes back into its tab, paused
   pipFrame.hide('closed');
   if (!pip) return;
+  const closedAt = allWebContents.fromId(pip.wcId)?.getURL();
+  if (closedAt) pipClosed.set(pip.wcId, closedAt);
   await runInPipPage(PIP_CLOSE_SCRIPT, true);
   currentPip = null;
   if (pipLeft?.wcId === pip.wcId) pipLeft = null;

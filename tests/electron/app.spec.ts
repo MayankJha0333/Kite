@@ -486,6 +486,48 @@ test('floating video controls (design D): play/pause, minimize to the mini playe
   await app.close();
 });
 
+test('video pop-out: after you close the floating video, leaving Kite does not pop it out again until the page moves on', async () => {
+  test.skip(NO_DESKTOP, 'needs a real desktop with window focus and picture-in-picture, which CI runners do not have');
+  const { app, win } = await launch();
+  await open(win, site.url('/video'));
+  await expect(win.locator('[data-title="Video Page"] [data-testid^="sound-"]')).toBeVisible({ timeout: 15000 });
+  const video = (js: string) =>
+    app.evaluate(async ({ webContents }, code) => {
+      const wc = webContents.getAllWebContents().find((w) => w.getType() === 'webview' && w.getURL().includes('/video'));
+      return wc ? wc.executeJavaScript(code) : null;
+    }, js);
+  const inPip = () => video('!!document.pictureInPictureElement');
+  const leaveKite = () => app.evaluate(({ app }) => app.emit('did-resign-active'));
+  const backToKite = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].emit('focus'));
+
+  await leaveKite();
+  await expect.poll(inPip, { timeout: 10000 }).toBe(true);
+  await app.evaluate(() => (globalThis as any).__kiteTest.pipFrame.showForTest({ x: 200, y: 200, width: 480, height: 270 }));
+  await expect.poll(() => app.windows().some((p) => p.url().includes('mode=pip'))).toBe(true);
+  const frame = app.windows().find((p) => p.url().includes('mode=pip'))!;
+  await frame.waitForSelector('[data-testid=pip-frame][data-mode=full]');
+  await frame.mouse.move(100, 100);
+  await frame.mouse.move(110, 105);
+  await expect(frame.getByTestId('pip-frame')).toHaveAttribute('data-shown');
+  await frame.getByTestId('pip-frame-close').click();
+  await expect.poll(inPip, { timeout: 10000 }).toBe(false);
+
+  // The video plays on in its tab (Netflix's player resumes it), then you leave Kite again: it stays put.
+  await video("document.getElementById('v').play().then(() => true)");
+  await backToKite();
+  await leaveKite();
+  await win.waitForTimeout(1000);
+  expect(await inPip()).toBe(false);
+
+  // The page moves on (the next episode): leaving Kite pops it out again.
+  await backToKite();
+  await video("location.href = location.pathname + '?next'; true").catch(() => undefined);
+  await expect.poll(() => video("location.search === '?next' && !document.getElementById('v').paused"), { timeout: 15000 }).toBe(true);
+  await leaveKite();
+  await expect.poll(inPip, { timeout: 10000 }).toBe(true);
+  await app.close();
+});
+
 test('opening a saved .html file with Kite opens it in a tab', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kite-file-'));
   const file = join(dir, 'saved page.html');
