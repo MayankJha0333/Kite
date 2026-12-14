@@ -18,7 +18,7 @@ import { KiteLogo } from './KiteLogo';
 import { ThemeControls } from './ThemeEditor';
 import { sleepOtherTabs, switchSpaceCmd, undoable } from '../commands';
 import { playSound } from '../sound';
-import { checkForUpdateNow, openUpdate } from '../updateRuntime';
+import { checkForUpdateNow, openUpdate, restartToUpdate } from '../updateRuntime';
 
 type Section = 'claude' | 'search' | 'links' | 'tabs' | 'motion' | 'updates' | 'spaces' | 'layout' | 'adblock' | 'security' | 'keys' | 'extensions' | 'data' | 'about';
 type Tab = 'general' | 'appearance' | 'privacy' | 'shortcuts' | 'advanced';
@@ -394,6 +394,7 @@ function MotionSound() {
 
 function Updates() {
   const on = useKite((x) => x.s.settings.checkForUpdates);
+  const status = useKite((x) => x.ui.update);
   const [version, setVersion] = useState(__KITE_VERSION__);
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<{ text: string; update: UpdateInfo | null } | null>(null);
@@ -409,9 +410,16 @@ function Updates() {
     <Group title="Updates">
       <SwitchRow title="Check for updates automatically" desc="Asks github.com once a day whether a newer Kite exists. Updating downloads it through update.electronjs.org. Nothing about you or your browsing is sent." checked={on} onChange={(v) => set({ checkForUpdates: v })} testId="set-updates" />
       <Row title={`Kite ${version}`}>
-        <span className="set-status" role="status" data-testid="update-status">{busy ? 'Checking…' : found?.text}</span>
+        <span className="set-status" role="status" data-testid="update-status">
+          {status.kind === 'ready' ? `Kite ${status.update.version} is ready to install.` : status.kind === 'downloading' ? `Downloading Kite ${status.update.version}…` : busy ? 'Checking…' : found?.text}
+        </span>
         <button className="btn" data-testid="update-check" disabled={busy} onClick={() => void check()}>Check now</button>
-        {found?.update && <button className="btn primary" data-testid="update-download" onClick={() => openUpdate(found.update!)}>Download</button>}
+        {status.kind === 'ready' && <button className="btn primary" data-testid="update-restart" onClick={restartToUpdate}>Restart to Update</button>}
+        {status.kind === 'available' ? (
+          <button className="btn primary" data-testid="update-download" onClick={() => openUpdate(status.update)}>Download</button>
+        ) : (
+          status.kind === 'none' && found?.update && !found.update.inPlace && <button className="btn primary" data-testid="update-download" onClick={() => openUpdate(found.update!)}>Download</button>
+        )}
       </Row>
     </Group>
   );

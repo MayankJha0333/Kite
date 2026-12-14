@@ -1170,6 +1170,104 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
 
 /* ---- footer -------------------------------------------------------------- */
 
+/* A newer Kite is waiting: a quiet raised card above the footer, neutral like the selected row (no accent, it is not a warning).
+   Two sibling buttons: the whole card restarts (or opens the download), the small one closes it. */
+.sb-update {
+  position: relative;
+  flex: none;
+  margin: 0 8px 6px;
+  border-radius: var(--r-md);
+  background-color: var(--fill-chosen);
+  box-shadow: var(--elev-1);
+  transition: opacity var(--t-settle) var(--ease-settle), transform var(--t-settle) var(--ease-settle);
+}
+
+@starting-style {
+  .sb-update {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+.sb-update-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  background-color: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: default;
+  transition: background-color var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out);
+}
+
+.sb-update-main:hover {
+  background-color: var(--fill-hover);
+  transition-duration: var(--t-instant), var(--t-fast);
+}
+
+.sb-update-main:active {
+  background-color: var(--fill-press);
+  transform: scale(0.97);
+}
+
+.sb-update-main:focus-visible {
+  outline-offset: -2px;
+}
+
+.sb-update-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--ink-2);
+}
+
+.sb-update-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The close button fades the title's end instead of sitting on it, as a row's trailing actions do. */
+.sb-update:is(:hover, :focus-within) .sb-update-title {
+  mask-image: linear-gradient(to left, transparent 14px, #000 30px);
+}
+
+.sb-update-title,
+.sb-update-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sb-update-title {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
+}
+
+.sb-update-sub {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-regular);
+}
+
+.sb-update-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
+}
+
+.sb-update:is(:hover, :focus-within) .sb-update-close {
+  opacity: 1;
+}
+
 .sb-footer {
   position: relative;
   display: flex;

@@ -370,7 +370,7 @@ test.describe('settings: updates', () => {
     await openApp(page);
     await openSettings(page);
     const group = page.locator('[data-section="updates"]');
-    await expect(group).toContainText('Asks github.com once a day whether a newer Kite exists. Nothing about you or your browsing is sent.');
+    await expect(group).toContainText('Asks github.com once a day whether a newer Kite exists. Updating downloads it through update.electronjs.org. Nothing about you or your browsing is sent.');
     await expect(group).toContainText(/Kite \d+\.\d+\.\d+/);
     await expect(page.getByTestId('set-updates')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('set-updates').click();
@@ -385,6 +385,45 @@ test.describe('settings: updates', () => {
     await expect(page.getByTestId('update-status')).toHaveText('Kite 9.9.9 is available.');
     await page.getByTestId('update-download').click();
     expect(await page.evaluate(() => window.__kiteTest!.calls)).toContain('openUpdate:https://github.com/x/y/releases/latest');
+  });
+});
+
+test.describe('update banner', () => {
+  const update = { version: '9.9.9', pageUrl: 'https://github.com/x/y/releases/latest' };
+  const push = (page: Page, status: { kind: string; update?: typeof update }) => page.evaluate((v) => window.__kiteTest!.updateStatus(v as never), status);
+
+  test('a downloaded update shows a quiet banner that restarts Kite, and can be dismissed', async ({ page }) => {
+    await openApp(page);
+    await expect(page.getByTestId('update-banner')).toHaveCount(0);
+    // Downloading says nothing yet.
+    await push(page, { kind: 'downloading', update });
+    await expect(page.getByTestId('update-banner')).toHaveCount(0);
+    await push(page, { kind: 'ready', update });
+    const banner = page.getByTestId('update-banner');
+    await expect(banner).toContainText('Kite is ready to update');
+    await expect(banner).toContainText('Click to restart · 9.9.9');
+    await page.getByTestId('update-banner-action').click();
+    expect(await page.evaluate(() => window.__kiteTest!.calls)).toContain('restartToUpdate');
+    await page.getByTestId('update-banner-dismiss').click();
+    await expect(banner).toHaveCount(0);
+  });
+
+  test('an update Kite can’t install itself offers the download', async ({ page }) => {
+    await openApp(page);
+    await push(page, { kind: 'available', update });
+    await expect(page.getByTestId('update-banner')).toContainText('Kite 9.9.9 is available');
+    await page.getByTestId('update-banner-action').click();
+    expect(await page.evaluate(() => window.__kiteTest!.calls)).toContain('openUpdate:https://github.com/x/y/releases/latest');
+    await expect(page.getByTestId('update-banner')).toHaveCount(0);
+  });
+
+  test('Settings offers the restart once the update is ready', async ({ page }) => {
+    await openApp(page);
+    await push(page, { kind: 'ready', update });
+    await openSettings(page);
+    await expect(page.getByTestId('update-status')).toHaveText('Kite 9.9.9 is ready to install.');
+    await page.getByTestId('update-restart').click();
+    expect(await page.evaluate(() => window.__kiteTest!.calls)).toContain('restartToUpdate');
   });
 });
 

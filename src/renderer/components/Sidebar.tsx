@@ -19,6 +19,7 @@ import { openMenu } from './ContextMenu';
 import { DropZone } from '../dnd';
 import { SecurityIcon, SiteInfo, useSecurity } from './SiteInfo';
 import { DownloadsButton } from './Downloads';
+import { UpdateBanner } from './UpdateBanner';
 import { ExtensionsButtons } from './ExtensionsMenu';
 import { SFSymbol } from './SFSymbol';
 
@@ -204,6 +205,7 @@ export function Sidebar() {
         </TreeEntry.Provider>
       </div>
 
+      <UpdateBanner />
       <footer className="sb-footer">
         <IconBtn label="Archive" testId="btn-archive" onClick={() => actions.archivePage?.()}>
           <Archive size={16} />
