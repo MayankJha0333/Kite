@@ -25,6 +25,7 @@
     "test:report:quick": "node scripts/test-report.mjs --quick",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "dist:linux": "npm run build && electron-builder --linux --publish never",
+    "test:update": "node scripts/test-update.mjs",
     "test:packaged": "playwright test -c playwright.electron.config.ts tests/electron/packaged.spec.ts"
   },
   "dependencies": {
