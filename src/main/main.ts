@@ -2393,6 +2393,9 @@ if (!gotLock) {
       prefs.sandbox = true;
       prefs.webSecurity = true;
       prefs.allowRunningInsecureContent = false;
+      // Only Kite's own page takes the window in and out of full screen for a page's video. Left to
+      // each page, a second tab told to leave a video's full screen also took a full-screen window out.
+      prefs.disableHtmlFullscreenWindowResize = true;
       // Pages may only use Kite's own cookie jars: the shared one, or an isolated Space's.
       params.partition = isKitePartition(params.partition) ? params.partition : PARTITION;
       ensureJar(params.partition);
