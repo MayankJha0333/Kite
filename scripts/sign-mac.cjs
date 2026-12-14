@@ -64,6 +64,8 @@ exports.default = async function afterPack(context) {
   const evs = process.env.KITE_EVS_PYTHON;
   if (evs) {
     execFileSync(evs, ['-m', 'castlabs_evs.vmp', 'sign-pkg', context.appOutDir], { stdio: 'inherit' });
+  } else if (process.env.KITE_SIGN_REQUIRED === 'true') {
+    throw new Error('Release builds must be VMP-signed, or Netflix won’t play. Set KITE_EVS_PYTHON (see .github/workflows/build.yml).');
   } else {
     console.warn('  • KITE_EVS_PYTHON is not set: not VMP-signed. Netflix will refuse to play.');
   }

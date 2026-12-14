@@ -10,6 +10,9 @@
 # installed Kite update itself in place. A release run without them fails; a plain build
 # without them is signed ad hoc.
 #
+# Releases are also VMP-signed through castlabs EVS (secrets EVS_ACCOUNT_NAME and EVS_PASSWD,
+# a free castlabs account), which Netflix needs to play. A release run without them fails.
+#
 # The normal CI/CD workflow (ci.yml) still tests every push before it builds.
 name: Build (no tests)
 
@@ -42,6 +45,16 @@ jobs:
         env:
           TAG: ${{ inputs.release_tag }}
         run: npm version "${TAG#v}" --no-git-tag-version --allow-same-version
+      - name: Sign in to castlabs EVS (VMP signing, which Netflix needs)
+        env:
+          EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
+          EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
+        run: |
+          if [ -z "$EVS_ACCOUNT_NAME" ] || [ -z "$EVS_PASSWD" ]; then echo "No EVS secrets: this build won't be VMP-signed."; exit 0; fi
+          python3 -m venv "$RUNNER_TEMP/evs"
+          "$RUNNER_TEMP/evs/bin/pip" install -q castlabs-evs
+          "$RUNNER_TEMP/evs/bin/python" -m castlabs_evs.account -n reauth -A "$EVS_ACCOUNT_NAME" -P "$EVS_PASSWD"
+          echo "KITE_EVS_PYTHON=$RUNNER_TEMP/evs/bin/python" >> "$GITHUB_ENV"
       - name: Build Kite.dmg and Kite.zip (Apple Silicon + Intel, signed with Kite's certificate)
         run: npm run dist
         env:
