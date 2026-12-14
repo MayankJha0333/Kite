@@ -232,7 +232,7 @@ test('chrome.identity: launchWebAuthFlow resolves with the redirect; getAuthToke
   expect(await inExt<string>(`chrome.identity.getRedirectURL('cb')`)).toBe(`https://${eid}.chromiumapp.org/cb`);
   const result = await sw<string>('identity.launchWebAuthFlow', { url: 'https://auth.test/start', interactive: true });
   expect(result).toBe(`https://${eid}.chromiumapp.org/cb?code=42`);
-  await expect(sw('identity.getAuthToken', { interactive: true })).rejects.toThrow(/Google Chrome/);
+  await expect(sw('identity.getAuthToken', { interactive: true })).rejects.toThrow(/not signed in to a Google account/);
   // The sign-in window is gone again.
   expect(await windows()).toBe(windowsBefore);
 });

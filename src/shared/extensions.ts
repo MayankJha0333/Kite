@@ -1,5 +1,3 @@
-// Chrome extensions: reading a manifest, explaining what it asks for, and
-// being honest about what Kite's engine (Electron) can and can't run.
 // Pure and tested; the main process unpacks and loads them.
 
 export interface ExtensionSummary {
@@ -11,24 +9,19 @@ export interface ExtensionSummary {
   access: string[];
   /** Sites it can read and change ("All websites" or a list of hosts). */
   sites: string[];
-  /** Things it uses that Kite can't provide, so parts of it may not work. */
-  limits: string[];
   hasPopup: boolean;
   hasOptions: boolean;
-  /** Whether it is worth adding: what Kite can really run of it. Absent when its manifest couldn't be read. */
-  verdict?: ExtensionVerdict;
+  shortcuts?: ExtensionShortcut[];
   /** Its largest icon as a data URL, when it has one Kite can show. */
   icon?: string;
+  keyword?: string;
 }
 
-export type VerdictLevel = 'works' | 'partial' | 'wont-work';
-export interface ExtensionVerdict {
-  level: VerdictLevel;
-  /** One line, plain words: why. */
-  reason: string;
+export interface ExtensionShortcut {
+  name: string;
+  description: string;
+  keys: string;
 }
-
-export const VERDICT_LABEL: Record<VerdictLevel, string> = { works: 'Works', partial: 'Partly works', 'wont-work': 'Won’t work in Kite' };
 
 export interface ExtensionInfo extends ExtensionSummary {
   /** Kite's id for it (its folder name). */
@@ -87,28 +80,6 @@ export interface ExtensionPreview extends ExtensionSummary {
   source: ExtensionInfo['source'];
 }
 
-/** What Kite's extension support covers (Electron's own, plus Kite's engine). Shown in Settings. */
-export const ENGINE_SUPPORT = {
-  works: [
-    'Content scripts and styles that change pages',
-    'Background service workers (Manifest V3) and background pages (V2)',
-    'chrome.runtime messaging, chrome.storage, chrome.i18n, chrome.extension, chrome.alarms',
-    'chrome.tabs and chrome.windows: finding, opening, switching and closing tabs',
-    'Toolbar buttons with badges, live icons and titles; pop-ups as a bubble; clicks without a pop-up',
-    'Right-click menu items, notifications and the cookies API',
-    'Request blocking rules (chrome.declarativeNetRequest) and chrome.webRequest, so content blockers block',
-    'Offscreen documents, side panels beside the page, and sign-in windows (identity.launchWebAuthFlow)',
-    'Developer-tools panels, in Developer Tools (⌥⌘I)',
-    'Automatic updates from the Chrome Web Store',
-  ],
-  missing: [
-    'Signing in with your Google account (chrome.identity.getAuthToken needs Google Chrome itself)',
-    'Talking to apps on your Mac (native messaging)',
-    'Keyboard shortcuts (chrome.commands) and tab groups',
-    'chrome.downloads, chrome.bookmarks, chrome.history and a replacement new-tab page',
-  ],
-} as const;
-
 const API_TEXT: Record<string, string> = {
   tabs: 'See the addresses and titles of your open pages',
   activeTab: 'Read and change the page you’re on when you use it',
@@ -129,26 +100,13 @@ const API_TEXT: Record<string, string> = {
   management: 'Manage other extensions',
   debugger: 'Debug and control pages',
   privacy: 'Change privacy settings',
-};
-
-/** APIs Electron does not provide (requests for these are noted as limits). */
-const UNSUPPORTED: Record<string, string> = {
-  downloads: 'managing downloads',
-  bookmarks: 'bookmarks',
-  history: 'history',
-  identity: 'Google account sign-in',
-  nativeMessaging: 'talking to other apps',
-  tabGroups: 'tab groups',
-  proxy: 'proxy settings',
-  debugger: 'the debugger',
-  commands: 'keyboard shortcuts',
-  omnibox: 'address-bar keywords',
-  topSites: 'top sites',
-  sessions: 'sessions',
-  privacy: 'privacy settings',
-  browsingData: 'clearing browsing data',
-  search: 'the search API',
-  tts: 'text to speech',
+  tabGroups: 'View and manage your tab groups',
+  topSites: 'Read a list of your most visited websites',
+  sessions: 'See your recently closed tabs',
+  browsingData: 'Clear your browsing data',
+  pageCapture: 'Save pages you visit',
+  tabCapture: 'Capture what a tab shows',
+  desktopCapture: 'Capture what your screen shows',
 };
 
 const ALL_SITES = /^(<all_urls>|\*:\/\/\*\/\*|https?:\/\/\*\/\*|file:\/\/\/\*)$/;
@@ -160,28 +118,6 @@ function hostOfPattern(p: string): string {
 
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max) : '');
 const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-
-/**
- * Whether an extension is worth adding. One with nothing Kite can run won't work; one that uses
- * an API Kite still lacks (UNSUPPORTED: Google sign-in, native messaging, shortcuts, …) works
- * partly, naming what is missing; the rest works.
- */
-export function verdictFor(
-  m: Record<string, unknown>,
-  f: { limits: string[]; apis: string[]; hasPopup: boolean; hasOptions: boolean; scripts: number },
-): ExtensionVerdict {
-  if (f.limits.includes(NOTHING_TO_RUN)) return { level: 'wont-work', reason: 'It has nothing Kite can run' };
-  const missing = [...new Set(f.apis.map((p) => UNSUPPORTED[p]).filter(Boolean))];
-  if (m.chrome_url_overrides) missing.push('a replacement new-tab page');
-  if (missing.length) {
-    const shown = missing.slice(0, 2);
-    const more = missing.length - shown.length;
-    return { level: 'partial', reason: `Works, but without ${shown.join(more ? ', ' : ' and ')}${more ? ` and ${more} more` : ''}` };
-  }
-  return { level: 'works', reason: 'Everything it needs is available in Kite' };
-}
-
-const NOTHING_TO_RUN = 'It has nothing Kite can run';
 
 /**
  * Read a manifest.json. Throws with a readable message if it isn't a usable
@@ -216,12 +152,10 @@ export function summarizeManifest(manifest: unknown, messages?: unknown): Extens
   const apis = [...new Set(perms.filter((p) => !p.includes('://') && p !== '<all_urls>'))];
   const access = apis.map((p) => API_TEXT[p]).filter(Boolean);
   if (sites.length) access.unshift(all ? 'Read and change everything on every website you visit' : `Read and change pages on ${hosts.length} site${hosts.length === 1 ? '' : 's'}`);
+  if (extensionPages(m).newtab) access.push('Replace the page you see when you open a new tab');
 
-  const limits = [...new Set(apis.map((p) => UNSUPPORTED[p]).filter(Boolean))].map((t) => `Uses ${t}, which Kite can’t provide`);
   const action = (m.action ?? m.browser_action ?? m.page_action) as { default_popup?: unknown } | undefined;
-  if (m.chrome_url_overrides) limits.push('Replacing the new-tab page isn’t supported');
-  if (m.devtools_page === undefined && m.side_panel === undefined && !scripts.length && !m.background && !action) limits.push(NOTHING_TO_RUN);
-
+  const keyword = str((m.omnibox as { keyword?: unknown } | undefined)?.keyword, 40).split(/\s/)[0];
 
   return {
     name,
@@ -230,19 +164,21 @@ export function summarizeManifest(manifest: unknown, messages?: unknown): Extens
     manifestVersion: mv,
     access: [...new Set(access)],
     sites,
-    limits,
-    verdict: verdictFor(m, { limits, apis, hasPopup: !!str(action?.default_popup), hasOptions: !!(str((m.options_ui as { page?: unknown } | undefined)?.page) || str(m.options_page)), scripts: scripts.length }),
     hasPopup: !!str(action?.default_popup),
     hasOptions: !!(str((m.options_ui as { page?: unknown } | undefined)?.page) || str(m.options_page)),
+    ...(keyword ? { keyword } : {}),
   };
 }
 
-/** Paths (inside the extension) of its popup and options pages. */
-export function extensionPages(manifest: unknown): { popup: string; options: string } {
+export function extensionPages(manifest: unknown): { popup: string; options: string; newtab: string } {
   const m = (manifest ?? {}) as Record<string, unknown>;
   const action = (m.action ?? m.browser_action ?? m.page_action) as { default_popup?: unknown } | undefined;
   const clean = (p: string) => (p && !/^[a-z]+:/i.test(p) && !p.includes('..') ? p.replace(/^\/+/, '') : '');
-  return { popup: clean(str(action?.default_popup)), options: clean(str((m.options_ui as { page?: unknown } | undefined)?.page) || str(m.options_page)) };
+  return {
+    popup: clean(str(action?.default_popup)),
+    options: clean(str((m.options_ui as { page?: unknown } | undefined)?.page) || str(m.options_page)),
+    newtab: clean(str((m.chrome_url_overrides as { newtab?: unknown } | undefined)?.newtab)),
+  };
 }
 
 /** The engine's id for the extension a chrome-extension:// address belongs to, or '' for any other address. */

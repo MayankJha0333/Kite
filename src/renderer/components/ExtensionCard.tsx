@@ -7,7 +7,7 @@ import { bridge } from '../platform';
 import { toast } from '../store';
 import { Toggle, useExit } from './Sheet';
 import { openExtensionPage, showExtensionPopup } from '../extensions';
-import { ExtIcon, VerdictChip } from './ExtensionParts';
+import { ExtIcon } from './ExtensionParts';
 
 /** The lines a newer version asks for on top of what it already may do. */
 const wants = (p: NonNullable<ExtensionInfo['pendingUpdate']>) => [...p.access, ...(p.sites.length ? [`Read and change pages on ${p.sites.join(', ')}`] : [])];
@@ -48,7 +48,7 @@ export function ExtensionCard({ x, onDetails, fresh }: { x: ExtensionInfo; onDet
     was.current = removing;
   }, [removing]);
   return (
-    <article className="ext-card" data-testid={`ext-${x.id}`} data-enabled={x.enabled || undefined} data-pending={!!x.pendingUpdate || undefined} data-verdict={x.verdict?.level} data-fresh={fresh || undefined}>
+    <article className="ext-card" data-testid={`ext-${x.id}`} data-enabled={x.enabled || undefined} data-pending={!!x.pendingUpdate || undefined} data-fresh={fresh || undefined}>
       <div className="ext-card-head">
         <ExtIcon name={x.name} icon={x.icon} size="lg" />
         <div className="ext-card-title">
@@ -58,11 +58,7 @@ export function ExtensionCard({ x, onDetails, fresh }: { x: ExtensionInfo; onDet
         <Toggle checked={x.enabled} onChange={(v) => void bridge.extensionEnable(x.id, v)} testId="ext-toggle" label={`${x.name} on`} />
       </div>
       <p className="ext-card-desc">{x.description || (x.sites[0] === 'All websites' ? 'Runs on all websites' : `Runs on ${x.sites.length} site${x.sites.length === 1 ? '' : 's'}`)}</p>
-      {x.error ? (
-        <p className="ext-problem" data-testid="ext-problem" title={x.error}><AlertTriangle size={12} aria-hidden="true" /> Couldn’t start. Details has the reason.</p>
-      ) : (
-        x.verdict && x.verdict.level !== 'works' && <div className="ext-card-status"><VerdictChip verdict={x.verdict} /></div>
-      )}
+      {x.error && <p className="ext-problem" data-testid="ext-problem" title={x.error}><AlertTriangle size={12} aria-hidden="true" /> Couldn’t start. Details has the reason.</p>}
       {x.pendingUpdate && <UpdateStrip x={x} update={x.pendingUpdate} />}
       <div className="ext-swap">
         {confirmDrawn && (

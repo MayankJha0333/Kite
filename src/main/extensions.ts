@@ -1,8 +1,6 @@
 // Chrome extensions: install (folder, .crx/.zip file, or Chrome Web Store),
 // show what they ask for, load them into every cookie jar, turn on/off, remove.
 //
-// Kite runs on Electron, which supports part of Chrome's extension platform —
-// see ENGINE_SUPPORT in shared/extensions.ts for the honest list.
 
 import { BrowserWindow, net, type Session } from 'electron';
 import { createHash, randomBytes } from 'node:crypto';
@@ -11,6 +9,8 @@ import { installChromeShims } from '../shared/extensionShims';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { unzipSync } from 'fflate';
+import { assignShortcuts, manifestCommands, sameKeys, shortcutText, type ManifestCommand } from '../shared/extensionCommands';
+import { matchesShortcut, parseShortcut, type KeyLike } from '../shared/shortcuts';
 import {
   crxZipOffset,
   extensionUrlOwner,
@@ -45,6 +45,8 @@ interface Saved {
   storeId?: string;
   installedAt: number;
   updatedAt?: number;
+  shortcuts?: Record<string, string>;
+  uninstallUrl?: string;
 }
 
 /** Icons bigger than this aren't worth sending to the UI on every list. */
@@ -54,6 +56,8 @@ const UPDATE_DOWNLOAD_TIMEOUT = 120_000;
 
 export interface ExtensionDeps {
   dir: string;
+  isMac: boolean;
+  kiteShortcuts(): string[];
   sessions(): Session[];
   defaultSession(): Session;
   /** Open windows without taking focus (background test runs). */
@@ -66,6 +70,7 @@ export interface ExtensionDeps {
   loaded?(ses: Session, extensionId: string, why: LoadReason): void;
   /** An extension was unloaded from a cookie jar. */
   unloaded?(ses: Session, extensionId: string): void;
+  removed?(extensionId: string): void;
 }
 
 /** Why an extension was loaded: first installed, replaced by a newer version, or just started again. */
@@ -145,12 +150,61 @@ export function createExtensions(deps: ExtensionDeps) {
     }
   }
 
+
+  function commandsOf(id: string): ManifestCommand[] {
+    try {
+      return manifestCommands(readManifest(pathOf(id)).manifest, deps.isMac);
+    } catch {
+      return [];
+    }
+  }
+  function taken(keys: string, exceptId: string) {
+    return deps.kiteShortcuts().some((k) => k && sameKeys(k, keys)) || saved.some((o) => o.id !== exceptId && Object.values(o.shortcuts ?? {}).some((k) => k && sameKeys(k, keys)));
+  }
+  function ensureShortcuts(s: Saved) {
+    const next = assignShortcuts(commandsOf(s.id), s.shortcuts, (k) => taken(k, s.id));
+    if (JSON.stringify(next) === JSON.stringify(s.shortcuts ?? {})) return false;
+    s.shortcuts = next;
+    return true;
+  }
+  if (saved.map(ensureShortcuts).some(Boolean)) save();
+
+  function shortcutsOf(s: Saved) {
+    return commandsOf(s.id).map((c) => ({ name: c.name, description: c.description, keys: s.shortcuts?.[c.name] ?? '' }));
+  }
+
+  function setShortcut(id: string, name: string, keys: string) {
+    const s = saved.find((x) => x.id === id);
+    if (!s || !commandsOf(id).some((c) => c.name === name)) throw new Error('That extension has no such command.');
+    const p = keys ? parseShortcut(keys) : null;
+    if (keys && !(p && (p.mod || p.ctrl || p.alt || p.meta))) throw new Error('A shortcut needs Ctrl or Alt (⌘, ⌃ or ⌥ on a Mac) and one other key.');
+    if (keys && taken(keys, id)) throw new Error('Those keys are already used by Kite or another extension.');
+    s.shortcuts = { ...s.shortcuts, [name]: keys };
+    if (keys) for (const other of Object.keys(s.shortcuts)) if (other !== name && s.shortcuts[other] && sameKeys(s.shortcuts[other], keys)) s.shortcuts[other] = '';
+    save();
+    changed();
+  }
+
+  function commandFor(e: KeyLike): { id: string; engineId: string; name: string } | null {
+    for (const s of saved) {
+      const engineId = engineIds.get(s.id);
+      if (!s.enabled || !engineId || errors.has(s.id)) continue;
+      for (const [name, keys] of Object.entries(s.shortcuts ?? {})) if (keys && matchesShortcut(e, keys, deps.isMac)) return { id: s.id, engineId, name };
+    }
+    return null;
+  }
+
+  function commandsForEngine(engineId: string) {
+    const s = saved.find((x) => engineIds.get(x.id) === engineId);
+    return s ? shortcutsOf(s).map((c) => ({ name: c.name, description: c.description, shortcut: shortcutText(c.keys, deps.isMac) })) : [];
+  }
+
   function list(): ExtensionInfo[] {
     return saved.map((s) => {
       try {
-        return { ...readManifest(pathOf(s.id)).summary, ...s, error: errors.get(s.id), pendingUpdate: waiting.get(s.id)?.update };
+        return { ...readManifest(pathOf(s.id)).summary, ...s, shortcuts: shortcutsOf(s), error: errors.get(s.id), pendingUpdate: waiting.get(s.id)?.update };
       } catch (err) {
-        return { ...s, name: s.id, version: '', description: '', manifestVersion: 0, access: [], sites: [], limits: [], hasPopup: false, hasOptions: false, error: (err as Error).message };
+        return { ...s, shortcuts: [], name: s.id, version: '', description: '', manifestVersion: 0, access: [], sites: [], hasPopup: false, hasOptions: false, error: (err as Error).message };
       }
     });
   }
@@ -316,6 +370,7 @@ export function createExtensions(deps: ExtensionDeps) {
     } else {
       renameSync(p.dir, pathOf(id));
       saved.push({ id, enabled: true, source: p.source, storeId: p.storeId, installedAt: Date.now() });
+      ensureShortcuts(saved[saved.length - 1]);
       for (const ses of deps.sessions()) await loadInto(ses, id, { reason: 'install' });
     }
     save();
@@ -352,6 +407,7 @@ export function createExtensions(deps: ExtensionDeps) {
         throw new Error(`The new version didn’t load (${why}), so the old one is back.`);
       }
       rmSync(old, { recursive: true, force: true });
+      if (s) ensureShortcuts(s);
     } finally {
       rmSync(dir, { recursive: true, force: true });
       busy.delete(id);
@@ -467,6 +523,7 @@ export function createExtensions(deps: ExtensionDeps) {
     dropWaiting(id);
     for (const ses of deps.sessions()) unloadFrom(ses, id);
     const eid = engineIds.get(id);
+    const gone = saved.find((x) => x.id === id);
     saved = saved.filter((x) => x.id !== id);
     engineIds.delete(id);
     errors.delete(id);
@@ -474,11 +531,29 @@ export function createExtensions(deps: ExtensionDeps) {
     rmSync(pathOf(id), { recursive: true, force: true });
     // Its saved data goes too.
     if (eid) for (const ses of deps.sessions()) await ses.clearStorageData({ origin: `chrome-extension://${eid}` }).catch(() => undefined);
+    if (eid) deps.removed?.(eid);
     changed();
+    const goodbye = gone?.uninstallUrl;
+    if (goodbye) deps.openUrl(goodbye);
+  }
+
+  function setUninstallUrl(engineId: string, url: string) {
+    const s = saved.find((x) => engineIds.get(x.id) === engineId);
+    if (!s) return;
+    if (url && !/^https?:\/\//i.test(url)) throw new Error('Invalid URL: only http and https addresses can be set.');
+    if (url.length > 1023) throw new Error('URL is too long.');
+    s.uninstallUrl = url || undefined;
+    save();
+  }
+
+  function updateStatus(engineId: string) {
+    const s = saved.find((x) => engineIds.get(x.id) === engineId);
+    const w = s && waiting.get(s.id);
+    return w ? { status: 'update_available', version: w.update.version } : { status: 'no_update' };
   }
 
   /** The address of an extension's popup or options page, for showing it inside Kite; null when it has none or is off. */
-  function pageUrl(id: string, which: 'popup' | 'options'): string | null {
+  function pageUrl(id: string, which: 'popup' | 'options' | 'newtab'): string | null {
     const s = saved.find((x) => x.id === id);
     const eid = engineIds.get(id);
     if (!s?.enabled || !eid) return null;
@@ -531,7 +606,7 @@ export function createExtensions(deps: ExtensionDeps) {
   const kiteIdOf = (engineId: string) => [...engineIds].find(([, e]) => e === engineId)?.[0];
   const engineIdOf = (id: string) => engineIds.get(id);
 
-  return { attach, kiteIdOf, engineIdOf, list, previewFile, previewFolder, previewStore, confirm, cancel, setEnabled, remove, openPage, pageUrl, isOwnPage, checkUpdates, acceptUpdate, dismissUpdate };
+  return { attach, kiteIdOf, engineIdOf, list, setShortcut, setUninstallUrl, updateStatus, commandFor, commandsForEngine, previewFile, previewFolder, previewStore, confirm, cancel, setEnabled, remove, openPage, pageUrl, isOwnPage, checkUpdates, acceptUpdate, dismissUpdate };
 }
 
 export type Extensions = ReturnType<typeof createExtensions>;

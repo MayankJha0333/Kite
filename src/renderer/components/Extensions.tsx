@@ -2,15 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, ExternalLink, FileArchive, FolderOpen, RefreshCw, Settings2, Store } from 'lucide-react';
-import { ENGINE_SUPPORT, SOURCE_LABEL, agoText, storeListingUrl, updateSummaryText, type ExtensionInfo, type UpdateSummary } from '@shared/extensions';
+import { SOURCE_LABEL, agoText, storeListingUrl, updateSummaryText, type ExtensionInfo, type ExtensionShortcut, type UpdateSummary } from '@shared/extensions';
 import type { Result } from '@shared/ipc';
-import { bridge } from '../platform';
+import { shortcutFromEvent } from '@shared/shortcuts';
+import { bridge, isMac } from '../platform';
 import { toast } from '../store';
 import { openUrl } from '../commands';
 import { openExtensionPage, showExtensionPopup, useExtensionInstall, useExtensions } from '../extensions';
 import { Sheet, closePanel } from './Sheet';
-import { ExtIcon, ExtensionAccess, ExtensionError, ExtensionReview, ExtensionSkeleton, VerdictCallout } from './ExtensionParts';
+import { ExtIcon, ExtensionAccess, ExtensionError, ExtensionReview, ExtensionSkeleton } from './ExtensionParts';
 import { ExtensionCard } from './ExtensionCard';
+import { Caps } from './Settings';
 
 const STORE_HOME = 'https://chromewebstore.google.com/';
 
@@ -31,15 +33,54 @@ function Details({ x, onBack }: { x: ExtensionInfo; onBack: () => void }) {
           <p className="muted">{SOURCE_LABEL[x.source]}{x.updatedAt ? ` · Updated ${agoText(x.updatedAt, Date.now())}` : ` · Added ${agoText(x.installedAt, Date.now())}`}</p>
         </div>
       </div>
-      <VerdictCallout verdict={x.verdict} />
       {x.error && <p className="notice danger" role="note" data-testid="ext-details-error"><AlertTriangle size={14} aria-hidden="true" /> <span>Couldn’t start: {x.error}</span></p>}
       {x.description && <p className="ext-details-desc">{x.description}</p>}
       <ExtensionAccess info={x} />
+      {!!x.shortcuts?.length && (
+        <div className="ext-shortcuts" data-testid="ext-shortcuts">
+          <h4 className="section-label">Keyboard shortcuts</h4>
+          {x.shortcuts.map((c) => <ShortcutRow key={c.name} id={x.id} command={c} />)}
+        </div>
+      )}
       <div className="ext-details-actions">
         {x.enabled && x.hasPopup && <button className="btn small" data-testid="ext-details-open" onClick={(e) => showExtensionPopup(x, e.currentTarget)}><ExternalLink size={12} /> Open</button>}
         {x.enabled && x.hasOptions && <button className="btn small" data-testid="ext-details-options" onClick={() => openExtensionPage(x, 'options')}><Settings2 size={12} /> Options</button>}
         {x.storeId && <button className="btn small" data-testid="ext-store-page" onClick={() => visit(storeListingUrl(x.storeId!))}><Store size={12} /> View in Chrome Web Store</button>}
       </div>
+    </div>
+  );
+}
+
+function ShortcutRow({ id, command }: { id: string; command: ExtensionShortcut }) {
+  const [rec, setRec] = useState(false);
+  const label = command.description || command.name;
+  const set = async (keys: string) => {
+    setRec(false);
+    const r = await bridge.extensionSetShortcut(id, command.name, keys).catch((e: Error): Result<true> => ({ error: e.message }));
+    if (r.error) toast(r.error);
+  };
+  return (
+    <div className="key-row" data-testid={`ext-key-${command.name}`}>
+      <span className="key-label">{label}</span>
+      <span className="key-caps"><Caps combo={command.keys} /></span>
+      <button
+        className="btn small key-btn"
+        aria-label={rec ? `Press the new keys for ${label}` : `Record a shortcut for ${label}`}
+        data-recording={rec ? 'true' : undefined}
+        onClick={() => setRec(!rec)}
+        onBlur={() => setRec(false)}
+        onKeyDown={(e) => {
+          if (!rec) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.key === 'Escape') return setRec(false);
+          if (e.key === 'Backspace' || e.key === 'Delete') return void set('');
+          const keys = shortcutFromEvent(e, isMac);
+          if (keys) void set(keys);
+        }}
+      >
+        {rec ? 'Press keys…' : 'Record'}
+      </button>
     </div>
   );
 }
@@ -134,14 +175,6 @@ export function ExtensionsPanel() {
             {install.error && askedBy === 'link' && <p className="ext-problem" id="ext-store-error" role="alert" data-testid="ext-store-error">{install.error}</p>}
           </section>
 
-          <details className="disclosure" data-testid="ext-support">
-            <summary>What works, and what doesn’t</summary>
-            <p className="muted">Kite runs Chrome extensions on Electron, which covers most of Chrome’s extension system and more every release. Extensions that change pages work best.</p>
-            <div className="ext-cols">
-              <div><h4 className="section-label">Works well</h4><ul>{ENGINE_SUPPORT.works.map((t) => <li key={t}>{t}</li>)}</ul></div>
-              <div><h4 className="section-label">Not supported yet</h4><ul className="ext-limits">{ENGINE_SUPPORT.missing.map((t) => <li key={t}>{t}</li>)}</ul></div>
-            </div>
-          </details>
         </>
       )}
     </Sheet>

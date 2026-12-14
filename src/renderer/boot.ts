@@ -17,7 +17,7 @@ import { startSounds } from './sound';
 import { watchUpdates } from './updateRuntime';
 import { watchHome } from './components/home/firstRun';
 import { prefetchSiteIcons } from './siteIcons';
-import { openSidePanel, showRequestedPopup } from './extensions';
+import { answerHostCall, extensionStateChanged, openSidePanel, runTabAction, sendExtensionTabs, showRequestedPopup } from './extensions';
 
 /** All shortcuts including the numbered ones (⌘1…⌘9 tabs, ⌃1…⌃9 Spaces; off Mac: Ctrl+1…9 tabs, Alt+1…9 Spaces). */
 /** Where typing goes: text inputs, text areas, menus you choose from with the arrows, and editable text (notes). */
@@ -91,6 +91,12 @@ export async function boot() {
   bridge.onClosePage((wcId) => closePageById(wcId, false));
   bridge.onExtensionPopup((id) => void showRequestedPopup(id));
   bridge.onExtensionSidePanel(({ extensionId, url }) => openSidePanel(extensionId, url));
+  bridge.onExtensionTabAction(runTabAction);
+  bridge.onExtensionHostCall(answerHostCall);
+  sendExtensionTabs();
+  useKite.subscribe((st, prev) => {
+    if (st.s !== prev.s) extensionStateChanged(prev.s);
+  });
   bridge.onOpenSplit(({ url }) => openInSplit(url));
   bridge.onLittleToMain(({ url, spaceId }) => openUrl(url, 'new', { spaceId: spaceId ?? undefined }));
   bridge.onLittleArchived(({ url, title }) =>

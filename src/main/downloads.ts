@@ -481,6 +481,12 @@ export function createDownloads(deps: DownloadDeps) {
     return null;
   }
 
+  function downloadFor(from: Session | WebContents, url: string, opts: Wanted) {
+    wanted.set(url, opts);
+    setTimeout(() => wanted.delete(url), 60_000);
+    from.downloadURL(url);
+  }
+
   /** IDM's "Add URL": download a pasted link with a Space's cookies. */
   function downloadLink(ses: Session, url: string) {
     if (/^https?:\/\//i.test(url)) ses.downloadURL(url);
@@ -489,6 +495,7 @@ export function createDownloads(deps: DownloadDeps) {
   return {
     attach,
     downloadLink,
+    downloadFor,
     list: view,
     act,
     downloadUrl,

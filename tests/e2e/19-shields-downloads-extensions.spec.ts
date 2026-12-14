@@ -236,21 +236,19 @@ test.describe('Downloads panel', () => {
 });
 
 test.describe('Extensions panel', () => {
-  const preview = { token: 'tok1', source: 'store', name: 'Dark Pages', version: '2.1.0', description: 'Dark mode everywhere', manifestVersion: 3, access: ['Read and change everything on every website you visit', 'Save its own settings'], sites: ['All websites'], limits: ['Uses right-click menu items, which Kite can’t provide'], hasPopup: true, hasOptions: true };
+  const preview = { token: 'tok1', source: 'store', name: 'Dark Pages', version: '2.1.0', description: 'Dark mode everywhere', manifestVersion: 3, access: ['Read and change everything on every website you visit', 'Save its own settings'], sites: ['All websites'], hasPopup: true, hasOptions: true };
 
-  test('install is reviewed first: access and limits are shown, cancel installs nothing', async ({ page }) => {
+  test('install is reviewed first: access is shown, cancel installs nothing', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press(`${MOD}+t`);
     await page.getByTestId('cb-input').fill('Extensions');
     await page.getByTestId('cb-result-action').first().click();
     await expect(page.getByTestId('ext-empty')).toBeVisible();
-    await expect(page.getByTestId('ext-support')).toContainText('What works');
     await hooks(page, 't.extensionPreview = arg', preview);
     await page.getByTestId('ext-store-input').fill('https://chromewebstore.google.com/detail/dark/abcdefghijklmnopabcdefghijklmnop');
     await page.getByTestId('ext-store-add').click();
     await expect(page.getByTestId('ext-review')).toContainText('Add “Dark Pages”?');
     await expect(page.getByTestId('ext-access')).toContainText('every website');
-    await expect(page.getByTestId('ext-limits')).toContainText('right-click');
     await page.getByTestId('ext-cancel').click();
     await expect(page.getByTestId('ext-empty')).toBeVisible();
   });
@@ -260,14 +258,13 @@ test.describe('Extensions panel', () => {
     await page.keyboard.press(`${MOD}+Comma`);
     await page.getByTestId('settings-advanced').click();
     await page.getByTestId('settings-open-extensions').click();
-    await hooks(page, 't.extensionPreview = arg', { ...preview, verdict: { level: 'partial', reason: 'Works, but without right-click menu items' } });
+    await hooks(page, 't.extensionPreview = arg', preview);
     await page.getByTestId('ext-add-file').click();
     await page.getByTestId('ext-install').click();
     await expect(page.getByTestId('toast').last()).toContainText('“Dark Pages” installed');
     const rowEl = page.getByTestId('ext-x-1');
     await expect(rowEl.getByTestId('ext-name')).toContainText('Dark Pages 2.1.0');
     await expect(rowEl.getByTestId('ext-source')).toHaveText('Web Store');
-    await expect(rowEl.getByTestId('ext-verdict')).toHaveText('Partly works');
     await rowEl.getByTestId('ext-options').click();
     expect(await hooks<string[]>(page, 't.calls')).toEqual(expect.arrayContaining(['extOpen:x-1:options']));
     await rowEl.getByTestId('ext-toggle').click();

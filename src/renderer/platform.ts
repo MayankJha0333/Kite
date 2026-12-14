@@ -87,7 +87,7 @@ export interface TestHooks {
   /** What the next "Check for updates" reports. */
   extensionUpdate: import('@shared/extensions').UpdateSummary;
   /** Page addresses the fake bridge hands out, per extension id. */
-  extensionPages: Record<string, { popup?: string; options?: string }>;
+  extensionPages: Record<string, { popup?: string; options?: string; newtab?: string }>;
   permissions: import('@shared/ipc').SitePermission[];
 }
 
@@ -411,6 +411,13 @@ function makeWebBridge(): KiteBridge {
     onExtensionPopup: () => () => undefined,
     onExtensionSidePanel: (cb) => sidePanelAsked.on(cb),
     onClosePage: () => () => undefined,
+    extensionTabs: () => undefined,
+    onExtensionTabAction: () => () => undefined,
+    onExtensionHostCall: () => () => undefined,
+    extensionHostReply: () => undefined,
+    extensionEvents: () => undefined,
+    extensionOmnibox: async () => ({ defaultDescription: '' }),
+    onExtensionOmnibox: () => () => undefined,
     extensionPopup: async (id, anchor) => {
       hooks.calls.push(`extPopup:${id}`);
       hooks.popupAnchors.push(anchor);
@@ -418,6 +425,11 @@ function makeWebBridge(): KiteBridge {
     },
     extensionPageUrl: async (id, which) => (exts.find((x) => x.id === id)?.enabled ? hooks.extensionPages[id]?.[which] ?? null : null),
     extensionCheckUpdates: async () => ({ value: hooks.extensionUpdate }),
+    extensionSetShortcut: async (id, command, keys) => {
+      exts = exts.map((x) => (x.id === id ? { ...x, shortcuts: (x.shortcuts ?? []).map((c) => (c.name === command ? { ...c, keys } : c)) } : x));
+      pushExt();
+      return { value: true };
+    },
     extensionAcceptUpdate: async (id) => {
       const p = exts.find((x) => x.id === id)?.pendingUpdate;
       if (!p) return { error: 'That update is no longer waiting.' };

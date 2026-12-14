@@ -7,7 +7,7 @@ import { extensionPageOf, useExtensionPages } from '../extensions';
 import { activeSpace, isBlankTab } from '@shared/tree';
 import { ARCHIVE_CHOICES, defaultSettings } from '@shared/defaults';
 import { act, setUi, useKite } from '../store';
-import { actions, focusStartPage, selectItem } from '../commands';
+import { actions, focusStartPage, newTabHooks, selectItem } from '../commands';
 import { desktopChrome, isMac } from '../platform';
 import { ItemRow, TreeEntry } from './ItemRow';
 import { Favorites } from './Favorites';
@@ -116,7 +116,7 @@ export function Sidebar() {
   const onBlank = blankId !== null && activeId === blankId;
   const today = space.today.filter((id) => id !== blankId);
   const openNewTab = () => {
-    if (blankId === null || onBlank) return actions.newTabPage();
+    if (blankId === null || onBlank || newTabHooks.page()) return actions.newTabPage();
     selectItem(blankId);
     requestAnimationFrame(focusStartPage);
   };

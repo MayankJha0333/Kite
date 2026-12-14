@@ -5,8 +5,8 @@ const hooks = <T>(page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a
 
 const ID = 'abcdefghijklmnopabcdefghijklmnop';
 const STORE = `https://chromewebstore.google.com/detail/dark-pages/${ID}`;
-const base = { source: 'store', version: '2.1.0', description: 'Dark mode everywhere', manifestVersion: 3, access: ['Save its own settings'], sites: ['All websites'], limits: [], hasPopup: true, hasOptions: true };
-const preview = { ...base, token: 'tok1', name: 'Dark Pages', access: ['Read and change everything on every website you visit', 'Save its own settings'], limits: ['Uses right-click menu items, which Kite can’t provide'] };
+const base = { source: 'store', version: '2.1.0', description: 'Dark mode everywhere', manifestVersion: 3, access: ['Save its own settings'], sites: ['All websites'], hasPopup: true, hasOptions: true };
+const preview = { ...base, token: 'tok1', name: 'Dark Pages', access: ['Read and change everything on every website you visit', 'Save its own settings'] };
 const installed = (id: string, name: string, over: Record<string, unknown> = {}) => ({ ...base, id, name, enabled: true, installedAt: Date.now(), ...over });
 
 const openExtensions = async (page: Page) => {
@@ -55,7 +55,6 @@ test.describe('Add to Kite bar', () => {
     await page.getByTestId('store-bar-add').click();
     await expect(page.getByTestId('ext-review')).toContainText('Add “Dark Pages”?');
     await expect(page.getByTestId('ext-access')).toContainText('every website');
-    await expect(page.getByTestId('ext-limits')).toContainText('right-click');
     await page.getByTestId('ext-cancel').click();
     await expect(page.getByTestId('ext-review')).toHaveCount(0);
     await page.getByTestId('store-bar-add').click();
@@ -228,75 +227,35 @@ test.describe('Extensions button', () => {
   });
 });
 
-const works = { level: 'works', reason: 'Everything it needs is available in Kite' };
-const partial = { level: 'partial', reason: 'Works, but without right-click menu items' };
-const wont = { level: 'wont-work', reason: 'Blocks nothing in Kite — Kite’s Shields already block ads' };
-
-test.describe('Verdict', () => {
-  test('a card shows a chip only when the extension is not fully working, with the reason on hover and in Details', async ({ page }) => {
+test.describe('The review, with no compatibility grades', () => {
+  test('cards, the menu and Details never grade an extension', async ({ page }) => {
     await openApp(page);
     await openExtensions(page);
-    await hooks(page, 't.setExtensions(arg)', [
-      installed('x-1', 'Fine One', { verdict: works }),
-      installed('x-2', 'Half One', { verdict: partial }),
-      installed('x-3', 'Blocker', { verdict: wont }),
-    ]);
-    const chip = (id: string) => page.getByTestId(`ext-${id}`).getByTestId('ext-verdict');
-    await expect(chip('x-1')).toHaveCount(0);
-    await expect(chip('x-2')).toHaveText('Partly works');
-    await expect(chip('x-3')).toHaveText('Won’t work in Kite');
-    await expect(chip('x-3')).toHaveAttribute('title', /Shields already block ads/);
-    // Not only on hover: the reason is the chip's accessible name too.
-    await expect(chip('x-3')).toHaveAttribute('aria-label', /Won’t work in Kite: .*Shields already block ads/);
-    await page.getByTestId('ext-x-3').getByTestId('ext-details').click();
-    await expect(page.getByTestId('ext-verdict-callout')).toContainText('Shields already block ads');
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Fine One'), installed('x-2', 'Other One')]);
+    await expect(page.getByTestId('ext-x-1')).toBeVisible();
+    await expect(page.locator('[data-testid="ext-verdict"], [data-testid="ext-verdict-callout"], [data-testid="ext-limits"], [data-testid="ext-support"]')).toHaveCount(0);
+    await page.getByTestId('ext-x-1').getByTestId('ext-details').click();
+    await expect(page.getByTestId('ext-details-view')).toBeVisible();
+    await expect(page.locator('[data-testid="ext-verdict-callout"], [data-testid="ext-limits"]')).toHaveCount(0);
   });
 
-  test('the review leads with the verdict; for one that won’t work the button is a quiet “Add anyway”', async ({ page }) => {
+  test('the review always offers “Add extension” as the default', async ({ page }) => {
     await openApp(page);
-    await hooks(page, 't.extensionPreview = arg', { ...preview, verdict: wont });
-    await newTab(page, STORE);
-    await page.getByTestId('store-bar-add').click();
-    await expect(page.getByTestId('ext-verdict-callout')).toContainText('Won’t work in Kite');
-    await expect(page.getByTestId('ext-verdict-callout')).toContainText('Blocks nothing in Kite');
-    await expect(page.getByTestId('ext-install')).toHaveText('Add anyway');
-    await expect(page.getByTestId('ext-install')).not.toHaveClass(/primary/);
-    await expect(page.getByTestId('ext-cancel')).toHaveClass(/primary/);
-    await page.getByTestId('ext-install').click();
-    await expect(page.getByTestId('toast').last()).toContainText('“Dark Pages” installed');
-  });
-
-  test('for one that won’t work, Cancel is the default: rightmost, focused, and what Enter presses', async ({ page }) => {
-    await openApp(page);
-    await hooks(page, 't.extensionPreview = arg', { ...preview, verdict: wont });
-    await newTab(page, STORE);
-    await page.getByTestId('store-bar-add').click();
-    await expect(page.getByTestId('ext-cancel')).toBeFocused();
-    const [add, cancel] = await Promise.all([page.getByTestId('ext-install').boundingBox(), page.getByTestId('ext-cancel').boundingBox()]);
-    expect(cancel!.x).toBeGreaterThan(add!.x);
-    await page.keyboard.press('Enter');
-    await expect(page.getByTestId('ext-review')).toHaveCount(0);
-    await expect(page.getByTestId('toast').filter({ hasText: 'installed' })).toHaveCount(0);
-  });
-
-  test('one that works keeps the primary “Add extension”', async ({ page }) => {
-    await openApp(page);
-    await hooks(page, 't.extensionPreview = arg', { ...preview, verdict: works });
+    await hooks(page, 't.extensionPreview = arg', preview);
     await newTab(page, STORE);
     await page.getByTestId('store-bar-add').click();
     await expect(page.getByTestId('ext-install')).toHaveText('Add extension');
     await expect(page.getByTestId('ext-install')).toHaveClass(/primary/);
-    // A working extension says nothing about the verdict.
+    await expect(page.getByTestId('ext-install')).toBeFocused();
     await expect(page.getByTestId('ext-verdict-callout')).toHaveCount(0);
   });
 
   test('the dialog says what it reaches in one line, keeps the list under Details; Esc cancels, Enter adds', async ({ page }) => {
     await openApp(page);
-    await hooks(page, 't.extensionPreview = arg', { ...preview, verdict: partial });
+    await hooks(page, 't.extensionPreview = arg', preview);
     await newTab(page, STORE);
     await page.getByTestId('store-bar-add').click();
     await expect(page.getByTestId('ext-summary')).toHaveText('Read and change pages on all websites');
-    await expect(page.getByTestId('ext-verdict-callout')).toContainText('Partly works');
     await expect(page.getByTestId('ext-dialog-details')).not.toHaveAttribute('open', '');
     await expect(page.getByTestId('ext-install')).toBeFocused();
     await page.getByTestId('ext-dialog-details').locator('summary').click();

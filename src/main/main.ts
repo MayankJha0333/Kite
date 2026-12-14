@@ -34,7 +34,7 @@ import { extensionUrlOwner } from '../shared/extensions';
 import { ARC_TRAFFIC_LIGHTS } from '../shared/arcLayout';
 import { DEFAULT_SHELL, encodeShell, parseShell, pickShell, shellHex } from '../shared/shellColor';
 import { sfSymbol, SYMBOL_SCALES, SYMBOL_WEIGHTS, type SymbolScale, type SymbolWeight } from './sfSymbols';
-import { findAction, isTextEditingShortcut, toAccelerator } from '../shared/shortcuts';
+import { findAction, isTextEditingShortcut, toAccelerator, type KeyLike } from '../shared/shortcuts';
 import { LITTLE_ACTIONS, type OpenRequest } from '../shared/ipc';
 import { isHtmlFile, isLocalPage } from './localPage';
 import { hostOf } from '../shared/url';
@@ -47,6 +47,17 @@ import { createDownloads } from './downloads';
 import { createExtensions } from './extensions';
 import { createExtensionPopups, type ExtensionPopups } from './extensionPopup';
 import { createExtensionEngine, type ExtensionEngine } from './extensionEngine';
+import { createAlarms } from './extensionApis/alarms';
+import { createNativeMessaging } from './extensionApis/nativeMessaging';
+import { createTabs } from './extensionApis/tabs';
+import { createWindowApis } from './extensionApis/window';
+import { createDownloadsApi } from './extensionApis/downloads';
+import { createDevice } from './extensionApis/device';
+import { createOmnibox } from './extensionApis/omnibox';
+import { omniboxEvent } from '@shared/omnibox';
+import { createSettings } from './extensionApis/settings';
+import { createDebugger } from './extensionApis/debugger';
+import { createBrowsingData } from './extensionApis/browsingData';
 import { createPermissions } from './permissions';
 import { setupPasswords } from './passwords';
 import { setupPagePasswords } from './passwords/pages';
@@ -63,7 +74,10 @@ import { clientHints } from './clientHints';
 import { DEFAULT_PARTITION, isKitePartition, partitionForSpace } from '../shared/profiles';
 import { defaultShields, sanitizeShields, siteKey } from '../shared/shields';
 import type { AppInfo, ClearWhat, NativeMenuItem, Prefs, Result } from '../shared/ipc';
+import type { TabModel } from '../shared/extensionTabs';
+import type { HostEvent } from '../shared/extensionHost';
 import { DEFAULT_SHORTCUTS } from '../shared/defaults';
+import { reservedShortcuts } from '../shared/settings';
 import { MEDIA_PLAYING_SCRIPT, MEDIA_TRACKER_SCRIPT, PIP_CLOSE_SCRIPT, PIP_ENTER_SCRIPT, PIP_EXIT_SCRIPT, pipPopped } from '../shared/pip';
 
 const isMac = process.platform === 'darwin';
@@ -180,6 +194,12 @@ let downloads: ReturnType<typeof createDownloads>;
 let extensions: ReturnType<typeof createExtensions>;
 let extensionPopups: ExtensionPopups;
 let engine: ExtensionEngine;
+let nativeMessaging: ReturnType<typeof createNativeMessaging>;
+let extensionTabs: ReturnType<typeof createTabs>;
+let windowApis: ReturnType<typeof createWindowApis>;
+let omnibox: ReturnType<typeof createOmnibox>;
+let extensionDownloads: ReturnType<typeof createDownloadsApi>;
+let extensionSettings: ReturnType<typeof createSettings>;
 let permissions: ReturnType<typeof createPermissions>;
 
 function setupFeatures() {
@@ -204,7 +224,10 @@ function setupFeatures() {
     connections: () => prefs.downloadConnections,
     session: (partition) => ensureJar(partition),
     window: () => focusedAppWindow(),
-    onChange: (list) => toMain('downloads-state', list),
+    onChange: (list) => {
+      toMain('downloads-state', list);
+      extensionDownloads?.changed(list);
+    },
     onDone: (entry) => {
       toMain('download-done', entry);
       const update = updateDownloads.get(entry.url);
@@ -234,6 +257,7 @@ function setupFeatures() {
       if (page) page.host.send('focus-tab', page.tabId);
     },
     createWindow: (url) => createLittleWindow(url && isWebUrl(url) ? url : 'kite://new'),
+    mainWindow: () => mainWindow,
     kiteId: (engineId) => extensions?.kiteIdOf(engineId),
     showPopup: (kiteId, url, engineId, anchor) => extensionPopups.toggle(kiteId, url, engineId, anchor),
     popupRequested: (kiteId) => toMain('ext-open-popup', kiteId),
@@ -243,14 +267,86 @@ function setupFeatures() {
     log: debugLog,
   });
   engine.setLookup((id) => allWebContents.fromId(id) ?? null);
+  const alarms = createAlarms({ file: join(dir, 'extension-alarms.json'), emit: engine.emit });
+  engine.register(alarms.apis);
+  nativeMessaging = createNativeMessaging({ emit: engine.emit, userData: () => dir, log: debugLog });
+  engine.register(nativeMessaging.apis);
+  engine.register({ 'commands.getAll': { run: ({ eid }) => extensions.commandsForEngine(eid) } });
+  extensionTabs = createTabs({
+    emit: engine.emit,
+    pageOf: (kiteId) => {
+      for (const [wcId, p] of pages) {
+        const wc = p.tabId === kiteId ? allWebContents.fromId(wcId) : undefined;
+        if (wc && !wc.isDestroyed()) return wc;
+      }
+      return null;
+    },
+    kiteIdOf: (wcId) => pages.get(wcId)?.tabId,
+    details: engine.tabDetails,
+    store: engine.tabStore,
+    changed: engine.tabChanged,
+    session: (partition) => jars.get(partition),
+  });
+  engine.register(extensionTabs.apis);
+  engine.setTabDetails(extensionTabs.assign);
+  extensionDownloads = createDownloadsApi({
+    emit: engine.emit,
+    list: () => downloads.list(),
+    act: (action, id) => downloads.act(action, id),
+    start: (from, url, opts) => downloads.downloadFor(from, url, opts),
+    showFolder: () => void shell.openPath(app.getPath('downloads')),
+    fileIcon: async (path, size) => (await app.getFileIcon(path, { size })).toDataURL(),
+  });
+  engine.register(extensionDownloads.apis);
+  windowApis = createWindowApis({ window: () => ensureMainWindow().webContents, emit: engine.emit });
+  engine.register(windowApis.apis);
+  const withPermission = (permission: string) => [
+    ...new Set(
+      [...jars.values()]
+        .flatMap((ses) => ses.extensions.getAllExtensions())
+        .filter((e) => [e.manifest.permissions, e.manifest.optional_permissions].some((l) => Array.isArray(l) && l.includes(permission)))
+        .map((e) => e.id),
+    ),
+  ];
+  const device = createDevice({ emit: engine.emit, withPermission });
+  engine.register(device.apis);
+  extensionSettings = createSettings({ file: join(dir, 'extension-settings.json'), emit: engine.emit, withPermission, sessions: () => [...jars.values()], pages: () => allWebContents.getAllWebContents(), log: debugLog });
+  engine.register(extensionSettings.apis);
+  const extensionDebugger = createDebugger({ emit: engine.emit, pageFor: extensionTabs.pageFor, awake: extensionTabs.awake });
+  engine.register(extensionDebugger.apis);
+  engine.register(
+    createBrowsingData({
+      sessions: () => [...jars.values()],
+      history: (since) => windowApis.ask('history.deleteRange', [{ startTime: since, endTime: Date.now() + 1 }]),
+      downloads: async (since) => {
+        for (const d of downloads.list()) if (d.startedAt >= since && d.state !== 'progressing' && d.state !== 'paused') await downloads.act('remove', d.id);
+      },
+    }).apis,
+  );
+  omnibox = createOmnibox({
+    emit: engine.emit,
+    show: ({ eid, ...rest }) => {
+      const id = extensions.kiteIdOf(eid);
+      if (id) toMain('ext-omnibox', { id, ...rest });
+    },
+  });
+  engine.register(omnibox.apis);
+  engine.register({
+    'runtime.setUninstallURL': { run: ({ eid, args }) => extensions.setUninstallUrl(eid, typeof args[0] === 'string' ? args[0] : '') },
+    'runtime.requestUpdateCheck': { run: ({ eid }) => extensions.updateStatus(eid) },
+  });
   extensions = createExtensions({
     dir,
+    isMac,
+    kiteShortcuts: () => [...Object.values({ ...DEFAULT_SHORTCUTS, ...shortcuts }), ...Object.keys(reservedShortcuts(isMac))],
     sessions: () => [...jars.values()],
     defaultSession: () => ensureJar(PARTITION),
     quiet: () => quiet,
     openUrl: openFromExtension,
     loaded: (ses, eid, why) => {
       engine.loaded(ses, eid, why);
+      alarms.started(eid);
+      if (withPermission('idle').includes(eid)) device.watch();
       // Its declarativeNetRequest rules (static rulesets, and dynamic rules saved last time) start blocking.
       const ext = ses.extensions.getExtension(eid);
       if (ext) void network.dnr.load(ses, { id: eid, path: ext.path, version: ext.version, dataDir: join(dir, 'extension-rules', eid) }).catch((err) => debugLog(`dnr: ${eid}: ${(err as Error).message}`));
@@ -258,6 +354,12 @@ function setupFeatures() {
     unloaded: (ses, eid) => {
       engine.unloaded(ses, eid);
       network.dnr.unload(ses, eid);
+      nativeMessaging.unloaded(eid);
+      extensionDebugger.unloaded(eid);
+    },
+    removed: (eid) => {
+      alarms.forget(eid);
+      extensionSettings.forget(eid);
     },
     onChange: (list) => {
       extensionPopups?.closeUnless((id) => list.some((x) => x.id === id && x.enabled));
@@ -294,6 +396,9 @@ function ensureJar(partition: string): Electron.Session {
   // The extension engine registers its own preloads after Kite's: the engine freezes `chrome` once it has
   // filled it in, so Kite's stand-ins (and what the engine builds on) must already be there.
   engine.attach(ses);
+  extensionSettings.applyToSession(ses);
+  for (const type of ['frame', 'service-worker'] as const)
+    ses.registerPreloadScript({ type, id: `kite-extensions-late-${type}`, filePath: join(__dirname, 'extensionPreload-late.cjs'), includeGlobs: ['chrome-extension://*'] });
   // An extension's background worker asking Kite for something (see extensionPreload.ts).
   const workers = new WeakSet<Electron.ServiceWorkerMain>();
   ses.serviceWorkers.on('running-status-changed', ({ versionId }) => {
@@ -302,7 +407,7 @@ function ensureJar(partition: string): Electron.Session {
     if (!worker || workers.has(worker) || !worker.scope.startsWith('chrome-extension://')) return;
     workers.add(worker);
     const eid = extensionUrlOwner(worker.scope);
-    worker.ipc.handle('ext:api', (_e, name: unknown, args: unknown) => engine.callApi(ses!, eid, String(name), Array.isArray(args) ? args : []));
+    worker.ipc.handle('ext:api', (_e, name: unknown, args: unknown) => engine.callApi(ses!, eid, String(name), Array.isArray(args) ? args : [], { worker }));
   });
   downloads.attach(ses, partition);
   permissions.attach(ses);
@@ -473,6 +578,11 @@ function createMainWindow(): BrowserWindow {
   });
   // Read early, so the first tabs already name Kite.
   win.webContents.once('dom-ready', () => void hints.learn(win.webContents));
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || (!input.meta && !input.control && !input.alt)) return;
+    const key = { key: input.key, code: input.code, metaKey: input.meta, ctrlKey: input.control, altKey: input.alt, shiftKey: input.shift };
+    if (!findAction(key, shortcuts, isMac) && runExtensionCommand(key)) event.preventDefault();
+  });
   win.webContents.on('did-finish-load', () => {
     while (pendingExternal.length) {
       const url = pendingExternal.shift()!;
@@ -814,6 +924,7 @@ const testHooks = process.env.KITE_TEST
       downloadUpdate: (u: UpdateInfo) => downloadInstaller(u),
       extensions: () => extensions,
       engine: () => engine,
+      nativePorts: () => nativeMessaging.openPorts(),
       permissions: () => permissions,
       jars: () => [...jars.keys()],
       vault: () => vault,
@@ -902,6 +1013,13 @@ function sendToMain(channel: string, payload: unknown) {
   const win = ensureMainWindow();
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', () => win.webContents.send(channel, payload));
   else win.webContents.send(channel, payload);
+}
+
+function runExtensionCommand(key: KeyLike): boolean {
+  const command = extensions?.commandFor(key);
+  if (!command) return false;
+  engine.runCommand(command.id, command.engineId, command.name);
+  return true;
 }
 
 /** Callbacks waiting for the next page a window registers (see openPageTab). */
@@ -1196,11 +1314,9 @@ function hardenWebview(contents: WebContents) {
       return;
     }
     if (!input.meta && !input.control && !input.alt) return;
-    const action = findAction(
-      { key: input.key, code: input.code, metaKey: input.meta, ctrlKey: input.control, altKey: input.alt, shiftKey: input.shift },
-      shortcuts,
-      isMac,
-    );
+    const key = { key: input.key, code: input.code, metaKey: input.meta, ctrlKey: input.control, altKey: input.alt, shiftKey: input.shift };
+    const action = findAction(key, shortcuts, isMac);
+    if (!action && runExtensionCommand(key)) return void event.preventDefault();
     const host = pages.get(contents.id)?.host;
     if (action && host && !host.isDestroyed()) {
       // Let pages keep their own copy/paste/find etc. — only forward Kite actions.
@@ -1425,6 +1541,9 @@ function setupIpc() {
     schemes.set(id, want);
     void applyScheme(wc);
   });
+  on('ext:tabs', (e, model: TabModel) => extensionTabs.push(e.sender, model));
+  on('ext:host-reply', (_e, seq: number, reply: { value?: unknown; error?: string }) => windowApis.reply(seq, reply));
+  on('ext:events', (_e, list: HostEvent[]) => windowApis.events(Array.isArray(list) ? list : []));
   on('page:unregister', (_e, id: number) => {
     schemes.delete(id);
     const wc = allWebContents.fromId(id);
@@ -1714,6 +1833,7 @@ function setupIpc() {
   handle('ext:confirm', (_e, token: string) => attempt(async () => (await extensions.confirm(String(token)), true as const)));
   on('ext:cancel', (_e, token: string) => extensions.cancel(String(token)));
   handle('ext:enable', (_e, id: string, enabled: boolean) => extensions.setEnabled(String(id), !!enabled));
+  handle('ext:shortcut', (_e, id: unknown, command: unknown, keys: unknown) => attempt(async () => (extensions.setShortcut(String(id), String(command), typeof keys === 'string' ? keys : ''), true as const)));
   handle('ext:remove', (_e, id: string) => extensions.remove(String(id)));
   handle('ext:open', (_e, id: string, which: string) => extensions.openPage(String(id), which === 'options' ? 'options' : 'popup'));
   handle('ext:check-updates', () => attempt(() => extensions.checkUpdates()));
@@ -1731,7 +1851,12 @@ function setupIpc() {
     if (x === null || y === null || w === null || h === null || !url || !engineId) return false;
     return extensionPopups.toggle(id, url, engineId, { x, y, w, h });
   });
-  handle('ext:page-url', (_e, id: string, which: string) => extensions.pageUrl(String(id), which === 'options' ? 'options' : 'popup'));
+  handle('ext:omnibox', (_e, id: unknown, v: unknown) => {
+    const eid = extensions.engineIdOf(String(id));
+    const e = omniboxEvent(v);
+    return eid && e ? omnibox.input(eid, e) : { defaultDescription: '' };
+  });
+  handle('ext:page-url', (_e, id: string, which: string) => extensions.pageUrl(String(id), which === 'options' || which === 'newtab' ? which : 'popup'));
   // The toolbar buttons of the extensions: badge, title and icon for the tab on screen, and what a click does.
   handle('ext:actions', () => engine.actions());
   handle('ext:click', (e, id: unknown, anchor: unknown) => {
@@ -1746,7 +1871,7 @@ function setupIpc() {
     const url = e.senderFrame?.url ?? '';
     const eid = extensionUrlOwner(url);
     if (!eid || !extensions.isOwnPage(url)) throw new Error('Not an extension page.');
-    return engine.callApi(e.sender.session, eid, String(name), Array.isArray(args) ? args : []);
+    return engine.callApi(e.sender.session, eid, String(name), Array.isArray(args) ? args : [], { page: e.sender });
   });
   on('debug:log', (_e, msg: string) => typeof msg === 'string' && debugLog(msg.slice(0, 500)));
   // Buttons on Kite's frame around the floating video.
@@ -2246,6 +2371,7 @@ if (!gotLock) {
       const wcId = contents.id;
       webPages.add(wcId);
       hints.keep(contents, () => void applyScheme(contents));
+      extensionSettings?.applyToPage(contents);
       network.watchPage(contents);
       offerWaitOrReload(contents);
       contents.once('destroyed', () => {

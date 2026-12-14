@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PanelRight, Pin, PinOff, Puzzle } from 'lucide-react';
-import { VERDICT_LABEL, type ExtensionInfo } from '@shared/extensions';
+import type { ExtensionInfo } from '@shared/extensions';
 import { updateSettings } from '@shared/settings';
 import { act, setUi, useKite } from '../store';
 import { clickExtension, openSidePanel, useExtensionActions, useExtensions } from '../extensions';
@@ -31,10 +31,10 @@ export function badgeInk(color: string): string {
 }
 
 /** The badge an extension puts on its button (chrome.action.setBadgeText), with the colour it chose. */
-function Badge({ text, color, id }: { text: string; color: string; id: string }) {
+function Badge({ text, color, ink, id }: { text: string; color: string; ink?: string; id: string }) {
   if (!text) return null;
   return (
-    <span className="ext-badge" data-testid={`ext-badge-${id}`} style={{ background: color, color: badgeInk(color) }} aria-hidden="true">
+    <span className="ext-badge" data-testid={`ext-badge-${id}`} style={{ background: color, color: ink || badgeInk(color) }} aria-hidden="true">
       {text}
     </span>
   );
@@ -70,9 +70,9 @@ export function ExtensionsButtons() {
           const a = actions.get(x.id);
           const title = a?.title && a.title !== x.name ? `${x.name}: ${a.title}` : x.name;
           return (
-            <button key={x.id} tabIndex={-1} className="icon-btn ext-pinned" aria-label={x.name} title={title} data-testid={`ext-pinned-${x.id}`} onClick={(e) => activate(x, e.currentTarget)}>
+            <button key={x.id} tabIndex={-1} className="icon-btn ext-pinned" aria-label={x.name} title={title} aria-disabled={a?.enabled === false || undefined} data-testid={`ext-pinned-${x.id}`} onClick={(e) => activate(x, e.currentTarget)}>
               <ExtIcon name={x.name} icon={a?.icon ?? x.icon} size="sm" />
-              <Badge id={x.id} text={a?.badgeText ?? ''} color={a?.badgeColor ?? ''} />
+              <Badge id={x.id} text={a?.badgeText ?? ''} color={a?.badgeColor ?? ''} ink={a?.badgeTextColor} />
             </button>
           );
         })}
@@ -146,11 +146,10 @@ function ExtensionsMenu({ list, pinned, anchor, close: gone }: { list: Extension
           const a = actions.get(x.id);
           return (
             <div className="ext-menu-row" role="none" key={x.id} data-testid={`ext-menu-${x.id}`}>
-              <button className="ext-menu-main" role="menuitem" data-testid="ext-menu-open" onClick={() => { close(); activate(x, anchor); }}>
+              <button className="ext-menu-main" role="menuitem" aria-disabled={a?.enabled === false || undefined} data-testid="ext-menu-open" onClick={() => { close(); activate(x, anchor); }}>
                 <ExtIcon name={x.name} icon={a?.icon ?? x.icon} size="sm" />
                 <span className="ext-menu-name">{x.name}</span>
-                <Badge id={`menu-${x.id}`} text={a?.badgeText ?? ''} color={a?.badgeColor ?? ''} />
-                {x.verdict && x.verdict.level !== 'works' && <span className="ext-dot" data-level={x.verdict.level} data-testid="ext-menu-verdict" title={`${VERDICT_LABEL[x.verdict.level]}: ${x.verdict.reason}`} />}
+                <Badge id={`menu-${x.id}`} text={a?.badgeText ?? ''} color={a?.badgeColor ?? ''} ink={a?.badgeTextColor} />
               </button>
               {a?.sidePanel && (
                 <button className="icon-btn small" role="menuitem" aria-label={`Open side panel of ${x.name}`} title="Open side panel" data-testid="ext-menu-side-panel" onClick={() => { close(); openSidePanel(x.id, a.sidePanel!); }}>

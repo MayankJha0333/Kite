@@ -1,31 +1,68 @@
-// Making Chrome extensions work in Kite: the stand-in APIs, the calls Kite answers, Chrome's ids,
-// and saying up front when an extension's main job can't work.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateKeyPairSync, createHash } from 'node:crypto';
 import { installChromeShims } from '../../src/shared/extensionShims';
 import { crxPublicKey, extensionIdOf } from '../../src/main/crxKey';
 import { summarizeManifest } from '../../src/shared/extensions';
 
-const g = globalThis as unknown as { chrome?: Record<string, any>; browser?: Record<string, any>; __kiteExt?: (name: string, args: unknown[]) => Promise<unknown>; __kiteAfterStart?: () => void };
+const g = globalThis as unknown as {
+  chrome?: Record<string, any>;
+  browser?: Record<string, any>;
+  __kiteExt?: (name: string, args: unknown[]) => Promise<unknown>;
+  __kiteListen?: (extensionId: string, name: string, fn: (...args: unknown[]) => void) => void;
+  __kiteAfterStart?: () => void;
+};
 afterEach(() => {
   delete g.chrome;
   delete g.browser;
   delete g.__kiteExt;
+  delete g.__kiteListen;
   delete g.__kiteAfterStart;
   vi.useRealTimers();
 });
 
+function extensionContext(manifest: Record<string, unknown> = {}, answer: (name: string, args: unknown[]) => unknown = () => undefined) {
+  const asked: [string, unknown[]][] = [];
+  const listening: Record<string, (...args: unknown[]) => void> = {};
+  g.__kiteExt = async (name, args) => {
+    asked.push([name, args]);
+    return answer(name, args);
+  };
+  g.__kiteListen = (_id, name, fn) => void (listening[name] = fn);
+  g.chrome = { runtime: { id: 'abcdefghijklmnopabcdefghijklmnop', getManifest: () => manifest } };
+  return { asked, listening };
+}
+
 describe('stand-ins for the APIs Electron leaves out', () => {
   it('adds the missing namespaces so start-up code does not throw, and keeps what exists', () => {
     const own = () => 'mine';
-    g.chrome = { runtime: { getManifest: () => ({ action: {} }) }, extension: { getURL: own }, commands: { getAll: own } };
-    installChromeShims();
-    expect(() => g.chrome!.commands.onCommand.addListener(() => {})).not.toThrow();
-    expect(g.chrome!.commands.getAll).toBe(own);
+    extensionContext({ action: {} });
+    g.chrome!.extension = { getURL: own };
+    installChromeShims('early');
     expect(g.chrome!.extension.getURL).toBe(own);
     expect(() => g.chrome!.webNavigation.onTabReplaced.addListener(() => {})).not.toThrow();
     expect(() => g.chrome!.contextMenus.onShown.addListener(() => {})).not.toThrow();
-    expect(typeof g.chrome!.action.setBadgeText).toBe('function');
+    expect(() => g.chrome!.tabs.onMoved.addListener(() => {})).not.toThrow();
+    expect(g.chrome!.tabs.TAB_ID_NONE).toBe(-1);
+  });
+
+  it('adds an API that needs a permission only for an extension that asks for it, as Chrome does', () => {
+    extensionContext({ permissions: ['history'], optional_permissions: ['bookmarks'] });
+    installChromeShims('early');
+    expect(typeof g.chrome!.history.search).toBe('function');
+    expect(typeof g.chrome!.bookmarks.getTree).toBe('function');
+    expect(g.chrome!.downloads).toBeUndefined();
+    expect(g.chrome!.tabGroups).toBeUndefined();
+  });
+
+  it('the late phase replaces the engine’s calls that answer nothing, and only those', () => {
+    const { asked } = extensionContext({ permissions: ['downloads'], action: {} }, (name) => (name === 'downloads.search' ? [{ id: 1 }] : undefined));
+    const engineSetTitle = () => 'engine';
+    g.chrome!.downloads = { search: async () => undefined, onCreated: { addListener() {} } };
+    g.chrome!.action = { setTitle: engineSetTitle, enable: async () => undefined };
+    installChromeShims('late');
+    expect(g.chrome!.action.setTitle).toBe(engineSetTitle);
+    void g.chrome!.action.enable(3);
+    return expect(g.chrome!.downloads.search({})).resolves.toEqual([{ id: 1 }]).then(() => expect(asked.map(([n]) => n)).toEqual(['action.enable', 'downloads.search']));
   });
 
   it('answers by promise or by callback', async () => {
@@ -36,41 +73,35 @@ describe('stand-ins for the APIs Electron leaves out', () => {
     expect(got).toBe(false);
   });
 
-  it('fills `browser` too when it is a separate object', () => {
-    g.chrome = {};
+  it('makes a separate `browser` the same object as `chrome`, as in Chrome, once the engine has built it', () => {
+    extensionContext({ permissions: ['tabGroups'] });
     g.browser = {};
-    installChromeShims();
-    expect(typeof g.browser!.commands.onCommand.addListener).toBe('function');
+    installChromeShims('early');
+    expect(g.browser).not.toBe(g.chrome);
+    installChromeShims('late');
+    expect(g.browser).toBe(g.chrome);
+    expect(typeof g.browser!.tabGroups.query).toBe('function');
   });
 
-  it('runs alarms on real timers, once or repeating, and clears them', async () => {
-    vi.useFakeTimers();
-    g.chrome = {};
+  it('alarms are Kite’s: calls go to Kite, and onAlarm is an event Kite fires', async () => {
+    const { asked, listening } = extensionContext({ permissions: ['alarms'] }, (name) => (name === 'alarms.getAll' ? [{ name: 'a', scheduledTime: 1 }] : undefined));
     installChromeShims();
     const fired: string[] = [];
     g.chrome!.alarms.onAlarm.addListener((a: { name: string }) => fired.push(a.name));
     await g.chrome!.alarms.create('once', { delayInMinutes: 1 });
-    await g.chrome!.alarms.create('every', { periodInMinutes: 2 });
-    vi.advanceTimersByTime(60_000);
+    expect(await g.chrome!.alarms.getAll()).toEqual([{ name: 'a', scheduledTime: 1 }]);
+    expect(asked[0]).toEqual(['alarms.create', ['once', { delayInMinutes: 1 }]]);
+    listening['alarms.onAlarm']({ name: 'once', scheduledTime: 2 });
     expect(fired).toEqual(['once']);
-    vi.advanceTimersByTime(4 * 60_000);
-    expect(fired).toEqual(['once', 'every', 'every']);
-    expect((await g.chrome!.alarms.getAll()).map((a: { name: string }) => a.name)).toEqual(['every']);
-    expect(await g.chrome!.alarms.clear('every')).toBe(true);
-    vi.advanceTimersByTime(10 * 60_000);
-    expect(fired).toHaveLength(3);
   });
 });
 
 describe('what only Kite can answer', () => {
   it('an extension page asks Kite for its side panel, by promise or by callback, with a clean error', async () => {
-    const asked: [string, unknown[]][] = [];
-    g.__kiteExt = async (name: string, args: unknown[]) => {
-      asked.push([name, args]);
+    const { asked } = extensionContext({}, (name) => {
       if (name === 'sidePanel.getPanelBehavior') return true;
       throw new Error("Error invoking remote method 'ext:api': Error: This extension has no side panel to open.");
-    };
-    g.chrome = { runtime: {} };
+    });
     installChromeShims();
     await expect(g.chrome!.sidePanel.getPanelBehavior()).resolves.toBe(true);
     await expect(g.chrome!.sidePanel.open({ tabId: 1 })).rejects.toThrow('This extension has no side panel to open.');
@@ -80,25 +111,21 @@ describe('what only Kite can answer', () => {
     expect(asked[0]).toEqual(['sidePanel.getPanelBehavior', []]);
   });
 
-  it('identity: the redirect address is Chrome’s, and getAuthToken says plainly it is unavailable', async () => {
-    g.__kiteExt = async () => {
-      throw new Error('chrome.identity.getAuthToken needs Google Chrome signed in to a Google account.');
-    };
-    g.chrome = { runtime: { id: 'abcdefghijklmnopabcdefghijklmnop' } };
+  it('identity: the redirect address is Chrome’s, and getAuthToken fails the way it does without a Google account', async () => {
+    extensionContext({}, () => {
+      throw new Error('OAuth2 request failed: this browser is not signed in to a Google account.');
+    });
     installChromeShims();
     expect(g.chrome!.identity.getRedirectURL('cb')).toBe('https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/cb');
-    await expect(g.chrome!.identity.getAuthToken({ interactive: true })).rejects.toThrow(/Google Chrome/);
+    await expect(g.chrome!.identity.getAuthToken({ interactive: true })).rejects.toThrow(/not signed in/);
   });
 
-  it('native messaging answers like Chrome without the host: not found, by promise, callback or port', async () => {
-    g.chrome = { runtime: {} };
+  it('an omnibox listener gets a suggest function that hands the suggestions back to Kite', async () => {
+    const { asked, listening } = extensionContext({ omnibox: { keyword: 'k' } });
     installChromeShims();
-    await expect(g.chrome!.runtime.sendNativeMessage('com.x', {})).rejects.toThrow('Specified native messaging host not found.');
-    const seen = await new Promise((resolve) => g.chrome!.runtime.sendNativeMessage('com.x', {}, () => resolve(g.chrome!.runtime.lastError?.message)));
-    expect(seen).toBe('Specified native messaging host not found.');
-    const port = g.chrome!.runtime.connectNative('com.x');
-    const gone = await new Promise((resolve) => port.onDisconnect.addListener(() => resolve(g.chrome!.runtime.lastError?.message)));
-    expect(gone).toBe('Specified native messaging host not found.');
+    g.chrome!.omnibox.onInputChanged.addListener((text: string, suggest: (s: unknown[]) => void) => suggest([{ content: `${text}!`, description: 'd' }]));
+    listening['omnibox.onInputChanged']('hi', 7);
+    await vi.waitFor(() => expect(asked).toContainEqual(['omnibox.suggest', [7, [{ content: 'hi!', description: 'd' }]]]));
   });
 
   it('fires runtime.onInstalled listeners once Kite says why the extension loaded', async () => {
@@ -157,26 +184,30 @@ describe("Chrome's id for a store extension", () => {
   });
 });
 
-describe('saying when an extension cannot do its job in Kite', () => {
+describe('no compatibility grades: any valid extension is summarized like any other', () => {
   const base = { manifest_version: 3, name: 'X', version: '1' };
-  it('flags blockers that only use declarativeNetRequest rules', () => {
-    const blocker = { ...base, permissions: ['declarativeNetRequest'], declarative_net_request: { rule_resources: [{ id: 'r', enabled: true, path: 'r.json' }] } };
-    expect(summarizeManifest(blocker).verdict?.level).toBe('wont-work');
-    expect(summarizeManifest({ ...base, permissions: ['declarativeNetRequest'], background: { service_worker: 'sw.js' } }).verdict?.level).not.toBe('wont-work');
-  });
-
-  it('a side-panel extension works: Kite shows side panels beside the page', () => {
-    expect(summarizeManifest({ ...base, side_panel: { default_path: 'p.html' } }).verdict?.level).toBe('works');
-    expect(summarizeManifest({ ...base, side_panel: { default_path: 'p.html' }, action: { default_popup: 'pop.html' } }).verdict?.level).toBe('works');
-    expect(summarizeManifest({ ...base, action: { default_popup: 'pop.html' } }).verdict?.level).not.toBe('wont-work');
+  it('summarizes a rules-only blocker, a side-panel extension and a new-tab page without judging them', () => {
+    for (const m of [
+      { ...base, permissions: ['declarativeNetRequest'], declarative_net_request: { rule_resources: [{ id: 'r', enabled: true, path: 'r.json' }] } },
+      { ...base, side_panel: { default_path: 'p.html' } },
+      { ...base, chrome_url_overrides: { newtab: 'n.html' } },
+      { ...base, permissions: ['history', 'bookmarks', 'downloads', 'nativeMessaging', 'tabGroups', 'commands'] },
+    ]) {
+      const s = summarizeManifest(m) as unknown as Record<string, unknown>;
+      expect(s.name).toBe('X');
+      expect(s).not.toHaveProperty('verdict');
+      expect(s).not.toHaveProperty('limits');
+    }
   });
 });
 
 describe("Kite's own background wrapper", () => {
   it('the stand-ins survive being copied as source text into an extension', () => {
     const run = new Function(`(${installChromeShims.toString()})();`);
-    g.chrome = { tabs: { query: async () => [], get: async () => ({}) } };
+    extensionContext({ permissions: ['history'] });
+    g.chrome!.tabs = { query: async () => [], get: async () => ({}) };
     run();
-    expect(typeof g.chrome!.commands.onCommand.addListener).toBe('function');
+    expect(typeof g.chrome!.tabs.move).toBe('function');
+    expect(typeof g.chrome!.history.onVisited.addListener).toBe('function');
   });
 });

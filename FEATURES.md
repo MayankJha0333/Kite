@@ -61,7 +61,7 @@ Studied only — no Arc code, text, icons or name are used in Kite.
 | Picture-in-picture video, floats over other apps | `ARC_PictureInPicture` | ✅ Arc's control layout (top bar with Back to Tab, site, Minimize and Close; skips; scrubber; mute; compact size) plus a mini player |
 | Translate page | `ARC_Translation`, "Never Translate This Site" | ☁️ needs a translation service |
 | Passwords and autofill | "manage passwords", "Autofill your passwords" | ❌ (big job; macOS Passwords app works meanwhile) |
-| Chrome extensions | Menu: Extensions, Add Extension | 🟡 install/manage/remove; runs what Electron supports (no toolbar buttons, see Settings → Extensions) |
+| Chrome extensions | Menu: Extensions, Add Extension | ✅ Web Store, .crx/.zip or folder; toolbar buttons, pop-ups, side panels, keyboard shortcuts, new-tab pages and command-bar keywords; extensions see the sidebar as the tab strip and Favorites and Pinned tabs as bookmarks |
 | Cast to a TV | Menu: Cast | ❌ |
 
 ## Making and customising

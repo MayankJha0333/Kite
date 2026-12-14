@@ -5,7 +5,7 @@ import { test, expect, openApp } from './fixtures';
 
 const hooks = <T>(page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a]) => new Function('t', 'arg', `return ${f}`)((window as any).__kiteTest, a), [fn, arg] as const) as Promise<T>;
 
-const base = { source: 'store', version: '1.0.0', description: '', manifestVersion: 3, access: [], sites: ['All websites'], limits: [], hasPopup: false, hasOptions: false };
+const base = { source: 'store', version: '1.0.0', description: '', manifestVersion: 3, access: [], sites: ['All websites'], hasPopup: false, hasOptions: false };
 const installed = (id: string, name: string, over: Record<string, unknown> = {}) => ({ ...base, id, name, enabled: true, installedAt: Date.now(), ...over });
 const action = (extensionId: string, over: Record<string, unknown> = {}) => ({ extensionId, tabId: 1, title: '', badgeText: '', badgeColor: '#5f6368', hasAction: true, popup: false, sidePanel: null, ...over });
 
@@ -23,6 +23,19 @@ test.describe('extension toolbar state', () => {
     await expect(page.getByTestId('ext-pinned-x-1')).toHaveAttribute('title', 'Tidy Tabs: 12 tabs');
     await hooks(page, 't.setExtensionActions(arg)', [action('x-1')]);
     await expect(page.getByTestId('ext-badge-x-1')).toHaveCount(0);
+  });
+
+  test('a button the extension turned off for this tab shows dimmed, and its badge text takes the colour it set', async ({ page }) => {
+    await openApp(page);
+    await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Tidy Tabs')]);
+    await page.getByTestId('btn-extensions').click();
+    await page.getByTestId('ext-menu-x-1').getByTestId('ext-menu-pin').click();
+    await page.keyboard.press('Escape');
+    await hooks(page, 't.setExtensionActions(arg)', [action('x-1', { badgeText: '3', badgeColor: 'rgb(0, 0, 0)', badgeTextColor: 'rgb(255, 255, 0)', enabled: false })]);
+    await expect(page.getByTestId('ext-pinned-x-1')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByTestId('ext-badge-x-1')).toHaveCSS('color', 'rgb(255, 255, 0)');
+    await hooks(page, 't.setExtensionActions(arg)', [action('x-1', { enabled: true })]);
+    await expect(page.getByTestId('ext-pinned-x-1')).not.toHaveAttribute('aria-disabled');
   });
 
   test('clicking an extension with no pop-up asks the engine (chrome.action.onClicked), and stays on the page when it answers', async ({ page }) => {

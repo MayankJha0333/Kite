@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { ACTION_CATALOG, matchRanges, suggest, withInlineCompletion, wordRows, type Suggestion } from '@shared/commandbar';
 import { completeAddress } from '@shared/autocomplete';
+import { omniboxInput, omniboxParts, omniboxRows } from '@shared/omnibox';
 import { formatShortcut } from '@shared/shortcuts';
 import { displayUrl, tidyTitle } from '@shared/url';
 import { getS, setUi, useKite } from '../store';
@@ -13,6 +14,7 @@ import { actions, openUrl, preconnectSoon, selectItem, switchSpaceCmd } from '..
 import { isMac } from '../platform';
 import { useInlineCompletion } from '../inlineCompletion';
 import { useSearchSuggestions } from '../searchSuggestions';
+import { useExtensionPages, useOmnibox } from '../extensions';
 import { SiteIcon } from './SiteIcon';
 import { SFSymbol } from './SFSymbol';
 
@@ -55,8 +57,27 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
 /** What Tab writes into the box for a row: its address (the scheme is only kept when it is not https), or its name. */
 function completion(r: Suggestion): string | null {
   if (r.kind === 'search') return null;
+  if (r.kind === 'extension') return r.typed;
   if (r.kind === 'tab' || r.kind === 'history' || r.kind === 'open') return r.url.replace(/^https:\/\//i, '');
   return r.kind === 'space' ? r.title.replace(/^Go to /, '') : r.title;
+}
+
+function OmniboxText({ text }: { text: string }) {
+  return (
+    <>
+      {omniboxParts(text).map((p, i) =>
+        p.style === 'match' ? (
+          <mark key={i}>{p.text}</mark>
+        ) : p.style ? (
+          <span key={i} className={`cb-omni-${p.style}`}>
+            {p.text}
+          </span>
+        ) : (
+          <Fragment key={i}>{p.text}</Fragment>
+        ),
+      )}
+    </>
+  );
 }
 
 function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; initial: string; target?: 'split' }) {
@@ -78,16 +99,22 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
 
   // A pane of a split view is filled with a page, never with an action.
   const available = useMemo(() => (target === 'split' ? [] : ACTION_CATALOG.filter((a) => a.id in actions)), [target]);
+  const installed = useExtensionPages().installed;
+  const keywords = useMemo(() => (installed ?? []).flatMap((x) => (x.enabled && !x.error && x.keyword ? [{ id: x.id, keyword: x.keyword }] : [])), [installed]);
+  const keyed = useMemo(() => (target === 'split' ? null : omniboxInput(q, keywords)), [target, q, keywords]);
+  const keyedExt = keyed ? installed?.find((x) => x.id === keyed.id) : undefined;
+  const omnibox = useOmnibox(keyed);
   // In edit mode, show suggestions only once the user starts typing.
   const asked = !(mode === 'edit' && !touched.current);
-  const words = useSearchSuggestions(ic.typed, asked && s.settings.searchSuggestions);
+  const words = useSearchSuggestions(ic.typed, asked && !keyed && s.settings.searchSuggestions);
   const results = useMemo(
     () => {
       if (!asked) return [];
+      if (keyed && keyedExt) return omniboxRows(keyed, keyedExt, { defaultDescription: omnibox?.defaultDescription ?? '', suggestions: omnibox?.suggestions ?? [] });
       const own = suggest(s, q, { actions: available });
       return [...(ic.suffix ? withInlineCompletion(own, ic.shown, s.settings.searchEngine) : own), ...wordRows(s.settings.searchEngine, q, words)];
     },
-    [s, q, asked, available, ic.suffix, ic.shown, words],
+    [s, q, asked, available, ic.suffix, ic.shown, words, keyed, keyedExt, omnibox?.defaultDescription, omnibox?.suggestions],
   );
   const sel = Math.max(0, selKey ? results.findIndex((r) => r.key === selKey) : 0);
   const typed = q.trim() !== '';
@@ -104,8 +131,8 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
   // Open the connection for what Enter would open, while the address is still being typed.
   useEffect(() => {
     const r = results[sel];
-    preconnectSoon(r && (r.kind === 'open' || r.kind === 'history') ? r.url : ic.shown.trim() || null);
-  }, [ic.shown, sel, results]);
+    preconnectSoon(keyed ? null : r && (r.kind === 'open' || r.kind === 'history') ? r.url : ic.shown.trim() || null);
+  }, [ic.shown, sel, results, keyed]);
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -118,6 +145,7 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
 
   const run = (r: Suggestion | undefined, newTab = false) => {
     const where = target === 'split' ? 'split' : mode === 'edit' && !newTab ? 'current' : 'new';
+    if (r?.kind === 'extension') omnibox?.enter(r.content, where === 'current' ? 'currentTab' : 'newForegroundTab');
     close();
     if (!r) {
       if (q.trim()) openUrl(ic.shown, where);
@@ -204,6 +232,11 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
             onKeyDown={onKeyDown}
           />
           {target === 'split' && <span className="chip cb-badge">Split View</span>}
+          {keyed && keyedExt && (
+            <span className="chip cb-badge" data-testid="cb-keyword">
+              {keyedExt.name}
+            </span>
+          )}
         </div>
         {results.length > 0 && (
           <div className="cb-list" id="cb-list" role="listbox" aria-label="Results" ref={listRef} data-testid="cb-results">
@@ -252,11 +285,14 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
                         <ActionIcon size={16} />
                       ) : r.kind === 'space' ? (
                         <span className="cb-space-icon">{r.icon}</span>
+                      ) : r.kind === 'extension' ? (
+                        r.icon ? <img src={r.icon} alt="" width={16} height={16} /> : <Puzzle size={16} />
                       ) : null}
                     </span>
                     <span className="cb-row-title">
-                      {r.kind === 'search' ? <>Search {r.engine} for “{r.title}”</> : r.kind === 'open' ? <>Open {displayUrl(r.url)}</> : <Highlight text={s.settings.tidyTitles && (r.kind === 'tab' || r.kind === 'history') ? tidyTitle(r.title, r.url) : r.title} query={q} />}
+                      {r.kind === 'search' ? <>Search {r.engine} for “{r.title}”</> : r.kind === 'open' ? <>Open {displayUrl(r.url)}</> : r.kind === 'extension' ? <OmniboxText text={r.title} /> : <Highlight text={s.settings.tidyTitles && (r.kind === 'tab' || r.kind === 'history') ? tidyTitle(r.title, r.url) : r.title} query={q} />}
                     </span>
+                    {r.kind === 'extension' && r.key === 'ext:default' && <span className="cb-row-sub">{r.name}</span>}
                     {(r.kind === 'tab' || r.kind === 'history') && (
                       <span className="cb-row-sub">
                         <Highlight text={displayUrl(r.url)} query={q} loose={false} />

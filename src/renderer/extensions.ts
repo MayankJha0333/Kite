@@ -3,12 +3,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import * as ops from '@shared/ops';
 import { locate } from '@shared/tree';
-import type { ID, TabItem } from '@shared/types';
+import type { AppState, ID, TabItem } from '@shared/types';
 import { extensionUrlOwner, type ExtensionInfo, type ExtensionPreview } from '@shared/extensions';
 import type { ExtensionAction, Result } from '@shared/ipc';
 import { bridge, now } from './platform';
-import { act, getS, markLoaded, setUi, toast, unload } from './store';
-import { selectItem } from './commands';
+import { act, getS, getUi, markLoaded, setUi, toast, unload } from './store';
+import { closeItemCmd, navigateTab, newTabHooks, openUrl, reopen, selectItem } from './commands';
+import { applyTabAction, tabModel, type TabAction } from '@shared/extensionTabs';
+import { READ_CALLS, hostEvents, readCall, writeCall } from '@shared/extensionHost';
+import { searchUrl } from '@shared/url';
+import type { OmniboxInput, OmniboxSuggestion } from '@shared/omnibox';
 import { surface } from './surfaces';
 
 /** The installed extensions, kept current; null until the first answer. */
@@ -19,6 +23,37 @@ export function useExtensions(): ExtensionInfo[] | null {
     return bridge.onExtensions(setList);
   }, []);
   return list;
+}
+
+export function useOmnibox(input: OmniboxInput | null) {
+  const [rows, setRows] = useState<{ defaultDescription: string; suggestions: OmniboxSuggestion[] }>({ defaultDescription: '', suggestions: [] });
+  const entered = useRef(false);
+  const id = input?.id ?? null;
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    entered.current = false;
+    setRows({ defaultDescription: '', suggestions: [] });
+    void bridge.extensionOmnibox(id, { type: 'start' }).then((r) => live && setRows((x) => ({ ...x, defaultDescription: r.defaultDescription })));
+    const off = bridge.onExtensionOmnibox((u) => {
+      if (u.id === id) setRows((x) => ({ defaultDescription: u.defaultDescription ?? x.defaultDescription, suggestions: u.suggestions ?? x.suggestions }));
+    });
+    return () => {
+      live = false;
+      off();
+      if (!entered.current) void bridge.extensionOmnibox(id, { type: 'cancel' });
+    };
+  }, [id]);
+  const text = input?.text;
+  useEffect(() => {
+    if (id && text !== undefined) void bridge.extensionOmnibox(id, { type: 'change', text });
+  }, [id, text]);
+  const enter = (content: string, disposition: 'currentTab' | 'newForegroundTab') => {
+    if (!id) return;
+    entered.current = true;
+    void bridge.extensionOmnibox(id, { type: 'enter', text: content, disposition });
+  };
+  return id ? { ...rows, enter } : null;
 }
 
 /** What each extension's toolbar button shows for the tab on screen (badge, title, icon, side panel), by extension id; kept current. */
@@ -111,9 +146,11 @@ interface PageIndex {
   installed: ExtensionInfo[] | null;
   /** Start-up loading is over: an extension page without an owner now means its extension is off or gone. */
   ready: boolean;
+  /** The page an extension puts in place of the new tab (the latest installed one wins, as in Chrome); null for Kite's own. */
+  newTab: string | null;
 }
 
-let index: PageIndex = { popups: new Set(), byEngineId: new Map(), installed: null, ready: false };
+let index: PageIndex = { popups: new Set(), byEngineId: new Map(), installed: null, ready: false, newTab: null };
 let ready = false;
 let round = 0;
 let started = false;
@@ -123,20 +160,25 @@ async function refreshIndex(list: ExtensionInfo[]) {
   const mine = ++round;
   const popups = new Set<string>();
   const byEngineId = new Map<string, { id: string; name: string; icon?: string; storeId?: string }>();
-  await Promise.all(
+  const newTabs = await Promise.all(
     list
-      .filter((x) => x.enabled && (x.hasPopup || x.hasOptions))
+      .filter((x) => x.enabled)
       .map(async (x) => {
-        const [popup, options] = await Promise.all([x.hasPopup ? bridge.extensionPageUrl(x.id, 'popup') : null, x.hasOptions ? bridge.extensionPageUrl(x.id, 'options') : null]);
+        const [popup, options, newtab] = await Promise.all([
+          x.hasPopup ? bridge.extensionPageUrl(x.id, 'popup') : null,
+          x.hasOptions ? bridge.extensionPageUrl(x.id, 'options') : null,
+          bridge.extensionPageUrl(x.id, 'newtab'),
+        ]);
         if (popup) popups.add(pageKey(popup));
-        for (const url of [popup, options]) {
+        for (const url of [popup, options, newtab]) {
           const eid = url && extensionUrlOwner(url);
           if (eid) byEngineId.set(eid, { id: x.id, name: x.name, icon: x.icon, storeId: x.storeId });
         }
+        return newtab;
       }),
   );
   if (mine !== round) return;
-  index = { popups, byEngineId, installed: list, ready };
+  index = { popups, byEngineId, installed: list, ready, newTab: newTabs.filter(Boolean).pop() ?? null };
   watchers.forEach((w) => w());
 }
 
@@ -179,6 +221,11 @@ function startIndex() {
       closeRestoredPopups(restored);
     });
 }
+
+newTabHooks.page = () => {
+  startIndex();
+  return index.newTab;
+};
 
 /** The extension pages the app knows about, kept current. */
 export function useExtensionPages(): PageIndex {
@@ -272,4 +319,113 @@ export async function showRequestedPopup(id: string) {
   const x = (await bridge.extensions()).find((e) => e.id === id);
   const from = document.querySelector(`[data-testid="ext-pinned-${id}"]`) ?? document.querySelector('[data-testid="btn-extensions"]');
   if (x && from) showExtensionPopup(x, from);
+}
+
+
+let sentTabs = '';
+export function sendExtensionTabs(force = false) {
+  const model = tabModel(getS());
+  const json = JSON.stringify(model);
+  if (json === sentTabs && !force) return;
+  sentTabs = json;
+  bridge.extensionTabs(model);
+}
+export function extensionStateChanged(prev: AppState) {
+  if (changedFrom) return;
+  changedFrom = prev;
+  queueMicrotask(() => {
+    const was = changedFrom!;
+    changedFrom = null;
+    sendExtensionTabs();
+    const events = hostEvents(was, getS());
+    if (events.length) bridge.extensionEvents(events);
+  });
+}
+let changedFrom: AppState | null = null;
+
+function speech(method: string, args: unknown[]): unknown {
+  const synth = window.speechSynthesis;
+  switch (method) {
+    case 'speak': {
+      const o = (args[1] ?? {}) as { enqueue?: unknown; lang?: unknown; rate?: unknown; pitch?: unknown; volume?: unknown; voiceName?: unknown };
+      if (o.enqueue !== true) synth.cancel();
+      const u = new SpeechSynthesisUtterance(String(args[0] ?? ''));
+      if (typeof o.lang === 'string') u.lang = o.lang;
+      if (typeof o.rate === 'number') u.rate = o.rate;
+      if (typeof o.pitch === 'number') u.pitch = o.pitch;
+      if (typeof o.volume === 'number') u.volume = o.volume;
+      if (typeof o.voiceName === 'string') u.voice = synth.getVoices().find((v) => v.name === o.voiceName) ?? null;
+      synth.speak(u);
+      return undefined;
+    }
+    case 'stop':
+      return synth.cancel();
+    case 'pause':
+      return synth.pause();
+    case 'resume':
+      return synth.resume();
+    case 'isSpeaking':
+      return synth.speaking;
+    case 'getVoices':
+      return synth.getVoices().map((v) => ({ voiceName: v.name, lang: v.lang, remote: !v.localService, eventTypes: ['start', 'end', 'interrupted', 'cancelled', 'error', 'pause', 'resume'] }));
+    default:
+      throw new Error(`Kite has no tts.${method}.`);
+  }
+}
+
+export function answerHostCall({ seq, name, args }: { seq: number; name: string; args: unknown[] }) {
+  try {
+    let value: unknown;
+    if (name === 'search.query') {
+      const q = (args[0] ?? {}) as { text?: unknown; disposition?: unknown };
+      if (typeof q.text !== 'string' || !q.text.trim()) throw new Error('Missing text to search for.');
+      openUrl(searchUrl(getS().settings.searchEngine, q.text), q.disposition === 'CURRENT_TAB' ? 'current' : 'new');
+    } else if (name.startsWith('tts.')) value = speech(name.slice(4), args);
+    else if (name === 'fontSettings.getFontList') value = fontList();
+    else if (READ_CALLS.includes(name)) value = readCall(getS(), name, args);
+    else if (name === 'sessions.restore') {
+      const closed = getS().closed;
+      const rec = typeof args[0] === 'string' ? closed.find((r) => r.item.id === args[0]) : closed[0];
+      if (!rec) throw new Error('Could not find the session to restore.');
+      reopen(rec.item.id);
+      value = { lastModified: Math.floor(Date.now() / 1000), tab: { sessionId: rec.item.id, url: (rec.item as TabItem).url, title: ops.displayTitle(rec.item) } };
+    } else {
+      value = act((d) => writeCall(d, name, args, now()));
+      for (const id of getUi().loaded) if (!getS().items[id]) unload(id);
+    }
+    void Promise.resolve(value).then(
+      (v) => bridge.extensionHostReply(seq, { value: v === undefined ? undefined : JSON.parse(JSON.stringify(v)) }),
+      (err: Error) => bridge.extensionHostReply(seq, { error: err.message }),
+    );
+  } catch (err) {
+    bridge.extensionHostReply(seq, { error: (err as Error).message });
+  }
+}
+
+async function fontList() {
+  const fonts = await (window as unknown as { queryLocalFonts?: () => Promise<{ family: string }[]> }).queryLocalFonts?.().catch(() => []) ?? [];
+  return [...new Set(fonts.map((f) => f.family))].sort((a, b) => a.localeCompare(b)).map((family) => ({ fontId: family, displayName: family }));
+}
+
+export function runTabAction(a: TabAction) {
+  const items = getS().items;
+  switch (a.kind) {
+    case 'activate':
+      if (items[a.id]) selectItem(a.id);
+      break;
+    case 'close':
+      a.ids.filter((id) => items[id]).forEach(closeItemCmd);
+      break;
+    case 'discard':
+      unload(a.id);
+      break;
+    case 'navigate':
+      if (items[a.id]) navigateTab(a.id, a.url);
+      break;
+    default: {
+      const made = act((d) => applyTabAction(d, a, now()));
+      if (a.kind === 'duplicate' && made) selectItem(made);
+    }
+  }
+  sendExtensionTabs(true);
 }

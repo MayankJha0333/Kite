@@ -54,7 +54,7 @@ describe('versions', () => {
 });
 
 describe('what an update newly asks for', () => {
-  const summary = (access: string[], sites: string[]): ExtensionSummary => ({ name: 'X', version: '1', description: '', manifestVersion: 3, access, sites, limits: [], hasPopup: false, hasOptions: false });
+  const summary = (access: string[], sites: string[]): ExtensionSummary => ({ name: 'X', version: '1', description: '', manifestVersion: 3, access, sites, hasPopup: false, hasOptions: false });
 
   it('lists only abilities and sites the installed version lacks', () => {
     expect(newAsks(summary(['Read your tabs'], ['a.com']), summary(['Read your tabs', 'See your history'], ['a.com', 'b.com']))).toEqual({ access: ['See your history'], sites: ['b.com'] });

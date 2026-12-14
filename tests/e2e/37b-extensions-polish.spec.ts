@@ -3,7 +3,7 @@ import { test, expect, openApp, MOD } from './fixtures';
 
 const hooks = <T,>(page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a]) => new Function('t', 'arg', `return ${f}`)((window as any).__kiteTest, a), [fn, arg] as const) as Promise<T>;
 
-const base = { source: 'store', version: '2.1.0', description: 'Dark mode everywhere', manifestVersion: 3, access: ['Save its own settings'], sites: ['All websites'], limits: [], hasPopup: true, hasOptions: true };
+const base = { source: 'store', version: '2.1.0', description: 'Dark mode everywhere', manifestVersion: 3, access: ['Save its own settings'], sites: ['All websites'], hasPopup: true, hasOptions: true };
 const installed = (id: string, name: string, over: Record<string, unknown> = {}) => ({ ...base, id, name, enabled: true, installedAt: Date.now(), ...over });
 
 const openExtensions = async (page: Page) => {
@@ -211,7 +211,7 @@ test.describe('keyboard focus keeps its place', () => {
 
   test('the review from the store bar: cancelling and installing leave focus in the bar', async ({ page }) => {
     await openApp(page);
-    await hooks(page, 't.extensionPreview = arg', { ...base, token: 'tok1', name: 'Dark Pages', access: [], limits: [] });
+    await hooks(page, 't.extensionPreview = arg', { ...base, token: 'tok1', name: 'Dark Pages', access: [] });
     await page.keyboard.press(`${MOD}+t`);
     await page.getByTestId('cb-input').fill('https://chromewebstore.google.com/detail/dark-pages/abcdefghijklmnopabcdefghijklmnop');
     await page.getByTestId('cb-input').press('Enter');

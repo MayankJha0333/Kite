@@ -22,17 +22,13 @@ describe('reading an extension', () => {
     content_scripts: [{ matches: ['https://*.example.com/*'], js: ['c.js'] }],
   };
 
-  it('explains access in plain words and names what Kite cannot run', () => {
+  it('explains access in plain words', () => {
     const s = summarizeManifest(mv3, { appname: { message: 'Night Mode' } });
     expect(s.name).toBe('Night Mode');
     expect(s.manifestVersion).toBe(3);
     expect(s.sites).toEqual(['All websites']);
     expect(s.access[0]).toContain('every website');
     expect(s.access).toContain('See the addresses and titles of your open pages');
-    expect(s.limits.some((l) => l.includes('toolbar button'))).toBe(false);
-    // Request rules and right-click menus work in Kite now: neither is a limit.
-    expect(s.limits.some((l) => l.includes('declarativeNetRequest'))).toBe(false);
-    expect(s.limits.some((l) => l.includes('right-click'))).toBe(false);
     expect(s.hasPopup && s.hasOptions).toBe(true);
   });
 
@@ -40,7 +36,6 @@ describe('reading an extension', () => {
     const s = summarizeManifest({ manifest_version: 2, name: 'Tidy', version: '1', content_scripts: [{ matches: ['https://*.example.com/*', 'https://news.site.org/*'], js: ['a.js'] }] });
     expect(s.sites).toEqual(['example.com', 'news.site.org']);
     expect(s.access[0]).toBe('Read and change pages on 2 sites');
-    expect(s.limits).toEqual([]);
   });
 
   it('refuses things that are not extensions', () => {
@@ -52,8 +47,9 @@ describe('reading an extension', () => {
   });
 
   it('only opens pages that live inside the extension', () => {
-    expect(extensionPages(mv3)).toEqual({ popup: 'popup.html', options: 'options.html' });
-    expect(extensionPages({ action: { default_popup: 'https://evil.com/p.html' }, options_page: '../../secret.html' })).toEqual({ popup: '', options: '' });
+    expect(extensionPages(mv3)).toEqual({ popup: 'popup.html', options: 'options.html', newtab: '' });
+    expect(extensionPages({ action: { default_popup: 'https://evil.com/p.html' }, options_page: '../../secret.html', chrome_url_overrides: { newtab: '../x.html' } })).toEqual({ popup: '', options: '', newtab: '' });
+    expect(extensionPages({ chrome_url_overrides: { newtab: '/tab.html' } }).newtab).toBe('tab.html');
   });
 
   it('finds a Web Store id in an id or a store link only', () => {

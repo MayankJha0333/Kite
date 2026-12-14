@@ -102,7 +102,8 @@ export type Suggestion =
   /** A phrase the search engine itself suggests for what is typed. */
   | { kind: 'word'; key: string; title: string; url: string }
   | { kind: 'action'; key: string; title: string; actionId: string }
-  | { kind: 'space'; key: string; title: string; spaceId: ID; icon: string };
+  | { kind: 'space'; key: string; title: string; spaceId: ID; icon: string }
+  | { kind: 'extension'; key: string; title: string; content: string; typed: string; name: string; icon?: string };
 
 /** Sites that show the same title for many URLs: only one result per title+host. */
 const DEDUPE_BY_TITLE: string[] = ['figma.com', 'notion.so', 'github.com', 'docs.google.com', 'maps.google.com', 'zoom.us', 'linear.app'];

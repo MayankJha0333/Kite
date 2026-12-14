@@ -1893,10 +1893,6 @@ select.input:disabled {
   margin-inline: 6px;
 }
 
-.ext-card-status {
-  display: flex;
-}
-
 .ext-card-foot {
   display: flex;
   flex-wrap: wrap;
@@ -1912,69 +1908,6 @@ select.input:disabled {
 
 .ext-card-foot > .ext-remove:hover {
   color: var(--danger);
-}
-
-/* ---- the verdict: what Kite can really run of an extension ---- */
-
-.verdict-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--h-xs);
-  padding: 0 8px 0 6px;
-  border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--verdict) 10%, transparent);
-  color: var(--verdict);
-  font-size: var(--fs-micro);
-  font-weight: var(--fw-medium);
-  line-height: var(--lh-small);
-  white-space: nowrap;
-  cursor: default;
-}
-
-.verdict-chip > svg {
-  flex: none;
-}
-
-.verdict-line {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
-}
-
-.verdict-line > svg {
-  flex: none;
-  margin-top: 1px;
-  color: var(--verdict);
-}
-
-.verdict-line b {
-  color: var(--ink);
-  font-weight: var(--fw-medium);
-}
-
-:is(.verdict-chip, .verdict-line, .ext-dot)[data-level='works'] {
-  --verdict: var(--ok);
-}
-
-:is(.verdict-chip, .verdict-line, .ext-dot)[data-level='partial'] {
-  --verdict: var(--warn);
-}
-
-:is(.verdict-chip, .verdict-line, .ext-dot)[data-level='wont-work'] {
-  --verdict: var(--danger);
-}
-
-.ext-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--r-full);
-  background: var(--verdict);
 }
 
 /* A newer version that asks for more than this one: waits here for a yes. */
@@ -2360,10 +2293,6 @@ select.input:disabled {
   margin: 6px 0 0;
   padding-left: 18px;
   line-height: var(--lh-title);
-}
-
-.ext-limits {
-  color: var(--ink-2);
 }
 
 .ext-sites {
@@ -2917,3 +2846,13 @@ select.input:disabled {
   color: var(--ink-3);
 }
 
+
+.ext-shortcuts > .key-row {
+  padding-inline: 0;
+}
+
+.ext-pinned[aria-disabled] .ext-icon,
+.ext-menu-main[aria-disabled] .ext-icon {
+  opacity: 0.4;
+  filter: grayscale(1);
+}

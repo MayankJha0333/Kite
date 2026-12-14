@@ -141,6 +141,11 @@
   color: rgb(255 255 255 / 0.6);
 }
 
+.cb-omni-dim,
+.cb-omni-url {
+  opacity: 0.6;
+}
+
 /* A Space's own emoji: the person's content, shown as it is. */
 .cb-space-icon {
   font-size: var(--fs-body);

@@ -374,12 +374,10 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
 
   // Start-up loading is over, so the screens can trust what they are told about extension pages.
   await expect(win.evaluate(() => (window as unknown as { kite: { extensionsReady(): Promise<void> } }).kite.extensionsReady())).resolves.toBeUndefined();
-  const preview = await main<{ token: string; name: string; access: string[]; limits: string[] }>(app, 'return t.extensions().previewFolder(arg)', src);
+  const preview = await main<{ token: string; name: string; access: string[] }>(app, 'return t.extensions().previewFolder(arg)', src);
   expect(preview.name).toBe('Marker');
   expect(preview.access[0]).toContain('every website');
-  // Right-click menus work in Kite; bookmarks are still a limit.
-  expect(preview.limits.join(' ')).toContain('bookmarks');
-  expect(preview.limits.join(' ')).not.toContain('right-click menu');
+  expect(preview).not.toHaveProperty('limits');
   // Nothing is installed until you say yes.
   expect(await main<unknown[]>(app, 'return t.extensions().list()')).toHaveLength(0);
   await main(app, 'await t.extensions().confirm(arg)', preview.token);
@@ -395,12 +393,11 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   // The page itself can't reach extension APIs.
   expect(await inPage(win, 'typeof chrome === "undefined" || typeof chrome.storage === "undefined"')).toBe(true);
 
-  // The panel lists it, with its limits; clicking it in the Extensions menu opens its pop-up as a bubble, not a tab.
   await win.keyboard.press(`${MOD}+t`);
   await win.getByTestId('cb-input').fill('Extensions');
   await win.getByTestId('cb-result-action').first().click();
   await expect(win.getByTestId(`ext-${ext.id}`)).toContainText('Marker');
-  await expect(win.getByTestId(`ext-${ext.id}`).getByTestId('ext-verdict')).toHaveText('Partly works');
+  await expect(win.getByTestId(`ext-${ext.id}`).getByTestId('ext-verdict')).toHaveCount(0);
   await win.getByTestId('sheet-close').click();
   const tabsBefore = await win.locator('[data-testid^="row-"]').count();
   const fromMenu = app.waitForEvent('window', { predicate: (w) => w.url().startsWith('chrome-extension://') });

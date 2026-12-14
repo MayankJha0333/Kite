@@ -169,14 +169,15 @@ export function focusStartPage() {
   window.dispatchEvent(new Event('kite:focus-start'));
 }
 
+export const newTabHooks = { page: (): string | null => null };
+
 /**
- * The sidebar's "New Tab": opens a real new tab showing the start page, ready to type.
- * If you're already on an empty new tab, it just puts the cursor back in its box.
  */
-export function newTabPage() {
+export function newTabPage(start = false) {
   const tab = ops.activeTab(getS());
   if (tab && isNewTabUrl(tab.url)) return focusStartPage();
-  act((d) => ops.newTab(d, { url: NEW_TAB_URL, title: 'New Tab', now: now() }));
+  const url = (!start && newTabHooks.page()) || NEW_TAB_URL;
+  act((d) => ops.newTab(d, { url, title: 'New Tab', now: now() }));
   setUi({ commandBar: null });
 }
 
@@ -184,7 +185,7 @@ export function newTabPage() {
 export function addFavoriteCmd() {
   const s = getS();
   const tab = ops.activeTab(s);
-  if (tab ? !isNewTabUrl(tab.url) : ops.activeItemId(s)) newTabPage();
+  if (tab ? !isNewTabUrl(tab.url) : ops.activeItemId(s)) newTabPage(true);
   setUi({ addingFavorite: true });
 }
 

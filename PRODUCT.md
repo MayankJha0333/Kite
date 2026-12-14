@@ -46,7 +46,7 @@ Ad and tracker blocking, fast downloads and floating video are built in rather t
 - Built: sidebar tabs, Favorites, pinned tabs, folders, Spaces with their own colors, auto-archive
   and Archive, command bar, Split View, Peek, little window, Boosts, link routing, notes,
   Shields (ad/tracker blocking), accelerated downloads, floating video, History, a home page
-  with widgets, Chrome extensions (partial), import from Arc.
+  with widgets, Chrome extensions, import from Arc.
 - Not built: private windows, several main windows, tab hover previews, passwords and
   autofill, translate, import from Chrome or Safari.
 - Left out on purpose: accounts, sync, AI features.

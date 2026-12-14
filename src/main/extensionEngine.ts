@@ -10,6 +10,8 @@ import { BrowserWindow, Notification, type ContextMenuParams, type MenuItem, typ
 import { ElectronChromeExtensions } from 'electron-chrome-extensions';
 import type { ExtensionAction, ExtensionClick } from '../shared/ipc';
 import type { LoadReason } from './extensions';
+import { obj, type ApiCall, type Apis, type CallContext, type Emit } from './extensionApis/types';
+import { ACTION_COMMANDS } from '../shared/extensionCommands';
 
 /** The parts of electron-chrome-extensions that Kite reaches into (version 4.10, pinned). */
 interface ActionRecord {
@@ -30,10 +32,14 @@ interface Internals {
       getPopupUrl(extensionId: string, tabId: number): string | undefined;
       handleCRXRequest(request: Request): Response;
     };
+    tabs: { getTabDetails(wc: WebContents): Record<string, unknown> };
+    contextMenus: { menus: Map<string, Map<string | number, Record<string, unknown>>> };
   };
   ctx: {
-    router: { sendEvent(extensionId: string, event: string, ...args: unknown[]): void };
-    store: { tabDetailsCache: Map<number, unknown> };
+    router: {
+      sendEvent(extensionId: string, event: string, ...args: unknown[]): void;
+    };
+    store: { tabDetailsCache: Map<number, unknown>; tabs: Set<WebContents>; lastFocusedWindowId?: number; addWindow(win: BrowserWindow): void };
   };
 }
 
@@ -48,6 +54,7 @@ export interface EngineDeps {
   closePage(wc: WebContents): void;
   focusPage(wc: WebContents): void;
   createWindow(url: string | undefined): BrowserWindow | null;
+  mainWindow(): BrowserWindow | null;
   /** Kite's id for an extension, from its engine id. */
   kiteId(engineId: string): string | undefined;
   /** Shows the pop-up of an extension as a bubble under its icon; true while it shows. */
@@ -88,10 +95,10 @@ export function createExtensionEngine(deps: EngineDeps) {
   if (deps.quiet()) Notification.prototype.show = function show(this: Electron.Notification) {};
 
   const internals = (ses: Session) => engines.get(ses) as unknown as Internals | undefined;
-  const manifestOf = (ses: Session, eid: string) => (ses.extensions.getExtension(eid)?.manifest ?? {}) as Record<string, unknown> & { permissions?: string[]; side_panel?: { default_path?: string } };
+  const manifestOf = (ses: Session, eid: string) => (ses.extensions.getExtension(eid)?.manifest ?? {}) as Record<string, unknown> & { permissions?: string[]; optional_permissions?: string[]; side_panel?: { default_path?: string } };
   const allowed = (ses: Session, eid: string, permission: string) => {
     const m = manifestOf(ses, eid);
-    return Array.isArray(m.permissions) && m.permissions.includes(permission);
+    return [m.permissions, m.optional_permissions].some((list) => Array.isArray(list) && list.includes(permission));
   };
 
   // ---- cookie jars -------------------------------------------------------------
@@ -120,8 +127,10 @@ export function createExtensionEngine(deps: EngineDeps) {
         return win;
       },
       removeWindow: (win) => win.close(),
+      assignTabDetails: (details, wc) => tabDetailsHook(details as unknown as Record<string, unknown>, wc),
     });
     engines.set(ses, ext);
+    keepWindow();
     const ba = (ext as unknown as Internals).api.browserAction;
     // The toolbar: told whenever an extension changes its button, and a pop-up asked for by the
     // extension is shown by Kite's own bubble, not the library's.
@@ -135,6 +144,11 @@ export function createExtensionEngine(deps: EngineDeps) {
   }
 
   // ---- tabs and windows --------------------------------------------------------
+
+  let tabDetailsHook: (details: Record<string, unknown>, wc: WebContents) => void = () => undefined;
+  const tabDetails = (wc: WebContents) => internals(wc.session)?.api.tabs.getTabDetails(wc);
+  const tabStore = (ses: Session) => internals(ses)?.ctx.store;
+  const tabChanged = (wc: WebContents) => wc.emit('tab-updated');
 
   const engineOf = (wc: WebContents) => engines.get(wc.session);
   /** True while Kite tells the engine about its own tabs (see selectTab above). */
@@ -157,10 +171,22 @@ export function createExtensionEngine(deps: EngineDeps) {
     syncActive();
   }
   function removePage(wc: WebContents) {
-    if (!wc.isDestroyed()) engineOf(wc)?.removeTab(wc);
+    if (wc.isDestroyed()) return;
+    engineOf(wc)?.removeTab(wc);
+    keepWindow();
+  }
+  /**
+   * Kite's window is a window to extensions even with no page awake in it (only the start page, or
+   * every tab asleep), as Chrome's is: the engine knows a window only through its tabs, and forgets
+   * it with the last one.
+   */
+  function keepWindow() {
+    const win = deps.mainWindow();
+    if (win && !win.isDestroyed()) for (const ses of engines.keys()) internals(ses)?.ctx.store.addWindow(win);
   }
   /** Tells the extensions which page is on screen. */
   function syncActive() {
+    keepWindow();
     const wc = deps.activePage() ? webContentsById(deps.activePage()) : null;
     if (wc && !wc.isDestroyed()) tell(() => engineOf(wc)?.selectTab(wc));
     queueActions();
@@ -177,6 +203,11 @@ export function createExtensionEngine(deps: EngineDeps) {
     if (typeof c === 'string' && c) return c;
     if (Array.isArray(c) && c.length >= 3) return `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${typeof c[3] === 'number' ? c[3] / 255 : 1})`;
     return fallback;
+  };
+  const colorArray = (c: unknown): number[] => {
+    if (Array.isArray(c) && c.length >= 3) return [c[0], c[1], c[2], c[3] ?? 255].map(Number);
+    const hex = typeof c === 'string' ? /^#([0-9a-f]{6})$/i.exec(c)?.[1] : undefined;
+    return hex ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).concat(255) : [255, 255, 255, 255];
   };
   const icons = new Map<string, string>();
   async function iconOf(ses: Session, eid: string, record: ActionRecord, tabId: number | null): Promise<string | undefined> {
@@ -206,6 +237,27 @@ export function createExtensionEngine(deps: EngineDeps) {
     return enabled && path ? `chrome-extension://${eid}/${path.replace(/^\/+/, '')}` : null;
   }
 
+  const buttons = new Map<string, { on: boolean; onIn: Map<number, boolean>; ink?: unknown; inkIn: Map<number, unknown> }>();
+  const buttonOf = (eid: string) => {
+    let b = buttons.get(eid);
+    if (!b) buttons.set(eid, (b = { on: true, onIn: new Map(), inkIn: new Map() }));
+    return b;
+  };
+  const isOn = (eid: string, tabId: number | null) => {
+    const b = buttons.get(eid);
+    return !b ? true : ((tabId !== null ? b.onIn.get(tabId) : undefined) ?? b.on);
+  };
+  const inkOf = (eid: string, tabId: number | null) => {
+    const b = buttons.get(eid);
+    return (tabId !== null ? b?.inkIn.get(tabId) : undefined) ?? b?.ink;
+  };
+  function turn(eid: string, tabId: unknown, on: boolean) {
+    const b = buttonOf(eid);
+    if (typeof tabId === 'number') b.onIn.set(tabId, on);
+    else (b.on = on), b.onIn.clear();
+    queueActions();
+  }
+
   async function computeActions(): Promise<ExtensionAction[]> {
     const active = deps.activePage() ? webContentsById(deps.activePage()) : null;
     const ses = active && !active.isDestroyed() ? active.session : deps.defaultSession();
@@ -227,6 +279,8 @@ export function createExtensionEngine(deps: EngineDeps) {
         title: own.title ?? record?.title ?? ext.name,
         badgeText: own.text ?? record?.text ?? '',
         badgeColor: cssColor(own.color ?? record?.color, '#5f6368'),
+        ...(inkOf(ext.id, tabId) !== undefined ? { badgeTextColor: cssColor(inkOf(ext.id, tabId), '') } : {}),
+        enabled: isOn(ext.id, tabId),
         icon: record ? await iconOf(ses, ext.id, record, tabId) : undefined,
         hasAction,
         popup,
@@ -260,7 +314,7 @@ export function createExtensionEngine(deps: EngineDeps) {
     if (!active || active.isDestroyed()) return 'none';
     const ses = active.session;
     const inner = internals(ses);
-    if (!inner) return 'none';
+    if (!inner || !isOn(engineId, active.id)) return 'none';
     const popup = inner.api.browserAction.getPopupUrl(engineId, active.id);
     if (popup) {
       deps.showPopup(kiteId, popup, engineId, anchor);
@@ -276,6 +330,21 @@ export function createExtensionEngine(deps: EngineDeps) {
       return 'clicked';
     }
     return 'none';
+  }
+
+  function runCommand(kiteId: string, engineId: string, name: string) {
+    const active = deps.activePage() ? webContentsById(deps.activePage()) : null;
+    const page = active && !active.isDestroyed() ? active : null;
+    const ses = page?.session ?? deps.defaultSession();
+    const inner = internals(ses);
+    if (!inner || !ses.extensions.getExtension(engineId)) return;
+    const tab = page ? (inner.ctx.store.tabDetailsCache.get(page.id) ?? { id: page.id, url: page.getURL(), active: true }) : undefined;
+    if (!ACTION_COMMANDS.includes(name)) return inner.ctx.router.sendEvent(engineId, 'commands.onCommand', name, tab);
+    if (!isOn(engineId, page?.id ?? null)) return;
+    if (page && inner.api.browserAction.getPopupUrl(engineId, page.id)) return deps.popupRequested(kiteId);
+    const panel = panelUrl(ses, engineId, page?.id ?? null);
+    if (panel && panels.get(engineId)?.openOnClick) return deps.push('ext-side-panel', { extensionId: kiteId, url: panel });
+    if (tab && inner.api.browserAction.actionMap.has(engineId)) inner.ctx.router.sendEvent(engineId, 'browserAction.onClicked', tab);
   }
 
   /** The address of an extension's pop-up for the tab on screen, including one set with chrome.action.setPopup. */
@@ -371,36 +440,68 @@ export function createExtensionEngine(deps: EngineDeps) {
 
   // ---- calls from an extension's page or worker --------------------------------
 
-  /** `eid` is the engine's id for the extension the call came from (never taken from the call itself). */
-  async function callApi(ses: Session, eid: string, name: string, args: unknown[]): Promise<unknown> {
-    const arg = (args[0] ?? {}) as Record<string, unknown>;
-    switch (name) {
-      case 'sidePanel.setOptions':
-      case 'sidePanel.getOptions':
-      case 'sidePanel.setPanelBehavior':
-      case 'sidePanel.getPanelBehavior':
-      case 'sidePanel.open':
-        return sidePanel(ses, eid, name.slice('sidePanel.'.length), arg);
-      case 'identity.launchWebAuthFlow':
-        return launchWebAuthFlow(ses, eid, arg);
-      case 'identity.getAuthToken':
-        throw new Error('chrome.identity.getAuthToken needs Google Chrome signed in to a Google account. Kite can’t provide that; use launchWebAuthFlow.');
-      case 'runtime.takeLoadReason': {
+  const registry: Apis = {
+    ...Object.fromEntries(
+      ['setOptions', 'getOptions', 'setPanelBehavior', 'getPanelBehavior', 'open'].map((call) => [`sidePanel.${call}`, { permission: ['sidePanel'], run: ({ ses, eid, args }: ApiCall) => sidePanel(ses, eid, call, obj(args[0])) }]),
+    ),
+    'identity.launchWebAuthFlow': { run: ({ ses, eid, args }) => launchWebAuthFlow(ses, eid, obj(args[0])) },
+    'identity.getAuthToken': {
+      permission: ['identity'],
+      run: () => {
+        throw new Error('OAuth2 request failed: this browser is not signed in to a Google account. Use chrome.identity.launchWebAuthFlow instead.');
+      },
+    },
+    'action.enable': { run: ({ eid, args }) => turn(eid, args[0], true) },
+    'action.disable': { run: ({ eid, args }) => turn(eid, args[0], false) },
+    'action.isEnabled': { run: ({ eid, args }) => isOn(eid, typeof args[0] === 'number' ? args[0] : null) },
+    'action.setBadgeTextColor': {
+      run: ({ eid, args }) => {
+        const o = obj(args[0]);
+        const b = buttonOf(eid);
+        if (typeof o.tabId === 'number') b.inkIn.set(o.tabId, o.color);
+        else b.ink = o.color;
+        queueActions();
+      },
+    },
+    'action.getBadgeTextColor': { run: ({ eid, args }) => colorArray(inkOf(eid, typeof obj(args[0]).tabId === 'number' ? (obj(args[0]).tabId as number) : null)) },
+    'contextMenus.update': {
+      permission: ['contextMenus'],
+      run: ({ ses, eid, args }) => {
+        const item = internals(ses)?.api.contextMenus.menus.get(eid)?.get(args[0] as string | number);
+        if (!item) throw new Error(`Cannot find menu item with id ${String(args[0])}`);
+        const { id: _id, ...changes } = obj(args[1]);
+        Object.assign(item, changes);
+      },
+    },
+    'runtime.takeLoadReason': {
+      run: async ({ ses, eid }) => {
         const why = await takeLoadReason(ses, eid);
         return why ? { reason: why.reason, ...(why.previousVersion ? { previousVersion: why.previousVersion } : {}) } : null;
-      }
-      default:
-        if (name.startsWith('declarativeNetRequest.')) {
-          // As in Chrome: only an extension that asked for the permission may change request rules.
-          if (!allowed(ses, eid, 'declarativeNetRequest') && !allowed(ses, eid, 'declarativeNetRequestWithHostAccess')) throw new Error("The 'declarativeNetRequest' permission is required.");
-          return deps.dnr(eid, name.slice('declarativeNetRequest.'.length), args);
-        }
-        throw new Error(`Kite has no ${name}.`);
-    }
+      },
+    },
+  };
+  for (const method of ['updateDynamicRules', 'updateSessionRules', 'updateEnabledRulesets', 'updateStaticRules', 'getDynamicRules', 'getSessionRules', 'getEnabledRulesets', 'getDisabledRuleIds', 'getAvailableStaticRuleCount', 'getMatchedRules', 'isRegexSupported', 'setExtensionActionOptions', 'testMatchOutcome'])
+    registry[`declarativeNetRequest.${method}`] = { permission: ['declarativeNetRequest', 'declarativeNetRequestWithHostAccess'], run: ({ eid, args }) => deps.dnr(eid, method, args) };
+
+  function register(apis: Apis) {
+    Object.assign(registry, apis);
   }
 
+  async function callApi(ses: Session, eid: string, name: string, args: unknown[], from: CallContext = {}): Promise<unknown> {
+    const api = Object.hasOwn(registry, name) ? registry[name] : undefined;
+    if (!api) throw new Error(`Kite has no ${name}.`);
+    if (api.permission && !api.permission.some((p) => allowed(ses, eid, p))) throw new Error(`The '${api.permission[0]}' permission is required.`);
+    return api.run({ ses, eid, args, from });
+  }
+
+  const emit: Emit = (name, args, eid) => {
+    for (const ses of engines.keys()) {
+      if (eid && !ses.extensions.getExtension(eid)) continue;
+      internals(ses)?.ctx.router.sendEvent(eid ?? '', name, ...args);
+    }
+  };
+
   function sidePanel(ses: Session, eid: string, call: string, arg: Record<string, unknown>) {
-    if (!allowed(ses, eid, 'sidePanel')) throw new Error("The 'sidePanel' permission is required.");
     let opts = panels.get(eid);
     if (!opts) panels.set(eid, (opts = { tabs: new Map(), openOnClick: false }));
     const tabId = typeof arg.tabId === 'number' ? arg.tabId : null;
@@ -442,12 +543,19 @@ export function createExtensionEngine(deps: EngineDeps) {
     syncActive,
     contextItems,
     click,
+    runCommand,
     popupUrl,
     actions: () => latest,
     refreshActions: computeActions,
     loaded,
     unloaded,
     callApi,
+    tabDetails,
+    tabStore,
+    tabChanged,
+    setTabDetails: (fn: typeof tabDetailsHook) => void (tabDetailsHook = fn),
+    register,
+    emit,
     /** Needed once, so the engine can find a page by id. */
     setLookup(fn: (id: number) => WebContents | null) {
       webContentsById = fn;
