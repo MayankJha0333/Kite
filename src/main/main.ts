@@ -142,16 +142,17 @@ async function applyScheme(wc: WebContents): Promise<void> {
 /** Every web page Kite shows (webviews and the popups they open), by webContents id. */
 const webPages = new Set<number>();
 /**
- * Sites that refuse a user agent naming Kite. Netflix stops playback with "Your Netflix session has
- * expired" (M7111-1957) at the Kite/ token; they get Chrome's own, and still see Kite in the hints.
+ * Sites that refuse a browser naming Kite. Netflix stops playback with "Your Netflix session has
+ * expired" (M7111-1957); they are told Kite is Chrome, in the user agent and the hints.
  */
 const PLAIN_UA_SITES = ['netflix.com'];
-const userAgentFor = (url: string) => {
+const isPlainSite = (url: string) => {
   const host = hostOf(url);
-  return host && PLAIN_UA_SITES.some((s) => host === s || host.endsWith(`.${s}`)) ? app.userAgentFallback.replace(/\sKite\/\S+/, '') : app.userAgentFallback;
+  return !!host && PLAIN_UA_SITES.some((s) => host === s || host.endsWith(`.${s}`));
 };
+const userAgentFor = (url: string) => (isPlainSite(url) ? app.userAgentFallback.replace(/\sKite\/\S+/, '') : app.userAgentFallback);
 /** Pages are told the browser is Kite, built on Chromium (navigator.userAgentData, Sec-CH-UA). */
-const hints = clientHints(userAgentFor, (m) => debugLog(m));
+const hints = clientHints(userAgentFor, isPlainSite, (m) => debugLog(m));
 /** The tab the main window shows, and the last website tab shown (Kite's own tab ids), as its UI reports them. */
 let shownTab: string | null = null;
 let shownSite: string | null = null;

@@ -13,6 +13,10 @@
 //
 // Without a certificate the app is signed ad hoc. That build runs fine but cannot update
 // itself in place; Kite then falls back to downloading the installer.
+//
+//   KITE_EVS_PYTHON         a Python with castlabs-evs, signed in to an EVS account: VMP-signs
+//                           the app first, which Netflix and other paid video need (castlabs:
+//                           VMP before code signing on macOS)
 
 const { execFileSync } = require('node:child_process');
 const crypto = require('node:crypto');
@@ -56,6 +60,13 @@ exports.default = async function afterPack(context) {
   const entitlements = path.resolve(context.packager.projectDir, mac.entitlements);
   const optionsForFile = () => ({ hardenedRuntime: mac.hardenedRuntime !== false, entitlements, timestamp: 'none' });
   const base = { app, identityValidation: false, platform: 'darwin', type: 'distribution', optionsForFile };
+
+  const evs = process.env.KITE_EVS_PYTHON;
+  if (evs) {
+    execFileSync(evs, ['-m', 'castlabs_evs.vmp', 'sign-pkg', context.appOutDir], { stdio: 'inherit' });
+  } else {
+    console.warn('  • KITE_EVS_PYTHON is not set: not VMP-signed. Netflix will refuse to play.');
+  }
 
   const { KITE_SIGN_P12: p12, KITE_SIGN_P12_PASSWORD: password } = process.env;
   if (p12 && password) {
