@@ -31,6 +31,11 @@ async function withKeychain(p12Base64, p12Password, use) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-sign-'));
   const keychain = path.join(dir, 'kite.keychain-db');
   const password = crypto.randomBytes(24).toString('hex');
+  // codesign on GitHub's runners finds no identity in a keychain outside the search list, whatever --keychain says.
+  const searchList = security('list-keychains', '-d', 'user')
+    .split('\n')
+    .map((l) => l.trim().replace(/^"|"$/g, ''))
+    .filter(Boolean);
   try {
     fs.writeFileSync(path.join(dir, 'kite.p12'), Buffer.from(p12Base64, 'base64'), { mode: 0o600 });
     security('create-keychain', '-p', password, keychain);
@@ -38,12 +43,14 @@ async function withKeychain(p12Base64, p12Password, use) {
     security('unlock-keychain', '-p', password, keychain);
     security('import', path.join(dir, 'kite.p12'), '-k', keychain, '-P', p12Password, '-T', '/usr/bin/codesign');
     security('set-key-partition-list', '-S', 'apple-tool:,apple:,codesign:', '-s', '-k', password, keychain);
+    security('list-keychains', '-d', 'user', '-s', keychain, ...searchList);
     // The certificate is self-signed, so this lists it as CSSMERR_TP_NOT_TRUSTED; codesign still signs with it.
     const listed = security('find-identity', '-p', 'codesigning', keychain);
     const hash = /\b([0-9A-F]{40})\b/.exec(listed)?.[1];
     if (!hash) throw new Error('Kite’s signing certificate was not found in the .p12.');
     return await use(hash, keychain);
   } finally {
+    security('list-keychains', '-d', 'user', '-s', ...searchList);
     try {
       security('delete-keychain', keychain);
     } catch {
