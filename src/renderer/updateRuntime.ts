@@ -12,7 +12,10 @@ const FIRST_CHECK_AFTER_MS = 30_000;
 /** The update last told about, so the same version is announced once per launch. */
 let announced: string | null = null;
 
-export const openUpdate = (u: UpdateInfo) => bridge.openUpdate(u.downloadUrl ?? u.pageUrl);
+export function openUpdate(u: UpdateInfo) {
+  bridge.openUpdate(u.downloadUrl ?? u.pageUrl);
+  if (u.inPlace) toast(`Downloading Kite ${u.version}. Kite asks to restart when it’s ready.`);
+}
 
 function announce(u: UpdateInfo) {
   if (announced === u.version) return;

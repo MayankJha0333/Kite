@@ -407,7 +407,7 @@ function Updates() {
   };
   return (
     <Group title="Updates">
-      <SwitchRow title="Check for updates automatically" desc="Asks github.com once a day whether a newer Kite exists. Nothing about you or your browsing is sent." checked={on} onChange={(v) => set({ checkForUpdates: v })} testId="set-updates" />
+      <SwitchRow title="Check for updates automatically" desc="Asks github.com once a day whether a newer Kite exists. Updating downloads it through update.electronjs.org. Nothing about you or your browsing is sent." checked={on} onChange={(v) => set({ checkForUpdates: v })} testId="set-updates" />
       <Row title={`Kite ${version}`}>
         <span className="set-status" role="status" data-testid="update-status">{busy ? 'Checking…' : found?.text}</span>
         <button className="btn" data-testid="update-check" disabled={busy} onClick={() => void check()}>Check now</button>

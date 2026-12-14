@@ -45,6 +45,7 @@ describe('pickUpdate', () => {
     const u = pickUpdate(release(), '0.1.0', 'darwin', 'arm64');
     expect(u?.version).toBe('0.3.0');
     expect(u?.downloadUrl).toMatch(/mac-arm64\.dmg$/);
+    expect(u?.inPlace).toBeUndefined();
     expect(u?.pageUrl).toContain('/releases/tag/v0.3.0');
     expect(u?.notes).toBe('What changed\nFaster start\nA calmer sidebar');
   });

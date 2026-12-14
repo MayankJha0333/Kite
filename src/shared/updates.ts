@@ -22,6 +22,8 @@ export interface UpdateInfo {
   downloadUrl?: string;
   /** The first lines of the release notes, plain text. */
   notes?: string;
+  /** Kite can install this one itself, without the installer. */
+  inPlace?: boolean;
 }
 
 /** "v1.2.3" or "1.2.3-beta.1" as numbers; null when it is not a version. */

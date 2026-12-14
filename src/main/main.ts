@@ -53,7 +53,7 @@ import { createTestCipher } from './passwords/testCipher';
 import { keychainCipher } from './passwords/keychain';
 import { askMacOwner, cancelMacOwnerPrompt } from './passwords/macAuth';
 import { Vault } from './passwords/vault';
-import { checkForUpdate } from './updates';
+import { canUpdateInPlace, checkForUpdate, downloadInPlace, restartToUpdate } from './updates';
 import { pollUntil } from './poll';
 import { isUpdateUrl, type UpdateInfo } from '../shared/updates';
 import { setupClaude } from './claude';
@@ -1829,14 +1829,14 @@ function setupIpc() {
   // the installer's page; only links to a GitHub release are ever opened.
   // Test runs never call out to GitHub.
   handle('update:check', async () => {
-    if (process.env.KITE_TEST) return { value: null };
+    if (process.env.KITE_TEST && !process.env.KITE_TEST_UPDATE_SERVER) return { value: null };
     const found = await checkForUpdate();
     if (!found.error) knownUpdate = found.value ?? null;
     return found;
   });
   on('update:open', (_e, url: string) => {
     if (typeof url !== 'string' || !isUpdateUrl(url)) return;
-    if (knownUpdate?.downloadUrl === url) downloadUpdate(knownUpdate);
+    if (knownUpdate && (url === knownUpdate.downloadUrl || url === knownUpdate.pageUrl)) downloadUpdate(knownUpdate);
     else void shell.openExternal(url).catch(() => undefined);
   });
   on('page:print', (e, id: number) => pageOf(e, id)?.print());
@@ -2075,11 +2075,43 @@ const updateDownloads = new Map<string, UpdateInfo>();
 /** The newest update a check found, so the UI's "Download Update" can be told apart from opening a web page. */
 let knownUpdate: UpdateInfo | null = null;
 
-/** Fetch the installer inside Kite (a page in a browser tab would only warn about it), then explain what to do. */
+/** The version whose "ready to install" dialog is already on its way, so two clicks show one. */
+let updateDialogFor: string | null = null;
+
+/** Install in place when Kite can, and otherwise (or when that fails) hand over the installer. */
 function downloadUpdate(update: UpdateInfo) {
+  if (!canUpdateInPlace()) return downloadInstaller(update);
+  if (updateDialogFor === update.version) return;
+  updateDialogFor = update.version;
+  downloadInPlace(update).then(
+    () => void updateReady(update).finally(() => (updateDialogFor = null)),
+    (e) => {
+      updateDialogFor = null;
+      debugLog(`update: installing in place failed, offering the installer: ${e instanceof Error ? e.message : String(e)}`);
+      downloadInstaller(update);
+    },
+  );
+}
+
+/** Fetch the installer inside Kite (a page in a browser tab would only warn about it), then explain what to do. */
+function downloadInstaller(update: UpdateInfo) {
   if (!update.downloadUrl) return void shell.openExternal(update.pageUrl).catch(() => undefined);
   updateDownloads.set(update.downloadUrl, update);
   downloads.downloadLink(ensureJar(PARTITION), update.downloadUrl);
+}
+
+async function updateReady(update: UpdateInfo) {
+  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  const opts = {
+    type: 'info' as const,
+    message: `Kite ${update.version} is ready to install`,
+    detail: 'Restart Kite to finish. Choose Later and it installs the next time you quit Kite.',
+    buttons: ['Restart Now', 'Later'],
+    defaultId: 0,
+    cancelId: 1,
+  };
+  const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+  if (res.response === 0) restartToUpdate();
 }
 
 async function updateDownloaded(update: UpdateInfo, path: string) {
@@ -2125,7 +2157,7 @@ async function checkForUpdatesFromMenu() {
   const res = await dialog.showMessageBox({
     type: 'info',
     message: `Kite ${update.version} is available`,
-    detail: `You have ${app.getVersion()}. After it downloads: ${updateSteps().replace(/^Quit/, 'quit')}${update.notes ? `\n\n${update.notes}` : ''}`,
+    detail: `You have ${app.getVersion()}. ${update.inPlace ? 'Kite downloads it in the background and asks to restart when it’s ready.' : `After it downloads: ${updateSteps().replace(/^Quit/, 'quit')}`}${update.notes ? `\n\n${update.notes}` : ''}`,
     buttons: ['Download Update', 'Not Now'],
     defaultId: 0,
     cancelId: 1,
