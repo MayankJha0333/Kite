@@ -53,9 +53,10 @@ You only do this for the first install. After that Kite updates itself (see belo
 
 Kite checks GitHub's list of releases once a day and tells you when a newer version is out
 (Settings → General → Updates, or Kite → Check for Updates…); nothing about you or your
-browsing is sent. **Download Update** downloads the new version in the background (through
-update.electronjs.org) and asks you to restart; choose Later and it installs the next time you
-quit Kite. If that doesn't work, Kite saves the installer instead and tells you what to do:
+browsing is sent. Kite downloads the new version in the background (through
+update.electronjs.org), and when it is ready a note at the bottom of the sidebar says so:
+click it to restart into the new version, or ignore it and it installs the next time you
+quit Kite. If that doesn't work, the note offers the installer instead and tells you what to do:
 quit Kite, open the file, and drag Kite to Applications, choosing **Replace**. Builds from
 before this one can't update themselves; install the next version by hand once.
 All versions are on the [releases page](https://github.com/MayankJha0333/M-Arc/releases).

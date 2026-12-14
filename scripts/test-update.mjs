@@ -4,10 +4,10 @@
 //
 // Builds Kite 9.9.0 and 9.9.1 signed with one throwaway certificate, and a 9.9.1 signed with a
 // different one. A local server stands in for GitHub and update.electronjs.org.
-//   A. 9.9.0 is installed and offered 9.9.1 (same certificate): it must download it, ask to
-//      restart, and be 9.9.1 after the next quit.
+//   A. 9.9.0 is installed and offered 9.9.1 (same certificate): it must download it silently,
+//      report it ready to install, and be 9.9.1 after the next quit.
 //   B. 9.9.0 is offered the 9.9.1 signed by another certificate: it must refuse the update,
-//      fall back to the release page, and stay 9.9.0.
+//      fall back to offering the installer (status "available"), and stay 9.9.0.
 
 import { _electron as electron } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -98,22 +98,18 @@ async function scenario(name, zipOld, zipNew, expect) {
   try {
     app = await launch(appPath, server.address().port, name);
     const win = await app.firstWindow();
-    await app.evaluate(({ dialog, shell }) => {
+    // Nothing may interrupt with a dialog: the download is silent.
+    await app.evaluate(({ dialog }) => {
       globalThis.__dialogs = [];
-      globalThis.__opened = [];
       dialog.showMessageBox = async (...args) => (globalThis.__dialogs.push(args.map((a) => a?.message).find(Boolean)), { response: 1 });
-      shell.openExternal = async (url) => void globalThis.__opened.push(url);
     });
     const found = await win.evaluate(() => window.kite.checkForUpdate());
     if (found.value?.version !== NEW || found.value.inPlace !== true) throw new Error(`The check found ${JSON.stringify(found)}.`);
-    await win.evaluate((url) => window.kite.openUpdate(url), found.value.pageUrl);
-    const read = (key) => app.evaluate((_, k) => globalThis[k], key);
-    if (expect === 'update') {
-      await until('the "ready to install" dialog', 180_000, async () => (await read('__dialogs')).includes(`Kite ${NEW} is ready to install`));
-    } else {
-      await until('the fallback to the release page', 180_000, async () => (await read('__opened')).includes(PAGE));
-      if ((await read('__dialogs')).some((m) => /ready to install/.test(m))) throw new Error('Kite offered an update signed by another certificate.');
-    }
+    // The check starts the download itself; the window learns the outcome from the status.
+    const status = (kind) => until(`the update status to be "${kind}"`, 180_000, async () => (await win.evaluate(() => window.kite.updateStatus())).kind === kind);
+    if (expect === 'update') await status('ready');
+    else await status('available');
+    if ((await app.evaluate(() => globalThis.__dialogs)).length) throw new Error('Kite showed a dialog during the update.');
     await app.close();
     app = undefined;
     if (expect === 'update') {
