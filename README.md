@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://kite-browser.vercel.app"><b>Website</b></a> ·
-  <a href="https://github.com/MayankJha0333/M-Arc/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/MayankJha0333/Kite/releases/latest"><b>Download</b></a> ·
   <a href="#whats-in-it">Features</a> ·
   <a href="#run-it">Build from source</a>
 </p>
@@ -30,8 +30,8 @@ from Arc.
 
 | Mac | File |
 |---|---|
-| Apple Silicon (M1 and later) | [Kite-mac-arm64.dmg](https://github.com/MayankJha0333/M-Arc/releases/latest/download/Kite-mac-arm64.dmg) |
-| Intel | [Kite-mac-x64.dmg](https://github.com/MayankJha0333/M-Arc/releases/latest/download/Kite-mac-x64.dmg) |
+| Apple Silicon (M1 and later) | [Kite-mac-arm64.dmg](https://github.com/MayankJha0333/Kite/releases/latest/download/Kite-mac-arm64.dmg) |
+| Intel | [Kite-mac-x64.dmg](https://github.com/MayankJha0333/Kite/releases/latest/download/Kite-mac-x64.dmg) |
 
 ### Opening Kite for the first time
 
@@ -59,7 +59,7 @@ click it to restart into the new version, or ignore it and it installs the next 
 quit Kite. If that doesn't work, the note offers the installer instead and tells you what to do:
 quit Kite, open the file, and drag Kite to Applications, choosing **Replace**. Builds from
 before this one can't update themselves; install the next version by hand once.
-All versions are on the [releases page](https://github.com/MayankJha0333/M-Arc/releases).
+All versions are on the [releases page](https://github.com/MayankJha0333/Kite/releases).
 
 ## Screenshots
 

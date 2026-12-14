@@ -3,15 +3,15 @@ import { RELEASES_PAGE, compareVersions, isUpdateUrl, parseVersion, pickUpdate }
 
 const release = (over: Record<string, unknown> = {}) => ({
   tag_name: 'v0.3.0',
-  html_url: 'https://github.com/MayankJha0333/M-Arc/releases/tag/v0.3.0',
+  html_url: 'https://github.com/MayankJha0333/Kite/releases/tag/v0.3.0',
   draft: false,
   prerelease: false,
   body: '## What changed\n\n- Faster start\n- A calmer sidebar\n',
   assets: [
-    { name: 'Kite-0.3.0-mac-arm64.dmg', browser_download_url: 'https://github.com/MayankJha0333/M-Arc/releases/download/v0.3.0/Kite-0.3.0-mac-arm64.dmg' },
-    { name: 'Kite-0.3.0-mac-x64.dmg', browser_download_url: 'https://github.com/MayankJha0333/M-Arc/releases/download/v0.3.0/Kite-0.3.0-mac-x64.dmg' },
-    { name: 'Kite-0.3.0-mac-arm64.zip', browser_download_url: 'https://github.com/MayankJha0333/M-Arc/releases/download/v0.3.0/Kite-0.3.0-mac-arm64.zip' },
-    { name: 'Kite-0.3.0-linux-x64.AppImage', browser_download_url: 'https://github.com/MayankJha0333/M-Arc/releases/download/v0.3.0/Kite-0.3.0-linux-x64.AppImage' },
+    { name: 'Kite-0.3.0-mac-arm64.dmg', browser_download_url: 'https://github.com/MayankJha0333/Kite/releases/download/v0.3.0/Kite-0.3.0-mac-arm64.dmg' },
+    { name: 'Kite-0.3.0-mac-x64.dmg', browser_download_url: 'https://github.com/MayankJha0333/Kite/releases/download/v0.3.0/Kite-0.3.0-mac-x64.dmg' },
+    { name: 'Kite-0.3.0-mac-arm64.zip', browser_download_url: 'https://github.com/MayankJha0333/Kite/releases/download/v0.3.0/Kite-0.3.0-mac-arm64.zip' },
+    { name: 'Kite-0.3.0-linux-x64.AppImage', browser_download_url: 'https://github.com/MayankJha0333/Kite/releases/download/v0.3.0/Kite-0.3.0-linux-x64.AppImage' },
   ],
   ...over,
 });
@@ -90,7 +90,7 @@ describe('pickUpdate', () => {
   });
 
   it('only lets GitHub links be opened', () => {
-    expect(isUpdateUrl('https://github.com/MayankJha0333/M-Arc/releases/latest')).toBe(true);
+    expect(isUpdateUrl('https://github.com/MayankJha0333/Kite/releases/latest')).toBe(true);
     expect(isUpdateUrl('https://objects.githubusercontent.com/x/Kite.dmg')).toBe(true);
     expect(isUpdateUrl('http://github.com/x')).toBe(false);
     expect(isUpdateUrl('https://github.com.evil.example/x')).toBe(false);

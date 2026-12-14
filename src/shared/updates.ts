@@ -6,7 +6,7 @@
 // be switched off (Settings → Updates). This file is the pure part: reading the answer.
 
 /** Where releases are published. */
-export const RELEASES_REPO = 'MayankJha0333/M-Arc';
+export const RELEASES_REPO = 'MayankJha0333/Kite';
 export const RELEASES_API = `https://api.github.com/repos/${RELEASES_REPO}/releases/latest`;
 export const RELEASES_PAGE = `https://github.com/${RELEASES_REPO}/releases/latest`;
 

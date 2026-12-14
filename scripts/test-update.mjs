@@ -21,7 +21,7 @@ import { makeCertificate } from './make-signing-cert.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arch = process.arch;
-const REPO = 'MayankJha0333/M-Arc';
+const REPO = 'MayankJha0333/Kite';
 const OLD = '9.9.0';
 const NEW = '9.9.1';
 const PAGE = `https://github.com/${REPO}/releases/tag/${NEW}`;
