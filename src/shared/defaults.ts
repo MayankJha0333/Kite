@@ -60,7 +60,7 @@ export const DEFAULT_SHORTCUTS: Record<string, string> = {
   print: 'mod+p',
   savePage: 'mod+shift+s',
   hardReload: 'mod+shift+r',
-  stopLoading: '',
+  stopLoading: 'mod+.',
   renameCurrent: '',
   resetToHome: '',
   resetSpaceTabs: '',
