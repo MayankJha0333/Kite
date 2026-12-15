@@ -19,6 +19,10 @@
 </p>
 
 <p align="center">
+  <a href="https://www.producthunt.com/posts/kite-20?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-kite-20" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=kite-20&theme=light" alt="Kite on Product Hunt" width="250" height="54" /></a>
+</p>
+
+<p align="center">
   <img src="docs/images/hero.jpg" width="820" alt="Kite with sidebar tabs, Favorites and a Wikipedia page open" />
 </p>
 
