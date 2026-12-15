@@ -58,7 +58,17 @@ function fileMenu(d: DownloadEntry): ContextMenuItem[] {
   return items;
 }
 
-export function Row({ d }: { d: DownloadEntry }) {
+/**
+ * How a download is drawn. In a list it is a row. On the Downloads page the one furthest along
+ * the list that is still coming in is the hero (a dial with its share done), the others still
+ * coming are the queue beside it, and each one that has ended is a tile with a picture of its kind.
+ */
+export type DownloadLook = 'row' | 'hero' | 'queue' | 'tile';
+
+const DIAL_R = 50;
+const DIAL_C = 2 * Math.PI * DIAL_R;
+
+export function Row({ d, look = 'row', span }: { d: DownloadEntry; look?: DownloadLook; /** How many queue rows the hero stands beside. */ span?: number }) {
   const Icon = ICON[d.kind] ?? FileDown;
   const p = progressOf(d);
   const live = d.state === 'progressing' || d.state === 'paused';
@@ -75,7 +85,7 @@ export function Row({ d }: { d: DownloadEntry }) {
   const ext = dot > 0 ? d.name.slice(dot) : '';
   if (asking && live) {
     return (
-      <div className="list-row dl-row dl-confirm" data-state={d.state} data-testid={`download-${d.id}`} role="alertdialog" aria-label={`Cancel ${d.name}?`}>
+      <div className="list-row dl-row dl-confirm" data-state={d.state} data-look={look} style={look === 'hero' && span ? { gridRow: `span ${span}` } : undefined} data-testid={`download-${d.id}`} role="alertdialog" aria-label={`Cancel ${d.name}?`}>
         <div className="list-row-main">
           <AlertTriangle size={16} />
           <span className="list-row-text">
@@ -92,7 +102,22 @@ export function Row({ d }: { d: DownloadEntry }) {
     );
   }
   return (
-    <div className="list-row dl-row" data-state={d.state} data-missing={d.missing || undefined} data-testid={`download-${d.id}`} onContextMenu={(e) => menu.length > 0 && openMenu(e, menu)}>
+    <div className="list-row dl-row" data-state={d.state} data-look={look} style={look === 'hero' && span ? { gridRow: `span ${span}` } : undefined} data-missing={d.missing || undefined} data-testid={`download-${d.id}`} onContextMenu={(e) => menu.length > 0 && openMenu(e, menu)}>
+      {look === 'hero' && (
+        // The dial: the share that has arrived, or just a turning arc when the size is unknown.
+        <span className="dl-dial" data-busy={p === null || undefined} aria-hidden="true">
+          <svg viewBox="0 0 112 112" width="112" height="112">
+            <circle className="dl-dial-track" cx="56" cy="56" r={DIAL_R} />
+            <circle className="dl-dial-done" cx="56" cy="56" r={DIAL_R} strokeDasharray={DIAL_C} strokeDashoffset={DIAL_C * (1 - (p ?? 0.25))} />
+          </svg>
+          <b>{p === null ? '' : `${Math.round(p * 100)}%`}</b>
+        </span>
+      )}
+      {look === 'tile' && (
+        <span className="dl-thumb" data-kind={d.state === 'failed' || d.missing ? 'bad' : d.state === 'cancelled' ? 'off' : d.kind} aria-hidden="true">
+          {d.state === 'failed' ? <AlertTriangle size={28} /> : <Icon size={28} />}
+        </span>
+      )}
       <div className="list-row-main">
         <Icon size={16} />
         <span className="list-row-text">
@@ -232,6 +257,9 @@ export function DownloadsPanel() {
   }, []);
   const counts = downloadCounts(list);
   const shown = filterDownloads(list, filter);
+  // What is still coming in leads the page; what has ended follows as tiles.
+  const coming = shown.filter((d) => d.state === 'progressing' || d.state === 'paused');
+  const ended = shown.filter((d) => d.state !== 'progressing' && d.state !== 'paused');
   const live = list.filter((d) => d.state === 'progressing' || d.state === 'paused').length;
   const stats = [
     { label: 'In progress', value: live.toLocaleString() },
@@ -263,7 +291,10 @@ export function DownloadsPanel() {
           />
         )}
         {list.length > 0 && shown.length === 0 && <p className="empty" data-testid="downloads-filter-empty"><span>No downloads here. <button className="link" onClick={() => setFilter('all')}>Show all</button></span></p>}
-        <div className="dl-list">{shown.map((d) => <Row key={d.id} d={d} />)}</div>
+        <div className="dl-list" data-gallery>
+          {coming.map((d, i) => <Row key={d.id} d={d} look={i === 0 ? 'hero' : 'queue'} span={Math.max(1, coming.length - 1)} />)}
+          {ended.map((d) => <Row key={d.id} d={d} look="tile" />)}
+        </div>
       </section>
       <PageMedia />
     </LibraryPane>

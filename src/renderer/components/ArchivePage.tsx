@@ -11,6 +11,8 @@ import { selectItem, undoable } from '../commands';
 import { now } from '../platform';
 import { LibraryPane, SearchField, closePanel } from './Sheet';
 import { SiteIcon } from './SiteIcon';
+import { themeVars } from '../theme';
+import { useSystemDark } from '../systemDark';
 
 /** "12 hours", for the sentences below; null when auto-archive is off for this Space. */
 function afterText(ms: number | null): string | null {
@@ -29,6 +31,10 @@ export function ArchivePage() {
   const [confirm, setConfirm] = useState(false);
   const groups = useMemo(() => groupArchive(archive, now(), q), [archive, q]);
   const spaceName = (id: string) => spaces.find((x) => x.id === id);
+  // Each Space's own accent, for the stripe on the tabs that came from it.
+  const settings = useKite((st) => st.s.settings);
+  const systemDark = useSystemDark();
+  const accents = useMemo(() => new Map(spaces.map((x) => [x.id, themeVars(x.theme, settings, systemDark)['--accent']])), [spaces, settings, systemDark]);
   const stats = useMemo(() => {
     const day = new Date(now()).setHours(0, 0, 0, 0);
     const notes = archive.filter((e) => e.kind === 'note').length;
@@ -80,7 +86,8 @@ export function ArchivePage() {
           {g.items.map((e) => {
             const sp = spaceName(e.spaceId);
             return (
-              <div key={e.id} className="list-row" data-testid="archive-row" data-title={e.title}>
+              // --c: the Space it came from, for the stripe down the row's edge.
+              <div key={e.id} className="list-row" data-testid="archive-row" data-title={e.title} style={{ ['--c' as string]: accents.get(e.spaceId) ?? 'var(--ink-4)' }}>
                 <button
                   className="list-row-main"
                   data-testid="archive-restore"
@@ -91,7 +98,7 @@ export function ArchivePage() {
                     closePanel();
                   }}
                 >
-                  {e.kind === 'note' ? <StickyNote size={16} /> : <SiteIcon url={e.url} title={e.title} size={16} />}
+                  <span className="arch-glyph">{e.kind === 'note' ? <StickyNote size={16} /> : <SiteIcon url={e.url} title={e.title} size={16} />}</span>
                   <span className="list-row-text">
                     <span className="list-row-title">{e.title || displayUrl(e.url)}</span>
                     <span className="list-row-meta">
