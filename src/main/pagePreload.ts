@@ -13,6 +13,7 @@ import { farbleScript } from '../shared/fingerprint';
 import { scopedScriptlet } from '../shared/shields';
 import { startPageForms } from './pageForms';
 import { colorAlpha, isClickTrap } from '../shared/clickTrap';
+import { idleBatch, type IdleDeadline } from '../shared/idleBatch';
 import { STORE_ASK, STORE_REPLY, webstoreStubScript } from '../shared/webstoreStub';
 import { storeDetailId } from '../shared/storeUrl';
 
@@ -130,12 +131,24 @@ function disarmClickTraps() {
     if (root.tagName === 'A') check(root);
     for (const a of root.getElementsByTagName('a')) check(a);
   };
+  // Looking at a link reads its style, which makes the page lay itself out. Done inside the
+  // observer that would happen on every burst of changes (a feed adding posts, a video player
+  // changing its classes), so the links are queued and looked at in the page's idle time.
+  const idle = (run: (deadline?: IdleDeadline) => void, timeout: number) => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout });
+    else setTimeout(run, 50);
+  };
+  const queue = idleBatch<Element>({ request: idle }, (el) => {
+    if (el.isConnected) scan(el);
+  });
   const begin = () => {
-    if (document.body) scan(document.body);
+    if (document.body) queue.add(document.body);
     new MutationObserver((records) => {
       for (const r of records) {
-        if (r.type === 'attributes') check(r.target as Element);
-        else for (const n of r.addedNodes) if (n instanceof Element) scan(n);
+        // Only a link can be a trap: a class changing on anything else is not looked at.
+        if (r.type === 'attributes') {
+          if ((r.target as Element).tagName === 'A') queue.add(r.target as Element);
+        } else for (const n of r.addedNodes) if (n instanceof Element) queue.add(n);
       }
     }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   };
