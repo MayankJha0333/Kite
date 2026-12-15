@@ -146,6 +146,7 @@ export function defaultSettings(): Settings {
     boostsEnabled: true,
     autoPip: true,
     autoPipOnAppSwitch: true,
+    videoDownloadBar: true,
     shortcuts: { ...DEFAULT_SHORTCUTS },
     reduceMotion: false,
     tidyTitles: true,

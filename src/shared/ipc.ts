@@ -51,6 +51,8 @@ export interface Prefs {
   searchSuggestions: boolean;
   /** The search engine's address template (with %s). */
   searchEngine: string;
+  /** Settings → Download button on videos. */
+  videoDownloadBar: boolean;
 }
 
 export interface ListStatus {
@@ -185,6 +187,8 @@ export interface KiteBridge {
   onPipFrameState(cb: (v: import('./pipFrame').PipFrameState) => void): () => void;
   /** Main window: show this tab (from the floating video's "Back to tab"). */
   onFocusTab(cb: (tabId: string) => void): () => void;
+  /** From the Download button's menu on a video: a download was started there, or "Open Downloads" was chosen. */
+  onVideoSave(cb: (v: { webContentsId: number; action: 'started' | 'open'; at?: { x: number; y: number } | null }) => void): () => void;
   /** The floating video muted or unmuted its tab. */
   onTabMuted(cb: (v: { tabId: string; muted: boolean }) => void): () => void;
   /** A page (by its webContents id) whose only content turned out to be a download: its tab can close. */

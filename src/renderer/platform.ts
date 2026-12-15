@@ -237,6 +237,7 @@ function makeWebBridge(): KiteBridge {
     pipFrameDrag: (phase, edge) => void hooks.pipFrameDrags.push(edge ? `${phase}:${edge}` : phase),
     onPipFrameState: (cb) => pipFrameState.on(cb),
     onFocusTab: (cb) => focusTab.on(cb),
+    onVideoSave: () => () => undefined,
     onTabMuted: (cb) => tabMuted.on(cb),
     onDownloadOnlyPage: () => () => undefined,
     setActiveTab: () => undefined,

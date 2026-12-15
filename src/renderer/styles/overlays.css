@@ -524,3 +524,35 @@
 .toast-close:hover {
   color: var(--ink);
 }
+
+/* A download starting: a badge flies from the page to Downloads in the sidebar, which answers
+   with a ring (downloadFly.ts moves them). Above everything, and never in the pointer's way. */
+.dl-fly,
+.dl-ring {
+  position: fixed;
+  z-index: var(--z-drag);
+  pointer-events: none;
+}
+
+.dl-fly {
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--elev-2);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.dl-ring {
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-full);
+  opacity: 0;
+}

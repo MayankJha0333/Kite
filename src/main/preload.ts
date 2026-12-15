@@ -56,6 +56,7 @@ const api: KiteBridge = {
   pipFrameDrag: (phase, edge) => ipcRenderer.send('pip-frame:drag', phase, edge),
   onPipFrameState: (cb) => listen<import('../shared/pipFrame').PipFrameState>('pip-frame-state', cb),
   onFocusTab: (cb) => listen<string>('focus-tab', cb),
+  onVideoSave: (cb) => listen<{ webContentsId: number; action: 'started' | 'open'; at?: { x: number; y: number } | null }>('video-save', cb),
   onTabMuted: (cb) => listen<{ tabId: string; muted: boolean }>('tab-muted', cb),
   onDownloadOnlyPage: (cb) => listen<number>('download-only-page', cb),
   setPipTargets: (tabIds) => ipcRenderer.send('pip:targets', tabIds),

@@ -73,6 +73,7 @@ import { setupBrowserImport } from './browserImport';
 import { clientHints } from './clientHints';
 import { DEFAULT_PARTITION, isKitePartition, partitionForSpace } from '../shared/profiles';
 import { defaultShields, sanitizeShields, siteKey } from '../shared/shields';
+import { videoChoices, type VideoChoice } from '../shared/videoBar';
 import type { AppInfo, ClearWhat, NativeMenuItem, Prefs, Result } from '../shared/ipc';
 import type { TabModel } from '../shared/extensionTabs';
 import type { HostEvent } from '../shared/extensionHost';
@@ -118,7 +119,7 @@ function rendererUrl(query = ''): string {
 
 // ---- Cookie jars, Shields, downloads, extensions, permissions --------------------
 
-let prefs: Prefs = { shields: defaultShields(), httpsOnly: true, sendGpc: true, askWhereToSave: false, downloadConnections: 8, searchSuggestions: false, searchEngine: '' };
+let prefs: Prefs = { shields: defaultShields(), httpsOnly: true, sendGpc: true, askWhereToSave: false, downloadConnections: 8, searchSuggestions: false, searchEngine: '', videoDownloadBar: true };
 function readPrefs(raw: unknown): Prefs {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const bool = (k: keyof Prefs, d: boolean) => (typeof o[k] === 'boolean' ? (o[k] as boolean) : d);
@@ -132,6 +133,7 @@ function readPrefs(raw: unknown): Prefs {
     downloadConnections: Number.isInteger(conns) ? Math.max(1, Math.min(16, conns)) : 8,
     searchSuggestions: bool('searchSuggestions', false),
     searchEngine: engine,
+    videoDownloadBar: bool('videoDownloadBar', true),
   };
 }
 
@@ -1625,6 +1627,42 @@ function setupIpc() {
   ipcMain.on('page:warm', (e, url: unknown) => {
     if (!webPages.has(e.sender.id) || typeof url !== 'string' || url.length > 2048 || !/^https?:\/\//i.test(url)) return;
     network.warmLink(e.sender.id, e.sender.session, url);
+  });
+  // The Download button on a video (see pagePreload.ts): whether to draw it, and its press.
+  ipcMain.handle('page:video-bar', (e) => webPages.has(e.sender.id) && prefs.videoDownloadBar);
+  // The menu: what this page has that can be saved. The page gets the lines to show, never the
+  // addresses; it answers with a line's number.
+  const videoMenus = new WeakMap<WebContents, VideoChoice[]>();
+  ipcMain.handle('page:video-list', async (e, src: unknown) => {
+    const wc = e.sender;
+    if (!webPages.has(wc.id) || !prefs.videoDownloadBar) return [];
+    const media = network.media(wc.id);
+    const variants: Record<string, Awaited<ReturnType<typeof downloads.hlsVariants>>> = {};
+    for (const m of media.filter((x) => x.kind === 'stream').slice(0, 3)) {
+      try {
+        variants[m.url] = await downloads.hlsVariants(wc.session, m.url, wc.getURL());
+      } catch {
+        // one line for the stream as it is
+      }
+    }
+    if (wc.isDestroyed()) return [];
+    const list = videoChoices(typeof src === 'string' ? src : '', media, variants);
+    videoMenus.set(wc, list);
+    return list.map((c) => ({ label: c.label, detail: c.detail }));
+  });
+  ipcMain.on('page:video-pick', (e, index: unknown, at: unknown) => {
+    const wc = e.sender;
+    if (!webPages.has(wc.id) || !prefs.videoDownloadBar) return;
+    // -1 is the menu's last line, "Open Downloads".
+    if (index === -1) return sendToMain('video-save', { webContentsId: wc.id, action: 'open' });
+    const pick = typeof index === 'number' ? videoMenus.get(wc)?.[index] : undefined;
+    if (!pick || !isWebUrl(pick.url)) return;
+    if (pick.hls) void downloads.downloadHls(wc, pick.url, wc.getTitle().slice(0, 120));
+    else downloads.downloadUrl(wc, pick.url);
+    // Where the button was pressed (top frame only), so the UI can show the download leaving from there.
+    const p = at as { x?: unknown; y?: unknown } | null;
+    const point = e.senderFrame === wc.mainFrame && p && typeof p.x === 'number' && typeof p.y === 'number' && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: Math.max(0, Math.min(10000, p.x)), y: Math.max(0, Math.min(10000, p.y)) } : null;
+    sendToMain('video-save', { webContentsId: wc.id, action: 'started', at: point });
   });
   ipcMain.handle('shields:dom', (e, claimed: unknown, classes: unknown, ids: unknown, hrefs: unknown) => {
     const url = frameUrlOf(e, claimed);

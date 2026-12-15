@@ -14,6 +14,7 @@ import { scopedScriptlet } from '../shared/shields';
 import { startPageForms } from './pageForms';
 import { colorAlpha, isClickTrap } from '../shared/clickTrap';
 import { idleBatch, type IdleDeadline } from '../shared/idleBatch';
+import { barPlace, pickVideo } from '../shared/videoBar';
 import { STORE_ASK, STORE_REPLY, webstoreStubScript } from '../shared/webstoreStub';
 import { storeDetailId } from '../shared/storeUrl';
 
@@ -86,6 +87,7 @@ function start() {
   if (!/^https?:/i.test(url)) return;
   startPageForms(ipcRenderer);
   startStore();
+  videoBar();
   if (window.top === window) warmLinks();
   let fixes: FrameFixes | null = null;
   try {
@@ -102,6 +104,193 @@ function start() {
   if (fixes.css) webFrame.insertCSS(fixes.css, { cssOrigin: 'user' });
   if (fixes.watch) watch(url);
   disarmClickTraps();
+}
+
+/**
+ * A small "Download video" button in the corner of a video while the pointer is on it. Pressed,
+ * it opens a short menu of what the page has that can be saved (a file, or each quality of a
+ * stream); choosing a line starts that download. Nothing is built until the pointer first
+ * rests on a video, and Kite is asked once whether the button is switched on (Settings → Peek
+ * and video). It all lives in a closed shadow root, styled from script, so the page's own
+ * styles and rules can neither change it nor stop it.
+ */
+function videoBar() {
+  let allowed: boolean | null = null;
+  let asking = false;
+  let off = false; // closed with ×: gone until the page is loaded again
+  let host: HTMLElement | null = null;
+  let menu: HTMLElement | null = null;
+  let save: HTMLButtonElement | null = null;
+  let shown: HTMLVideoElement | null = null;
+  let over = false; // the pointer is on the button or its menu
+  let open = false;
+  let hide: ReturnType<typeof setTimeout> | null = null;
+  let last = 0;
+  const BAR = { width: 168, height: 32 };
+  const MENU_WIDTH = 248;
+  const SAVE = '↓  Download video';
+  const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+  const PANEL = { background: 'rgba(20, 22, 26, 0.92)', color: '#fff', 'box-shadow': '0 0 0 1px rgba(255,255,255,0.14), 0 6px 20px rgba(0,0,0,0.35)', 'border-radius': '8px', 'box-sizing': 'border-box', overflow: 'hidden', 'user-select': 'none', cursor: 'default' };
+
+  const css = (el: HTMLElement, rules: Record<string, string>) => {
+    for (const [k, v] of Object.entries(rules)) el.style.setProperty(k, v, 'important');
+  };
+  const lit = (el: HTMLElement) => {
+    el.addEventListener('pointerenter', () => el.style.setProperty('background', 'rgba(255,255,255,0.14)', 'important'));
+    el.addEventListener('pointerleave', () => el.style.setProperty('background', 'transparent', 'important'));
+  };
+  // The page must not see these: a player would take them as play or pause.
+  const quiet = (e: Event) => {
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  const button = (text: string, title: string, rules: Record<string, string>) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    if (title) b.title = title;
+    b.textContent = text;
+    css(b, { all: 'unset', 'box-sizing': 'border-box', color: '#fff', font: `500 12px/16px ${FONT}`, cursor: 'pointer', 'white-space': 'nowrap', ...rules });
+    lit(b);
+    return b;
+  };
+  const closeMenu = () => {
+    open = false;
+    if (menu) css(menu, { display: 'none' });
+    if (save) save.textContent = SAVE;
+  };
+  /** One line of the menu: what it is on the left, its quality or size on the right. */
+  const line = (label: string, detail: string, pick: number) => {
+    const row = button('', '', { display: 'flex', 'justify-content': 'space-between', gap: '16px', width: '100%', padding: '7px 12px' });
+    const a = document.createElement('span');
+    a.textContent = label;
+    const b = document.createElement('span');
+    b.textContent = detail;
+    css(b, { color: 'rgba(255,255,255,0.66)', 'font-variant-numeric': 'tabular-nums' });
+    row.append(a, b);
+    row.addEventListener('click', (e) => {
+      quiet(e);
+      const r = host?.getBoundingClientRect();
+      ipcRenderer.send('page:video-pick', pick, r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
+      closeMenu();
+      if (pick >= 0 && save) {
+        save.textContent = 'Download started';
+        setTimeout(() => !open && save && (save.textContent = SAVE), 1800);
+      }
+    });
+    return row;
+  };
+  const note = (text: string) => {
+    const p = document.createElement('div');
+    p.textContent = text;
+    css(p, { padding: '8px 12px', color: 'rgba(255,255,255,0.72)', font: `400 12px/16px ${FONT}`, 'white-space': 'normal' });
+    return p;
+  };
+  const rule = () => {
+    const hr = document.createElement('div');
+    css(hr, { height: '1px', background: 'rgba(255,255,255,0.14)', margin: '4px 0' });
+    return hr;
+  };
+  const openMenu = async () => {
+    if (!menu || !save) return;
+    open = true;
+    save.textContent = 'Looking…';
+    let list: { label: string; detail: string }[] = [];
+    try {
+      list = ((await ipcRenderer.invoke('page:video-list', shown?.currentSrc || shown?.src || '')) as typeof list) ?? [];
+    } catch {
+      list = [];
+    }
+    if (!open || !menu) return; // closed while Kite was looking
+    save.textContent = SAVE;
+    menu.replaceChildren();
+    if (list.length) list.forEach((c, i) => menu!.append(line(`${i + 1}.  ${c.label}`, c.detail, i)));
+    else menu.append(note('Nothing here can be saved. Copy-protected video, and video a site puts together in the page (as YouTube does), can’t be.'));
+    menu.append(rule(), line('Open Downloads', '', -1));
+    css(menu, { display: 'block' });
+  };
+  const build = () => {
+    host = document.createElement('div');
+    css(host, { all: 'initial', position: 'fixed', 'z-index': '2147483647', display: 'none', width: `${BAR.width}px`, height: `${BAR.height}px` });
+    const root = host.attachShadow({ mode: 'closed' });
+    const wrap = document.createElement('div');
+    css(wrap, { position: 'absolute', top: '0', right: '0', display: 'flex', 'flex-direction': 'column', 'align-items': 'flex-end', gap: '4px' });
+    const bar = document.createElement('div');
+    css(bar, { ...PANEL, display: 'flex', 'align-items': 'center', width: `${BAR.width}px`, height: `${BAR.height}px` });
+    save = button(SAVE, 'Download this video with Kite', { flex: '1', height: '100%', padding: '0 10px 0 12px', 'text-align': 'center' });
+    const close = button('×', 'Hide on this page', { flex: 'none', height: '100%', padding: '0 10px', 'border-left': '1px solid rgba(255,255,255,0.16)', 'font-size': '15px' });
+    menu = document.createElement('div');
+    css(menu, { ...PANEL, display: 'none', width: `${MENU_WIDTH}px`, padding: '4px 0' });
+    for (const type of ['pointerdown', 'mousedown', 'mouseup', 'dblclick', 'contextmenu']) wrap.addEventListener(type, quiet);
+    save.addEventListener('click', (e) => {
+      quiet(e);
+      if (open) closeMenu();
+      else void openMenu();
+    });
+    close.addEventListener('click', (e) => {
+      quiet(e);
+      off = true;
+      drop();
+    });
+    wrap.addEventListener('pointerenter', () => {
+      over = true;
+      if (hide) clearTimeout(hide);
+    });
+    wrap.addEventListener('pointerleave', () => {
+      over = false;
+      later();
+    });
+    bar.append(save, close);
+    wrap.append(bar, menu);
+    root.append(wrap);
+  };
+  const drop = () => {
+    shown = null;
+    closeMenu();
+    if (host) host.style.setProperty('display', 'none', 'important');
+  };
+  const later = () => {
+    if (hide) clearTimeout(hide);
+    // An open menu is given longer: the pointer may be on its way back to it.
+    hide = setTimeout(() => !over && drop(), open ? 1500 : 700);
+  };
+  const place = (video: HTMLVideoElement) => {
+    if (!host) build();
+    // In full screen only what is inside the full-screen element is drawn.
+    const home = document.fullscreenElement && document.fullscreenElement !== video ? document.fullscreenElement : document.documentElement;
+    if (host!.parentNode !== home) home.append(host!);
+    const r = video.getBoundingClientRect();
+    const at = barPlace({ left: r.left, top: r.top, width: r.width, height: r.height }, BAR, { width: innerWidth, height: innerHeight });
+    css(host!, { left: `${at.left}px`, top: `${at.top}px`, display: 'block' });
+    if (shown !== video) closeMenu();
+    shown = video;
+    if (hide) clearTimeout(hide);
+  };
+  const look = (x: number, y: number) => {
+    const videos = [...document.getElementsByTagName('video')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { el, box: { left: r.left, top: r.top, width: r.width, height: r.height } };
+    });
+    const hit = pickVideo(videos, { x, y }, { width: innerWidth, height: innerHeight });
+    if (!hit) return void (shown && !over && later());
+    if (allowed) return place(hit.el);
+    if (allowed === false || asking) return;
+    asking = true;
+    void ipcRenderer
+      .invoke('page:video-bar')
+      .then((on: boolean) => {
+        allowed = !!on;
+        if (allowed && hit.el.isConnected) place(hit.el);
+      })
+      .catch(() => (allowed = false));
+  };
+  // A few times a second at most, and nothing at all on a page with no video.
+  document.addEventListener('pointermove', (e) => {
+    if (off || allowed === false || e.timeStamp - last < 150) return;
+    last = e.timeStamp;
+    if (over || !document.getElementsByTagName('video').length) return;
+    look(e.clientX, e.clientY);
+  }, { capture: true, passive: true });
+  document.addEventListener('scroll', () => shown && drop(), { capture: true, passive: true });
 }
 
 /** Click traps (see clickTrap.ts) ignore the mouse, whenever the page lays one. */

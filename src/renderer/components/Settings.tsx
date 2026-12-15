@@ -34,7 +34,7 @@ const SECTIONS: SectionDef[] = [
   { id: 'claude', label: 'Claude', words: 'claude anthropic ai agent assistant code mcp space tools connect' },
   { id: 'search', label: 'Search', words: 'search engine google duckduckgo kagi bing brave custom address bar' },
   { id: 'links', label: 'Links from other apps', words: 'link routing default browser links other apps mail slack rules little window' },
-  { id: 'tabs', label: 'Tabs, Peek and video', words: 'archive tabs little window memory sleep awake tidy titles pinned peek shift click video picture floating pop out' },
+  { id: 'tabs', label: 'Tabs, Peek and video', words: 'archive tabs little window memory sleep awake tidy titles pinned peek shift click video picture floating pop out download button save' },
   { id: 'motion', label: 'Motion and sound', words: 'reduce motion animation feel calm snappy bouncy speed sound sounds volume audio accessibility' },
   { id: 'updates', label: 'Updates', words: 'update updates version check new release download github' },
   { id: 'spaces', label: 'Look of this Space', words: 'space theme color colour swatch hue mode dark light auto appearance grain intensity background picture gradient pattern look preset name icon' },
@@ -471,6 +471,7 @@ function TabsSection({ part }: { part?: string }) {
         <SwitchRow title="Shift-click to Peek" desc="Hold Shift and click any link to look at it without leaving the page." checked={st.peekOnShiftClick} onChange={(v) => set({ peekOnShiftClick: v })} testId="set-peek-shift" />
         <SwitchRow title="Pop out a playing video" desc="When you switch tabs, the video keeps playing in a small window you can move anywhere." checked={st.autoPip} onChange={(v) => set({ autoPip: v })} testId="set-autopip" />
         <SwitchRow title="Also when you switch apps" checked={st.autoPip && st.autoPipOnAppSwitch} onChange={(v) => set({ autoPipOnAppSwitch: v })} testId="set-autopip-app" off={!st.autoPip} sub />
+        <SwitchRow title="Download button on videos" desc="Point at a video and a small Download button appears in its corner. Copy-protected video can’t be saved." checked={st.videoDownloadBar} onChange={(v) => set({ videoDownloadBar: v })} testId="set-video-bar" />
       </Group>}
     </>
   );

@@ -196,6 +196,8 @@ export interface Settings {
   autoPip: boolean;
   /** …and when you switch to another app. */
   autoPipOnAppSwitch: boolean;
+  /** A small Download button on a video while the pointer is on it. */
+  videoDownloadBar: boolean;
   shortcuts: Record<string, string>;
   reduceMotion: boolean;
   tidyTitles: boolean;

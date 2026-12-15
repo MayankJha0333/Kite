@@ -1471,7 +1471,8 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   transform: translate(calc(100% + 8px), -50%);
 }
 
-.sb-rail:is([data-shown], :has(:focus-visible)) {
+/* data-call: Kite itself calls the rail out for a moment (a download landing on it; downloadFly.ts). */
+.sb-rail:is([data-shown], [data-call], :has(:focus-visible)) {
   opacity: 1;
   pointer-events: auto;
   transform: translate(0, -50%);
