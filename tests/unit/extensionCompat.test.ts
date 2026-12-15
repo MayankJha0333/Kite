@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { generateKeyPairSync, createHash } from 'node:crypto';
 import { installChromeShims } from '../../src/shared/extensionShims';
-import { crxPublicKey, extensionIdOf } from '../../src/main/crxKey';
 import { summarizeManifest } from '../../src/shared/extensions';
 
 const g = globalThis as unknown as {
@@ -139,48 +137,6 @@ describe('what only Kite can answer', () => {
     await vi.waitFor(() => expect(fired).toEqual([{ reason: 'install' }]));
     // Electron's own event is still registered with the listener.
     expect(listeners).toHaveLength(1);
-  });
-});
-
-describe("Chrome's id for a store extension", () => {
-  // A CRX3 header: magic, version 3, header size, then the protobuf CrxFileHeader.
-  const varint = (n: number) => {
-    const out: number[] = [];
-    while (n > 127) (out.push((n & 127) | 128), (n = Math.floor(n / 128)));
-    out.push(n);
-    return out;
-  };
-  const bytesField = (field: number, data: Uint8Array) => Uint8Array.from([...varint(field * 8 + 2), ...varint(data.length), ...data]);
-  const crx = (keys: Uint8Array[]) => {
-    const header = Uint8Array.from(keys.flatMap((k) => [...bytesField(2, Uint8Array.from([...bytesField(1, k), ...bytesField(2, new Uint8Array(4))]))]));
-    const head = new Uint8Array(12);
-    head.set([67, 114, 50, 52]);
-    new DataView(head.buffer).setUint32(4, 3, true);
-    new DataView(head.buffer).setUint32(8, header.length, true);
-    return Uint8Array.from([...head, ...header, 80, 75, 3, 4]);
-  };
-  const key = () => new Uint8Array(generateKeyPairSync('rsa', { modulusLength: 1024 }).publicKey.export({ type: 'spki', format: 'der' }));
-
-  it("works out Chrome's id from a public key", () => {
-    const k = key();
-    const hash = createHash('sha256').update(k).digest();
-    expect(extensionIdOf(k)).toMatch(/^[a-p]{32}$/);
-    expect(extensionIdOf(k).charCodeAt(0) - 97).toBe(hash[0]! >> 4);
-  });
-
-  it("finds the developer's key among the package's keys", () => {
-    const store = key();
-    const developer = key();
-    const pkg = crx([store, developer]);
-    expect(crxPublicKey(pkg, extensionIdOf(developer))).toEqual(developer);
-    expect(crxPublicKey(pkg, 'a'.repeat(32))).toBeNull();
-  });
-
-  it('gives nothing for a plain zip or a broken header', () => {
-    expect(crxPublicKey(Uint8Array.from([80, 75, 3, 4]), 'a'.repeat(32))).toBeNull();
-    const broken = crx([key()]);
-    new DataView(broken.buffer).setUint32(8, 99999, true);
-    expect(crxPublicKey(broken, 'a'.repeat(32))).toBeNull();
   });
 });
 

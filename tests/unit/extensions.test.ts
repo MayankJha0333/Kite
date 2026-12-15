@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { zipSync, strToU8 } from 'fflate';
-import { agoText, updateSummaryText, crxZipOffset, extensionPages, safeArchivePath, summarizeManifest, webStoreCrxUrl, webStoreId } from '../../src/shared/extensions';
+import { agoText, updateSummaryText, extensionPages, safeArchivePath, summarizeManifest, webStoreCrxUrl, webStoreId } from '../../src/shared/extensions';
 import { partitionForSpace, partitionForTab, isKitePartition, orphanPartitions, DEFAULT_PARTITION } from '../../src/shared/profiles';
 import { createInitialState } from '../../src/shared/defaults';
 import { createSpace, updateSpace } from '../../src/shared/spaces';
@@ -64,20 +63,6 @@ describe('reading an extension', () => {
 });
 
 describe('extension packages', () => {
-  const zip = zipSync({ 'manifest.json': strToU8('{}') });
-  it('finds the zip inside a .crx (version 3 and 2) and accepts a plain zip', () => {
-    expect(crxZipOffset(zip)).toBe(0);
-    const header = new Uint8Array(20);
-    const crx3 = new Uint8Array([0x43, 0x72, 0x32, 0x34, 3, 0, 0, 0, 20, 0, 0, 0, ...header, ...zip]);
-    expect(crxZipOffset(crx3)).toBe(32);
-    const crx2 = new Uint8Array([0x43, 0x72, 0x32, 0x34, 2, 0, 0, 0, 4, 0, 0, 0, 6, 0, 0, 0, ...new Uint8Array(10), ...zip]);
-    expect(crxZipOffset(crx2)).toBe(26);
-  });
-  it('refuses damaged or unrelated files', () => {
-    expect(() => crxZipOffset(new Uint8Array(4))).toThrow(/small/);
-    expect(() => crxZipOffset(new Uint8Array(64).fill(7))).toThrow(/isn’t a Chrome extension/);
-    expect(() => crxZipOffset(new Uint8Array([0x43, 0x72, 0x32, 0x34, 3, 0, 0, 0, 255, 255, 0, 0, ...new Uint8Array(20)]))).toThrow(/damaged/);
-  });
   it('never unpacks outside its folder', () => {
     expect(safeArchivePath('js/app.js')).toBe('js/app.js');
     expect(safeArchivePath('./a/./b.css')).toBe('a/b.css');

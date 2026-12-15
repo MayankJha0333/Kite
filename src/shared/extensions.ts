@@ -202,13 +202,13 @@ export function webStoreId(input: string): string {
 /** Where Chrome itself downloads an extension package from. */
 export function webStoreCrxUrl(id: string, chromeVersion: string): string {
   const x = encodeURIComponent(`id=${id}&installsource=ondemand&uc`);
-  return `https://clients2.google.com/service/update2/crx?response=redirect&acceptformat=crx2,crx3&prodversion=${encodeURIComponent(chromeVersion)}&x=${x}`;
+  return `https://clients2.google.com/service/update2/crx?response=redirect&acceptformat=crx3&prodversion=${encodeURIComponent(chromeVersion)}&x=${x}`;
 }
 
 /** Google's address for asking whether a store extension has a newer version than `version`. */
 export function webStoreUpdateCheckUrl(id: string, version: string, chromeVersion: string): string {
   const x = encodeURIComponent(`id=${id}&v=${version}&uc`);
-  return `https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx2,crx3&prodversion=${encodeURIComponent(chromeVersion)}&x=${x}`;
+  return `https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=${encodeURIComponent(chromeVersion)}&x=${x}`;
 }
 
 /** Hosts Google serves extension downloads from. An update from anywhere else is ignored. */
@@ -254,21 +254,6 @@ export function newAsks(current: ExtensionSummary, next: ExtensionSummary): { ac
     access: next.access.filter((a) => !current.access.includes(a)),
     sites: allSites ? [] : next.sites.filter((x) => !current.sites.includes(x)),
   };
-}
-
-/**
- * A .crx file is a zip with a signed header in front. Returns where the zip
- * starts (0 for a plain zip). Throws if the file is neither.
- */
-export function crxZipOffset(buf: Uint8Array): number {
-  const u32 = (o: number) => (buf[o] | (buf[o + 1] << 8) | (buf[o + 2] << 16) | (buf[o + 3] << 24)) >>> 0;
-  if (buf.length < 16) throw new Error('This file is too small to be an extension.');
-  if (buf[0] === 0x50 && buf[1] === 0x4b) return 0; // "PK": a plain zip
-  if (!(buf[0] === 0x43 && buf[1] === 0x72 && buf[2] === 0x32 && buf[3] === 0x34)) throw new Error('This file isn’t a Chrome extension (.crx or .zip).');
-  const version = u32(4);
-  const off = version === 2 ? 16 + u32(8) + u32(12) : version === 3 ? 12 + u32(8) : -1;
-  if (off < 0 || off >= buf.length || buf[off] !== 0x50 || buf[off + 1] !== 0x4b) throw new Error('This extension file is damaged.');
-  return off;
 }
 
 /** A path from inside an archive, made safe to write under a folder ('' = skip it). */

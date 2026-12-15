@@ -1,4 +1,6 @@
 import { expect, test, type ElectronApplication } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { launch } from './harness';
 
 const DEFAULT_IDS = Object.values({
@@ -22,10 +24,11 @@ const IDS = wanted === '1' ? DEFAULT_IDS : wanted.split(',').filter(Boolean);
 const BROKEN = /Uncaught TypeError|is not a function|Cannot read properties of (undefined|null)/;
 
 let app: ElectronApplication;
+let userData = '';
 test.skip(!IDS.length, 'set KITE_STORE_SMOKE to install extensions from the Chrome Web Store');
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async () => {
-  ({ app } = await launch(undefined, [], { KITE_TEST_QUIET: '1' }));
+  ({ app, userData } = await launch(undefined, [], { KITE_TEST_QUIET: '1' }));
   await app.evaluate(({ session }) => {
     const g = globalThis as any;
     g.__workerErrors = [];
@@ -70,3 +73,16 @@ for (const storeId of IDS)
     expect(workerErrors.filter((m) => BROKEN.test(m)), preview.name).toEqual([]);
     await main('await t.extensions().remove(arg)', ext.id);
   });
+
+test('an older store extension updates to the store’s current version', async () => {
+  test.setTimeout(120_000);
+  const preview = await main<{ token: string; version: string }>('return t.extensions().previewStore(arg)', IDS[0]);
+  await main('await t.extensions().confirm(arg)', preview.token);
+  const manifest = join(userData, 'extensions', IDS[0], 'manifest.json');
+  writeFileSync(manifest, JSON.stringify({ ...JSON.parse(readFileSync(manifest, 'utf8')), version: '0.0.1' }));
+  expect(await main('return t.extensions().checkUpdates()')).toEqual({ updated: 1, waiting: 0, failed: 0 });
+  expect(JSON.parse(readFileSync(manifest, 'utf8')).version).toBe(preview.version);
+  const [ext] = await main<{ error?: string }[]>('return t.extensions().list()');
+  expect(ext.error).toBeUndefined();
+  await main('await t.extensions().remove(arg)', IDS[0]);
+});

@@ -26,6 +26,8 @@ await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/
 await build({ ...common, entryPoints: ['src/main/preload.ts'], outfile: 'dist/main/preload.cjs' });
 // Shields: builds filter engines off the main thread.
 await build({ ...common, entryPoints: ['src/main/shieldsWorker.ts'], outfile: 'dist/main/shieldsWorker.cjs' });
+// Extensions: checks and unpacks a package in a process of its own.
+await build({ ...common, entryPoints: ['src/main/unpackWorker.ts'], outfile: 'dist/main/unpackWorker.cjs' });
 // Shields: runs in every web page frame at document start (sandboxed: Electron's modules only).
 await build({ ...common, entryPoints: ['src/main/pagePreload.ts'], outfile: 'dist/main/pagePreload.cjs', platform: 'browser', target: 'chrome156' });
 // Extensions: fills in the Chrome APIs Electron leaves out, in their pages and service workers.

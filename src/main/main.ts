@@ -336,6 +336,7 @@ function setupFeatures() {
     'runtime.requestUpdateCheck': { run: ({ eid }) => extensions.updateStatus(eid) },
   });
   extensions = createExtensions({
+    unpackerFile: join(__dirname, 'unpackWorker.cjs'),
     dir,
     isMac,
     kiteShortcuts: () => [...Object.values({ ...DEFAULT_SHORTCUTS, ...shortcuts }), ...Object.keys(reservedShortcuts(isMac))],

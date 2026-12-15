@@ -2,17 +2,19 @@
 // show what they ask for, load them into every cookie jar, turn on/off, remove.
 //
 
-import { BrowserWindow, net, type Session } from 'electron';
-import { createHash, randomBytes } from 'node:crypto';
-import { crxPublicKey } from './crxKey';
+import { BrowserWindow, net, utilityProcess, type Session } from 'electron';
+import { randomBytes } from 'node:crypto';
+import type { StoreCheck } from './crx';
+import type { UnpackJob, UnpackResult } from './unpackWorker';
 import { installChromeShims } from '../shared/extensionShims';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
-import { unzipSync } from 'fflate';
+import { constants, cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFile, rm } from 'node:fs/promises';
+import { join, resolve, sep } from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { assignShortcuts, manifestCommands, sameKeys, shortcutText, type ManifestCommand } from '../shared/extensionCommands';
 import { matchesShortcut, parseShortcut, type KeyLike } from '../shared/shortcuts';
 import {
-  crxZipOffset,
   extensionUrlOwner,
   extensionPages,
   iconMimeType,
@@ -30,13 +32,13 @@ import {
   type UpdateSummary,
 } from '../shared/extensions';
 
-/** Ad blockers ship their filter lists: AdBlock is 81 MB packed and 358 MB unpacked. */
-const MAX_PACKED = 512 * 1024 * 1024;
+/** The most the Chrome Web Store accepts. */
+const MAX_PACKED = 2 * 1024 ** 3;
 /** Kite's own files inside an extension (Electron refuses folders that start with "_"). */
 const COMPAT_DIR = 'kite-compat';
 /** Kite's start-up file for an extension's background worker, placed beside the extension's own. */
 const WRAPPER = 'kite-background.js';
-const MAX_UNPACKED = 1024 * 1024 * 1024;
+/** For a folder: a wrong one (a home folder, say) would be copied whole. */
 const MAX_FILES = 8000;
 
 interface Saved {
@@ -53,10 +55,13 @@ interface Saved {
 /** Icons bigger than this aren't worth sending to the UI on every list. */
 const MAX_ICON = 256 * 1024;
 const UPDATE_CHECK_TIMEOUT = 15_000;
-const UPDATE_DOWNLOAD_TIMEOUT = 120_000;
+/** A package download ends when nothing arrives for this long, however big it is. */
+const DOWNLOAD_STALL_TIMEOUT = 60_000;
 
 export interface ExtensionDeps {
   dir: string;
+  /** Where the unpacker's script is (dist/main/unpackWorker.cjs). */
+  unpackerFile: string;
   isMac: boolean;
   kiteShortcuts(): string[];
   sessions(): Session[];
@@ -114,6 +119,8 @@ export function createExtensions(deps: ExtensionDeps) {
   const busy = new Set<string>();
 
   const pathOf = (id: string) => join(root, id);
+  /** Retries: for a moment after an extension loads, Chromium is still writing its block rules' index into the folder. */
+  const removeFiles = (id: string) => rm(pathOf(id), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   const save = () => writeFileSync(stateFile, JSON.stringify(saved));
 
   function readManifest(dir: string) {
@@ -274,12 +281,12 @@ export function createExtensions(deps: ExtensionDeps) {
     }
   }
 
-  function stage(source: ExtensionInfo['source'], fill: (dir: string) => void, storeId?: string): ExtensionPreview {
+  async function stage(source: ExtensionInfo['source'], fill: (dir: string) => void | Promise<void>, storeId?: string): Promise<ExtensionPreview> {
     const token = randomBytes(12).toString('hex');
     const dir = join(staging, token);
     mkdirSync(dir, { recursive: true });
     try {
-      fill(dir);
+      await fill(dir);
       if (!existsSync(join(dir, 'manifest.json'))) throw new Error('This isn’t a Chrome extension (no manifest.json at the top).');
       prepareBackground(dir);
       const { summary } = readManifest(dir);
@@ -291,43 +298,51 @@ export function createExtensions(deps: ExtensionDeps) {
     }
   }
 
-  function unpack(buf: Uint8Array, dir: string) {
-    if (buf.length > MAX_PACKED) throw new Error('This extension file is too large.');
-    let count = 0;
-    let total = 0;
-    // Checked from the sizes the archive lists, before anything is inflated into memory.
-    const files = unzipSync(buf.subarray(crxZipOffset(buf)), {
-      filter: (f) => {
-        if (++count > MAX_FILES) throw new Error('This extension has too many files.');
-        if ((total += f.originalSize) > MAX_UNPACKED) throw new Error('This extension is too large when unpacked.');
-        return true;
-      },
-    });
-    for (const name of Object.keys(files)) {
-      if (name.endsWith('/')) continue;
-      const rel = safeArchivePath(name);
-      if (!rel) continue;
-      const dest = resolve(dir, rel);
-      if (!dest.startsWith(resolve(dir) + sep)) continue; // never write outside the folder
-      mkdirSync(dirname(dest), { recursive: true });
-      writeFileSync(dest, files[name]);
+  /** Checks and unpacks a package in a process of its own (unpackWorker.ts). Returns the key it is signed with. */
+  async function unpack(job: UnpackJob): Promise<Uint8Array | undefined> {
+    const child = utilityProcess.fork(deps.unpackerFile, [], { serviceName: 'Kite Extension Unpacker', stdio: 'ignore' });
+    try {
+      const result = await new Promise<UnpackResult>((ok) => {
+        child.once('message', ok);
+        child.on('error', (type, location) => deps.log(`extensions: the unpacker failed: ${type} at ${location}`));
+        child.once('exit', (code) => ok({ error: 'This extension couldn’t be unpacked.', detail: `the unpacker stopped with code ${code}` }));
+        child.postMessage(job);
+      });
+      if (!('error' in result)) return result.publicKey;
+      deps.log(`extensions: refused a package: ${result.detail}`);
+      throw new Error(result.error);
+    } finally {
+      child.kill();
     }
   }
 
-  const previewFile = (path: string) => stage('file', (dir) => unpack(readFileSync(path), dir));
-
-  /** A store package: unpacked with its public key written in, so the extension gets the same id as in Chrome. */
-  function unpackFromStore(buf: Uint8Array, dir: string, storeId: string) {
-    unpack(buf, dir);
-    const key = crxPublicKey(buf, storeId);
-    if (!key) return;
-    const file = join(dir, 'manifest.json');
-    const manifest = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
-    manifest.key = Buffer.from(key).toString('base64');
-    writeFileSync(file, JSON.stringify(manifest, null, 2));
+  /** Puts a package beside the staging folder with `get`, unpacks it into the folder, and drops the package. */
+  async function fillFromPackage(dir: string, get: (file: string) => Promise<void>, store?: StoreCheck) {
+    const file = `${dir}.crx`;
+    try {
+      await get(file);
+      const key = await unpack({ file, dir, store });
+      const manifestFile = join(dir, 'manifest.json');
+      // The store's key goes into the manifest, so the extension gets the same id as in Chrome.
+      if (!store || !key || !existsSync(manifestFile)) return;
+      const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as Record<string, unknown>;
+      manifest.key = Buffer.from(key).toString('base64');
+      writeFileSync(manifestFile, JSON.stringify(manifest, null, 2));
+    } finally {
+      rmSync(file, { force: true });
+    }
   }
 
-  function previewFolder(path: string) {
+  const previewFile = (path: string) =>
+    stage('file', (dir) =>
+      fillFromPackage(dir, async (file) => {
+        if (statSync(path).size > MAX_PACKED) throw new Error('This extension file is too large.');
+        // A copy, so the file can't change between being checked and being unpacked.
+        await copyFile(path, file, constants.COPYFILE_FICLONE);
+      }),
+    );
+
+  async function previewFolder(path: string) {
     if (!existsSync(join(path, 'manifest.json'))) throw new Error('That folder has no manifest.json, so it isn’t an unpacked extension.');
     let count = 0;
     return stage('folder', (dir) =>
@@ -347,11 +362,12 @@ export function createExtensions(deps: ExtensionDeps) {
   async function previewStore(input: string): Promise<ExtensionPreview> {
     const id = webStoreId(input);
     if (!id) throw new Error('Paste a Chrome Web Store link or an extension id.');
-    const res = await net.fetch(webStoreCrxUrl(id, process.versions.chrome), { cache: 'no-store' });
-    if (res.status === 204 || res.status === 404) throw new Error('The Chrome Web Store has no extension with that id (or it isn’t offered for this browser version).');
-    if (!res.ok) throw new Error(`The Chrome Web Store answered ${res.status}.`);
-    const buf = new Uint8Array(await res.arrayBuffer());
-    return stage('store', (dir) => unpackFromStore(buf, dir, id), id);
+    const get = async (file: string) => {
+      const status = await downloadPackage(webStoreCrxUrl(id, process.versions.chrome), file);
+      if (status === 204 || status === 404) throw new Error('The Chrome Web Store has no extension with that id (or it isn’t offered for this browser version).');
+      if (status !== 200) throw new Error(`The Chrome Web Store answered ${status}.`);
+    };
+    return stage('store', (dir) => fillFromPackage(dir, get, { id }), id);
   }
 
   function cancel(token: string) {
@@ -405,7 +421,7 @@ export function createExtensions(deps: ExtensionDeps) {
       if (!loadedEverywhere(id)) {
         const why = errors.get(id);
         for (const ses of deps.sessions()) unloadFrom(ses, id);
-        rmSync(pathOf(id), { recursive: true, force: true });
+        await removeFiles(id);
         renameSync(old, pathOf(id));
         errors.delete(id);
         if (s?.enabled) for (const ses of deps.sessions()) await loadInto(ses, id);
@@ -426,16 +442,40 @@ export function createExtensions(deps: ExtensionDeps) {
     rmSync(w.dir, { recursive: true, force: true });
   }
 
-  /** Downloads a whole answer, giving up after `ms` or past the size an extension may have. */
+  /** Downloads a whole (small) answer, giving up after `ms`. */
   async function download(url: string, ms: number): Promise<Uint8Array> {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), ms);
     try {
       const res = await net.fetch(url, { cache: 'no-store', signal: stop.signal });
       if (!res.ok) throw new Error(`the store answered ${res.status}`);
-      const buf = new Uint8Array(await res.arrayBuffer());
-      if (buf.length > MAX_PACKED) throw new Error('the download is too large');
-      return buf;
+      return new Uint8Array(await res.arrayBuffer());
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Downloads a package straight to `file` and returns the answer's status; only a 200 writes anything. */
+  async function downloadPackage(url: string, file: string): Promise<number> {
+    const stop = new AbortController();
+    const stalled = () => stop.abort(new Error('The download stopped. Check your connection and try again.'));
+    let timer = setTimeout(stalled, DOWNLOAD_STALL_TIMEOUT);
+    let size = 0;
+    const meter = new Transform({
+      transform(chunk: Uint8Array, _encoding, next) {
+        clearTimeout(timer);
+        timer = setTimeout(stalled, DOWNLOAD_STALL_TIMEOUT);
+        size += chunk.length;
+        next(size > MAX_PACKED ? new Error('This extension file is too large.') : null, chunk);
+      },
+    });
+    try {
+      const res = await net.fetch(url, { cache: 'no-store', signal: stop.signal });
+      if (res.status !== 200 || !res.body) return res.status;
+      await pipeline(Readable.fromWeb(res.body as import('node:stream/web').ReadableStream), meter, createWriteStream(file), { signal: stop.signal });
+      return 200;
+    } catch (err) {
+      throw stop.signal.aborted ? stop.signal.reason : err;
     } finally {
       clearTimeout(timer);
     }
@@ -450,10 +490,13 @@ export function createExtensions(deps: ExtensionDeps) {
     if (!check) throw new Error('the store’s answer couldn’t be read');
     if (check.status === 'noupdate' || !isNewerVersion(check.version, current.version)) return 'current';
     if (waiting.get(s.id)?.update.version === check.version) return 'waiting';
-    const buf = await download(check.codebase, UPDATE_DOWNLOAD_TIMEOUT);
-    if (createHash('sha256').update(buf).digest('hex') !== check.sha256) throw new Error('the download doesn’t match the store’s checksum');
-    const storeId = s.storeId;
-    const preview = stage('store', (dir) => unpackFromStore(buf, dir, storeId), storeId);
+    const { codebase, sha256 } = check;
+    const get = async (file: string) => {
+      const status = await downloadPackage(codebase, file);
+      if (status !== 200) throw new Error(`the store answered ${status}`);
+    };
+    const store = { id: s.storeId, sha256 };
+    const preview = await stage('store', (dir) => fillFromPackage(dir, get, store), store.id);
     const staged = pending.get(preview.token)!;
     pending.delete(preview.token);
     if (preview.version !== check.version) {
@@ -533,7 +576,7 @@ export function createExtensions(deps: ExtensionDeps) {
     engineIds.delete(id);
     errors.delete(id);
     save();
-    rmSync(pathOf(id), { recursive: true, force: true });
+    await removeFiles(id);
     // Its saved data goes too.
     if (eid) for (const ses of deps.sessions()) await ses.clearStorageData({ origin: `chrome-extension://${eid}` }).catch(() => undefined);
     if (eid) deps.removed?.(eid);

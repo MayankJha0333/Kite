@@ -510,7 +510,7 @@ test('extensions: install from a folder and a zip, run on pages in every Space, 
   expect(existsSync(join(userData, 'escape.js'))).toBe(false);
   const bad = join(src, 'bad.zip');
   writeFileSync(bad, zipSync({ 'readme.txt': strToU8('no manifest') }));
-  expect(await main<string>(app, 'try { t.extensions().previewFile(arg); return "ok" } catch (e) { return e.message }', bad)).toContain('manifest.json');
+  expect(await main<string>(app, 'try { await t.extensions().previewFile(arg); return "ok" } catch (e) { return e.message }', bad)).toContain('manifest.json');
 });
 
 test('permissions: “Always Allow” is remembered on disk, listed in Settings, and can be forgotten', async () => {

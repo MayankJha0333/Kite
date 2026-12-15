@@ -11,7 +11,7 @@ const ok = (codebase: string, version = '2026.1127.1828', hash = HASH) =>
 describe("reading Google's update answer", () => {
   it('asks for the right extension and version', () => {
     expect(webStoreUpdateCheckUrl(ID, '1.2.3', '140.0.0.0')).toBe(
-      `https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx2,crx3&prodversion=140.0.0.0&x=id%3D${ID}%26v%3D1.2.3%26uc`,
+      `https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=140.0.0.0&x=id%3D${ID}%26v%3D1.2.3%26uc`,
     );
   });
 
