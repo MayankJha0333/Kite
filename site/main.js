@@ -85,7 +85,13 @@
   const tabHtml = (x, i, cls = '') => `<div class="tab ${i === active ? 'on' : ''} ${cls}" style="--c:${x.c}"><i>${x.t[0]}</i>${x.t}</div>`;
   const drawTabs = () => { tabsEl.innerHTML = tabs.map((x, i) => tabHtml(x, i)).join(''); };
   const pageHtml = (x, cls = '') => `<div class="pg ${cls}" style="--c:${x.c}"><div class="pg-top"><i></i>${x.t}<span><b></b><b></b><b></b></span></div><div class="pg-body"><div class="pg-hero"></div><h4>${x.t}</h4><div class="sk w80"></div><div class="sk w60"></div><div class="pg-cards"><i></i><i></i><i></i></div><div class="sk w40"></div></div></div>`;
-  const drawPages = (list) => { pagesEl.innerHTML = list.map((x) => pageHtml(x)).join(''); addr.textContent = list[0].u; };
+  // The old pages stay underneath until the new one has faded in, so the dark window never shows through.
+  const drawPages = (list) => {
+    const was = document.createElement('div'); was.className = 'was';
+    was.append(...$$(':scope > .pg', pagesEl));
+    pagesEl.innerHTML = list.map((x) => pageHtml(x)).join(''); pagesEl.prepend(was); addr.textContent = list[0].u;
+    pagesEl.lastElementChild.addEventListener('animationend', () => was.remove(), { once: true });
+  };
   function setSpace(id) {
     win.dataset.space = id;
     $('#space-name').innerHTML = `<em>●</em> ${SP[id].name}`;
