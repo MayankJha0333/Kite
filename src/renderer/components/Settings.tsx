@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, RotateCcw, Upload, Download, AlertTriangle, ShieldCheck, Trash2, ChevronRight, Palette, Settings2, SlidersHorizontal } from 'lucide-react';
+import { Keyboard, RotateCcw, Upload, Download, AlertTriangle, ShieldCheck, Trash2, ChevronRight, Palette, Settings2, SlidersHorizontal, Search, Link, AppWindow, Eye, AudioWaveform, RefreshCw, LayoutTemplate, Lock, KeyRound, Database, Puzzle, Package, Info, Globe, Layers, Command } from 'lucide-react';
 import type { AppInfo, SitePermission } from '@shared/ipc';
 import type { UpdateInfo } from '@shared/updates';
-import { AdBlockPage } from './AdBlock';
+import { AdBlockPage, type AdBlockPart } from './AdBlock';
 import { ClaudeSection } from './ClaudeSettings';
 import { ARCHIVE_CHOICES, SEARCH_ENGINES, SHORTCUT_LABELS, DEFAULT_SHORTCUTS, createInitialState } from '@shared/defaults';
 import { clearHistory, exportBackup, readBackup, resetAppearance, resetShortcuts, setShortcut, shortcutConflict, updateSettings, reservedShortcuts, LIMITS, type BackupInfo } from '@shared/settings';
@@ -13,7 +13,7 @@ import { activeSpace } from '@shared/tree';
 import { displayUrl } from '@shared/url';
 import { act, getS, setUi, toast, useKite } from '../store';
 import { bridge, isMac } from '../platform';
-import { Page, Segmented, Group, Row, SwitchRow, SearchField, Slider } from './Sheet';
+import { Page, Segmented, Group, Row, SwitchRow, SearchField, Slider, Badge } from './Sheet';
 import { KiteLogo } from './KiteLogo';
 import { ThemeControls } from './ThemeEditor';
 import { sleepOtherTabs, switchSpaceCmd, undoable } from '../commands';
@@ -48,16 +48,43 @@ const SECTIONS: SectionDef[] = [
 ];
 
 /**
- * Settings is laid out like a Mac settings window: a row of tabs across the top, each one
- * page of groups in a single centered column. Everyday things first, rare and risky last.
+ * Settings is a board of cards: a strip of tabs across the top, and under it each group on
+ * its own card, set out by BOARD. Everyday things first, rare and risky last. Every colour
+ * comes from the Space's look (theme.ts), so the page follows the Space, its accent and
+ * light or dark.
  */
-const TABS: { id: Tab; label: string; icon: React.ReactNode; sections: Section[] }[] = [
-  { id: 'general', label: 'General', icon: <Settings2 size={16} />, sections: ['search', 'links', 'tabs', 'motion', 'updates'] },
-  { id: 'appearance', label: 'Appearance', icon: <Palette size={16} />, sections: ['spaces', 'layout'] },
-  { id: 'privacy', label: 'Privacy', icon: <ShieldCheck size={16} />, sections: ['adblock', 'security'] },
-  { id: 'shortcuts', label: 'Shortcuts', icon: <Keyboard size={16} />, sections: ['keys'] },
-  { id: 'advanced', label: 'Advanced', icon: <SlidersHorizontal size={16} />, sections: ['claude', 'extensions', 'data', 'about'] },
+const TABS: { id: Tab; label: string; blurb: string; icon: React.ReactNode; sections: Section[] }[] = [
+  { id: 'general', label: 'General', blurb: 'Search, tabs, motion and updates.', icon: <Settings2 size={16} />, sections: ['search', 'links', 'tabs', 'motion', 'updates'] },
+  { id: 'appearance', label: 'Appearance', blurb: 'How each Space looks, and how Kite is laid out.', icon: <Palette size={16} />, sections: ['spaces', 'layout'] },
+  { id: 'privacy', label: 'Privacy', blurb: 'What Kite blocks, and what stays on this computer.', icon: <ShieldCheck size={16} />, sections: ['adblock', 'security'] },
+  { id: 'shortcuts', label: 'Shortcuts', blurb: 'Every shortcut, ready to change.', icon: <Keyboard size={16} />, sections: ['keys'] },
+  { id: 'advanced', label: 'Advanced', blurb: 'Claude, extensions, backups and starting over.', icon: <SlidersHorizontal size={16} />, sections: ['claude', 'extensions', 'data', 'about'] },
 ];
+/**
+ * How each tab sets out its cards. A block is a wide left column and a narrower right one,
+ * each a stack of cards (the last one stretches so the two end together), or one card
+ * across the page. A card is a section, or one part of it ("tabs:peek"). A narrow page
+ * shows every card in one column, block by block, left before right.
+ */
+type Card = `${Section}` | `${Section}:${string}`;
+type Block = { left: Card[]; right: Card[] } | { full: Card };
+const BOARD: Record<Tab, Block[]> = {
+  general: [
+    { left: ['search', 'tabs:tabs'], right: ['links', 'tabs:peek'] },
+    { left: ['motion'], right: ['updates'] },
+  ],
+  appearance: [{ left: ['spaces'], right: ['layout:layout', 'layout:more'] }],
+  privacy: [
+    { left: ['adblock:shields', 'adblock:filters'], right: ['adblock:tracking', 'adblock:exceptions'] },
+    { full: 'adblock:more' },
+    { left: ['security:permissions', 'security:data'], right: ['security:connection', 'security:downloads'] },
+  ],
+  shortcuts: [{ full: 'keys' }],
+  advanced: [{ left: ['claude', 'about'], right: ['data:backup', 'extensions', 'data:reset'] }],
+};
+type BoardBlock = { full: Card[] } | { left: Card[]; right: Card[] };
+const split = (c: Card) => c.split(':') as [Section, string | undefined];
+
 /** Older and looser names for a section, so every link into Settings still lands in the right place. */
 const ALIASES: Record<string, Section> = { shields: 'adblock', routing: 'links', boosts: 'extensions', backup: 'data', colours: 'spaces', colors: 'spaces', background: 'spaces', theme: 'spaces', sound: 'motion', peek: 'tabs', video: 'tabs', update: 'updates', connection: 'security', permissions: 'security' };
 
@@ -90,20 +117,20 @@ export function matchSections(query: string, shortcutText = ''): Section[] {
   }).map((x) => x.id);
 }
 
-const RENDER: Record<Section, (query: string) => React.ReactNode> = {
+const RENDER: Record<Section, (query: string, part?: string) => React.ReactNode> = {
   claude: () => <ClaudeSection />,
   search: () => <SearchEngine />,
   links: () => <Links />,
-  tabs: () => <TabsSection />,
+  tabs: (_, part) => <TabsSection part={part} />,
   motion: () => <MotionSound />,
   updates: () => <Updates />,
   spaces: () => <Look />,
-  layout: () => <Layout />,
-  adblock: () => <AdBlockPage />,
-  security: () => <Security />,
+  layout: (_, part) => <Layout part={part} />,
+  adblock: (_, part) => <AdBlockPage part={part as AdBlockPart | undefined} />,
+  security: (_, part) => <Security part={part} />,
   keys: (q) => <Keys query={q} />,
   extensions: () => <Extensions />,
-  data: () => <Data />,
+  data: (_, part) => <Data part={part} />,
   about: () => <About />,
 };
 
@@ -129,6 +156,11 @@ export function SettingsPanel() {
   const tabs = TABS.filter((t) => t.sections.some((x) => shown.includes(x)));
   const def = TABS.find((t) => t.id === tab)!;
   const sections = def.sections.filter((x) => shown.includes(x));
+  // The board, less the cards of sections that searching has hidden.
+  const keep = (cards: Card[]) => cards.filter((c) => sections.includes(split(c)[0]));
+  const blocks = BOARD[tab]
+    .map((b): BoardBlock => ('full' in b ? { full: keep([b.full]) } : { left: keep(b.left), right: keep(b.right) }))
+    .filter((b) => ('full' in b ? b.full.length : b.left.length + b.right.length));
   const body = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   // How far down each tab was left, for as long as Settings stays open.
@@ -179,6 +211,10 @@ export function SettingsPanel() {
     <Page title="Settings" testId="settings">
       <div className="settings">
         <header className="settings-bar">
+          <span className="settings-brand" aria-hidden="true">
+            <KiteLogo size={16} />
+            Settings
+          </span>
           <div className="settings-tabs" role="tablist" aria-label="Settings" ref={strip}>
             {tabs.map((t, i) => (
               <button key={t.id} role="tab" id={`settings-tab-${t.id}`} aria-selected={tab === t.id} aria-controls="settings-panel" tabIndex={tab === t.id ? 0 : -1} className="settings-tab" data-on={tab === t.id || undefined} data-testid={`settings-${t.id}`} onClick={() => setTab(t.id)} onKeyDown={(e) => onTabKey(e, i)}>
@@ -199,18 +235,78 @@ export function SettingsPanel() {
             </div>
           ) : (
             <div className="settings-body" key={tab} id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${tab}`}>
-              <h1 className="settings-page-title">{def.label}</h1>
+              <header className="settings-head">
+                <div className="settings-head-text">
+                  <h1 className="settings-page-title">{def.label}</h1>
+                  <p className="settings-page-sub">{def.blurb}</p>
+                </div>
+                <TabChips tab={tab} />
+              </header>
               {tab === 'general' && !q && <DefaultBrowserPrompt />}
-              {sections.map((id) => (
-                <section className="settings-section" key={id} data-section={id} aria-label={sectionDef(id).label}>
-                  {RENDER[id](q)}
-                </section>
-              ))}
+              <Board blocks={blocks} query={q} even={tab === 'appearance'} />
             </div>
           )}
         </div>
       </div>
     </Page>
+  );
+}
+
+/**
+ * The cards of one tab. A section's first card carries its name (data-section: links into
+ * Settings and the search land on it); a later part of the same section is only a card.
+ */
+function Board({ blocks, query, even }: { blocks: BoardBlock[]; query: string; even?: boolean }) {
+  const named = new Set<Section>();
+  const card = (c: Card) => {
+    const [id, part] = split(c);
+    const first = !named.has(id);
+    named.add(id);
+    return (
+      <section className="settings-section" key={c} data-section={first ? id : undefined} data-card={c} aria-label={first ? sectionDef(id).label : undefined}>
+        {RENDER[id](query, part)}
+      </section>
+    );
+  };
+  return (
+    <div className="settings-board" data-even={even || undefined}>
+      {blocks.map((b, i) =>
+        'full' in b ? (
+          <div className="settings-block" data-full key={i}>{b.full.map(card)}</div>
+        ) : (
+          <div className="settings-block" key={i} data-single={!b.left.length || !b.right.length || undefined}>
+            {b.left.length > 0 && <div className="settings-stack" data-side="left">{b.left.map(card)}</div>}
+            {b.right.length > 0 && <div className="settings-stack" data-side="right">{b.right.map(card)}</div>}
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** Beside a tab's title: what is true right now, at a glance. A green dot means on or safe. */
+function TabChips({ tab }: { tab: Tab }) {
+  const st = useKite((x) => x.s.settings);
+  const space = useKite((x) => activeSpace(x.s));
+  const changed = Object.keys(DEFAULT_SHORTCUTS).filter((a) => (st.shortcuts[a] ?? '') !== (DEFAULT_SHORTCUTS[a] ?? '')).length;
+  const chips: { text: string; on?: boolean }[] =
+    tab === 'general'
+      ? [{ text: `Kite ${__KITE_VERSION__}` }, { text: st.checkForUpdates ? 'Updates checked daily' : 'Updates not checked', on: st.checkForUpdates }]
+      : tab === 'appearance'
+        ? [{ text: space.name }, { text: STYLES.find((x) => x.id === styleOf(st.uiStyle))?.name ?? '' }]
+        : tab === 'privacy'
+          ? [{ text: st.shields.enabled ? 'Shields on' : 'Shields off', on: st.shields.enabled }, { text: st.httpsOnly ? 'HTTPS-only' : 'HTTPS-only off', on: st.httpsOnly }]
+          : tab === 'shortcuts'
+            ? [{ text: changed ? plural(changed, 'shortcut') + ' changed' : 'All defaults' }]
+            : [{ text: 'Stays on this computer', on: true }];
+  return (
+    <div className="settings-chips" data-testid="settings-chips">
+      {chips.filter((c) => c.text).map((c) => (
+        <Badge key={c.text} on={c.on}>
+          {c.text}
+        </Badge>
+      ))}
+    </div>
   );
 }
 
@@ -229,13 +325,15 @@ function DefaultBrowserPrompt() {
   if (isDefault !== false) return null;
   return (
     <div className="settings-banner" data-testid="settings-default-browser">
-      <KiteLogo size={24} />
+      <span className="settings-banner-logo" aria-hidden="true">
+        <KiteLogo size={22} />
+      </span>
       <span className="settings-banner-text">
         <b>Make Kite your default browser</b>
         <span>Links from Mail, Messages and other apps then open here, in the Space you choose.</span>
       </span>
       {/* aria-disabled, not disabled: while it asks, the button keeps keyboard focus. */}
-      <button className="btn" data-testid="settings-make-default" aria-disabled={asking || undefined} onClick={async () => {
+      <button className="btn primary" data-testid="settings-make-default" aria-disabled={asking || undefined} onClick={async () => {
         if (asking) return;
         // The main process answers once the system has (up to 20 s), so what comes back is the truth.
         setAsking(true);
@@ -292,7 +390,7 @@ function SearchEngine() {
   const [ownEngine, setOwnEngine] = useState(custom);
   const [problem, setProblem] = useState('');
   return (
-    <Group title="Search">
+    <Group title="Search" icon={<Search size={14} />} badge={<Badge>{custom ? 'Your own engine' : SEARCH_ENGINES.find((e) => e.template === st.searchEngine)?.label}</Badge>}>
       <Row title="Search engine" desc="Where the words you type in the address bar are sent.">
         <select
           className="select"
@@ -332,7 +430,13 @@ function SearchEngine() {
 function Links() {
   const routes = useKite((x) => x.s.routes.filter((r) => r.enabled && r.value.trim()).length);
   return (
-    <Group title="Links from other apps" desc="Which Space, or a Little window, opens the links you click in Mail, Slack and other apps.">
+    <Group title="Links from other apps" icon={<Link size={14} />} desc="Which Space, or a Little window, opens the links you click in Mail, Slack and other apps.">
+      {routes > 0 && (
+        <div className="set-stat" aria-hidden="true">
+          <b>{routes.toLocaleString()}</b>
+          <span>{routes === 1 ? 'rule decides' : 'rules decide'} where links open</span>
+        </div>
+      )}
       <LinkRow title="Link routing" desc={routes ? `${plural(routes, 'rule')} ${routes === 1 ? 'decides' : 'decide'} where links open.` : 'Links open in the Space you are in. Add a rule to send some elsewhere.'} testId="settings-open-routing" onOpen={() => setUi({ panel: 'routing', panelArg: undefined, under: 'links' })} />
     </Group>
   );
@@ -340,11 +444,12 @@ function Links() {
 
 const archiveValue = (ms: number | null) => String(ms);
 
-function TabsSection() {
+function TabsSection({ part }: { part?: string }) {
   const st = useKite((x) => x.s.settings);
+  const archive = ARCHIVE_CHOICES.find((c) => c.ms === st.archiveAfterMs);
   return (
     <>
-      <Group title="Tabs" desc="Pinned tabs and Favorites are never archived.">
+      {part !== 'peek' && <Group title="Tabs" icon={<AppWindow size={14} />} badge={archive && <Badge>{archive.ms === null ? 'Never archived' : `Archived after ${archive.label}`}</Badge>} desc="Pinned tabs and Favorites are never archived.">
         <Row title="Archive unused tabs after">
           <select className="select" aria-label="Archive unused tabs after" value={archiveValue(st.archiveAfterMs)} data-testid="set-archive" onChange={(e) => set({ archiveAfterMs: e.target.value === 'null' ? null : Number(e.target.value) })}>
             {ARCHIVE_CHOICES.map((c) => <option key={c.label} value={archiveValue(c.ms)}>{c.label}</option>)}
@@ -360,13 +465,13 @@ function TabsSection() {
         <Row title="Free up memory now" desc="Puts every tab to sleep except the one you are on.">
           <button className="btn" data-testid="set-sleep-now" onClick={(e) => { e.preventDefault(); sleepOtherTabs(); }}>Sleep other tabs</button>
         </Row>
-      </Group>
-      <Group title="Peek and video">
+      </Group>}
+      {part !== 'tabs' && <Group title="Peek and video" icon={<Eye size={14} />}>
         <SwitchRow title="Peek from pinned tabs" desc="A link from a pinned tab to another site opens as a quick look over the page." checked={st.peekOnExternalLinksFromPinned} onChange={(v) => set({ peekOnExternalLinksFromPinned: v })} testId="set-peek-pinned" />
         <SwitchRow title="Shift-click to Peek" desc="Hold Shift and click any link to look at it without leaving the page." checked={st.peekOnShiftClick} onChange={(v) => set({ peekOnShiftClick: v })} testId="set-peek-shift" />
         <SwitchRow title="Pop out a playing video" desc="When you switch tabs, the video keeps playing in a small window you can move anywhere." checked={st.autoPip} onChange={(v) => set({ autoPip: v })} testId="set-autopip" />
         <SwitchRow title="Also when you switch apps" checked={st.autoPip && st.autoPipOnAppSwitch} onChange={(v) => set({ autoPipOnAppSwitch: v })} testId="set-autopip-app" off={!st.autoPip} sub />
-      </Group>
+      </Group>}
     </>
   );
 }
@@ -376,7 +481,7 @@ const speedName = (v: number) => (v === 1 ? 'Normal' : `${v.toFixed(2).replace(/
 function MotionSound() {
   const st = useKite((x) => x.s.settings);
   return (
-    <Group title="Motion and sound">
+    <Group title="Motion and sound" icon={<AudioWaveform size={14} />} badge={<Badge>{st.reduceMotion ? 'Reduced motion' : FEELS.find((f) => f.id === feelOf(st.motionFeel))?.name}{st.sounds ? ' · sounds on' : ''}</Badge>}>
       <SwitchRow title="Reduce motion" desc="Things fade instead of sliding. Kite also follows your Mac’s Reduce Motion setting." checked={st.reduceMotion} onChange={(v) => set({ reduceMotion: v })} testId="set-motion" />
       <Row title="Feel" desc="How sheets, panels and the sidebar move." off={st.reduceMotion}>
         <Segmented testId="set-feel" label="Feel" value={feelOf(st.motionFeel)} onChange={(v) => set({ motionFeel: v })} options={FEELS.map((f) => ({ value: f.id, label: f.name }))} />
@@ -407,7 +512,7 @@ function Updates() {
     setBusy(false);
   };
   return (
-    <Group title="Updates">
+    <Group title="Updates" icon={<RefreshCw size={14} />} badge={<Badge on={on}>{on ? 'Checks daily' : 'Off'}</Badge>}>
       <SwitchRow title="Check for updates automatically" desc="Asks github.com once a day whether a newer Kite exists. Updating downloads it through update.electronjs.org. Nothing about you or your browsing is sent." checked={on} onChange={(v) => set({ checkForUpdates: v })} testId="set-updates" />
       <Row title={`Kite ${version}`}>
         <span className="set-status" role="status" data-testid="update-status">
@@ -428,14 +533,16 @@ function Updates() {
 // ---- Appearance ---------------------------------------------------------------------
 
 /** Says who a group changes: just this Space, or every Space. */
-const Scope = ({ id, children }: { id: Section; children: string }) => <span className="set-scope" data-testid={`settings-scope-${id}`}>{children}</span>;
+const Scope = ({ id, children }: { id: Section; children: string }) => <span className="set-scope set-badge" data-tone="accent" data-testid={`settings-scope-${id}`}>{children}</span>;
 
 function Look() {
   const spaces = useKite((x) => x.s.spaces);
   const space = useKite((x) => activeSpace(x.s));
   return (
     <Group
-      title={<>Look <Scope id="spaces">This Space</Scope></>}
+      title="Look"
+      icon={<Palette size={14} />}
+      badge={<Scope id="spaces">This Space</Scope>}
       desc={<>How “{space.name}” paints the window. Its name, icon and logins are in <button className="link" data-testid="set-space-edit" onClick={() => setUi({ panel: 'space', panelArg: space.id })}>Edit Space…</button></>}
     >
       {spaces.length > 1 && (
@@ -450,11 +557,11 @@ function Look() {
   );
 }
 
-function Layout() {
+function Layout({ part }: { part?: string }) {
   const st = useKite((x) => x.s.settings);
   return (
     <>
-      <Group title={<>Layout <Scope id="layout">All Spaces</Scope></>}>
+      {part !== 'more' && <Group title="Layout" icon={<LayoutTemplate size={14} />} badge={<Scope id="layout">All Spaces</Scope>}>
         <Row title="Style" desc="Studio is calm, raised paper. Halo is deeper and rounder, with a soft glow.">
           <Segmented testId="set-style" label="Style" value={styleOf(st.uiStyle)} onChange={(v) => set({ uiStyle: v })} options={STYLES.map((x) => ({ value: x.id, label: x.name }))} />
         </Row>
@@ -478,33 +585,92 @@ function Layout() {
             <RotateCcw size={14} /> Reset
           </button>
         </Row>
-      </Group>
-      <details className="disclosure set-more">
-        <summary data-testid="layout-more">More layout options</summary>
+      </Group>}
+      {part !== 'layout' && <details className="disclosure set-more">
+        <summary data-testid="layout-more"><SlidersHorizontal size={14} className="set-more-icon" aria-hidden="true" />More layout options</summary>
         <Group>
           <SliderRow k="sidebarWidth" label="Sidebar width" shown={(v) => `${v} px`} testId="set-width" />
           <SliderRow k="favoritesColumns" label="Favorites per row" shown={(v) => String(v)} testId="set-favcols" />
           <SwitchRow title="Address bar in the sidebar" checked={st.showUrlBar} onChange={(v) => set({ showUrlBar: v })} testId="set-urlbar" />
           <SwitchRow title="Close buttons on hover" desc="Otherwise only the selected tab shows one." checked={st.showTabCloseOnHover} onChange={(v) => set({ showTabCloseOnHover: v })} testId="set-closehover" />
         </Group>
-      </details>
+      </details>}
     </>
   );
 }
 
 // ---- Privacy (under Shields) --------------------------------------------------------
 
-function Security() {
+function Security({ part }: { part?: string }) {
+  return (
+    <>
+      {(!part || part === 'connection') && <Connection />}
+      {(!part || part === 'downloads') && <DownloadsGroup />}
+      {(!part || part === 'permissions') && <Permissions />}
+      {(!part || part === 'data') && <BrowsingData />}
+    </>
+  );
+}
+
+function Connection() {
   const st = useKite((x) => x.s.settings);
-  const historyCount = useKite((x) => x.s.history.length);
+  return (
+    <Group title="Connection" icon={<Lock size={14} />} badge={<Badge on={st.httpsOnly}>{st.httpsOnly ? 'Secure' : 'HTTPS-only off'}</Badge>}>
+      <SwitchRow title="HTTPS-only" desc="Opens the secure version of a site whenever it has one." checked={st.httpsOnly} onChange={(v) => set({ httpsOnly: v })} testId="set-https" />
+      <SwitchRow title="Ask sites not to sell or share my data" desc="Sends the Global Privacy Control and Do Not Track signals with every page." checked={st.sendGpc} onChange={(v) => set({ sendGpc: v })} testId="set-gpc" />
+    </Group>
+  );
+}
+
+function DownloadsGroup() {
+  const st = useKite((x) => x.s.settings);
+  return (
+    <Group title="Downloads" icon={<Download size={14} />} desc="Kite always asks before keeping a file that can run programs, such as apps, installers and scripts.">
+      <SwitchRow title="Ask where to save each file" checked={st.askWhereToSave} onChange={(v) => set({ askWhereToSave: v })} testId="set-ask-save" label="Ask where to save" />
+      <Row title="Faster downloads" desc="Large files come down over several connections at once. Paused ones carry on after Kite restarts.">
+        <select className="select" aria-label="Connections per download" data-testid="set-download-connections" value={st.downloadConnections} onChange={(e) => set({ downloadConnections: Number(e.target.value) })}>
+          <option value={1}>Off</option>
+          <option value={4}>4 connections</option>
+          <option value={8}>8 connections</option>
+          <option value={16}>16 connections</option>
+        </select>
+      </Row>
+    </Group>
+  );
+}
+
+function Permissions() {
   const [perms, setPerms] = useState<SitePermission[]>([]);
-  const [what, setWhat] = useState({ cookies: true, cache: true, storage: true });
-  const [confirm, setConfirm] = useState(false);
-  const [clearing, setClearing] = useState(false);
   useEffect(() => {
     void bridge.permissions().then(setPerms);
     return bridge.onPermissions(setPerms);
   }, []);
+  return (
+    <Group title="Site permissions" icon={<KeyRound size={14} />} badge={perms.length ? <Badge>{plural(perms.length, 'answer')}</Badge> : undefined} desc="Sites must ask before using your camera, microphone, location or notifications. These are the answers you chose to remember.">
+      <div className="perm-list" data-testid="perm-list">
+        {perms.length === 0 && <p className="muted set-empty">Nothing remembered yet.</p>}
+        {perms.map((p) => (
+          <div className="perm-row" key={`${p.site}|${p.permission}`} data-allowed={p.allowed || undefined}>
+            <b title={p.site}>{displayUrl(p.site)}</b>
+            <span title={`${p.allowed ? 'may' : 'may not'} ${p.label}`}>{p.allowed ? 'may' : 'may not'} {p.label}</span>
+            <button className="icon-btn small" aria-label={`Forget the answer for ${p.site}`} title="Forget (the site will ask again)" onClick={() => bridge.forgetPermission(p.site, p.permission)}><Trash2 size={14} /></button>
+          </div>
+        ))}
+      </div>
+      {perms.length > 0 && (
+        <Row title="Forget every answer" desc="Every site asks again.">
+          <button className="btn" data-testid="perm-forget-all" onClick={() => bridge.forgetPermission()}>Forget all</button>
+        </Row>
+      )}
+    </Group>
+  );
+}
+
+function BrowsingData() {
+  const historyCount = useKite((x) => x.s.history.length);
+  const [what, setWhat] = useState({ cookies: true, cache: true, storage: true });
+  const [confirm, setConfirm] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const tick = (key: keyof typeof what, title: string, desc: string) => (
     <label className="set-row set-check">
       <input type="checkbox" className="checkbox" checked={what[key]} data-testid={`clear-${key}`} onChange={(e) => setWhat({ ...what, [key]: e.target.checked })} />
@@ -515,70 +681,33 @@ function Security() {
     </label>
   );
   return (
-    <>
-      <Group title="Connection">
-        <SwitchRow title="HTTPS-only" desc="Opens the secure version of a site whenever it has one." checked={st.httpsOnly} onChange={(v) => set({ httpsOnly: v })} testId="set-https" />
-        <SwitchRow title="Ask sites not to sell or share my data" desc="Sends the Global Privacy Control and Do Not Track signals with every page." checked={st.sendGpc} onChange={(v) => set({ sendGpc: v })} testId="set-gpc" />
-      </Group>
-
-      <Group title="Downloads" desc="Kite always asks before keeping a file that can run programs, such as apps, installers and scripts.">
-        <SwitchRow title="Ask where to save each file" checked={st.askWhereToSave} onChange={(v) => set({ askWhereToSave: v })} testId="set-ask-save" label="Ask where to save" />
-        <Row title="Faster downloads" desc="Large files come down over several connections at once. Paused ones carry on after Kite restarts.">
-          <select className="select" aria-label="Connections per download" data-testid="set-download-connections" value={st.downloadConnections} onChange={(e) => set({ downloadConnections: Number(e.target.value) })}>
-            <option value={1}>Off</option>
-            <option value={4}>4 connections</option>
-            <option value={8}>8 connections</option>
-            <option value={16}>16 connections</option>
-          </select>
-        </Row>
-      </Group>
-
-      <Group title="Site permissions" desc="Sites must ask before using your camera, microphone, location or notifications. These are the answers you chose to remember.">
-        <div className="perm-list" data-testid="perm-list">
-          {perms.length === 0 && <p className="muted set-empty">Nothing remembered yet.</p>}
-          {perms.map((p) => (
-            <div className="perm-row" key={`${p.site}|${p.permission}`} data-allowed={p.allowed || undefined}>
-              <b title={p.site}>{displayUrl(p.site)}</b>
-              <span title={`${p.allowed ? 'may' : 'may not'} ${p.label}`}>{p.allowed ? 'may' : 'may not'} {p.label}</span>
-              <button className="icon-btn small" aria-label={`Forget the answer for ${p.site}`} title="Forget (the site will ask again)" onClick={() => bridge.forgetPermission(p.site, p.permission)}><Trash2 size={14} /></button>
-            </div>
-          ))}
-        </div>
-        {perms.length > 0 && (
-          <Row title="Forget every answer" desc="Every site asks again.">
-            <button className="btn" data-testid="perm-forget-all" onClick={() => bridge.forgetPermission()}>Forget all</button>
-          </Row>
+    <Group title="Browsing data" icon={<Database size={14} />} desc="Clearing applies to every Space.">
+      <Row title="History" desc={`${plural(historyCount, 'page')}. The command bar and the start page suggest from it.`}>
+        <button className="btn" data-testid="set-open-history" onClick={() => setUi({ panel: 'history' })}>View</button>
+        <button className="btn" data-testid="set-clear-history" disabled={!historyCount} onClick={() => undoable('History cleared', clearHistory)}>Clear history</button>
+      </Row>
+      {tick('cookies', 'Cookies', 'Signs you out of sites.')}
+      {tick('storage', 'Site data', 'What sites saved on this computer.')}
+      {tick('cache', 'Cache', 'Copies of images and files kept to load pages faster.')}
+      <Row title={confirm ? 'Clear the ticked data in every Space?' : 'Clear the ticked data'}>
+        {confirm ? (
+          <>
+            <button className="btn" aria-disabled={clearing || undefined} onClick={() => { if (clearing) return; setConfirm(false); requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="clear-data"]')?.focus()); }}>Cancel</button>
+            <button className="btn danger" data-testid="clear-data-confirm" aria-disabled={clearing || undefined} onClick={async () => {
+              if (clearing) return;
+              setClearing(true);
+              try { await bridge.clearData(what); } finally { setClearing(false); }
+              setConfirm(false);
+              toast('Browsing data cleared in every Space');
+              // The confirm row is gone: put the keyboard back on the button that opened it.
+              requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="clear-data"]')?.focus());
+            }}>{clearing ? 'Clearing…' : 'Clear in every Space'}</button>
+          </>
+        ) : (
+          <button className="btn danger" data-testid="clear-data" disabled={!what.cookies && !what.cache && !what.storage} onClick={() => setConfirm(true)}>Clear…</button>
         )}
-      </Group>
-
-      <Group title="Browsing data" desc="Clearing applies to every Space.">
-        <Row title="History" desc={`${plural(historyCount, 'page')}. The command bar and the start page suggest from it.`}>
-          <button className="btn" data-testid="set-open-history" onClick={() => setUi({ panel: 'history' })}>View</button>
-          <button className="btn" data-testid="set-clear-history" disabled={!historyCount} onClick={() => undoable('History cleared', clearHistory)}>Clear history</button>
-        </Row>
-        {tick('cookies', 'Cookies', 'Signs you out of sites.')}
-        {tick('storage', 'Site data', 'What sites saved on this computer.')}
-        {tick('cache', 'Cache', 'Copies of images and files kept to load pages faster.')}
-        <Row title={confirm ? 'Clear the ticked data in every Space?' : 'Clear the ticked data'}>
-          {confirm ? (
-            <>
-              <button className="btn" aria-disabled={clearing || undefined} onClick={() => { if (clearing) return; setConfirm(false); requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="clear-data"]')?.focus()); }}>Cancel</button>
-              <button className="btn danger" data-testid="clear-data-confirm" aria-disabled={clearing || undefined} onClick={async () => {
-                if (clearing) return;
-                setClearing(true);
-                try { await bridge.clearData(what); } finally { setClearing(false); }
-                setConfirm(false);
-                toast('Browsing data cleared in every Space');
-                // The confirm row is gone: put the keyboard back on the button that opened it.
-                requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="clear-data"]')?.focus());
-              }}>{clearing ? 'Clearing…' : 'Clear in every Space'}</button>
-            </>
-          ) : (
-            <button className="btn danger" data-testid="clear-data" disabled={!what.cookies && !what.cache && !what.storage} onClick={() => setConfirm(true)}>Clear…</button>
-          )}
-        </Row>
-      </Group>
-    </>
+      </Row>
+    </Group>
   );
 }
 
@@ -658,30 +787,52 @@ function Recorder({ action }: { action: string }) {
   );
 }
 
+/** The shortcuts in four cards, two to a column. An action not named here joins the last card. */
+const KEY_GROUPS: { title: string; icon: React.ReactNode; actions: string[] }[] = [
+  { title: 'Tabs', icon: <AppWindow size={14} />, actions: ['commandBar', 'editUrl', 'closeTab', 'reopenClosed', 'togglePin', 'nextTab', 'prevTab', 'copyUrl', 'newNote', 'newFolder', 'newSplit', 'renameCurrent', 'resetToHome', 'togglePinnedSection'] },
+  { title: 'The page', icon: <Globe size={14} />, actions: ['reload', 'hardReload', 'stopLoading', 'back', 'forward', 'findInPage', 'zoomIn', 'zoomOut', 'zoomReset', 'print', 'savePage', 'capture', 'captureFull', 'clearCookiesRefresh', 'clearCacheRefresh'] },
+  { title: 'Spaces and windows', icon: <Layers size={14} />, actions: ['nextSpace', 'prevSpace', 'toggleSidebar', 'littleWindow', 'popOutVideo', 'resetSpaceTabs'] },
+  { title: 'Kite', icon: <Command size={14} />, actions: ['settings', 'archivePage', 'downloadsPanel', 'historyPage', 'boostEditor'] },
+];
+
 function Keys({ query }: { query: string }) {
   const shortcuts = useKite((x) => x.s.settings.shortcuts);
   const q = query.trim().toLowerCase();
   const all = Object.keys(DEFAULT_SHORTCUTS);
   const found = q ? all.filter((a) => `${SHORTCUT_LABELS[a] ?? a} ${formatShortcut(shortcuts[a] ?? '', isMac)}`.toLowerCase().includes(q)) : all;
   // A word that names the section itself ("shortcuts") is not a filter on the rows.
-  const shown = found.length ? found : all;
+  const shown = new Set(found.length ? found : all);
+  const named = new Set(KEY_GROUPS.flatMap((g) => g.actions));
+  const groups = KEY_GROUPS.map((g, i) => ({ ...g, actions: [...g.actions, ...(i === KEY_GROUPS.length - 1 ? all.filter((a) => !named.has(a)) : [])].filter((a) => a in DEFAULT_SHORTCUTS && shown.has(a)) }));
+  const cardOf = (i: number) =>
+    groups[i].actions.length > 0 && (
+      <Group key={i} title={groups[i].title} icon={groups[i].icon} badge={<Badge>{groups[i].actions.length}</Badge>}>
+        {groups[i].actions.map((a) => <Recorder key={a} action={a} />)}
+      </Group>
+    );
   return (
     <>
-      <p className="set-group-desc">
-        Press Record, then the new keys. <kbd className="kbd">⌫</kbd> removes a shortcut and <kbd className="kbd">esc</kbd> cancels.
-      </p>
-      <div className="key-tools">
-        <span className="spacer" />
+      <div className="key-head">
+        <p className="set-group-desc">
+          Press Record, then the new keys. <kbd className="kbd">⌫</kbd> removes a shortcut and <kbd className="kbd">esc</kbd> cancels.
+        </p>
         <button className="btn" data-testid="keys-reset-all" onClick={() => undoable('Shortcuts reset', (d) => resetShortcuts(d))}>
           <RotateCcw size={14} /> Reset all
         </button>
       </div>
-      <div className="set-card key-list" data-testid="keys-list">
-        {shown.map((a) => <Recorder key={a} action={a} />)}
+      <div className="key-board" data-testid="keys-list">
+        <div className="settings-stack">
+          {cardOf(0)}
+          {cardOf(2)}
+        </div>
+        <div className="settings-stack">
+          {cardOf(1)}
+          {cardOf(3)}
+          <p className="muted set-note">
+            “{SHORTCUT_LABELS.littleWindow}” also works while Kite is in the background. {isMac ? '⌘1–⌘9 jump to tabs and ⌃1–⌃9 to Spaces.' : 'Ctrl+1–9 jump to tabs and Alt+1–9 to Spaces.'}
+          </p>
+        </div>
       </div>
-      <p className="muted set-note">
-        “{SHORTCUT_LABELS.littleWindow}” also works while Kite is in the background. {isMac ? '⌘1–⌘9 jump to tabs and ⌃1–⌃9 to Spaces.' : 'Ctrl+1–9 jump to tabs and Alt+1–9 to Spaces.'}
-      </p>
     </>
   );
 }
@@ -691,20 +842,28 @@ function Keys({ query }: { query: string }) {
 function Extensions() {
   const boosts = useKite((x) => x.s.boosts.length);
   return (
-    <Group title="Extensions and Boosts">
+    <Group title="Extensions and Boosts" icon={<Puzzle size={14} />} badge={boosts ? <Badge>{plural(boosts, 'Boost')}</Badge> : undefined}>
       <LinkRow title="Extensions" desc="Add, turn off or remove Chrome extensions." testId="settings-open-extensions" onOpen={() => setUi({ panel: 'extensions' })} />
       <LinkRow title="Boosts" desc={boosts ? `${plural(boosts, 'Boost')}. Restyle the sites you use, or hide what you never read.` : 'Restyle the sites you use, or hide what you never read.'} testId="settings-open-boosts" onOpen={() => setUi({ panel: 'boosts', panelArg: undefined, under: 'extensions' })} />
     </Group>
   );
 }
 
-function Data() {
-  const [confirm, setConfirm] = useState(false);
+function Data({ part }: { part?: string }) {
+  return (
+    <>
+      {part !== 'reset' && <Backup />}
+      {part !== 'backup' && <StartOver />}
+    </>
+  );
+}
+
+function Backup() {
   const [err, setErr] = useState('');
   const [pending, setPending] = useState<BackupInfo | null>(null);
   return (
     <>
-      <Group title="Backup and import" desc="Everything Kite knows lives in one file on this computer. No account, no server, nothing sent anywhere.">
+      <Group title="Backup and import" icon={<Package size={14} />} desc="Everything Kite knows lives in one file on this computer. No account, no server, nothing sent anywhere.">
         <LinkRow title="Import from another browser" desc="Brings bookmarks, tabs, history, passwords, logins, extensions and your search engine from Chrome, Brave, Edge and others." testId="settings-import-browser" onOpen={() => setUi({ panel: 'import-browser' })} />
         <LinkRow title="Import from Arc" desc="Brings your Spaces, pinned tabs, folders and Favorites." testId="settings-import-arc" onOpen={() => setUi({ panel: 'import' })} />
         <Row title="Back up" desc="Saves one file with all your Spaces, tabs, notes, Boosts and settings.">
@@ -764,7 +923,15 @@ function Data() {
         )}
       </Group>
       {err && <p className="field-error set-note" role="alert" data-testid="backup-error">{err}</p>}
-      <Group title="Start over">
+    </>
+  );
+}
+
+function StartOver() {
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <>
+      <Group title="Start over" icon={<AlertTriangle size={14} />} tone="danger">
         <Row title={confirm ? 'Erase everything in Kite?' : 'Reset Kite'} desc="Removes all Spaces, tabs, notes, Boosts and settings from this computer.">
           {confirm ? (
             <>
@@ -790,7 +957,7 @@ function About() {
   const details = info ? [`Kite ${info.version}`, info.electron && `Electron ${info.electron}`, info.chromium && `Chromium ${info.chromium}`, `${info.platform} ${info.arch}`.trim()].filter(Boolean).join(' · ') : '';
   return (
     <>
-      <Group title="About Kite" testId="about">
+      <Group title="About Kite" icon={<Info size={14} />} badge={<Badge>{`Version ${info?.version ?? __KITE_VERSION__}`}</Badge>} testId="about">
         <div className="set-row">
           <span className="about-id">
             <KiteLogo size={32} />

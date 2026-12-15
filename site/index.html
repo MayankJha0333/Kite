@@ -4,14 +4,12 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Kite — a calm, sidebar-first browser for Mac</title>
-<meta name="description" content="Kite is a free, open-source browser for macOS with sidebar tabs, Spaces, Split View, a command bar and built-in ad blocking. No account, no tracking." />
+<meta name="description" content="Kite is a free, open-source browser for macOS with sidebar tabs, Spaces, Split View, Chrome extensions and built-in ad blocking. Claude Code can work in its own Space. No account, no tracking." />
 <meta property="og:title" content="Kite — a calm, sidebar-first browser" />
-<meta property="og:description" content="Sidebar tabs, Spaces, Split View and built-in ad blocking. Free and open source. No account." />
+<meta property="og:description" content="Sidebar tabs, Spaces, Split View, Chrome extensions and a Space for Claude Code. Free and open source. No account." />
 <meta property="og:image" content="https://kite-browser.vercel.app/assets/hero.jpg" />
+<meta name="theme-color" content="#0f111a" />
 <link rel="icon" href="assets/favicon.png" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,500..800,100&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
 <!-- Vercel Web Analytics: page views only, no cookies (vercel.com/docs/analytics/privacy-policy). -->
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
@@ -19,152 +17,240 @@
 </head>
 <body>
 
+<i class="string" id="string" aria-hidden="true"></i>
+
 <header class="nav" id="nav">
-  <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="32" height="32" />Kite</a>
+  <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="28" height="28" />Kite</a>
   <nav>
-    <a href="#try">Try it</a>
-    <a href="#features">Features</a>
+    <a href="#tour">Tour</a>
+    <a href="#agent">Claude</a>
+    <a href="#new">What's new</a>
     <a href="#privacy">Privacy</a>
     <a href="https://github.com/MayankJha0333/Kite" rel="noopener">GitHub</a>
   </nav>
-  <a class="btn cream small" href="#download">Download</a>
+  <a class="btn primary small" href="#download">Download</a>
 </header>
 
 <main id="top">
-  <!-- hero: one bold block -->
-  <section class="hero block indigo">
-    <div class="stickers" id="stickers" aria-hidden="true">
-      <span class="st s1" data-d="34"><svg viewBox="0 0 120 150"><path d="M60 6 L112 66 L60 128 L8 66 Z" fill="#ff6b4a" stroke="#1a1438" stroke-width="5" stroke-linejoin="round"/><path d="M60 6 V128 M8 66 H112" stroke="#1a1438" stroke-width="4"/><path d="M60 128 q-12 10 0 20" fill="none" stroke="#1a1438" stroke-width="4" stroke-linecap="round"/></svg></span>
-      <span class="st s2 key" data-d="22">⌘T</span>
-      <span class="st s3 pilltag" data-d="46">🛡 53 blocked</span>
-      <span class="st s4 chips" data-d="28"><i>🪁</i><i>💼</i><i>🌿</i></span>
-      <span class="st s5 star" data-d="18"><svg viewBox="0 0 100 100"><path d="M50 4 L61 38 L96 38 L68 59 L79 94 L50 73 L21 94 L32 59 L4 38 L39 38 Z" fill="#ffd23f" stroke="#1a1438" stroke-width="5" stroke-linejoin="round"/></svg></span>
-      <span class="st s6 pilltag mint" data-d="40">No account ✓</span>
-    </div>
+
+  <!-- ─────────── hero ─────────── -->
+  <section class="hero">
+    <svg class="contours" id="contours" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+    <div class="glow g1" aria-hidden="true"></div>
+    <div class="glow g2" aria-hidden="true"></div>
+
+    <svg class="kite" viewBox="0 0 220 420" aria-hidden="true">
+      <path class="kite-string" pathLength="1" d="M92 150 C 60 210, 150 250, 108 310 S 70 380, 120 418" />
+      <g class="kite-body">
+        <path d="M96 8 L170 70 L92 150 Z" fill="#ffffff" />
+        <path d="M96 8 L26 82 L92 150 Z" fill="#d9defa" />
+        <path d="M26 82 L170 70 L92 150 Z" fill="#aab3ee" opacity=".75" />
+        <path d="M96 8 L170 70 L26 82 Z" fill="#f4f5ff" opacity=".9" />
+      </g>
+    </svg>
+
     <div class="hero-in">
-      <p class="eyebrow pop" style="--d:0">Free · open source · for Mac</p>
-      <h1 class="pop" style="--d:1">Kite is the browser that <span class="hl">keeps&nbsp;calm</span> and tidies&nbsp;up after&nbsp;you.</h1>
-      <div class="cta pop" style="--d:2">
-        <a class="btn cream big" href="https://github.com/MayankJha0333/Kite/releases/latest/download/Kite-mac-arm64.dmg"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M11 3h2v10.200l3.300-3.300 1.400 1.400L12 17l-5.700-5.700 1.400-1.400 3.300 3.300zM5 19h14v2H5z"/></svg>Download Kite</a>
+      <a class="pill rise" style="--d:0" href="#agent"><b>New</b> Claude Code gets its own Space <span aria-hidden="true">→</span></a>
+      <h1 id="h1">A calm browser that tidies up after you.</h1>
+      <p class="lede rise" style="--d:6">Tabs sit in a sidebar. The ones you stop using archive themselves. Nothing about your browsing leaves your Mac.</p>
+      <div class="cta rise" style="--d:7">
+        <a class="btn primary big" href="https://github.com/MayankJha0333/Kite/releases/latest/download/Kite-mac-arm64.dmg">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M11 3h2v10.200l3.300-3.300 1.400 1.400L12 17l-5.700-5.700 1.400-1.400 3.300 3.300zM5 19h14v2H5z"/></svg>
+          Download for Mac
+        </a>
+        <a class="btn ghost big" href="#tour">Watch the tour</a>
       </div>
-      <p class="fine pop" style="--d:3">Apple Silicon · <a href="https://github.com/MayankJha0333/Kite/releases/latest/download/Kite-mac-x64.dmg">Intel Mac</a> · about 115 MB</p>
+      <p class="fine rise" style="--d:8">Free · open source · Apple Silicon · <a href="https://github.com/MayankJha0333/Kite/releases/latest/download/Kite-mac-x64.dmg">Intel Mac</a></p>
     </div>
 
-    <div class="demo pop" style="--d:4" id="try">
-      <div class="seg" id="seg" role="tablist">
-        <button type="button" class="on" data-act="tabs">Sidebar</button>
-        <button type="button" data-act="cmd">Command bar</button>
-        <button type="button" data-act="split">Split View</button>
-        <button type="button" data-act="space">Spaces</button>
-        <i></i>
-      </div>
-      <div class="app" id="app">
+    <!-- the film: a drawn Kite window that plays four short scenes -->
+    <div class="film rise" style="--d:9" id="tour">
+      <div class="win" id="win" data-space="home">
         <aside class="side">
           <div class="lights"><i></i><i></i><i></i></div>
-          <button class="url" id="url" type="button"><svg viewBox="0 0 24 24" width="13" height="13"><circle cx="11" cy="11" r="6.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="url-text"></span><kbd>⌘T</kbd></button>
+          <div class="addr"><svg viewBox="0 0 24 24" width="12" height="12"><circle cx="11" cy="11" r="6.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="addr"></span></div>
           <div class="favs" id="favs"></div>
           <div class="space-name" id="space-name"></div>
-          <button class="newtab" id="newtab" type="button">+ New Tab</button>
+          <div class="newtab">+ New Tab <kbd>⌘T</kbd></div>
           <div class="tabs" id="tabs"></div>
-          <div class="spaces" id="spaces"></div>
+          <div class="toast" id="toast">Moved to Archive · <u>Undo</u></div>
+          <div class="spaces" id="spaces"><i data-s="home"></i><i data-s="work"></i><i data-s="study"></i></div>
         </aside>
         <div class="pages" id="pages"></div>
-        <div class="cmd" id="cmd" hidden>
+        <div class="cmd" id="cmd">
           <div class="cmd-box">
-            <div class="cmd-in"><img src="assets/icon.png" alt="" width="26" height="26" /><span id="cmd-text"></span><i class="caret"></i></div>
+            <div class="cmd-in"><img src="assets/icon.png" alt="" width="22" height="22" /><span id="cmd-text"></span><i class="caret"></i></div>
             <div class="cmd-list" id="cmd-list"></div>
             <div class="cmd-foot"><kbd>↑↓</kbd> move <kbd>↵</kbd> open <kbd>esc</kbd> close</div>
           </div>
         </div>
       </div>
-      <p class="hint">A small working copy. Go on, click a tab.</p>
+
+      <div class="scenes" id="scenes" role="tablist" aria-label="Tour scenes">
+        <button type="button" data-scene="sidebar" class="on"><b>Sidebar</b><span>Tabs you can read. Unused ones archive themselves.</span><i></i></button>
+        <button type="button" data-scene="cmd"><b>Command bar</b><span>⌘T finds any tab, page or action.</span><i></i></button>
+        <button type="button" data-scene="split"><b>Split View</b><span>Two to four pages side by side.</span><i></i></button>
+        <button type="button" data-scene="spaces"><b>Spaces</b><span>Work, study and home, each with its own tabs.</span><i></i></button>
+      </div>
     </div>
   </section>
 
-  <!-- big statement, words light up as you scroll -->
+  <!-- ─────────── statement ─────────── -->
   <section class="say wrap">
     <p class="words" id="words">Most browsers pile tabs across the top until you can't read them. Kite puts them in a sidebar, files them into Spaces, and quietly archives the ones you've stopped using. So the only thing on screen is the page you came for.</p>
   </section>
 
-  <!-- feature tiles -->
-  <section class="wrap" id="features">
-    <h2 class="title reveal">Four ideas do <span class="und">most of the work</span></h2>
-    <div class="tiles">
-      <article class="tile coral reveal">
-        <span class="tag">⌘S hides it</span>
-        <h3>Tabs in a sidebar</h3>
-        <p>Names you can read, with pinned pages, Favorites and folders. Tabs you stop using move to the Archive after 12 hours.</p>
-        <figure><img src="assets/browsing.jpg" alt="Kite with tabs listed in the sidebar" loading="lazy" /></figure>
-      </article>
-      <article class="tile yellow reveal">
-        <span class="tag">⌘T</span>
-        <h3>One box finds everything</h3>
-        <p>Open tabs, notes, history, Spaces and 40 actions. Already open? Kite switches to it instead of making a copy.</p>
-        <figure><img src="assets/command-bar.jpg" alt="The command bar listing open tabs" loading="lazy" /></figure>
-      </article>
-      <article class="tile mint reveal">
-        <span class="tag">⌘⇧=</span>
-        <h3>Pages side by side</h3>
-        <p>Two to four pages next to each other or stacked, with dividers you drag.</p>
-        <figure><img src="assets/split-view.jpg" alt="Two pages side by side in Split View" loading="lazy" /></figure>
-      </article>
-      <article class="tile indigo reveal">
-        <span class="tag">⌃1 … ⌃9</span>
-        <h3>A Space for each part of your day</h3>
-        <p>Work, study and home get their own tabs, icon and Look, with separate logins if you want. Pick one of 28 Looks or drag your own colours.</p>
-        <figure><img src="assets/customize.jpg" alt="The Customize panel with the grid of Looks" loading="lazy" /></figure>
-      </article>
+  <!-- ─────────── Claude's Space ─────────── -->
+  <section class="agent" id="agent">
+    <div class="wrap">
+      <p class="eyebrow rv">New · Claude's Space</p>
+      <h2 class="rv">Give Claude Code a browser of its own.</h2>
+      <p class="sub rv">Kite has no AI built in. If you use Claude Code (Anthropic's coding agent that runs in your terminal), you can give it one Space. It opens, reads and clicks pages there. Your own tabs stay out of reach.</p>
+
+      <div class="stage rv" id="stage">
+        <div class="term">
+          <div class="term-bar"><i></i><i></i><i></i><span>Terminal · Claude Code</span></div>
+          <div class="term-body" id="term"></div>
+        </div>
+
+        <svg class="wire" viewBox="0 0 80 200" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 100 C 30 100, 50 100, 80 100" pathLength="1" />
+          <circle r="4" cy="100" cx="0" id="pulse" />
+        </svg>
+
+        <div class="win sm" id="awin" data-space="claude">
+          <aside class="side">
+            <div class="lights"><i></i><i></i><i></i></div>
+            <div class="addr"><span id="aaddr">Search or enter address</span></div>
+            <div class="space-name"><em>✳</em> Claude's Space <small>awake</small></div>
+            <div class="tabs" id="atabs"></div>
+            <div class="locked">
+              <span>Your Spaces</span>
+              <p><svg viewBox="0 0 24 24" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z"/></svg>Home · 4 tabs</p>
+              <p><svg viewBox="0 0 24 24" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z"/></svg>Work · 7 tabs</p>
+              <small>Claude can't see these</small>
+            </div>
+          </aside>
+          <div class="pages" id="apages"><i class="load" id="aload"></i><div class="apage" id="apage"></div><i class="cursor" id="acursor"></i><i class="flash" id="aflash"></i></div>
+        </div>
+      </div>
+
+      <div class="facts">
+        <article class="rv"><h3>One Space, nothing else</h3><p>Claude only gets the tabs in its own Space. They stay awake and keep their own sign-ins, apart from yours.</p></article>
+        <article class="rv"><h3>The link stays on your Mac</h3><p>Claude Code talks to Kite over a local address, with a key only you hold. Make a new key any time.</p></article>
+        <article class="rv"><h3>Set up in one step</h3><p>Press ⌘T and type "Set up Claude". Kite adds itself to Claude Code. One switch turns it off again.</p></article>
+      </div>
+
+      <div class="tools rv" aria-label="What Claude can do in its Space">
+        <span>open_tab</span><span>snapshot</span><span>click</span><span>type</span><span>press_key</span><span>scroll</span><span>navigate</span><span>screenshot</span><span>wait_for</span><span>evaluate</span><span>list_tabs</span><span>close_tab</span>
+      </div>
     </div>
   </section>
 
-  <!-- tilted band -->
-  <div class="band" aria-hidden="true"><div>
-    <span>Video pop-out</span><span>Notes</span><span>Peek</span><span>Boosts</span><span>Fast downloads</span><span>Chrome extensions</span><span>Little window</span><span>Import from Arc</span>
-    <span>Video pop-out</span><span>Notes</span><span>Peek</span><span>Boosts</span><span>Fast downloads</span><span>Chrome extensions</span><span>Little window</span><span>Import from Arc</span>
-  </div></div>
+  <!-- ─────────── what's new ─────────── -->
+  <section class="wrap new" id="new">
+    <p class="eyebrow rv">Since launch</p>
+    <h2 class="rv">Six things that landed this month.</h2>
 
-  <!-- film -->
-  <section class="wrap film-sec">
-    <h2 class="title reveal">See it <span class="und">move</span></h2>
-    <div class="film reveal"><i class="tape t1"></i><i class="tape t2"></i><video src="assets/kite-film.webm" poster="assets/hero.jpg" autoplay muted loop playsinline preload="metadata"></video></div>
+    <div class="bento">
+      <article class="card rv c-ext">
+        <div class="art">
+          <div class="toolbar"><span class="field"></span><i style="--i:0;--c:#f08a3c">A</i><i style="--i:1;--c:#4fb3ff">D</i><i style="--i:2;--c:#3fb68b">G</i><i style="--i:3;--c:#e0629a">1</i></div>
+          <div class="bubble"><b></b><b></b><b></b></div>
+        </div>
+        <h3>Chrome extensions</h3>
+        <p>Add them from the Chrome Web Store, big ad blockers included. Buttons, pop-ups, side panels and shortcuts all work.</p>
+      </article>
+
+      <article class="card rv c-video">
+        <div class="art">
+          <div class="screen"><span class="play"></span><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><div class="bar"><i></i></div></div>
+        </div>
+        <h3>Netflix plays</h3>
+        <p>Copy-protected video now works (through Widevine, the system streaming sites use to protect shows).</p>
+      </article>
+
+      <article class="card rv c-update">
+        <div class="art">
+          <div class="upd"><span class="line"><i></i></span><span class="ready">Kite is ready to update</span></div>
+        </div>
+        <h3>Updates install themselves</h3>
+        <p>Kite downloads a new version quietly and switches to it the next time you quit. No more manual installs.</p>
+      </article>
+
+      <article class="card rv c-import">
+        <div class="art">
+          <div class="flow"><i style="--i:0;--c:#4fb3ff">C</i><i style="--i:1;--c:#f08a3c">B</i><i style="--i:2;--c:#3fb68b">E</i><i style="--i:3;--c:#e0629a">V</i><i style="--i:4;--c:#b39cff">A</i><img src="assets/icon.png" alt="" width="46" height="46" /></div>
+        </div>
+        <h3>Bring your old browser</h3>
+        <p>Bookmarks, tabs, history, passwords and extensions come across from Chrome, Brave, Edge, Vivaldi, Opera or Arc.</p>
+      </article>
+
+      <article class="card rv c-style">
+        <div class="art">
+          <div class="mini"><span class="ms"><i></i><i></i><i></i></span><span class="mp"></span></div>
+          <div class="sw"><b>Studio</b><b>Halo</b><i></i></div>
+        </div>
+        <h3>Two styles for the whole app</h3>
+        <p>Studio is flat and quiet. Halo adds colour and glow. Switch any time, then pick one of 28 Looks per Space.</p>
+      </article>
+
+      <article class="card rv c-home">
+        <div class="art">
+          <div class="lay l1"><i class="s"></i><i></i><i></i><i></i><i></i></div>
+          <div class="lay l2"><i class="s"></i></div>
+          <div class="lay l3"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <h3>A home page you arrange</h3>
+        <p>Three layouts: Classic, Focus and Gallery. Add a clock, to-dos, notes or weather, and move them where you like.</p>
+      </article>
+    </div>
+
+    <div class="band" aria-hidden="true"><div>
+      <span>Video pop-out</span><span>Notes</span><span>Peek</span><span>Boosts</span><span>Fast downloads</span><span>Little window</span><span>Link routing</span><span>History</span><span>Archive</span><span>Custom shortcuts</span>
+      <span>Video pop-out</span><span>Notes</span><span>Peek</span><span>Boosts</span><span>Fast downloads</span><span>Little window</span><span>Link routing</span><span>History</span><span>Archive</span><span>Custom shortcuts</span>
+    </div></div>
   </section>
 
-  <!-- privacy -->
-  <section class="block ink" id="privacy">
-    <div class="wrap priv">
-      <div class="priv-copy reveal">
-        <h2>No account. <span class="hl mint">No tracking.</span></h2>
-        <p>Shields are on from the first page. Kite only contacts the sites you visit, plus the update check (GitHub releases) and the ad-blocker filter lists. The weather widget, site logos, extensions and search suggestions (off by default) connect only when you use them.</p>
+  <!-- ─────────── privacy ─────────── -->
+  <section class="priv" id="privacy">
+    <div class="wrap priv-in">
+      <div class="priv-copy">
+        <p class="eyebrow rv">Privacy</p>
+        <h2 class="rv">No account. No tracking.</h2>
+        <p class="sub rv">Shields are on from the first page. Kite only contacts the sites you visit, plus the update check (GitHub releases) and the ad-blocker filter lists. The weather widget, site logos, extensions and search suggestions (off by default) connect only when you use them.</p>
         <ul class="ticks">
-          <li>Ad, tracker and cookie-banner lists, plus your own rules</li>
-          <li>Tracking parameters removed from links</li>
-          <li>Cross-site cookies blocked, fingerprinting made harder</li>
-          <li>All your data in one JSON file you can back up</li>
+          <li class="rv">Ad, tracker and cookie-banner lists, plus your own rules</li>
+          <li class="rv">Tracking parameters removed from links</li>
+          <li class="rv">Cross-site cookies blocked, fingerprinting made harder</li>
+          <li class="rv">All your data in one file you can back up</li>
         </ul>
-        <p class="note">Kite is an early release built on Electron. It is not yet a replacement for a hardened browser if security is your main concern.</p>
+        <p class="note rv">Kite is an early release built on Electron. It is not yet a replacement for a hardened browser if security is your main concern.</p>
       </div>
-      <div class="score reveal">
+      <div class="score rv" id="score">
+        <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" class="track" /><circle cx="100" cy="100" r="88" class="ring" pathLength="57" /></svg>
         <div class="big"><b data-n="53">0</b><span>/57</span></div>
         <p>common ad and tracker requests blocked in our own test</p>
-        <ul class="pops" id="pops"></ul>
+        <ul class="reqs" id="reqs"></ul>
       </div>
     </div>
   </section>
 
-  <!-- download -->
-  <section class="block indigo dl" id="download">
+  <!-- ─────────── download ─────────── -->
+  <section class="dl" id="download">
+    <svg class="contours c2" id="contours2" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
     <div class="wrap">
-      <img class="dl-icon reveal" src="assets/icon.png" alt="" width="104" height="104" />
-      <h2 class="reveal">Go fly a <span class="hl">Kite.</span></h2>
-      <p class="lede reveal">Version 0.1.0 for macOS. Free and open source under the MIT licence.</p>
-      <div class="cta reveal">
-        <a class="btn cream big" href="https://github.com/MayankJha0333/Kite/releases/latest/download/Kite-mac-arm64.dmg">Apple Silicon</a>
-        <a class="btn outline big" href="https://github.com/MayankJha0333/Kite/releases/latest/download/Kite-mac-x64.dmg">Intel Mac</a>
+      <img class="dl-icon rv" src="assets/icon.png" alt="" width="92" height="92" />
+      <h2 class="rv">Go fly a Kite.</h2>
+      <p class="sub rv">For macOS. Free and open source under the MIT licence.</p>
+      <div class="cta rv">
+        <a class="btn primary big" href="https://github.com/MayankJha0333/Kite/releases/latest/download/Kite-mac-arm64.dmg">Apple Silicon</a>
+        <a class="btn ghost big" href="https://github.com/MayankJha0333/Kite/releases/latest/download/Kite-mac-x64.dmg">Intel Mac</a>
       </div>
       <ol class="steps">
-        <li class="reveal"><b>Open the .dmg</b>Drag Kite into Applications.</li>
-        <li class="reveal"><b>First launch</b>Right-click Kite, choose Open, then Open again. The build isn't signed with an Apple Developer ID yet, so macOS asks once.</li>
-        <li class="reveal"><b>Updates</b>There are no automatic updates. New versions appear on this page.</li>
+        <li class="rv"><b>Open the .dmg</b>Drag Kite into Applications, then open it from there.</li>
+        <li class="rv"><b>Allow it once</b>macOS holds Kite back the first time. Go to System Settings → Privacy &amp; Security and click Open Anyway. <a href="https://github.com/MayankJha0333/Kite#opening-kite-for-the-first-time" rel="noopener">Full steps</a></li>
+        <li class="rv"><b>That's it</b>After the first install, Kite updates itself.</li>
       </ol>
       <p class="fine">Windows and Linux can be <a href="https://github.com/MayankJha0333/Kite#run-it" rel="noopener">built from source</a> · <a href="https://github.com/MayankJha0333/Kite/releases" rel="noopener">All releases</a></p>
     </div>
@@ -172,8 +258,8 @@
 </main>
 
 <footer class="foot">
-  <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="26" height="26" />Kite</a>
-  <span>Made by Mayank Jha · MIT licence · Kite is an independent project and is not affiliated with Arc or The Browser Company.</span>
+  <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="24" height="24" />Kite</a>
+  <span>Made by Mayank Jha · MIT licence · Kite is an independent project. It is not affiliated with Arc, The Browser Company, Anthropic or Netflix.</span>
   <nav><a href="https://github.com/MayankJha0333/Kite" rel="noopener">GitHub</a><a href="https://github.com/MayankJha0333/Kite/issues" rel="noopener">Report a problem</a><a href="#top">Top ↑</a></nav>
 </footer>
 <script src="main.js"></script>

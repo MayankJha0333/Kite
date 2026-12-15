@@ -1,180 +1,228 @@
-// Kite landing page: hero stickers, the working mini browser, words that light up, and small demos.
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+// Kite landing page. No libraries: two small timelines (the tour and Claude's Space) plus scroll effects.
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ---------- hero stickers drift with the pointer ---------- */
-const stickers = $('#stickers');
-if (stickers) {
-  $$('.st', stickers).forEach((e) => e.style.setProperty('--dd', e.dataset.d));
-  if (!reduced) addEventListener('pointermove', (e) => {
-    stickers.style.setProperty('--px', (e.clientX / innerWidth - 0.5).toFixed(3));
-    stickers.style.setProperty('--py', (e.clientY / innerHeight - 0.5).toFixed(3));
+  /* A timeline that can be stopped: every wait throws once its run was cancelled. */
+  const STOP = Symbol('stop');
+  function runner(loop) {
+    let run = 0, visible = false, started = false;
+    const api = {
+      wait: (ms, id) => new Promise((ok, no) => setTimeout(() => (id === run && visible ? ok() : no(STOP)), calm ? Math.min(ms, 1) : ms)),
+      start() { const id = ++run; started = true; loop(id).catch((e) => { if (e !== STOP) throw e; }); },
+      stop() { run++; started = false; },
+      see(v) { visible = v; if (v && !started) api.start(); if (!v) api.stop(); },
+    };
+    return api;
+  }
+  const watch = (el, r) => new IntersectionObserver(([e]) => r.see(e.isIntersecting), { threshold: 0.25 }).observe(el);
+
+  /* ── nav, the string, hero words ── */
+  const nav = $('#nav'), string = $('#string');
+  const onScroll = () => {
+    nav.classList.toggle('stuck', scrollY > 30);
+    string.style.setProperty('--p', Math.min(1, scrollY / (document.documentElement.scrollHeight - innerHeight || 1)));
+    lightWords();
+  };
+  const h1 = $('#h1');
+  h1.innerHTML = h1.textContent.split(' ').map((w, i) => `<span class="w${/tidies|up/.test(w) ? ' hl' : ''}" style="--i:${i}">${w}</span>`).join(' ');
+
+  const words = $('#words');
+  words.innerHTML = words.textContent.split(' ').map((w) => `<span>${w}</span>`).join(' ');
+  const wordEls = $$('span', words);
+  function lightWords() {
+    const r = words.getBoundingClientRect();
+    const t = (innerHeight * 0.82 - r.top) / (r.height + innerHeight * 0.4);
+    const n = Math.round(Math.max(0, Math.min(1, t)) * wordEls.length);
+    wordEls.forEach((el, i) => el.classList.toggle('lit', calm || i < n));
+  }
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  /* contour lines: rings of a calm pressure field */
+  function contours(svg, cx, cy) {
+    let out = '';
+    for (let i = 0; i < 11; i++) {
+      const R = 90 + i * 74, pts = [];
+      for (let a = 0; a <= 360; a += 6) {
+        const t = (a * Math.PI) / 180;
+        const r = R * (1 + 0.09 * Math.sin(3 * t + i * 0.7) + 0.05 * Math.sin(5 * t - i * 1.3));
+        pts.push(`${(cx + r * 1.5 * Math.cos(t)).toFixed(1)},${(cy + r * Math.sin(t)).toFixed(1)}`);
+      }
+      out += `<path style="--i:${i}" d="M${pts.join('L')}Z"/>`;
+    }
+    svg.innerHTML = out;
+  }
+  contours($('#contours'), 800, 420);
+  contours($('#contours2'), 800, 300);
+
+  /* the kite leans a little toward the pointer */
+  const kite = $('.kite');
+  if (!calm) addEventListener('pointermove', (e) => {
+    kite.style.setProperty('--mx', (e.clientX / innerWidth - 0.5).toFixed(3));
+    kite.style.setProperty('--my', (e.clientY / innerHeight - 0.5).toFixed(3));
   }, { passive: true });
-}
 
-/* ---------- the mini Kite ---------- */
-const SPACES = [
-  { name: 'Home', emoji: '🪁', g: ['#2b2a8a', '#5b3bc4', '#23707c'], acc: '#8f7bff', tabs: [
-    { t: 'Kite – Wikipedia', h: 'en.wikipedia.org', c: '#3b5bdb', l: 'W', kind: 'article', head: 'Kite', meta: 'From Wikipedia, the free encyclopedia' },
-    { t: 'Hacker News', h: 'news.ycombinator.com', c: '#f26522', l: 'Y', kind: 'list', head: 'Top stories', meta: '30 links · updated a minute ago', rows: ['Show HN: a browser with a sidebar', 'Why calm software matters', 'The case for fewer tabs'] },
-    { t: 'YouTube', h: 'youtube.com', c: '#e03131', l: '▶', kind: 'video', head: 'Kite flying for beginners', meta: '12 min · floats when you switch tabs' },
-    { t: 'Figma', h: 'figma.com', c: '#a259ff', l: 'F', kind: 'article', head: 'Sidebar redesign', meta: 'Edited 4 minutes ago' },
-  ] },
-  { name: 'Work', emoji: '💼', g: ['#7a1f52', '#c2416c', '#d9804a'], acc: '#f0739c', tabs: [
-    { t: 'electron/electron', h: 'github.com', c: '#24292f', l: 'G', kind: 'list', head: 'Pull requests', meta: '4 open · 2 need review', rows: ['Upgrade Chromium', 'Fix download resume', 'Docs: fuses'] },
-    { t: 'Launch plan', h: 'notes', c: '#c2416c', l: '✎', kind: 'article', head: 'Launch plan', meta: 'A note in the sidebar · 64 words' },
-    { t: 'CSS | MDN', h: 'developer.mozilla.org', c: '#1c7ed6', l: 'M', kind: 'article', head: 'CSS: Cascading Style Sheets', meta: 'Reference · Web technology for developers' },
-  ] },
-  { name: 'Calm', emoji: '🌿', g: ['#12503a', '#1e8a5c', '#2f7f93'], acc: '#4fd1a1', tabs: [
-    { t: 'Weekend in Kyoto', h: 'travel.example', c: '#1e8a5c', l: 'K', kind: 'article', head: 'Weekend in Kyoto', meta: 'Two slow days of temples, tea and long walks' },
-    { t: 'Lo-fi mix', h: 'youtube.com', c: '#e03131', l: '▶', kind: 'video', head: 'Lo-fi for reading', meta: '1 h 20 min' },
-    { t: 'Reading list', h: 'notes', c: '#2f9e44', l: '✎', kind: 'list', head: 'Reading list', meta: '3 saved for later', rows: ['The Shallows', 'How Buildings Learn', 'A Pattern Language'] },
-  ] },
-];
-const app = $('#app');
-if (app) {
-  const st = { space: 0, tab: 0, split: false, touched: false };
-  const tabsEl = $('#tabs'), pagesEl = $('#pages'), favs = $('#favs'), spacesEl = $('#spaces'), cmd = $('#cmd'), cmdList = $('#cmd-list'), cmdText = $('#cmd-text');
-  const seg = $('#seg'), segBtns = $$('button', seg), pill = $('i', seg);
-  const setSeg = (act) => { const b = segBtns.find((x) => x.dataset.act === act) || segBtns[0]; segBtns.forEach((x) => x.classList.toggle('on', x === b)); pill.style.width = b.offsetWidth + 'px'; pill.style.translate = b.offsetLeft + 'px 0'; };
-  const ico = (t) => '<i class="fav-ico" style="background:' + t.c + '">' + t.l + '</i>';
-  const pageHtml = (t) => {
-    let body;
-    if (t.kind === 'video') body = '<div class="hero-blk"><span class="play">▶</span></div><div class="ln" style="width:70%"></div><div class="ln" style="width:44%"></div>';
-    else if (t.kind === 'list') body = '<div class="rows">' + t.rows.map((r) => '<div><b></b>' + r + '</div>').join('') + '</div><div class="hero-blk" style="height:22%;min-height:54px"></div><div class="ln" style="width:58%"></div>';
-    else body = '<div class="hero-blk"></div><div class="ln"></div><div class="ln" style="width:92%"></div><div class="ln" style="width:64%"></div>';
-    return '<span class="blocked">🛡 ' + (3 + (t.t.length % 9)) + ' blocked</span><div class="host">' + t.h + '</div><h4>' + t.head + '</h4><div class="meta">' + t.meta + '</div>' + body;
+  /* reveal on scroll */
+  const seen = new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting) { e.target.classList.add('seen'); if (!e.target.classList.contains('card')) seen.unobserve(e.target); }
+    if (e.target.classList.contains('card')) e.target.classList.toggle('live', e.isIntersecting);
+  }), { threshold: 0.18 });
+  $$('.rv').forEach((el) => seen.observe(el));
+
+  /* ── the tour ── */
+  const SP = {
+    home: { name: 'Home', tabs: [['Linear', 'linear.app', '#7c6cf0'], ['Figma', 'figma.com', '#e0629a'], ['Hacker News', 'news.ycombinator.com', '#f08a3c'], ['GitHub', 'github.com', '#3fb68b'], ['Old recipe', 'cooking.example', '#8a90a8']] },
+    work: { name: 'Work', tabs: [['Sprint board', 'linear.app/sprint', '#4fd1c0'], ['Design review', 'figma.com/review', '#e0629a'], ['Pull requests', 'github.com/pulls', '#3fb68b'], ['Team calendar', 'calendar.example', '#4fb3ff']] },
+    study: { name: 'Study', tabs: [['Lecture notes', 'notes.example', '#ff8fb8'], ['Wikipedia', 'wikipedia.org', '#9aa0b8'], ['Course video', 'video.example', '#f08a3c']] },
   };
-  const page = (t) => { const p = el('div', 'page', pageHtml(t)); p.style.setProperty('--pc', t.c); return p; };
-  function render(animateTabs) {
-    const sp = SPACES[st.space];
-    ['g1', 'g2', 'g3'].forEach((k, i) => app.style.setProperty('--' + k, sp.g[i])); app.style.setProperty('--acc', sp.acc);
-    $('#space-name').textContent = sp.emoji + '  ' + sp.name;
-    $('#url-text').textContent = sp.tabs[st.tab].h;
-    tabsEl.replaceChildren(...sp.tabs.map((t, i) => {
-      const b = el('button', 'tab' + (i === st.tab ? ' on' : '') + (animateTabs ? ' enter' : ''), ico(t) + '<span>' + t.t + '</span>');
-      b.type = 'button'; b.onclick = () => { st.touched = true; setSeg('tabs'); go(i); };
-      if (animateTabs) setTimeout(() => b.classList.remove('enter'), 60 + i * 80);
-      return b;
-    }));
-    spacesEl.replaceChildren(...SPACES.map((s, i) => { const b = el('button', i === st.space ? 'on' : '', s.emoji); b.type = 'button'; b.title = s.name; b.onclick = () => { st.touched = true; setSeg('space'); setSpace(i); }; return b; }));
-    favs.replaceChildren(...sp.tabs.slice(0, 3).map((t, i) => { const b = el('button', '', ico(t)); b.type = 'button'; b.title = t.t; b.onclick = () => { st.touched = true; go(i); }; return b; }));
-    pagesEl.classList.toggle('split', st.split);
-    pagesEl.replaceChildren(page(sp.tabs[st.tab]), ...(st.split ? [page(sp.tabs[(st.tab + 1) % sp.tabs.length])] : []));
-  }
-  const go = (i) => { st.tab = i; render(false); };
-  const setSpace = (i) => { st.space = i; st.tab = 0; st.split = false; render(true); };
+  const tab = ([t, u, c]) => ({ t, u, c });
+  const win = $('#win'), tabsEl = $('#tabs'), pagesEl = $('#pages'), addr = $('#addr'), cmd = $('#cmd'), cmdText = $('#cmd-text'), cmdList = $('#cmd-list'), toast = $('#toast');
+  $('#favs').innerHTML = ['#7c6cf0', '#e0629a', '#f08a3c', '#3fb68b'].map((c, i) => `<i style="--c:${c}">${'LFHG'[i]}</i>`).join('');
+  let tabs = [], active = 0;
 
-  let typing = null;
-  function listFor(q) {
-    const all = SPACES.flatMap((s, si) => s.tabs.map((t, ti) => ({ t, si, ti })));
-    const hits = all.filter((x) => (x.t.t + x.t.h).toLowerCase().includes(q.toLowerCase())).slice(0, 4);
-    cmdList.replaceChildren(...hits.map((x, i) => { const b = el('button', i === 0 ? 'on' : '', ico(x.t) + '<span>' + x.t.t + '</span><small>Switch to Tab</small>'); b.type = 'button'; b.onclick = () => pick(x); return b; }));
-    return hits;
+  const tabHtml = (x, i, cls = '') => `<div class="tab ${i === active ? 'on' : ''} ${cls}" style="--c:${x.c}"><i>${x.t[0]}</i>${x.t}</div>`;
+  const drawTabs = () => { tabsEl.innerHTML = tabs.map((x, i) => tabHtml(x, i)).join(''); };
+  const pageHtml = (x, cls = '') => `<div class="pg ${cls}" style="--c:${x.c}"><div class="pg-top"><i></i>${x.t}<span><b></b><b></b><b></b></span></div><div class="pg-body"><div class="pg-hero"></div><h4>${x.t}</h4><div class="sk w80"></div><div class="sk w60"></div><div class="pg-cards"><i></i><i></i><i></i></div><div class="sk w40"></div></div></div>`;
+  const drawPages = (list) => { pagesEl.innerHTML = list.map((x) => pageHtml(x)).join(''); addr.textContent = list[0].u; };
+  function setSpace(id) {
+    win.dataset.space = id;
+    $('#space-name').innerHTML = `<em>●</em> ${SP[id].name}`;
+    $$('#spaces i').forEach((d) => d.classList.toggle('on', d.dataset.s === id));
+    tabs = SP[id].tabs.map(tab); active = 0; drawTabs(); drawPages([tabs[0]]);
   }
-  function pick(x) { closeCmd(); st.space = x.si; st.split = false; st.tab = x.ti; render(true); }
-  function openCmd(query) {
-    closeCmd(); cmd.hidden = false; cmdText.textContent = ''; listFor('');
-    let n = 0, hits = [];
-    typing = setInterval(() => {
-      n++; cmdText.textContent = query.slice(0, n); hits = listFor(query.slice(0, n));
-      if (n >= query.length) { clearInterval(typing); typing = setTimeout(() => { if (!cmd.hidden && hits[0]) pick(hits[0]); }, 1200); }
-    }, reduced ? 0 : 180);
-  }
-  function closeCmd() { clearInterval(typing); clearTimeout(typing); cmd.hidden = true; }
-  cmd.addEventListener('click', (e) => { if (e.target === cmd) closeCmd(); });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCmd(); });
-  const QUERIES = ['fig', 'git', 'kyo'];
-  $('#url').onclick = $('#newtab').onclick = () => { st.touched = true; setSeg('cmd'); openCmd(QUERIES[(st.space + 1) % 3]); };
+  function reset() { cmd.classList.remove('show'); toast.classList.remove('show'); setSpace('home'); }
 
-  const act = (a) => {
-    setSeg(a);
-    if (a === 'tabs') { st.split = false; go((st.tab + 1) % SPACES[st.space].tabs.length); }
-    if (a === 'cmd') openCmd(QUERIES[(st.space + 1) % 3]);
-    if (a === 'split') { st.split = true; render(false); }
-    if (a === 'space') setSpace((st.space + 1) % SPACES.length);
+  const scenes = {
+    async sidebar(w) {
+      reset(); await w(1100);
+      // a new tab arrives on top
+      tabs.unshift(tab(['Wikipedia', 'wikipedia.org', '#9aa0b8'])); active = 0;
+      tabsEl.insertAdjacentHTML('afterbegin', tabHtml(tabs[0], 0, 'in'));
+      $$('.tab', tabsEl).forEach((el, i) => el.classList.toggle('on', i === 0));
+      await w(30); tabsEl.firstElementChild.classList.remove('in'); drawPages([tabs[0]]);
+      await w(1700);
+      // the tab nobody touched moves to the Archive
+      tabsEl.lastElementChild.classList.add('out'); await w(350); toast.classList.add('show');
+      await w(2300); toast.classList.remove('show'); await w(500);
+    },
+    async cmd(w) {
+      reset(); await w(700);
+      const rows = (list, sel = 0) => { cmdList.innerHTML = list.map(([t, s, c], i) => `<div class="row ${i === sel ? 'sel' : ''}" style="--c:${c};--i:${i}"><i></i>${t}<small>${s}</small></div>`).join(''); };
+      cmdText.textContent = ''; rows([['Linear', 'Switch to tab', '#7c6cf0'], ['Hacker News', 'Switch to tab', '#f08a3c'], ['New note', '⌘⇧O', '#6f748c'], ['Add Split View', '⌘⇧=', '#6f748c']]);
+      cmd.classList.add('show'); await w(900);
+      for (const ch of 'fig') { cmdText.textContent += ch; await w(190); }
+      rows([['Figma', 'Switch to tab', '#e0629a'], ['figma.com/files', 'History', '#e0629a'], ['Search the web for “fig”', '↵', '#6f748c']]);
+      await w(1300); cmdList.firstElementChild.classList.add('hit'); await w(380);
+      cmd.classList.remove('show'); active = 1; drawTabs(); drawPages([tabs[1]]);
+      await w(2000);
+    },
+    async split(w) {
+      reset(); await w(900);
+      pagesEl.insertAdjacentHTML('beforeend', pageHtml(tabs[1], 'grow'));
+      await w(40); pagesEl.lastElementChild.classList.remove('grow');
+      $$('.tab', tabsEl)[1].classList.add('on');
+      await w(1700); pagesEl.firstElementChild.style.flexGrow = 1.7;
+      await w(1300); pagesEl.firstElementChild.style.flexGrow = 0.7;
+      await w(1900);
+    },
+    async spaces(w) {
+      reset(); await w(900);
+      for (const id of ['work', 'study', 'home']) {
+        setSpace(id);
+        $$('.tab', tabsEl).forEach((el, i) => { el.classList.add('in'); setTimeout(() => el.classList.remove('in'), 40 + i * 70); });
+        await w(1900);
+      }
+    },
   };
-  segBtns.forEach((b) => (b.onclick = () => { st.touched = true; act(b.dataset.act); }));
-  render(true);
-  const resync = () => setSeg(segBtns.find((b) => b.classList.contains('on')).dataset.act);
-  requestAnimationFrame(resync);
-  addEventListener('resize', resync);
-  if (document.fonts) document.fonts.ready.then(resync);
+  const order = Object.keys(scenes), DUR = { sidebar: 6400, cmd: 6500, split: 5900, spaces: 6700 };
+  const chips = $$('#scenes button');
+  let at = 0;
+  const tour = runner(async (id) => {
+    for (;;) {
+      const name = order[at];
+      chips.forEach((b) => { b.classList.remove('on'); b.style.setProperty('--dur', DUR[name] + 'ms'); });
+      void chips[at].offsetWidth; chips[at].classList.add('on');
+      await scenes[name]((ms) => tour.wait(ms, id));
+      if (calm) return;
+      at = (at + 1) % order.length;
+    }
+  });
+  chips.forEach((b, i) => b.addEventListener('click', () => { at = i; tour.start(); }));
+  reset(); watch(win, tour);
 
-  // plays by itself until someone touches it
-  const script = ['tabs', 'tabs', 'cmd', 'split', 'space', 'tabs', 'split', 'space', 'cmd', 'space'];
-  let step = 0, visible = false;
-  new IntersectionObserver(([e]) => (visible = e.isIntersecting), { threshold: 0.35 }).observe(app);
-  if (!reduced) setInterval(() => { if (st.touched || !visible || !cmd.hidden || document.hidden) return; act(script[step++ % script.length]); }, 2800);
-}
+  /* ── Claude's Space ── */
+  const term = $('#term'), atabs = $('#atabs'), apage = $('#apage'), aload = $('#aload'), cursor = $('#acursor'), flash = $('#aflash'), wire = $('.wire'), aaddr = $('#aaddr'), apages = $('#apages');
+  const toolEls = $$('.tools span');
+  const line = (cls, html) => { term.insertAdjacentHTML('beforeend', `<div class="tl ${cls}">${html}</div>`); while (term.scrollHeight > term.clientHeight && term.children.length > 1) term.firstElementChild.remove(); return term.lastElementChild; };
+  const shoot = (dir) => { wire.classList.remove('go', 'back'); void wire.getBoundingClientRect(); wire.classList.add(dir); };
+  const litTool = (name) => toolEls.forEach((el) => el.classList.toggle('lit', el.textContent === name));
+  const REPO = `<div class="crumb"><i></i>MayankJha0333 / Kite</div>
+    <div class="navp"><span class="el" data-r="1">Code</span><span class="el" data-r="2">Issues</span><span class="el" data-r="3" id="rel-link">Releases</span><span class="el btn2" data-r="4">Download</span></div>
+    <div class="files"><div><span class="sk w60" style="flex:1"></span></div><div><span class="sk w40" style="flex:1"></span></div><div><span class="sk w80" style="flex:1"></span></div><div><span class="sk w60" style="flex:1"></span></div></div>`;
+  const RELEASES = `<div class="crumb"><i></i>Kite · Releases</div>
+    <div class="rel" style="--i:0"><b></b><em>Latest</em><span class="sk"></span></div><div class="rel" style="--i:1"><b></b><span class="sk"></span></div><div class="rel" style="--i:2"><b></b><span class="sk"></span></div>`;
 
-/* ---------- scroll: nav, words that light up, film straightening ---------- */
-const nav = $('#nav'), film = $('.film'), wordsEl = $('#words');
-let wordSpans = [];
-if (wordsEl) {
-  const KEY = new Set(['sidebar,', 'Spaces,', 'archives', 'page']);
-  wordsEl.innerHTML = wordsEl.textContent.trim().split(/\s+/).map((w) => '<span class="' + (KEY.has(w) ? 'kw' : '') + '">' + w + '</span>').join(' ');
-  wordSpans = $$('span', wordsEl);
-}
-let ticking = false;
-const onScroll = () => {
-  ticking = false;
-  nav.classList.toggle('stuck', scrollY > 40);
-  if (wordsEl) {
-    const r = wordsEl.getBoundingClientRect();
-    const p = reduced ? 1 : Math.min(1, Math.max(0, (innerHeight * 0.85 - r.top) / (r.height + innerHeight * 0.35)));
-    const n = Math.round(p * wordSpans.length);
-    wordSpans.forEach((w, i) => w.classList.toggle('lit', i < n));
+  async function call(w, name, arg, result, act) {
+    const el = line('call', `<b>kite <span>·</span> ${name}</b><small>${arg}</small>`);
+    litTool(name); shoot('go'); await w(600);
+    await act();
+    shoot('back'); await w(450);
+    el.classList.add('done'); if (result) el.querySelector('small').innerHTML = result;
+    await w(500);
   }
-  if (film && !reduced) {
-    const r = film.getBoundingClientRect();
-    const seen = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight * 0.8)));
-    film.style.setProperty('--rot', (-5 + seen * 4).toFixed(2) + 'deg');
-    film.style.setProperty('--s', (0.86 + seen * 0.14).toFixed(3));
+  async function loadPage(w, html, url) {
+    apage.classList.remove('show', 'refs'); aload.className = 'load'; void aload.offsetWidth; aload.classList.add('run');
+    await w(850); apage.innerHTML = html; aaddr.textContent = url; apage.classList.add('show'); aload.classList.add('end');
   }
-};
-addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
-onScroll();
+  const agent = runner(async (id) => {
+    const w = (ms) => agent.wait(ms, id);
+    for (;;) {
+      term.innerHTML = ''; atabs.innerHTML = ''; apage.innerHTML = ''; apage.classList.remove('show', 'refs'); cursor.classList.remove('show'); aaddr.textContent = 'Search or enter address'; litTool('');
+      await w(700);
+      const ask = line('ask', '<span></span><i class="tcaret"></i>');
+      for (const ch of 'Open the Kite repo and find the newest release') { ask.firstChild.textContent += ch; await w(calm ? 0 : 26); }
+      await w(500); ask.querySelector('.tcaret').remove();
 
-/* ---------- reveals and count-ups ---------- */
-const countUp = (b) => {
-  const n = Number(b.dataset.n);
-  if (reduced) { b.textContent = n; return; }
-  const t0 = performance.now();
-  const tick = (now) => { const p = Math.min(1, (now - t0) / 1600); b.textContent = Math.round(n * (1 - Math.pow(1 - p, 4))); if (p < 1) requestAnimationFrame(tick); };
-  requestAnimationFrame(tick);
-};
-const io = new IntersectionObserver((entries) => {
-  for (const e of entries) {
-    if (!e.isIntersecting) continue;
-    e.target.classList.add('in'); io.unobserve(e.target);
-    const b = $('[data-n]', e.target); if (b) countUp(b);
-    if (e.target.classList.contains('score')) runPops();
-  }
-}, { threshold: 0.16 });
-$$('.reveal').forEach((e) => {
-  const sibs = [...e.parentElement.children].filter((c) => c.classList.contains('reveal'));
-  e.style.setProperty('--rd', (sibs.indexOf(e) % 4) * 90 + 'ms');
-  io.observe(e);
-});
+      await call(w, 'open_tab', 'github.com/MayankJha0333/Kite', '→ opened in Claude’s Space', async () => {
+        atabs.innerHTML = '<div class="tab on in" style="--c:#24292f"><i>K</i>MayankJha0333/Kite</div>';
+        await w(30); atabs.firstElementChild.classList.remove('in');
+        await loadPage(w, REPO, 'github.com/MayankJha0333/Kite');
+      });
+      await call(w, 'snapshot', 'read the page', '→ the text, and a number for everything you can click', async () => {
+        $$('.el', apage).forEach((el, i) => el.insertAdjacentHTML('afterbegin', `<span class="ref" style="--i:${i}">${el.dataset.r}</span>`));
+        await w(30); apage.classList.add('refs'); await w(900);
+      });
+      await call(w, 'click', '[3] link “Releases”', '→ Releases page', async () => {
+        const t = $('#rel-link').getBoundingClientRect(), p = apages.getBoundingClientRect();
+        cursor.style.transform = `translate(${p.width * 0.7}px, ${p.height * 0.8}px)`; cursor.classList.add('show');
+        await w(60); cursor.style.transform = `translate(${t.left - p.left + t.width / 2}px, ${t.top - p.top + t.height / 2}px)`;
+        await w(750); $('#rel-link').classList.add('hot'); cursor.classList.add('press'); await w(420); cursor.classList.remove('press', 'show');
+        atabs.firstElementChild.lastChild.textContent = 'Releases · Kite';
+        await loadPage(w, RELEASES, 'github.com/MayankJha0333/Kite/releases');
+      });
+      await call(w, 'screenshot', 'a picture of the tab', '→ PNG <i class="shot"></i>', async () => {
+        flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); await w(600);
+      });
+      litTool('');
+      line('say2', 'Found it: the newest release is first on the page. Your own tabs were not touched.');
+      if (calm) return;
+      await w(4200);
+    }
+  });
+  watch($('#stage'), agent);
 
-/* ---------- privacy: tracker pills pop one by one ---------- */
-const HOSTS = ['googletagmanager', 'doubleclick', 'facebook pixel', 'hotjar', 'taboola', 'bing ads', 'scorecard', 'amazon ads', 'tiktok pixel', 'criteo'];
-let popsRan = false;
-function runPops() {
-  if (popsRan) return; popsRan = true;
-  const list = $('#pops'); if (!list) return;
-  const items = HOSTS.map((h) => { const li = el('li', '', h); list.appendChild(li); return li; });
-  if (reduced) return;
-  let i = 0;
-  setInterval(() => { if (document.hidden) return; if (i >= items.length) { items.forEach((li) => li.classList.remove('gone')); i = 0; return; } items[i++].classList.add('gone'); }, 700);
-}
-
-/* ---------- film plays only while visible ---------- */
-const video = $('.film video');
-if (video) {
-  if (reduced) { video.removeAttribute('autoplay'); video.pause(); video.controls = true; }
-  else new IntersectionObserver(([e]) => (e.isIntersecting ? video.play().catch(() => {}) : video.pause()), { threshold: 0.2 }).observe(video);
-}
+  /* ── Shields: count up and cross out blocked requests ── */
+  const REQS = ['doubleclick.net', 'analytics.js', 'page.html', 'fbevents.js', 'style.css', 'adservice', 'gtm.js', 'pixel.gif', 'app.js', 'beacon', 'hotjar.js', 'ads.txt', 'logo.svg', 'criteo', 'taboola'];
+  const OK = new Set(['page.html', 'style.css', 'app.js', 'logo.svg']);
+  const reqs = $('#reqs'), score = $('#score');
+  reqs.innerHTML = REQS.map((r) => `<li>${r}</li>`).join('');
+  new IntersectionObserver(([e], io) => {
+    if (!e.isIntersecting) return; io.disconnect();
+    const b = $('b', score), n = +b.dataset.n, t0 = performance.now(), dur = calm ? 1 : 1800;
+    const tick = (t) => { const k = Math.min(1, (t - t0) / dur); b.textContent = Math.round(n * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    $$('li', reqs).filter((li) => !OK.has(li.textContent)).forEach((li, i) => setTimeout(() => li.classList.add('x'), calm ? 0 : 300 + i * 150));
+  }, { threshold: 0.4 }).observe(score);
+})();

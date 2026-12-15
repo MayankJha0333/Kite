@@ -63,36 +63,51 @@
 }
 
 .settings-bar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 6px 16px;
+  display: flex;
+  align-items: stretch;
+  gap: 8px 20px;
+  min-height: 48px;
+  padding: 0 16px 0 20px;
   border-bottom: 1px solid var(--line);
 }
 
-/* The padding gives the keyboard ring of a tab room inside the scrolling strip. */
-.settings-tabs {
-  grid-column: 2;
+/* The page says what it is, once, at the start of the strip. The mark takes the ink. */
+.settings-brand {
   display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-body);
+}
+
+.settings-brand > .kite-logo {
+  --tint-2: var(--ink-2);
+  flex: none;
+}
+
+/* The tabs are words on a line: the chosen one is underlined in the Space's accent. The
+   padding gives the keyboard ring of a tab room inside the scrolling strip. */
+.settings-tabs {
+  display: flex;
+  flex: 1;
   gap: 2px;
   min-width: 0;
-  margin: -4px;
-  padding: 4px;
+  padding: 0 4px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 .settings-tab {
+  position: relative;
   display: flex;
   flex: none;
-  flex-direction: column;
   align-items: center;
-  gap: 2px;
-  min-width: 72px;
-  padding: 6px 10px 5px;
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--ink-2);
   font: inherit;
@@ -100,37 +115,48 @@
 }
 
 .settings-tab-icon {
-  display: grid;
-  place-items: center;
-  height: 18px;
+  display: none;
 }
 
 .settings-tab-label {
-  font-size: var(--fs-micro);
+  font-size: var(--fs-body);
   font-weight: var(--fw-medium);
-  line-height: var(--lh-micro);
+  line-height: var(--lh-body);
   white-space: nowrap;
 }
 
-.settings-tab:hover {
-  background: var(--fill-hover);
-  color: var(--ink);
+.settings-tab::after {
+  content: '';
+  position: absolute;
+  inset: auto 10px 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease-out);
 }
 
-.settings-tab:active {
-  background: var(--fill-press);
-}
-
+.settings-tab:hover,
+.settings-tab:active,
 .settings-tab[data-on] {
-  background: var(--fill-selected);
   color: var(--ink);
+}
+
+.settings-tab:hover::after {
+  background: var(--line-strong);
+  opacity: 1;
+}
+
+.settings-tab[data-on]::after {
+  background: var(--accent);
+  opacity: 1;
 }
 
 /* The right-hand margin keeps the field clear of the page's close button. */
 .settings-search {
-  grid-column: 3;
-  justify-self: end;
-  width: min(200px, 100%);
+  flex: none;
+  align-self: center;
+  width: min(220px, 100%);
   min-width: 0;
   margin-right: 40px;
 }
@@ -139,19 +165,20 @@
   width: 100%;
 }
 
-/* A narrower page: the tabs move to the left and keep their labels, and the search field
-   gives up its width first. */
+/* A narrower page: the word "Settings" goes first, and the search field gives up its
+   width before a tab loses its label. */
 @container (max-width: 860px) {
-  .settings-bar {
-    grid-template-columns: minmax(0, auto) minmax(144px, 1fr);
+  .settings-brand {
+    display: none;
   }
 
-  .settings-tabs {
-    grid-column: 1;
+  .settings-bar {
+    padding-left: 12px;
   }
 
   .settings-search {
-    grid-column: 2;
+    flex: 1 1 144px;
+    max-width: 220px;
   }
 }
 
@@ -159,29 +186,29 @@
    no longer fit scroll sideways under a soft edge. Nothing turns into a bare icon. */
 @container (max-width: 560px) {
   .settings-bar {
-    grid-template-columns: minmax(0, 1fr);
+    flex-wrap: wrap;
+    padding-bottom: 8px;
   }
 
   .settings-tabs {
+    flex: 0 0 calc(100% - 32px);
+    min-height: 40px;
     margin-right: 32px; /* the close button */
     padding-right: 20px;
     mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
   }
 
-  .settings-tab {
-    min-width: 0;
-  }
-
   .settings-search {
-    grid-column: 1;
-    width: 100%;
+    flex: 1 0 100%;
+    max-width: none;
     margin-right: 0;
   }
 }
 
 /* ==== Settings: the page =======================================================
-   One centered column. The gutter is kept on both sides whether or not the tab scrolls,
-   so the column does not step sideways from one tab to the next. */
+   A board of cards under a title. The gutter is kept on both sides whether or not the tab
+   scrolls, so the board does not step sideways from one tab to the next. No wash of colour
+   behind it: a page-sized gradient is painted again on every frame of the page's fade. */
 .settings-main {
   flex: 1;
   min-width: 0;
@@ -193,19 +220,16 @@
 
 .settings-body {
   width: 100%;
-  max-width: 708px; /* a 660px column and its padding */
+  max-width: 708px; /* one 660px column and its padding */
   margin: 0 auto;
-  padding: 20px 24px 64px;
+  padding: 28px 24px 48px;
 }
 
-/* The first group sits closer to the page title than groups sit to each other. */
-.settings-page-title + .settings-section > .set-group:first-child,
-.settings-page-title + .settings-section > div:first-child > .set-group:first-child {
-  margin-top: 16px;
-}
-
-.settings-page-title + .settings-section > .set-group-desc {
-  margin-top: 8px;
+@container (min-width: 900px) {
+  .settings-body {
+    max-width: 1296px; /* a wide column and a narrower one */
+    padding-inline: 32px;
+  }
 }
 
 @container (max-width: 560px) {
@@ -214,34 +238,166 @@
   }
 }
 
-.settings-page-title {
-  margin: 0;
-  font-size: var(--fs-large);
-  font-weight: var(--fw-semibold);
-  line-height: var(--lh-large);
+/* The title, one line about the tab, and what is true right now. */
+.settings-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 20px;
 }
 
-.settings-section {
+.settings-head-text {
+  min-width: 0;
+}
+
+.settings-page-title {
+  margin: 0;
+  font-size: var(--fs-display);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-display);
+  letter-spacing: -0.02em;
+}
+
+.settings-page-sub {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+.settings-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* A small label that says what is true right now: beside a tab's title, and at the right
+   of a card's heading. One about something on or off carries a dot, green when on. */
+.set-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--ink-2);
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  line-height: var(--lh-micro);
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.set-badge[data-on]::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--ink-4);
+}
+
+.set-badge[data-on='true'] {
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  box-shadow: none;
+  color: var(--ok);
+}
+
+.set-badge[data-on='true']::before {
+  background: var(--ok);
+}
+
+.set-badge[data-tone='accent'] {
+  background: var(--accent-soft);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+/* The board: every group is a card, 16px from the next. A block is a wide stack of cards
+   beside a narrower one (7 to 5); the last card of each stretches, so the two end on one
+   line. A narrow page shows the same cards in one column. Plain boxes: a multi-column
+   layout cost a long frame every time the page was drawn again. */
+.settings-board,
+.settings-block,
+.settings-stack,
+.settings-section,
+.settings-section > [data-testid='adblock-page'] {
   display: flex;
   flex-direction: column;
+  gap: 16px;
   min-width: 0;
+}
+
+@container (min-width: 900px) {
+  .settings-block:not([data-full], [data-single]) {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: stretch;
+  }
+
+  /* Appearance: its controls are wide on both sides, so the two columns are equal. */
+  .settings-board[data-even] > .settings-block:not([data-full], [data-single]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .settings-stack > .settings-section:last-child,
+  .settings-stack > .settings-section:last-child > div,
+  .settings-stack > .settings-section:last-child > .set-group,
+  .settings-stack > .settings-section:last-child > div > .set-group:last-child {
+    flex: 1;
+  }
 }
 
 /* The nudge at the top of General until Kite is the default browser. */
 .settings-banner {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 20px;
-  padding: 10px 12px;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 16px;
   border-radius: var(--r-lg);
-  background: var(--surface-1);
+  background: linear-gradient(100deg, var(--accent-soft), transparent 55%), var(--surface-1);
   box-shadow: var(--elev-1);
 }
 
-/* The mark here is an icon, so it takes the ink: the accent stays off icons. */
-.settings-banner > .kite-logo {
-  --tint-2: var(--ink-2);
+.settings-banner-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.settings-banner .settings-banner-text b {
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-title);
+}
+
+@container (max-width: 560px) {
+  .settings-banner {
+    flex-wrap: wrap;
+  }
+
+  .settings-banner-text {
+    flex: 1 0 calc(100% - 56px);
+  }
+}
+
+/* The mark sits on its own tile, in the Space's accent. */
+.settings-banner .kite-logo {
+  --tint-2: var(--accent);
   flex: none;
 }
 
@@ -422,13 +578,6 @@ fieldset.adb-group {
 }
 
 /* Who a group changes, after its title: this Space, or all of them. */
-.set-scope {
-  margin-left: 6px;
-  color: var(--ink-3);
-  font-size: var(--fs-small);
-  font-weight: var(--fw-regular);
-}
-
 /* A row you tick: the box first, then what it stands for. */
 .set-check {
   flex-wrap: nowrap;
@@ -1364,4 +1513,237 @@ fieldset.adb-group {
   .lib-stat {
     padding: 10px;
   }
+}
+
+/* ==== Settings: the board's cards ================================================
+   On the board a group is one card: a small heading in capitals with its icon, what is
+   true right now at the right, a line about it, then its rows under a hairline.
+   (Elsewhere a group keeps its title above a card of rows.) These rules come last and
+   name the board, so they win over the group rules above and the styles in looks.css.
+   Every colour is a token that theme.ts sets from the Space. */
+.settings .settings-board .set-group {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
+}
+
+.app[data-style] .settings .settings-board .set-group {
+  border-radius: calc(var(--r-lg) + 2px);
+  box-shadow: var(--lit), var(--elev-1);
+}
+
+.app .settings .settings-board .set-group > .set-card {
+  flex: 1;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.settings-board .set-group-head {
+  padding: 14px 16px 12px;
+}
+
+.settings-board .set-group-head + .set-card {
+  border-top: 1px solid var(--line);
+}
+
+.set-group-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 22px;
+}
+
+.settings-board .set-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-micro);
+  line-height: var(--lh-micro);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.set-group-icon {
+  display: grid;
+  flex: none;
+  color: var(--ink-3);
+}
+
+.settings-board .set-group-desc {
+  max-width: 60ch;
+  margin-top: 8px;
+}
+
+/* Rows: roomier than a sheet's, with a hairline from edge to edge between them. */
+.settings-board :is(.set-row, .key-row, .perm-row, .set-empty) {
+  padding-inline: 16px;
+}
+
+.settings-board :is(.set-row, .key-row) {
+  min-height: 48px;
+  padding-block: 10px;
+}
+
+.settings-board :is(.set-card, .adb-group) > * + * {
+  background-position: 0 0;
+  background-size: 100% 1px;
+}
+
+.settings-board .set-row-title {
+  font-weight: var(--fw-medium);
+}
+
+.settings-board .set-row-desc {
+  max-width: 60ch;
+  margin-top: 2px;
+}
+
+.settings-board .set-row[data-sub] {
+  padding-left: 36px;
+}
+
+.settings-board .set-card > .theme-controls {
+  padding: 16px;
+}
+
+/* A row that is a fieldset (a form and what it added) keeps the card's inset. */
+.settings-board fieldset.set-row:not([data-sub]) {
+  padding: 12px 16px;
+}
+
+/* One number that sums a card up, above its rows. */
+.set-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.set-stat > b {
+  color: var(--ink);
+  font-size: var(--fs-display);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-display);
+  letter-spacing: -0.02em;
+}
+
+.settings-board .adb-count {
+  font-size: var(--fs-large);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-large);
+  letter-spacing: -0.02em;
+}
+
+.settings-board :is(.set-note, .field-error) {
+  margin: 0;
+}
+
+/* Groups shown only when asked for: the summary is a bar the size of a card's heading,
+   and what it opens are cards under it (two to a line where the bar runs the full width). */
+.settings-board .set-more {
+  margin: 0;
+}
+
+.settings-board .set-more > summary {
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-micro);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The arrow goes to the far end, as on a row that opens something. */
+.settings-board .set-more > summary::before {
+  order: 2;
+  margin-left: auto;
+}
+
+.set-more-icon {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.settings-board .set-more > summary ~ .set-group,
+.settings-board .set-more > summary + .set-group {
+  margin: 16px 0 0;
+}
+
+@container (min-width: 900px) {
+  .settings-block[data-full] .set-more[open]::details-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 0 16px;
+  }
+}
+
+/* The one card that erases things says so before it is read, and more firmly once asked. */
+.app .settings .settings-board .set-group[data-tone='danger'] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 30%, transparent), var(--elev-1);
+}
+
+.settings-board .set-group[data-tone='danger'] :is(.set-group-title, .set-group-icon) {
+  color: var(--danger);
+}
+
+.settings .settings-board .set-group[data-tone='danger']:has([data-testid='reset-all-confirm']) {
+  background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--surface-1);
+}
+
+/* Shortcuts: four cards, two to a column; how to record and "Reset all" above them. */
+.key-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 12px 10px 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
+}
+
+.settings-board .key-head > .set-group-desc {
+  margin: 0;
+}
+
+.key-board {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@container (min-width: 900px) {
+  .key-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.key-board .set-note {
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
 }

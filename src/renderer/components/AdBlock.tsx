@@ -8,7 +8,7 @@
 // rebuilds the filter off the main thread; the status line shows progress.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ChevronRight, Download, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Crosshair, Download, Hand, ListFilter, Plus, RefreshCw, Shield, Trash2, Upload } from 'lucide-react';
 import {
   COOKIE_MINUTES,
   FILTER_GROUPS,
@@ -28,7 +28,7 @@ import { plainError } from '@shared/downloads';
 import type { ListStatus, ShieldsStatus } from '@shared/ipc';
 import { act, getS, toast, useKite } from '../store';
 import { bridge } from '../platform';
-import { Group, Row, SearchField, Segmented, SwitchRow, Toggle } from './Sheet';
+import { Badge, Group, Row, SearchField, Segmented, SwitchRow, Toggle } from './Sheet';
 
 /** The list behind "Hide cookie notices". */
 const COOKIE_LIST = 'adguard-cookies';
@@ -68,16 +68,31 @@ function listLine(st: ListStatus | undefined, on: boolean): React.ReactNode {
 
 const withList = (lists: string[], id: string, on: boolean) => (on ? [...new Set([...lists, id])] : lists.filter((x) => x !== id));
 
-export function AdBlockPage() {
+/** The groups of this page, for a layout that sets them out one by one (Settings' board). */
+export type AdBlockPart = 'shields' | 'tracking' | 'filters' | 'exceptions' | 'more';
+
+export function AdBlockPage({ part }: { part?: AdBlockPart } = {}) {
   const sh = useKite((x) => x.s.settings.shields);
   const status = useShieldsStatus();
   const off = !sh.enabled;
+  if (part === 'tracking') return <Protection sh={sh} off={off} />;
+  if (part === 'filters') return <Filters sh={sh} status={status} off={off} />;
+  if (part === 'exceptions') return <Exceptions sh={sh} off={off} />;
+  if (part === 'more') return <More sh={sh} status={status} off={off} />;
+  if (part === 'shields') return <div data-testid="adblock-page"><Lead sh={sh} status={status} /></div>;
   return (
     <div data-testid="adblock-page">
       <Lead sh={sh} status={status} />
       <Protection sh={sh} off={off} />
       <Filters sh={sh} status={status} off={off} />
       <Exceptions sh={sh} off={off} />
+      <More sh={sh} status={status} off={off} />
+    </div>
+  );
+}
+
+function More({ sh, status, off }: { sh: Shields; status: ShieldsStatus | null; off: boolean }) {
+  return (
       <details className="disclosure set-more">
         <summary data-testid="shields-advanced">More Shields options</summary>
         <MoreProtection sh={sh} off={off} />
@@ -85,13 +100,12 @@ export function AdBlockPage() {
         <CustomLists sh={sh} status={status} off={off} />
         <UserRules sh={sh} status={status} off={off} />
       </details>
-    </div>
   );
 }
 
 function Lead({ sh, status }: { sh: Shields; status: ShieldsStatus | null }) {
   return (
-    <Group title="Shields" desc="Kite’s ad and tracker blocker. Its lists are plain downloads: nothing about you or your browsing leaves this computer.">
+    <Group title="Shields" icon={<Shield size={14} />} badge={<Badge on={sh.enabled}>{sh.enabled ? (sh.invert ? 'On for the sites you list' : 'Protecting every site') : 'Off'}</Badge>} desc="Kite’s ad and tracker blocker. Its lists are plain downloads: nothing about you or your browsing leaves this computer.">
       <SwitchRow
         title="Block ads and trackers"
         desc={sh.enabled ? 'Ads, trackers and harmful sites are stopped before they load, on every site except the ones you list below.' : 'Off. Ads and trackers load on every site.'}
@@ -119,7 +133,7 @@ function Lead({ sh, status }: { sh: Shields; status: ShieldsStatus | null }) {
 
 function Protection({ sh, off }: { sh: Shields; off: boolean }) {
   return (
-    <Group title="Tracking protection" desc="What sites can learn about you beyond the ads they show.">
+    <Group title="Tracking protection" icon={<Crosshair size={14} />} desc="What sites can learn about you beyond the ads they show.">
       <SwitchRow title="Block fingerprinting" desc="Sites can’t recognize this computer by its screen, graphics card or sound hardware. Pages keep working." checked={sh.fingerprinting} onChange={(v) => setSh({ fingerprinting: v })} testId="shields-fingerprinting" off={off} />
       <SwitchRow title="Block cross-site cookies" desc="Other sites embedded in a page can’t read or set cookies. If a sign-in box inside a page stops working, add that site to the exceptions below." checked={sh.crossSiteCookies} onChange={(v) => setSh({ crossSiteCookies: v })} testId="shields-cross-site-cookies" off={off} />
       <SwitchRow title="Skip tracking redirects" desc="Links that pass through Google, Facebook, Reddit and others to record your click open the real page directly." checked={sh.debounce} onChange={(v) => setSh({ debounce: v })} testId="shields-debounce" off={off} />
@@ -147,7 +161,7 @@ function Filters({ sh, status, off }: { sh: Shields; status: ShieldsStatus | nul
             : 'Off';
   const groups = FILTER_GROUPS.map((g) => ({ g, lists: FILTER_LISTS.filter((l) => l.group === g.id && !l.hidden && (!q || `${l.name} ${l.desc}`.toLowerCase().includes(q))) })).filter((x) => x.lists.length);
   return (
-    <Group title="Filter lists" desc="What Shields blocks, by purpose. Open a group to turn its lists on or off.">
+    <Group title="Filter lists" icon={<ListFilter size={14} />} desc="What Shields blocks, by purpose. Open a group to turn its lists on or off.">
       <Row
         title={
           <span className="shields-status" data-testid="shields-status">
@@ -216,6 +230,8 @@ function Exceptions({ sh, off }: { sh: Shields; off: boolean }) {
   };
   return (
     <Group
+      icon={<Hand size={14} />}
+      badge={list.length ? <Badge>{list.length === 1 ? '1 site' : `${list.length} sites`}</Badge> : undefined}
       title={sh.invert ? 'Sites where Shields are on' : 'Exceptions'}
       desc={sh.invert ? 'Turned around: Kite blocks only on these sites and leaves every other site alone.' : 'Sites where nothing is blocked. Use this when blocking breaks a site you trust. Subdomains are included.'}
     >

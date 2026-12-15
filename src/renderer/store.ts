@@ -13,7 +13,7 @@ import { inClaudeSpace } from '@shared/spaces';
 enablePatches();
 
 /** What the sidebar shows beside the rail: your tabs, or one of the tools. */
-export type SidebarView = 'tabs' | 'extensions' | 'downloads' | 'history' | 'archive' | 'notes' | 'boosts';
+export type SidebarView = 'tabs' | 'downloads' | 'history' | 'archive' | 'notes' | 'boosts';
 
 export type Panel = 'settings' | 'archive' | 'history' | 'boosts' | 'boost' | 'routing' | 'import' | 'import-browser' | 'space' | 'shortcuts' | 'downloads' | 'extensions' | 'welcome' | 'customize' | null;
 

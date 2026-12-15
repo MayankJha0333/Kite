@@ -16,7 +16,9 @@ test.describe('the rail', () => {
     await newTab(page, 'https://alpha.com');
     await newTab(page, 'https://beta.com');
     const rail = page.getByTestId('rail');
-    await expect(rail.getByRole('tab')).toHaveCount(7);
+    await expect(rail.getByRole('tab')).toHaveCount(6);
+    // Extensions keep their one home, the toolbar's button: the rail does not repeat it.
+    await expect(page.getByTestId('rail-extensions')).toHaveCount(0);
     await expect(page.getByTestId('rail-tabs')).toHaveAttribute('aria-selected', 'true');
     // On your tabs it is hidden, and the rows keep the sidebar's full width.
     await expect(rail).toHaveCSS('opacity', '0');
@@ -25,31 +27,46 @@ test.describe('the rail', () => {
     expect(Math.round(row.x - side.x)).toBeLessThanOrEqual(8);
     // The pointer at the sidebar's outer edge calls it.
     await callRail(page);
-    // History takes the place of the tab list; the rail and the toolbar stay.
+    // It is a pill centred on that edge, clear of the address field above it.
+    const pill = (await rail.boundingBox())!;
+    const body = (await page.locator('.sb-body').boundingBox())!;
+    expect(Math.abs(pill.y + pill.height / 2 - (body.y + body.height / 2))).toBeLessThanOrEqual(1);
+    // History takes the place of the tab list, at the sidebar's full width; the toolbar stays.
     await page.getByTestId('rail-history').click();
     await expect(page.getByTestId('side-history')).toBeVisible();
     await expect(page.getByTestId('today-list')).toHaveCount(0);
+    // A tool opens straight on its title: no address field above it.
+    await expect(page.locator('.sidebar .url-pill')).toHaveCount(0);
     await expect(page.getByTestId('side-history-row')).toHaveCount(2);
     await expect(page.getByTestId('btn-back')).toBeVisible();
     // Every tool has a view of its own.
-    for (const id of ['extensions', 'downloads', 'archive', 'notes', 'boosts'] as const) {
+    for (const id of ['downloads', 'archive', 'notes', 'boosts'] as const) {
+      await callRail(page);
       await page.getByTestId(`rail-${id}`).click();
       await expect(page.getByTestId(`side-${id}`)).toBeVisible();
       await expect(page.getByTestId(`rail-${id}`)).toHaveAttribute('aria-selected', 'true');
     }
-    // Picking the open tool again goes back to your tabs.
+    // With the pointer gone the rail goes too, and the tool keeps the sidebar's full width.
+    await page.getByTestId('page-card').hover();
+    await expect(rail).toHaveCSS('opacity', '0');
+    const view = (await page.getByTestId('side-boosts').boundingBox())!;
+    expect(Math.round(view.x - side.x)).toBeLessThanOrEqual(8);
+    // Picking the open tool again goes back to your tabs; so does the view's own back button.
+    await callRail(page);
     await page.getByTestId('rail-boosts').click();
     await expect(page.getByTestId('today-list')).toBeVisible();
     await expect(todayRows(page)).toHaveCount(2);
-    // Back on your tabs, the rail goes once the pointer has left it.
+    await page.getByTestId('rail-history').click();
+    await page.getByTestId('side-back').click();
+    await expect(page.getByTestId('today-list')).toBeVisible();
     await page.getByTestId('page-card').hover();
-    await expect(page.getByTestId('rail')).toHaveCSS('opacity', '0');
+    await expect(rail).toHaveCSS('opacity', '0');
     // The arrow keys walk the rail.
     await callRail(page);
     await page.getByTestId('rail-tabs').focus();
     await page.keyboard.press('ArrowDown');
-    await expect(page.getByTestId('side-extensions')).toBeVisible();
-    await expect(page.getByTestId('rail-extensions')).toBeFocused();
+    await expect(page.getByTestId('side-downloads')).toBeVisible();
+    await expect(page.getByTestId('rail-downloads')).toBeFocused();
     await page.keyboard.press('ArrowUp');
     await expect(page.getByTestId('today-list')).toBeVisible();
   });

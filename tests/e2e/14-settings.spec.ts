@@ -308,14 +308,15 @@ test.describe('settings: where a tab opens', () => {
     await page.getByTestId('settings-privacy').click();
     expect(await scrollTop(page)).toBe(0);
     await expect(page.getByTestId('shields-enabled')).toBeInViewport();
-    // Coming back to a tab finds it where it was left.
-    await page.getByTestId('set-https').scrollIntoViewIfNeeded();
+    // Coming back to a tab finds it where it was left. (A button low in the right column:
+    // HTTPS-only now heads the right one, in view from the start.)
+    await page.getByTestId('clear-data').scrollIntoViewIfNeeded();
     const left = await scrollTop(page);
     expect(left).toBeGreaterThan(200);
     await page.getByTestId('settings-advanced').click();
     expect(await scrollTop(page)).toBe(0);
     await page.getByTestId('settings-privacy').click();
-    await expect(page.getByTestId('set-https')).toBeInViewport();
+    await expect(page.getByTestId('clear-data')).toBeInViewport();
     expect(await scrollTop(page)).toBeGreaterThanOrEqual(left);
     await page.keyboard.press('Escape');
     // The Archive's "Change" link names the Tabs section of General: it is scrolled into view.

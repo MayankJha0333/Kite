@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, Sparkles } from 'lucide-react';
 import type { ClaudeAction, ClaudeStatus } from '@shared/claude';
 import { agoText } from '@shared/extensions';
 import { claudeSpace, ensureClaudeSpace } from '@shared/spaces';
 import { act, toast, useKite } from '../store';
 import { bridge, now } from '../platform';
 import { switchSpaceCmd } from '../commands';
-import { Group, Row, closePanel } from './Sheet';
+import { Badge, Group, Row, closePanel } from './Sheet';
 
 /** The state of Claude's connection, kept in step with the main process. */
 function useClaudeStatus(): [ClaudeStatus | null, (s: ClaudeStatus) => void] {
@@ -60,7 +60,7 @@ export function ClaudeSection() {
   if (!status) return null;
   if (status.state === 'off')
     return (
-      <Group title="Claude" desc="Give Claude its own Space. Claude Code can open, read and use the tabs there, and nothing else in Kite." testId="claude-group">
+      <Group title="Claude" icon={<Sparkles size={14} />} badge={<Badge on={false}>Not set up</Badge>} desc="Give Claude its own Space. Claude Code can open, read and use the tabs there, and nothing else in Kite." testId="claude-group">
         <Row title="Make a Space for Claude" desc="Also adds Kite to Claude Code, so it can use the tabs there.">
           <button className="btn primary" data-testid="claude-setup" disabled={busy} onClick={() => void run('setup')}>
             Set up Claude
@@ -71,7 +71,7 @@ export function ClaudeSection() {
 
   const added = status.cli === 'added';
   return (
-    <Group title="Claude" desc="Claude Code can open, read and use the tabs in Claude’s Space, and nothing else in Kite." testId="claude-group">
+    <Group title="Claude" icon={<Sparkles size={14} />} badge={<Badge on={added}>{added ? 'Connected' : 'Needs a step'}</Badge>} desc="Claude Code can open, read and use the tabs in Claude’s Space, and nothing else in Kite." testId="claude-group">
       <Row
         title="Claude Code"
         desc={added ? 'Kite is in Claude Code’s tools.' : status.cli === 'found' ? 'Claude Code didn’t take it. Run this once in a terminal.' : 'Claude Code wasn’t found here. Run this once in a terminal.'}

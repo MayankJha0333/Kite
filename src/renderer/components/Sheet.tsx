@@ -391,17 +391,36 @@ export function Slider({ value, min = 0, max = 100, step, onChange, label, testI
 }
 
 /** A titled card of settings rows. */
-export function Group({ title, desc, children, testId }: { title?: React.ReactNode; desc?: React.ReactNode; children: React.ReactNode; testId?: string }) {
+export function Group({ title, desc, children, testId, icon, badge, tone }: { title?: React.ReactNode; desc?: React.ReactNode; children: React.ReactNode; testId?: string; icon?: React.ReactNode; badge?: React.ReactNode; tone?: 'danger' }) {
   return (
-    <section className="set-group" data-testid={testId}>
+    <section className="set-group" data-testid={testId} data-tone={tone}>
       {(title || desc) && (
         <header className="set-group-head">
-          {title && <h3 className="set-group-title">{title}</h3>}
+          {(title || badge) && (
+            <div className="set-group-top">
+              {title && (
+                <h3 className="set-group-title">
+                  {icon && <span className="set-group-icon" aria-hidden="true">{icon}</span>}
+                  {title}
+                </h3>
+              )}
+              {badge}
+            </div>
+          )}
           {desc && <p className="set-group-desc">{desc}</p>}
         </header>
       )}
       <div className="set-card">{children}</div>
     </section>
+  );
+}
+
+/** A small label beside a group's title: what is true right now. `on` adds a dot (green when true). */
+export function Badge({ children, on, tone }: { children: React.ReactNode; on?: boolean; tone?: 'accent' }) {
+  return (
+    <span className="set-badge" data-on={on === undefined ? undefined : on} data-tone={tone}>
+      {children}
+    </span>
   );
 }
 

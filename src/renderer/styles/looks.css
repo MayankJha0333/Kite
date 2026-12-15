@@ -87,7 +87,7 @@
   display: none;
 }
 
-.app[data-style] :is(.space-dot[data-active], .fav, .url-pill, .settings-tab[data-on]) {
+.app[data-style] :is(.space-dot[data-active], .fav, .url-pill) {
   box-shadow: var(--lit), var(--rim);
 }
 
@@ -183,10 +183,6 @@
 
 .app[data-style='halo'] :is(.space-dot[data-active], .segmented, .segmented > button, .segmented.fill::before) {
   border-radius: var(--r-full);
-}
-
-.app[data-style='halo'] .settings-tab {
-  border-radius: 14px;
 }
 
 .app[data-style='halo'] .space-dot[data-active] {

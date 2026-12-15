@@ -170,12 +170,14 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* The rail keeps out of the way: it slides in when the pointer reaches the sidebar's outer edge (or the keyboard reaches it), and stays while a tool is open. */}
-      <div className="sb-body" data-rail={view === 'tabs' ? 'float' : 'pinned'}>
+      {/* The rail keeps out of the way: a pill centred on the sidebar's outer edge, called by the pointer at that edge (or by the keyboard). */}
+      <div className="sb-body">
+      {/* A small grip at the middle of the edge: where the rail comes from. */}
       <div className="rail-edge" data-testid="rail-edge" aria-hidden="true" />
       <Rail />
       <div className="sb-main" data-view={view}>
-      {showUrl && <UrlPill />}
+      {/* A tool opens straight on its own title: the address field belongs to your tabs. */}
+      {showUrl && view === 'tabs' && <UrlPill />}
       <SiteInfo />
 
       {view !== 'tabs' ? <RailView view={view} /> : <>

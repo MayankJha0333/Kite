@@ -1,14 +1,18 @@
 // One view of the sidebar, picked from the rail (History, Downloads, Archive, Extensions,
-// Notes, Boosts): a title with its actions, tools that stay in view (search), a list that
+// Notes, Boosts): the way back to your tabs, a title with its actions, tools that stay in view (search), a list that
 // scrolls by itself, and a footer for the count and the way to the full page.
 
 import type { ReactNode } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import { setUi, type Panel } from '../../store';
 
 export function SideView({ title, actions, tools, footer, children, testId }: { title: string; /** Icon buttons at the right of the title. */ actions?: ReactNode; tools?: ReactNode; footer?: ReactNode; children: ReactNode; testId: string }) {
   return (
     <section className="sbv" aria-label={title} data-testid={testId}>
       <header className="sbv-head">
+        <button className="icon-btn small sbv-back" aria-label="Back to tabs" title="Back to tabs" data-testid="side-back" onClick={() => setUi({ sidebarView: 'tabs' })}>
+          <ChevronLeft size={16} />
+        </button>
         <h2 className="sbv-title">{title}</h2>
         {actions && <div className="sbv-actions">{actions}</div>}
       </header>

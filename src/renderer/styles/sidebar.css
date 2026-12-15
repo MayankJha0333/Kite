@@ -1442,71 +1442,69 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   min-height: 0;
 }
 
-/* A tool is open: the rail stays, and the tool sits beside it. */
-.sb-body[data-rail='pinned'] > .sb-main {
-  margin-left: calc(var(--h-lg) + 6px);
-}
-
-.app[data-side='right'] .sb-body[data-rail='pinned'] > .sb-main {
-  margin-right: calc(var(--h-lg) + 6px);
-  margin-left: 0;
-}
-
+/* The rail is out of sight, so your tabs and every tool keep the sidebar's full width. It is
+   called by the pointer near the sidebar's outer edge (Rail.tsx), as a hidden sidebar is: a
+   small raised pill, centred on that edge, always in the same place, sliding out on the
+   sidebar's own spring. */
 .sb-rail {
   position: absolute;
-  top: 0;
-  left: 0;
+  top: 50%;
+  left: -2px;
   z-index: var(--z-sticky);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  width: var(--h-lg);
+  padding: 5px;
+  border-radius: calc(var(--r-md) + 5px);
+  background: var(--surface-3);
+  box-shadow: var(--elev-3);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(calc(-100% - 8px), -50%);
+  transition: transform var(--t-exit) var(--ease-out), opacity var(--t-exit) var(--ease-out);
 }
 
 .app[data-side='right'] .sb-rail {
-  right: 0;
+  right: -2px;
   left: auto;
+  transform: translate(calc(100% + 8px), -50%);
 }
 
-/* On your tabs the rail is out of sight, so they keep the sidebar's full width. It slides in
-   from the sidebar's outer edge when the pointer reaches that edge, as a hidden sidebar does,
-   floats over the rows as a small raised strip, and waits a moment before it goes. */
-.sb-body[data-rail='float'] > .sb-rail {
-  left: -4px;
-  width: calc(var(--h-lg) + 8px);
-  padding: 4px;
-  border-radius: var(--r-lg);
-  background: var(--surface-2);
-  box-shadow: var(--elev-2);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-12px);
-  transition: transform var(--t-exit) var(--ease-out) 240ms, opacity var(--t-exit) var(--ease-out) 240ms;
-}
-
-.app[data-side='right'] .sb-body[data-rail='float'] > .sb-rail {
-  right: -4px;
-  left: auto;
-  transform: translateX(12px);
-}
-
-.sb-body[data-rail='float'] > :is(.rail-edge:hover + .sb-rail, .sb-rail:hover, .sb-rail:has(:focus-visible)) {
+.sb-rail:is([data-shown], :has(:focus-visible)) {
   opacity: 1;
   pointer-events: auto;
-  transform: none;
-  transition-delay: 0ms;
-  transition-duration: var(--t-settle);
+  transform: translate(0, -50%);
+  transition: transform var(--spring-firm-dur, 250ms) var(--spring-firm, var(--ease-out)), opacity var(--t-fast) var(--ease-out);
 }
 
-/* The strip along the sidebar's outer edge that calls the rail. */
+/* A small grip at the middle of the outer edge shows where the rail comes from. It fades
+   while the rail is out. */
 .rail-edge {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 50%;
   left: -8px;
   z-index: var(--z-sticky);
-  width: 9px;
+  width: 10px;
+  height: 56px;
+  transform: translateY(-50%);
+}
+
+.rail-edge::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 3px;
+  width: 3px;
+  border-radius: var(--r-full);
+  background: var(--ink-3);
+  opacity: 0.5;
+  transition: opacity var(--t-fast) var(--ease-out);
+}
+
+.sb-body:has(> .sb-rail[data-shown]) > .rail-edge::after {
+  opacity: 0;
 }
 
 .app[data-side='right'] .rail-edge {
@@ -1514,8 +1512,38 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   left: auto;
 }
 
-.sb-body[data-rail='pinned'] > .rail-edge {
-  display: none;
+.app[data-side='right'] .rail-edge::after {
+  right: 3px;
+  left: auto;
+}
+
+/* A rail icon's name, beside it the moment the pointer is on it. */
+.rail-tip {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 10px);
+  z-index: var(--z-sticky);
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  box-shadow: var(--elev-2);
+  color: var(--ink);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-small);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.app[data-side='right'] .rail-tip {
+  right: calc(100% + 10px);
+  left: auto;
+}
+
+.rail-btn:is(:hover, :focus-visible) > .rail-tip {
+  opacity: 1;
 }
 
 .rail-btn {
@@ -1584,14 +1612,19 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
 .sbv-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex: none;
   gap: 8px;
   min-height: var(--h-lg);
-  padding: 0 2px 0 8px;
+  padding: 0 2px;
+}
+
+.sbv-back {
+  flex: none;
+  margin-right: -4px;
 }
 
 .sbv-title {
+  flex: 1;
   min-width: 0;
   margin: 0;
   overflow: hidden;
