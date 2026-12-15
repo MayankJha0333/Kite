@@ -132,6 +132,18 @@
   left: -4px;
 }
 
+/* The floating sidebar lies over the page, and the pointer over the page closes it: a handle
+   half outside its edge could not be reached. Here the whole handle lies inside the edge. */
+.app[data-sidebar-peek] .sb-resizer {
+  right: 0;
+  width: 10px;
+}
+
+.app[data-side='right'][data-sidebar-peek] .sb-resizer {
+  right: auto;
+  left: 0;
+}
+
 /* The keyboard ring is drawn inside rows, tiles, labels and Space icons: they sit edge to
    edge in lists that scroll, where a ring drawn outside would be clipped. It is spelled out
    in full because rows other than the selected one are reached with the arrow keys, not
@@ -1410,3 +1422,298 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
 /* Rows move with FLIP (renderer/flip.ts): a row that is pinned, unpinned, dropped or left
    behind by a closed neighbour glides to its place. Nothing re-animates when a Space's
    whole list mounts: the pane's own slide carries that. */
+
+/* ==== The rail ================================================================
+   A thin strip of icons down the sidebar's edge. Each one swaps the sidebar to one job: your
+   tabs, Extensions, Downloads, History, Archive, Notes, Boosts. Neutral fills only; the one
+   moving thing is the string, under Downloads while a file is coming in. */
+.sb-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sb-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* A tool is open: the rail stays, and the tool sits beside it. */
+.sb-body[data-rail='pinned'] > .sb-main {
+  margin-left: calc(var(--h-lg) + 6px);
+}
+
+.app[data-side='right'] .sb-body[data-rail='pinned'] > .sb-main {
+  margin-right: calc(var(--h-lg) + 6px);
+  margin-left: 0;
+}
+
+.sb-rail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: var(--h-lg);
+}
+
+.app[data-side='right'] .sb-rail {
+  right: 0;
+  left: auto;
+}
+
+/* On your tabs the rail is out of sight, so they keep the sidebar's full width. It slides in
+   from the sidebar's outer edge when the pointer reaches that edge, as a hidden sidebar does,
+   floats over the rows as a small raised strip, and waits a moment before it goes. */
+.sb-body[data-rail='float'] > .sb-rail {
+  left: -4px;
+  width: calc(var(--h-lg) + 8px);
+  padding: 4px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  box-shadow: var(--elev-2);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-12px);
+  transition: transform var(--t-exit) var(--ease-out) 240ms, opacity var(--t-exit) var(--ease-out) 240ms;
+}
+
+.app[data-side='right'] .sb-body[data-rail='float'] > .sb-rail {
+  right: -4px;
+  left: auto;
+  transform: translateX(12px);
+}
+
+.sb-body[data-rail='float'] > :is(.rail-edge:hover + .sb-rail, .sb-rail:hover, .sb-rail:has(:focus-visible)) {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition-delay: 0ms;
+  transition-duration: var(--t-settle);
+}
+
+/* The strip along the sidebar's outer edge that calls the rail. */
+.rail-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  z-index: var(--z-sticky);
+  width: 9px;
+}
+
+.app[data-side='right'] .rail-edge {
+  right: -8px;
+  left: auto;
+}
+
+.sb-body[data-rail='pinned'] > .rail-edge {
+  display: none;
+}
+
+.rail-btn {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--h-lg);
+  height: var(--h-lg);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background-color: transparent;
+  color: var(--arc-ink-bar);
+  cursor: default;
+  transition: background-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out);
+}
+
+.rail-btn:hover {
+  background-color: var(--fill-hover);
+  color: var(--ink);
+  transition-duration: var(--t-instant), var(--t-instant), var(--t-fast);
+}
+
+.rail-btn:active {
+  background-color: var(--fill-press);
+  transform: scale(0.96);
+}
+
+/* The view that is open: the selected fill, like the selected row. */
+.rail-btn[data-on] {
+  background-color: var(--fill-selected);
+  color: var(--ink);
+}
+
+.rail-btn > .thread {
+  position: absolute;
+  right: 6px;
+  bottom: 3px;
+  left: 6px;
+}
+
+/* Something in there needs a look (a failed download, an extension that couldn't start). */
+.rail-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--warn);
+}
+
+/* ---- a tool in the sidebar ---------------------------------------------------
+   A title with its actions, tools that stay in view, a list that scrolls by itself, and a
+   footer with the count and the way to the full page. */
+.sb-view,
+.sbv {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sbv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 8px;
+  min-height: var(--h-lg);
+  padding: 0 2px 0 8px;
+}
+
+.sbv-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sbv-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.sbv-tools {
+  flex: none;
+  padding: 4px 0 6px;
+}
+
+.sbv-tools > .search-field {
+  display: flex;
+  width: 100%;
+}
+
+.sbv-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.sbv-scroll > * {
+  flex-shrink: 0;
+}
+
+.sbv-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 8px 4px;
+  color: var(--ink-3);
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-micro);
+}
+
+.sbv-label-aside {
+  font-weight: var(--fw-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+.sbv-empty {
+  margin: 0;
+  padding: 24px 12px;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.sbv .list-row {
+  min-height: 40px;
+}
+
+/* The sidebar is narrow: a row's time gives its room to the title. */
+.sbv .list-row-aside {
+  display: none;
+}
+
+.sbv-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 0 0 8px;
+  border-top: 1px solid var(--line);
+}
+
+.sbv-count {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sbv-open {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Archive and Downloads moved to the rail: the footer keeps as much room on its left as its
+   two buttons take on the right, so the Spaces stay centred. */
+.sb-footer::before {
+  content: '';
+  flex: none;
+  width: calc(var(--h-sm) * 2 + 2px);
+}
+
+.sbv .dl-list {
+  margin-top: 0;
+}
+
+/* A download's buttons would crowd its name at this width: they show on hover, over the row's end. */
+.sbv .dl-row .list-row-actions {
+  position: absolute;
+  top: 6px;
+  right: 2px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}

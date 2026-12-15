@@ -11,7 +11,7 @@ import { openMenu } from './ContextMenu';
 import { surface } from '../surfaces';
 import { activeSpace } from '@shared/tree';
 import { partitionForSpace } from '@shared/profiles';
-import { Segmented, Sheet } from './Sheet';
+import { LibraryPane, Segmented } from './Sheet';
 
 const ICON = { file: FileDown, image: Image, video: Film, audio: Music } as const;
 
@@ -25,7 +25,7 @@ function statusText(d: DownloadEntry): string {
   return [size, d.speed ? `${formatBytes(d.speed)}/s` : '', timeLeft(d), lanes ? `${lanes} connection${lanes === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
 }
 
-async function run(action: Parameters<typeof bridge.downloadAction>[0], id?: string) {
+export async function run(action: Parameters<typeof bridge.downloadAction>[0], id?: string) {
   const problem = await bridge.downloadAction(action, id);
   if (problem) toast(problem);
   else if (action === 'trash') toast('Moved to Trash');
@@ -58,7 +58,7 @@ function fileMenu(d: DownloadEntry): ContextMenuItem[] {
   return items;
 }
 
-function Row({ d }: { d: DownloadEntry }) {
+export function Row({ d }: { d: DownloadEntry }) {
   const Icon = ICON[d.kind] ?? FileDown;
   const p = progressOf(d);
   const live = d.state === 'progressing' || d.state === 'paused';
@@ -217,7 +217,7 @@ function AddLink() {
   );
 }
 
-/** Docked at the side and not modal: a download is something you glance at while you carry on. */
+/** A page of the Library: what is coming in, what has arrived, and what this page offers to save. */
 export function DownloadsPanel() {
   const list = useKite((st) => st.ui.downloads);
   const hasPage = useKite((st) => !!ops.activeTab(st.s));
@@ -232,9 +232,14 @@ export function DownloadsPanel() {
   }, []);
   const counts = downloadCounts(list);
   const shown = filterDownloads(list, filter);
+  const live = list.filter((d) => d.state === 'progressing' || d.state === 'paused').length;
+  const stats = [
+    { label: 'In progress', value: live.toLocaleString() },
+    { label: 'Finished', value: list.filter((d) => d.state === 'completed').length.toLocaleString() },
+    { label: 'Saved', value: formatBytes(list.reduce((n, d) => n + (d.state === 'completed' ? d.received : 0), 0)) },
+  ];
   return (
-    <Sheet title="Downloads" subtitle="Saved to your Downloads folder." testId="downloads" size="small" dock>
-      <AddLink />
+    <LibraryPane title="Downloads" subtitle="Saved to your Downloads folder." testId="downloads" stats={list.length > 0 ? stats : undefined} tools={<AddLink />}>
       <section className="list-group">
         {list.length > 0 && (hasPage || done) && (
           <header className="list-head">
@@ -261,21 +266,6 @@ export function DownloadsPanel() {
         <div className="dl-list">{shown.map((d) => <Row key={d.id} d={d} />)}</div>
       </section>
       <PageMedia />
-    </Sheet>
-  );
-}
-
-/** The sidebar button. While something is downloading, the string under it shows how far along it all is. */
-export function DownloadsButton({ onClick }: { onClick: () => void }) {
-  const list = useKite((st) => st.ui.downloads);
-  const active = list.filter((d) => d.state === 'progressing');
-  if (!list.length) return null;
-  const known = active.filter((d) => d.total > 0);
-  const p = known.length ? known.reduce((a, d) => a + d.received, 0) / known.reduce((a, d) => a + d.total, 0) : null;
-  return (
-    <button className="icon-btn dl-btn" aria-label="Downloads" title={active.length ? `${active.length} downloading` : 'Downloads'} data-testid="btn-downloads" data-busy={active.length > 0 || undefined} onClick={onClick}>
-      <Download size={16} />
-      {active.length > 0 && (p === null ? <span className="thread" data-busy aria-hidden="true" /> : <span className="thread" style={{ ['--p' as string]: p }} aria-hidden="true" />)}
-    </button>
+    </LibraryPane>
   );
 }

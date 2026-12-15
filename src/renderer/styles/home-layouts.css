@@ -1,0 +1,517 @@
+/* The home page's layouts and options (shared/home.ts: HOME_LAYOUTS, PageOptions).
+   StartPage.tsx writes what was chosen as data-* attributes on .start; everything here reads
+   them. home.css draws Classic at its starting options, and nothing here changes that page.
+
+   Order: the options every layout shares (width, alignment, heading, search, tiles), then
+   the two other layouts (Focus, Gallery). Their options in Customize are in customize.css. */
+
+/* ==== Options shared by every layout ============================================ */
+
+/* ---- width: three steps, each layout with its own measure ---- */
+.start {
+  --page-w: 640px;
+}
+
+.start[data-width='narrow'] {
+  --page-w: 520px;
+}
+
+.start[data-width='wide'] {
+  --page-w: 880px;
+}
+
+.start-inner {
+  width: min(var(--page-w), calc(100% - 64px));
+}
+
+/* The search field and the widget grid keep their own measure when the page is wider. */
+.start-box {
+  align-self: center;
+  width: min(100%, 640px);
+}
+
+.start-inner > .home-widgets {
+  align-self: center;
+  width: min(100%, 640px);
+}
+
+/* ---- alignment ---- */
+.start[data-align='left'] :is(.start-box, .start-inner > .home-widgets) {
+  align-self: flex-start;
+}
+
+.start[data-align='left'] .start-hello {
+  text-align: left;
+}
+
+.start[data-align='left'][data-plate] .start-date {
+  margin-inline: 0;
+}
+
+.start[data-align='left'] .start-clock {
+  justify-content: flex-start;
+}
+
+/* ---- where the content sits in a tall window ---- */
+.start[data-place='middle'] .start-inner {
+  flex: 1 0 auto;
+  justify-content: center;
+  padding-top: 64px;
+}
+
+/* ---- heading: the greeting's size ---- */
+.start[data-head='small'] .start-greet {
+  font-size: calc(28px * var(--scale, 1));
+  line-height: calc(34px * var(--scale, 1));
+  letter-spacing: -0.02em;
+}
+
+.start[data-head='small'] .start-hello {
+  margin-bottom: 22px;
+}
+
+.start[data-head='large'] .start-greet {
+  font-size: calc(58px * var(--scale, 1));
+  line-height: calc(62px * var(--scale, 1));
+  letter-spacing: -0.035em;
+}
+
+/* ---- heading: the clock. With it on, the time is the large figure and the greeting steps down. ---- */
+.start-clock {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.1em;
+  margin: 0;
+  color: var(--ink);
+  font-size: calc(76px * var(--scale, 1));
+  font-weight: var(--fw-semibold);
+  line-height: 1;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+
+.start-clock-period {
+  color: var(--ink-2);
+  font-size: 0.26em;
+  font-weight: var(--fw-medium);
+  letter-spacing: 0;
+}
+
+.start[data-head='small'] .start-clock {
+  font-size: calc(52px * var(--scale, 1));
+}
+
+.start[data-head='large'] .start-clock {
+  font-size: calc(104px * var(--scale, 1));
+}
+
+.start[data-clock] .start-greet {
+  margin-top: 12px;
+  font-size: calc(22px * var(--scale, 1));
+  font-weight: var(--fw-medium);
+  line-height: calc(28px * var(--scale, 1));
+  letter-spacing: -0.01em;
+}
+
+.start[data-clock][data-head='small'] .start-greet {
+  margin-top: 8px;
+  font-size: calc(17px * var(--scale, 1));
+  line-height: calc(22px * var(--scale, 1));
+}
+
+.start[data-clock] .start-date {
+  margin-top: 6px;
+}
+
+.start[data-clock] .start-clock:last-child {
+  margin-bottom: 6px;
+}
+
+/* Over a picture the time takes the picture's ink and halo, as the greeting does. */
+.start[data-tone] .start-clock {
+  color: var(--pic-ink);
+  text-shadow:
+    0 0 8px color-mix(in srgb, var(--pic-halo) 85%, transparent),
+    0 0 22px color-mix(in srgb, var(--pic-halo) 75%, transparent),
+    0 0 44px color-mix(in srgb, var(--pic-halo) 55%, transparent),
+    0 1px 3px color-mix(in srgb, var(--pic-halo) 70%, transparent);
+}
+
+.start[data-tone] .start-clock-period {
+  color: inherit;
+}
+
+/* ---- search field: a pill ---- */
+.start[data-search-shape='pill'] .start-search {
+  padding: 0 11px 0 24px;
+  border-radius: var(--r-full);
+}
+
+.start[data-search-shape='pill'] .start-engine.select {
+  border-radius: var(--r-full);
+}
+
+/* ---- Favorites as tiles: size, shape, names ---- */
+.start[data-tile='small'] .start-sec {
+  --tile-min: 62px;
+  --tile-plate: 44px;
+}
+
+.start[data-tile='small'] .start-tile-plate {
+  border-radius: 13px;
+}
+
+.start[data-tile='large'] .start-sec {
+  --tile-min: 98px;
+  --tile-plate: 72px;
+}
+
+.start[data-tile='large'] .start-tile-plate {
+  border-radius: 20px;
+}
+
+.start[data-tile='large'] .start-tile {
+  gap: 10px;
+}
+
+.start[data-tile-shape='circle'] .start-tile-plate {
+  border-radius: 50%;
+}
+
+.start[data-fav-style='tiles']:not([data-names]) .start-favs .start-tile-name {
+  display: none;
+}
+
+.start[data-fav-style='tiles']:not([data-names]) .start-favs .start-tile {
+  padding-block: 6px;
+}
+
+/* ---- Favorites as a list: icon, name, then where it goes ---- */
+.start[data-fav-style='list'] .start-favs .start-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 20px;
+}
+
+@container (max-width: 560px) {
+  .start[data-fav-style='list'] .start-favs .start-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.start[data-fav-style='list'] .start-favs .start-tile {
+  flex-direction: row;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: var(--r-md);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+.start[data-fav-style='list']:not([data-tone]) .start-favs .start-tile:not(.start-tile-add) {
+  color: var(--ink);
+}
+
+.start[data-fav-style='list'] .start-favs .start-tile:hover {
+  background: var(--fill-hover);
+}
+
+.start[data-fav-style='list'] .start-favs .start-tile:active {
+  background: var(--fill-press);
+}
+
+.start[data-fav-style='list'][data-tone] .start-favs .start-tile:hover {
+  background: color-mix(in srgb, var(--pic-ink) 14%, transparent);
+}
+
+.start[data-fav-style='list'] .start-favs .start-tile-plate {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+.start[data-fav-style='list'][data-tile-shape='circle'] .start-favs .start-tile-plate {
+  border-radius: 50%;
+}
+
+.start[data-fav-style='list'] .start-favs .start-tile:hover .start-tile-plate {
+  transform: none;
+}
+
+.start[data-fav-style='list'] .start-favs .start-tile-name {
+  flex: 0 1 auto;
+  font-weight: var(--fw-medium);
+  text-align: left;
+}
+
+.start-tile-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--fs-small);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.start[data-tone] .start-tile-meta {
+  color: inherit;
+}
+
+.start[data-plate] .start-tile-meta {
+  flex: 0 1 auto;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--pic-halo) 62%, transparent);
+  text-shadow: none;
+}
+
+/* A card is paper, so its name needs no plate of its own over a busy picture. */
+.start[data-plate] .start-cards .start-card .start-tile-name {
+  width: auto;
+  padding: 0;
+  background: none;
+}
+
+/* ---- Frequently visited: a card can be taken off the page ----
+   The small button shows with the pointer or the keyboard on the card; the card's menu has it too. */
+.start-card-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.start-card-wrap > .start-card {
+  flex: 1;
+}
+
+.start-card-wrap > .start-card-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-full);
+  background-color: var(--surface-3, var(--surface-1));
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink-2);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease-out);
+}
+
+.start-card-wrap:hover > .start-card-remove,
+.start-card-wrap:focus-within > .start-card-remove {
+  opacity: 1;
+  transition-duration: var(--t-instant);
+}
+
+.start-card-remove:hover {
+  color: var(--ink);
+}
+
+/* ---- Frequently visited: four cards read better two by two ---- */
+.start-cards[data-count='4'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ==== Focus ======================================================================
+   The time, a search field and nothing else in the middle of the window; your Favorites
+   wait in a dock at its foot. */
+.start[data-layout='focus'] .start-inner {
+  flex: 1 0 auto;
+  padding-bottom: 28px;
+}
+
+.start[data-layout='focus'] .start-box {
+  width: min(100%, 580px);
+}
+
+.start[data-layout='focus'] .start-hello {
+  margin-bottom: 34px;
+}
+
+.start[data-layout='focus'][data-head='large'] .start-clock {
+  font-size: calc(124px * var(--scale, 1));
+}
+
+/* With the dock there, the heading and the field sit midway between the top and the dock. */
+.start[data-layout='focus'][data-place='middle'] .start-inner:has(.start-favs) {
+  justify-content: flex-start;
+}
+
+.start[data-layout='focus'][data-place='middle'] .start-inner:has(.start-favs) > :first-child {
+  margin-top: auto;
+}
+
+.start[data-layout='focus'] .start-favs {
+  order: 10;
+  align-self: center;
+  /* The dock may run wider than the column, up to the window. */
+  width: max-content;
+  max-width: calc(100cqw - 64px);
+  margin-top: auto;
+  padding-top: 40px;
+}
+
+.start[data-layout='focus'][data-align='left'] .start-favs {
+  align-self: flex-start;
+}
+
+.start[data-layout='focus'][data-fav-style='list'] .start-favs {
+  align-self: stretch;
+  width: auto;
+}
+
+.start[data-layout='focus'] .start-favs .start-drop {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0)), color-mix(in srgb, var(--surface-1) 80%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px var(--line), 0 18px 40px -18px rgb(0 0 0 / 0.6);
+}
+
+.app[data-theme='light'] .start[data-layout='focus'] .start-favs .start-drop {
+  background: var(--surface-1);
+  box-shadow: inset 0 1px 0 #ffffff, 0 0 0 1px var(--line), 0 14px 32px -18px rgb(0 0 0 / 0.22);
+}
+
+.start[data-layout='focus'][data-backdrop]:not([data-backdrop='gradient']) .start-favs .start-drop {
+  background: var(--surface-1);
+}
+
+.start[data-layout='focus'] .start-favs .start-drop[data-over] {
+  box-shadow: inset 0 0 0 1px var(--line-strong), 0 0 0 1px var(--line);
+}
+
+.start[data-layout='focus'][data-fav-style='tiles'] .start-favs .start-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+}
+
+.start[data-layout='focus'][data-fav-style='tiles'] .start-favs .start-tile {
+  width: calc(var(--tile-plate) + 20px);
+}
+
+/* The dock is paper, so what lies on it is read in the page's own ink, picture or not. */
+.start[data-layout='focus'][data-tone] .start-favs .start-drop :is(.start-tile, .start-hint) {
+  color: var(--ink-2);
+  text-shadow: none;
+}
+
+.start[data-layout='focus'][data-plate] .start-favs .start-drop :is(.start-tile-name, .start-tile-meta, .start-hint) {
+  padding: 0;
+  background: none;
+}
+
+.start[data-layout='focus'][data-tone] .start-favs .start-tile-add .start-tile-plate {
+  color: var(--ink-3);
+}
+
+.start[data-layout='focus'] .start-favs .start-drop > .start-hint {
+  margin: 4px 0 6px;
+  padding: 0 8px;
+  text-align: center;
+}
+
+.start[data-layout='focus'] .start-favs > .start-hint {
+  text-align: center;
+}
+
+/* ==== Gallery ====================================================================
+   Your Favorites as a wall of large cards under a small heading and a pill of a field. */
+.start[data-layout='gallery'] {
+  --page-w: 880px;
+}
+
+.start[data-layout='gallery'][data-width='narrow'] {
+  --page-w: 720px;
+}
+
+.start[data-layout='gallery'][data-width='wide'] {
+  --page-w: 1080px;
+}
+
+.start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-drop,
+.start[data-layout='gallery'][data-fav-style='tiles'] .start-favs > .start-grid {
+  margin: 0;
+}
+
+.start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-drop > .start-hint {
+  padding: 0;
+}
+
+.start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-grid {
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--tile-min) + 30px), 1fr));
+  gap: 12px;
+}
+
+.start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-tile {
+  gap: 10px;
+  padding: 18px 10px 14px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0)), color-mix(in srgb, var(--surface-1) 70%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px var(--line);
+  color: var(--ink);
+  text-shadow: none;
+}
+
+.app[data-theme='light'] .start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-tile {
+  background: var(--surface-1);
+  box-shadow: inset 0 1px 0 #ffffff, 0 0 0 1px var(--line), 0 8px 18px -12px rgb(0 0 0 / 0.2);
+}
+
+.start[data-layout='gallery'][data-fav-style='tiles']:is([data-plate], [data-backdrop]:not([data-backdrop='gradient'])) .start-favs .start-tile {
+  background: var(--surface-1);
+}
+
+.start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-tile:hover {
+  background: color-mix(in srgb, var(--surface-1) 70%, var(--ink) 8%);
+}
+
+.start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-tile:active {
+  background: color-mix(in srgb, var(--surface-1) 70%, var(--ink) 12%);
+}
+
+.app[data-theme='light'] .start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-tile:hover,
+.start[data-layout='gallery'][data-fav-style='tiles']:is([data-plate], [data-backdrop]:not([data-backdrop='gradient'])) .start-favs .start-tile:hover {
+  background: color-mix(in srgb, var(--surface-1), var(--ink) 5%);
+}
+
+/* The icon lies straight on its card: a plate inside a card would be a box in a box. */
+.start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-tile-plate,
+.app[data-theme='light'] .start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-tile-plate {
+  width: calc(var(--tile-plate) - 20px);
+  height: calc(var(--tile-plate) - 20px);
+  background: none;
+  box-shadow: none;
+}
+
+.start[data-layout='gallery'][data-plate] .start-favs .start-tile-name {
+  padding: 0;
+  background: none;
+}
+
+.start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-tile-add,
+.app[data-theme='light'] .start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-tile-add {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  color: var(--ink-3);
+}
+
+.start[data-layout='gallery'][data-fav-style='tiles'] .start-favs .start-tile-add .start-tile-plate {
+  box-shadow: none;
+}
+
+.start[data-layout='gallery'] .start-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@container (max-width: 820px) {
+  .start[data-layout='gallery'] .start-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

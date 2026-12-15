@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab, savedState, visibleFrame, MOD } from './fixtures';
+import { test, expect, openApp, newTab, savedState, MOD } from './fixtures';
 
 const hooks = <T>(page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a]) => new Function('t', 'arg', `return ${f}`)((window as any).__kiteTest, a), [fn, arg] as const) as Promise<T>;
 const cssVar = (page: Page, name: string) => page.getByTestId('app').evaluate((el, n) => getComputedStyle(el).getPropertyValue(n).trim(), name);
@@ -139,9 +139,9 @@ test.describe('Shields and privacy settings', () => {
 test.describe('Downloads panel', () => {
   test('shows progress, pause/resume/cancel, finished files, and clears the list', async ({ page }) => {
     await openApp(page);
-    await expect(page.getByTestId('btn-downloads')).toHaveCount(0); // nothing downloaded: no button
+    await expect(page.getByTestId('rail-downloads')).not.toHaveAttribute('data-busy', /.*/); // nothing coming in
     await hooks(page, 't.setDownloads(arg)', [entry({}), entry({ id: 'dl-2', name: 'photo.png', kind: 'image', state: 'completed', received: 3_000_000, total: 3_000_000 }), entry({ id: 'dl-3', name: 'bad.mp4', kind: 'video', state: 'failed', error: 'The connection was lost' })]);
-    await expect(page.getByTestId('btn-downloads')).toHaveAttribute('data-busy', 'true');
+    await expect(page.getByTestId('rail-downloads')).toHaveAttribute('data-busy', 'true');
     await page.keyboard.press(`${MOD}+Shift+j`);
     await expect(page.getByTestId('downloads')).toBeVisible();
     const live = page.getByTestId('download-dl-1');
@@ -185,23 +185,26 @@ test.describe('Downloads panel', () => {
     await expect(page.getByRole('menuitem', { name: 'Remove from List' })).toBeVisible();
   });
 
-  test('Downloads sits at the side without blocking the window, and shows progress as the string', async ({ page }) => {
+  test('Downloads is a page of the Library, and shows progress as the string', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'https://example.com');
     await hooks(page, 't.setDownloads(arg)', [entry({}), entry({ id: 'dl-2', name: 'stream.ts', total: 0 })]);
-    // The sidebar button carries the string while something is coming down.
-    await expect(page.getByTestId('btn-downloads').locator('.thread')).toHaveCount(1);
+    // The rail's icon carries the string while something is coming down.
+    await expect(page.getByTestId('rail-downloads').locator('.thread')).toHaveCount(1);
     await page.keyboard.press(`${MOD}+Shift+j`);
-    const panel = page.getByRole('dialog', { name: 'Downloads' });
+    const panel = page.getByTestId('downloads');
     await expect(panel).toBeVisible();
-    await expect(panel).not.toHaveAttribute('aria-modal', /.*/);
+    await expect(page.getByRole('region', { name: 'Downloads' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     // A known size fills the string by that much; an unknown one just shows it moving.
     await expect(page.getByTestId('download-dl-1').locator('.thread')).toHaveCSS('--p', '0.25');
     await expect(page.getByTestId('download-dl-2').locator('.thread')).toHaveAttribute('data-busy', 'true');
-    // The page behind stays usable, and using it does not close the panel.
-    await visibleFrame(page).locator('#title').click();
-    await expect(panel).toBeVisible();
+    // The Library's tabs move to the other pages and back without leaving it.
+    await page.getByTestId('library-history').click();
+    await expect(page.getByTestId('history-page')).toBeVisible();
+    await expect(panel).toHaveCount(0);
     await page.keyboard.press(`${MOD}+Shift+j`);
+    await expect(panel).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
   });

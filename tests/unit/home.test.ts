@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addWidget, BAR_HINT_USES, columnsFor, defaultHome, freeSpot, frequentSites, layoutWidgets, moveWidget, removeWidget, resizeWidget, sanitizeHome, updateWidget, weatherText, MAX_WIDGETS, PITCH_X, PITCH_Y, type Widget, HOME_DEFAULTS_VERSION, starterWidgets } from '@shared/home';
+import { addWidget, BAR_HINT_USES, columnsFor, defaultHome, freeSpot, frequentSites, layoutWidgets, moveWidget, removeWidget, resizeWidget, sanitizeHome, updateWidget, weatherText, MAX_WIDGETS, PITCH_X, PITCH_Y, type Widget, HOME_DEFAULTS_VERSION, starterWidgets, HOME_LAYOUTS, LAYOUT_DEFAULTS, pageChanged, pageOptions, resetPage, setLayout, setPageOption, hideSite } from '@shared/home';
 import { loadState } from '@shared/persistence';
 import { createInitialState } from '@shared/defaults';
 
@@ -21,7 +21,7 @@ function noOverlap(ws: Widget[], cols?: number): boolean {
 
 describe('home page state', () => {
   it('starts with the Clock, To-do and Note in one row, and saved files are checked on load', () => {
-    expect(defaultHome()).toEqual({ widgets: starterWidgets(), showGreeting: true, showFrequent: true, showHints: true, firstRunSeen: false, barUses: 0, defaultsVersion: HOME_DEFAULTS_VERSION });
+    expect(defaultHome()).toEqual({ widgets: starterWidgets(), showGreeting: true, showFrequent: true, showHints: true, firstRunSeen: false, barUses: 0, defaultsVersion: HOME_DEFAULTS_VERSION, layout: 'classic', name: '', pages: {}, hiddenSites: [] });
     expect(defaultHome().widgets.map((w) => [w.kind, w.size])).toEqual([['clock', 'small'], ['todo', 'small'], ['note', 'small']]);
     expect(noOverlap(defaultHome().widgets)).toBe(true);
     expect(loadState(null).home).toEqual(defaultHome());
@@ -172,5 +172,75 @@ describe('frequently visited', () => {
     expect(h.widgets[0].size).toBe('tall');
     resizeWidget(h, 'c', 'large');
     expect(h.widgets[0].size).toBe('large');
+  });
+});
+
+describe('home page layouts', () => {
+  it('starts on Classic, drawn exactly as the page was before layouts', () => {
+    const h = defaultHome();
+    expect(h.layout).toBe('classic');
+    expect(pageOptions(h)).toEqual(LAYOUT_DEFAULTS.classic);
+    expect(pageChanged(h)).toBe(false);
+    expect(HOME_LAYOUTS.map((l) => l.id)).toEqual(['classic', 'focus', 'gallery']);
+  });
+
+  it('each layout keeps its own options, and a value set back to the start is forgotten', () => {
+    const h = defaultHome();
+    setLayout(h, 'focus');
+    expect(pageOptions(h)).toMatchObject({ clock: '12', frequent: false, widgets: false, place: 'middle' });
+    setPageOption(h, 'clock', '24');
+    setPageOption(h, 'tileNames', true);
+    expect(h.pages).toEqual({ focus: { clock: '24', tileNames: true } });
+    expect(pageChanged(h)).toBe(true);
+    // Another layout is untouched by that.
+    setLayout(h, 'gallery');
+    expect(pageOptions(h)).toEqual(LAYOUT_DEFAULTS.gallery);
+    setLayout(h, 'focus');
+    expect(pageOptions(h).clock).toBe('24');
+    setPageOption(h, 'clock', '12');
+    setPageOption(h, 'tileNames', false);
+    expect(h.pages).toEqual({});
+    // A value no option takes is ignored.
+    setPageOption(h, 'tileSize', 'huge' as never);
+    setLayout(h, 'mosaic' as never);
+    expect(h).toMatchObject({ layout: 'focus', pages: {} });
+  });
+
+  it('the greeting and Frequently visited of Classic, and the hints of every layout, stay where they were saved', () => {
+    const h = defaultHome();
+    setPageOption(h, 'greeting', false);
+    setPageOption(h, 'frequent', false);
+    setPageOption(h, 'hints', false);
+    expect(h).toMatchObject({ showGreeting: false, showFrequent: false, showHints: false, pages: {} });
+    expect(pageOptions(h)).toMatchObject({ greeting: false, frequent: false, hints: false });
+    setLayout(h, 'gallery');
+    expect(pageOptions(h)).toMatchObject({ greeting: true, frequent: true, hints: false });
+    setPageOption(h, 'greeting', false);
+    expect(h.pages).toEqual({ gallery: { greeting: false } });
+    setLayout(h, 'classic');
+    resetPage(h);
+    expect(h).toMatchObject({ showGreeting: true, showFrequent: true, showHints: false, pages: { gallery: { greeting: false } } });
+  });
+
+  it('a saved file is checked: unknown layouts and values are dropped, a long name is cut', () => {
+    const h = sanitizeHome({ layout: 'mosaic', name: `  ${'x'.repeat(80)}  `, pages: { focus: { clock: '24', tileSize: 'huge', place: 'middle' }, mosaic: { clock: '24' }, gallery: 'junk' }, defaultsVersion: HOME_DEFAULTS_VERSION });
+    expect(h.layout).toBe('classic');
+    expect(h.name).toHaveLength(40);
+    expect(h.pages).toEqual({ focus: { clock: '24' } });
+    expect(sanitizeHome({ layout: 'gallery', defaultsVersion: HOME_DEFAULTS_VERSION }).layout).toBe('gallery');
+    // A layout from an earlier build that is no longer offered falls back to Classic.
+    expect(sanitizeHome({ layout: 'journal', defaultsVersion: HOME_DEFAULTS_VERSION }).layout).toBe('classic');
+    // Before layouts, switching the greeting off took the date with it; that page still shows neither.
+    expect(pageOptions(sanitizeHome({ showGreeting: false, defaultsVersion: HOME_DEFAULTS_VERSION }))).toMatchObject({ greeting: false, date: false });
+    expect(pageOptions(sanitizeHome({ showGreeting: false, layout: 'classic', defaultsVersion: HOME_DEFAULTS_VERSION })).date).toBe(true);
+  });
+
+  it('a site taken out of Frequently visited stays out', () => {
+    const h = defaultHome();
+    hideSite(h, 'reddit.com');
+    hideSite(h, 'reddit.com');
+    hideSite(h, '');
+    expect(h.hiddenSites).toEqual(['reddit.com']);
+    expect(sanitizeHome({ hiddenSites: ['a.com', 'a.com', 7, ''], defaultsVersion: HOME_DEFAULTS_VERSION }).hiddenSites).toEqual(['a.com']);
   });
 });

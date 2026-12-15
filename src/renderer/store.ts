@@ -12,6 +12,9 @@ import { inClaudeSpace } from '@shared/spaces';
 
 enablePatches();
 
+/** What the sidebar shows beside the rail: your tabs, or one of the tools. */
+export type SidebarView = 'tabs' | 'extensions' | 'downloads' | 'history' | 'archive' | 'notes' | 'boosts';
+
 export type Panel = 'settings' | 'archive' | 'history' | 'boosts' | 'boost' | 'routing' | 'import' | 'import-browser' | 'space' | 'shortcuts' | 'downloads' | 'extensions' | 'welcome' | 'customize' | null;
 
 export interface Toast {
@@ -50,6 +53,8 @@ export interface UiState {
   peek: null | { url: string; sourceTabId: string | null; title?: string };
   panel: Panel;
   panelArg?: string;
+  /** The rail's choice: what the sidebar shows (not saved; a new window starts on your tabs). */
+  sidebarView: SidebarView;
   /** A sheet opened from a Settings row (Link routing, Boosts) sits over Settings: the tab to go back to. Cleared whenever the sheet closes. */
   under?: string;
   /** A panel that was just closed, kept on screen while its exit animation plays. */
@@ -115,6 +120,7 @@ export const useKite = create<Store>((set, get) => ({
     commandBar: null,
     peek: null,
     panel: null,
+    sidebarView: 'tabs',
     leaving: null,
     toasts: [],
     loaded: [],

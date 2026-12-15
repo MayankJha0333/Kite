@@ -10,7 +10,9 @@
    sidebar.css      sidebar shell, address bar, favourites, rows, folders, Spaces bar, drag ghost
    overlays.css     command bar, menus, toasts
    settings.css     Kite pages shell, Settings, theme editor
+   customize.css    the Customize panel: its tabs, cards, and the home page's options
    home.css         home page and widgets
+   home-layouts.css the home page's other layouts and options
    page.css         page area: card, load bar, find bar, split view, Peek, notes, site info,
                     load error, crash screen, page source
    windows.css      little window and the floating video window
@@ -31,7 +33,9 @@
 @import './sidebar.css';
 @import './overlays.css';
 @import './settings.css';
+@import './customize.css';
 @import './home.css';
+@import './home-layouts.css';
 @import './page.css';
 @import './windows.css';
 @import './looks.css';

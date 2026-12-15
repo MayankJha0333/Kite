@@ -26,7 +26,11 @@ import { extensionPageOf, stoppedExtensionOf, useExtensionPages } from '../exten
 import { ExtensionNotice } from './ExtensionNotice';
 import { SourceView } from './SourceView';
 import { PanelGuard } from './Panels';
-import { OVER_SETTINGS } from './Sheet';
+import { LIBRARY, LibraryPage, OVER_SETTINGS, isLibrary } from './Sheet';
+import { HistoryPage } from './HistoryPage';
+import { ArchivePage } from './ArchivePage';
+import { DownloadsPanel } from './Downloads';
+import { ExtensionsPanel } from './Extensions';
 import { ExtensionSidePanel } from './ExtensionSidePanel';
 
 // Settings' code is fetched when the window is idle, so the first open fades in once, not after a blank wait.
@@ -47,6 +51,12 @@ export function Stage() {
     const open = st.ui.panel ? st.ui.panel : st.ui.leaving ? st.ui.leaving.panel : null;
     return open === 'settings' || open === 'shortcuts' || (st.ui.under !== undefined && open !== null && OVER_SETTINGS.includes(open));
   });
+  // The Library (History, Downloads, Archive, Extensions) is a page too; it also stays drawn while it leaves.
+  const libraryPanel = useKite((st) => {
+    const open = st.ui.panel ?? st.ui.leaving?.panel ?? null;
+    return open && LIBRARY.includes(open) ? open : null;
+  });
+  const libraryLeaving = useKite((st) => st.ui.panel === null && isLibrary(st.ui.leaving?.panel));
   // `under` outlives a sheet that was left some other way than closePanel (a shortcut that opens History over it).
   const under = useKite((st) => st.ui.under !== undefined && !(st.ui.panel !== null && OVER_SETTINGS.includes(st.ui.panel)));
   useEffect(() => {
@@ -63,7 +73,7 @@ export function Stage() {
     if (before.activeId === activeId || before.spaceId !== spaceId) return;
     // Only the panel that was open *in this render* counts: this effect can run a beat
     // late, after a ⌘, that just opened Settings, and must not close that one.
-    if (panel === 'settings' || panel === 'shortcuts') setUi({ panel: null, panelArg: undefined });
+    if (panel === 'settings' || panel === 'shortcuts' || isLibrary(panel)) setUi({ panel: null, panelArg: undefined });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, spaceId]);
 
@@ -107,6 +117,13 @@ export function Stage() {
             <Suspense fallback={<div className="lazy-wait kite-page" aria-busy="true" />}>
               <SettingsPanel />
             </Suspense>
+          </PanelGuard>
+        )}
+        {libraryPanel && (
+          <PanelGuard key="library">
+            <LibraryPage panel={libraryPanel} leaving={libraryLeaving}>
+              {libraryPanel === 'history' ? <HistoryPage /> : libraryPanel === 'downloads' ? <DownloadsPanel /> : libraryPanel === 'archive' ? <ArchivePage /> : <ExtensionsPanel />}
+            </LibraryPage>
           </PanelGuard>
         )}
       </DropZone>

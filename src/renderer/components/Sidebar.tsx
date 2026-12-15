@@ -1,5 +1,5 @@
 import type { ID, Space, TabItem } from '@shared/types';
-import { Info, Search, ShieldCheck, SlidersHorizontal, Archive, Wand2 } from 'lucide-react';
+import { Info, Search, ShieldCheck, SlidersHorizontal, Wand2 } from 'lucide-react';
 import { boostsFor } from '@shared/boosts';
 import * as ops from '@shared/ops';
 import { displayUrl, hostOf, isNewTabUrl } from '@shared/url';
@@ -18,7 +18,7 @@ import { formatShortcut } from '@shared/shortcuts';
 import { openMenu } from './ContextMenu';
 import { DropZone } from '../dnd';
 import { SecurityIcon, SiteInfo, useSecurity } from './SiteInfo';
-import { DownloadsButton } from './Downloads';
+import { Rail, RailView } from './rail/Rail';
 import { UpdateBanner } from './UpdateBanner';
 import { ExtensionsButtons } from './ExtensionsMenu';
 import { SFSymbol } from './SFSymbol';
@@ -139,6 +139,8 @@ export function Sidebar() {
     if (a && (inTree(sp.pinned) || rows.includes(a))) return null;
     return (sp.pinnedCollapsed ? null : sp.pinned[0]) ?? rows[0] ?? null;
   });
+  // The rail's choice: your tabs, or one tool in their place.
+  const view = useKite((st) => st.ui.sidebarView);
   const scroll = useRef<HTMLDivElement>(null);
   // A Space switched from the keyboard is instant, the window's colour with it, so the new ink never shows on the old shell.
   // This runs before useFlip, whose measuring would otherwise start the colour's transition first.
@@ -168,9 +170,15 @@ export function Sidebar() {
         </div>
       </div>
 
+      {/* The rail keeps out of the way: it slides in when the pointer reaches the sidebar's outer edge (or the keyboard reaches it), and stays while a tool is open. */}
+      <div className="sb-body" data-rail={view === 'tabs' ? 'float' : 'pinned'}>
+      <div className="rail-edge" data-testid="rail-edge" aria-hidden="true" />
+      <Rail />
+      <div className="sb-main" data-view={view}>
       {showUrl && <UrlPill />}
       <SiteInfo />
 
+      {view !== 'tabs' ? <RailView view={view} /> : <>
       <div className="sb-scroll" data-testid="sb-scroll" onWheel={onWheel} ref={scroll}>
         <TreeEntry.Provider value={treeEntry}>
         <div className="space-pane" key={space.id} data-dir={lastInputWasPointer() ? dir : 'none'}>
@@ -207,16 +215,15 @@ export function Sidebar() {
 
       <UpdateBanner />
       <footer className="sb-footer">
-        <IconBtn label="Archive" testId="btn-archive" onClick={() => actions.archivePage?.()}>
-          <Archive size={16} />
-        </IconBtn>
-        <DownloadsButton onClick={actions.downloadsPanel} />
         <SpaceBar />
         <IconBtn label="Customize" testId="btn-settings" active={customizing || inSettings} onClick={() => (customizing ? setUi({ panel: null, panelArg: undefined }) : actions.customize())}>
           <SlidersHorizontal size={16} />
         </IconBtn>
         <NewSpaceButton />
       </footer>
+      </>}
+      </div>
+      </div>
       <SidebarResizer />
     </aside>
   );
@@ -389,10 +396,14 @@ function SidebarResizer() {
           const dx = (ev.clientX - startX) * (side === 'left' ? 1 : -1);
           setWidth(startW + dx);
         };
-        const up = () => {
+        const up = (ev: PointerEvent) => {
           document.body.classList.remove('resizing');
           window.removeEventListener('pointermove', move);
           window.removeEventListener('pointerup', up);
+          // A floating sidebar stays open while its edge is dragged (the pointer is over the page then, which
+          // would otherwise close it). Let go well clear of it, and it closes as it would have.
+          const box = document.querySelector('.sidebar')?.getBoundingClientRect();
+          if (box && useKite.getState().ui.sidebarPeek && (ev.clientX < box.left - 24 || ev.clientX > box.right + 24)) setUi({ sidebarPeek: false });
         };
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);

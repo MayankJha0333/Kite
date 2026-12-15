@@ -5,10 +5,14 @@
 // ask for them, and the widgets you've placed. "Customize" in the corner (or a right-click
 // on the page) opens the Customize panel beside it, where all of that is set.
 //
+// The same parts can be arranged three ways (Classic, Focus, Gallery: shared/home.ts),
+// and each part switched off or restyled. All of it is set in Customize and drawn from the
+// data-* attributes on the page (styles/home-layouts.css), so a layout is never a second page.
+//
 // It is simply there the moment a new tab opens: nothing on it animates in.
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { CornerDownLeft, Palette, Plus, Search } from 'lucide-react';
+import { CornerDownLeft, Palette, Plus, Search, X } from 'lucide-react';
 import { formatShortcut } from '@shared/shortcuts';
 import type { HistoryEntry, ID, Item } from '@shared/types';
 import * as ops from '@shared/ops';
@@ -18,7 +22,7 @@ import { matchHistory, wordSuggestions } from '@shared/commandbar';
 import { agoText } from '@shared/extensions';
 import { SEARCH_ENGINES } from '@shared/defaults';
 import { updateSettings } from '@shared/settings';
-import { BAR_HINT_USES, frequentSites } from '@shared/home';
+import { BAR_HINT_USES, frequentSites, hideSite, pageOptions, setPageOption } from '@shared/home';
 import { spaceHistory } from '@shared/history';
 import { backdropById } from '@shared/backdrops';
 import { activeSpace } from '@shared/tree';
@@ -81,6 +85,26 @@ function greeting(hour: number): string {
   return 'Good evening';
 }
 
+/** The time, large, at the head of the page. It ticks often enough that the minute never reads late. */
+function HeadClock({ h24 }: { h24: boolean }) {
+  const [t, setT] = useState(() => new Date());
+  useEffect(() => {
+    const i = window.setInterval(() => setT(new Date()), 5000);
+    return () => window.clearInterval(i);
+  }, []);
+  const parts = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: !h24 }).formatToParts(t);
+  const period = parts.find((x) => x.type === 'dayPeriod')?.value;
+  const time = parts.filter((x) => x.type !== 'dayPeriod').map((x) => x.value).join('').trim();
+  return (
+    <p className="start-clock" data-testid="start-clock">
+      <span>{time}</span>
+      {period && <span className="start-clock-period">{period}</span>}
+    </p>
+  );
+}
+
+const ICON_SIZE = { small: 22, medium: 28, large: 36 } as const;
+
 const engineName = (template: string) => SEARCH_ENGINES.find((e) => e.template === template)?.label ?? (hostOf(template.replace('%s', 'x')).split('.')[0] || 'Custom');
 
 export function StartPage({ tabId }: { tabId?: ID }) {
@@ -94,6 +118,9 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const history = useMemo(() => spaceHistory(allHistory, activeSpaceId), [allHistory, activeSpaceId]);
   const items = useKite((st) => st.s.items);
   const home = useKite((st) => st.s.home);
+  const opt = useMemo(() => pageOptions(home), [home]);
+  // In Focus the Favorites are a dock at the foot of the page: icons in a row, no heading.
+  const dock = home.layout === 'focus';
   const theme = useKite((st) => activeSpace(st.s).theme);
   const spaceName = useKite((st) => activeSpace(st.s).name);
   const spaceIcon = useKite((st) => activeSpace(st.s).icon);
@@ -115,8 +142,11 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const addRequested = useKite((st) => st.ui.addingFavorite);
   useEffect(() => {
     if (!addRequested) return;
+    // The popover belongs to the Favorites section, so asking to add one brings the section back.
+    if (!opt.favorites) act((d) => setPageOption(d.home, 'favorites', true));
     setEditing({ name: '', url: '' });
     setUi({ addingFavorite: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addRequested]);
   const favs = useRef<HTMLElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -158,8 +188,8 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   // Tiles are the sites visited in this Space only: history from before Spaces kept their own
   // (shared by every Space) still shows in the suggestions, but would make every Space's tiles the same.
   const frequent = useMemo(
-    () => (home.showFrequent ? frequentSites(allHistory.filter((h) => h.spaceId === activeSpaceId), new Set(favorites.map((f) => hostOf(f.url))), MAX_TILES) : []),
-    [allHistory, activeSpaceId, favorites, home.showFrequent],
+    () => (opt.frequent ? frequentSites(allHistory.filter((h) => h.spaceId === activeSpaceId), new Set([...favorites.map((f) => hostOf(f.url)), ...home.hiddenSites]), Math.min(MAX_TILES, opt.frequentCount)) : []),
+    [allHistory, activeSpaceId, favorites, opt.frequent, opt.frequentCount, home.hiddenSites],
   );
   const matches = useMemo(() => matchHistory(history, ic.typed, MAX_SUGGESTIONS), [ic.typed, history]);
   // Your own matches first, then what the search engine suggests (when that is switched on).
@@ -294,7 +324,24 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const barKeys = formatShortcut(sc.commandBar, isMac);
 
   return (
-    <div className="start" ref={page} data-testid={tabId ? 'start-page' : 'empty-state'} data-backdrop={bg ? bg.id : undefined} data-tone={tone} data-plate={(bg && bg.plate) || undefined} onContextMenu={pageMenu}>
+    <div
+      className="start"
+      ref={page}
+      data-layout={home.layout}
+      data-align={opt.align}
+      data-width={opt.width}
+      data-place={opt.place}
+      data-head={opt.headSize}
+      data-clock={opt.clock !== 'off' || undefined}
+      data-search-shape={opt.searchShape}
+      data-fav-style={opt.favStyle}
+      data-tile={opt.tileSize}
+      data-tile-shape={opt.tileShape}
+      data-names={opt.tileNames || undefined}
+      data-testid={tabId ? 'start-page' : 'empty-state'}
+      data-backdrop={bg ? bg.id : undefined} data-tone={tone} data-plate={(bg && bg.plate) || undefined}
+      onContextMenu={pageMenu}
+    >
       {/* A Space's picture or gradient behind the page. The chart's contour lines and a soft light of the
           accent from above are drawn on the plain page and over a gradient; a picture stands alone. */}
       {bg && <div className="start-bg" aria-hidden="true" data-testid="start-bg" style={{ backgroundImage: bg.image }} />}
@@ -318,13 +365,15 @@ export function StartPage({ tabId }: { tabId?: ID }) {
           </button>
         </div>
         <div className="start-inner">
-          {home.showGreeting && (
+          {(opt.greeting || opt.clock !== 'off' || opt.date) && (
             <header className="start-hello">
-              <h1 className="start-greet">{greeting(today.getHours())}</h1>
-              <p className="start-date">{today.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+              {opt.clock !== 'off' && <HeadClock h24={opt.clock === '24'} />}
+              {opt.greeting && <h1 className="start-greet">{greeting(today.getHours())}{home.name && `, ${home.name}`}</h1>}
+              {opt.date && <p className="start-date">{today.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
             </header>
           )}
 
+          {opt.search && (
           <div className="start-box">
             <label className="start-search" data-ring={ring || undefined} data-testid={tabId ? undefined : 'empty-search'}>
               <Search size={16} className="start-search-icon" aria-hidden="true" />
@@ -413,24 +462,28 @@ export function StartPage({ tabId }: { tabId?: ID }) {
               </ul>
             )}
           </div>
+          )}
 
-          <section className="start-sec" aria-label="Favorites" ref={favs}>
-            <div className="start-sec-head">
-              <h2 className="section-label">Favorites</h2>
-              {favorites.length > 0 && (
-                <button className="btn small ghost" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
-                  <Plus size={14} aria-hidden="true" /> Add
-                </button>
-              )}
-            </div>
+          {opt.favorites && (
+          <section className="start-sec start-favs" aria-label="Favorites" ref={favs}>
+            {!dock && (
+              <div className="start-sec-head">
+                <h2 className="section-label">Favorites</h2>
+                {favorites.length > 0 && (
+                  <button className="btn small ghost" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
+                    <Plus size={14} aria-hidden="true" /> Add
+                  </button>
+                )}
+              </div>
+            )}
             <DropZone zone={{ type: 'end', list: 'favorites', spaceId: activeSpaceId, home: true }} className="start-drop" testId="start-favorites">
               <div className="start-grid">
                 {favorites.map((f) => (
-                  <Tile key={f.id} id={f.id} url={f.url} title={f.title} customTitle={f.customTitle} favicon={f.favicon} testId="start-favorite" onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
+                  <Tile key={f.id} id={f.id} url={f.url} title={f.title} customTitle={f.customTitle} favicon={f.favicon} testId="start-favorite" iconSize={opt.favStyle === 'list' ? 20 : ICON_SIZE[opt.tileSize]} meta={opt.favStyle === 'list'} onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
                 ))}
-                {!favorites.length && (
+                {(!favorites.length || dock) && (
                   <button className="start-tile start-tile-add" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
-                    <span className="start-tile-plate"><Plus size={18} /></span>
+                    <span className="start-tile-plate"><Plus size={opt.tileSize === 'small' || opt.favStyle === 'list' ? 16 : 18} /></span>
                     <span className="start-tile-name">Add</span>
                   </button>
                 )}
@@ -459,18 +512,19 @@ export function StartPage({ tabId }: { tabId?: ID }) {
               <p className="start-hint" data-testid="start-hint">Press {barKeys} anywhere to open a page or find a tab.</p>
             )}
           </section>
+          )}
           {frequent.length > 0 && (
-            <section className="start-sec" aria-label="Frequently visited">
+            <section className="start-sec start-freq" aria-label="Frequently visited">
               <h2 className="section-label">Frequently visited</h2>
-              <div className="start-cards" data-testid="start-sites">
+              <div className="start-cards" data-count={opt.frequentCount} data-testid="start-sites">
                 {frequent.map((h) => (
-                  <SiteCard key={h.url} h={h} onOpen={() => go(h.url)} />
+                  <SiteCard key={h.url} h={h} onOpen={() => go(h.url)} onOpenNew={() => openUrl(h.url, 'new')} onRemove={() => undoable(`Removed “${tileName(h.url, h.title)}” from Frequently visited`, (d) => hideSite(d.home, hostOf(h.url)))} />
                 ))}
               </div>
             </section>
           )}
 
-          <WidgetLayer editable />
+          {opt.widgets && <WidgetLayer editable />}
         </div>
 
         {home.showHints && (
@@ -490,10 +544,23 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 type MenuAnchor = { clientX: number; clientY: number; preventDefault?: () => void; stopPropagation?: () => void };
 
 /** A site you often visit, as a card: its icon, its name, then its address and when you were last there. */
-function SiteCard({ h, onOpen }: { h: HistoryEntry; onOpen: () => void }) {
+function SiteCard({ h, onOpen, onOpenNew, onRemove }: { h: HistoryEntry; onOpen: () => void; onOpenNew: () => void; onRemove: () => void }) {
   const name = tileName(h.url, h.title);
+  const menu = (e: MenuAnchor) =>
+    openMenu(e, [
+      { label: 'Open', onSelect: onOpen },
+      { label: 'Open in New Tab', onSelect: onOpenNew },
+      { separator: true, label: '' },
+      { label: 'Remove from Frequently Visited', danger: true, testId: 'start-site-remove-item', onSelect: onRemove },
+    ]);
   return (
-    <button className="start-card" data-testid="start-site" title={`${name}\n${displayUrl(h.url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(h.url)}>
+    <div className="start-card-wrap">
+    <button className="start-card" data-testid="start-site" title={`${name}\n${displayUrl(h.url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(h.url)} onContextMenu={menu} aria-haspopup="menu" onKeyDown={(e) => {
+      if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu' || (e.key === 'Enter' && e.ctrlKey)) {
+        const r = e.currentTarget.getBoundingClientRect();
+        menu({ clientX: r.left, clientY: r.bottom + 4, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() });
+      }
+    }}>
       <SiteIcon url={h.url} favicon={h.favicon} title={h.title} size={20} />
       <span className="start-card-text">
         <span className="start-tile-name">{name}</span>
@@ -503,15 +570,20 @@ function SiteCard({ h, onOpen }: { h: HistoryEntry; onOpen: () => void }) {
         </span>
       </span>
     </button>
+    {/* Shown with the pointer or the keyboard on the card. The site stays in History. */}
+    <button className="icon-btn small start-card-remove" title="Remove from Frequently visited" aria-label={`Remove ${name} from Frequently visited`} data-testid="start-site-remove" onClick={onRemove}>
+      <X size={12} />
+    </button>
+    </div>
   );
 }
 
 /** A site as a tile: its icon on a small plate, its name underneath. */
-function Tile({ id, url, title, customTitle, favicon, testId, onOpen, onMenu }: { id?: ID; url: string; title?: string; customTitle?: string; favicon?: string; testId: string; onOpen: () => void; onMenu?: (e: MenuAnchor) => void }) {
+function Tile({ id, url, title, customTitle, favicon, testId, iconSize = 28, meta, onOpen, onMenu }: { id?: ID; url: string; title?: string; customTitle?: string; favicon?: string; testId: string; iconSize?: number; /** Say where it goes after its name (a Favorite in a list). */ meta?: boolean; onOpen: () => void; onMenu?: (e: MenuAnchor) => void }) {
   // A name the person chose is shown as typed (the ellipsis handles length); only a site's own title is shortened.
   const name = tileName(url, title, customTitle);
   return (
-    <button className="start-tile" data-testid={testId} data-fav-id={id} title={`${name}\n${displayUrl(url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(url)} onContextMenu={onMenu} aria-haspopup={onMenu ? 'menu' : undefined} onKeyDown={onMenu && ((e) => {
+    <button className="start-tile" data-testid={testId} data-fav-id={id} aria-label={name} title={`${name}\n${displayUrl(url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(url)} onContextMenu={onMenu} aria-haspopup={onMenu ? 'menu' : undefined} onKeyDown={onMenu && ((e) => {
       // Edit and Remove are in the tile's menu, so the keyboard needs a way to open it: Shift+F10, the Menu key or Ctrl+Enter.
       if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu' || (e.key === 'Enter' && e.ctrlKey)) {
         const r = e.currentTarget.getBoundingClientRect();
@@ -519,9 +591,10 @@ function Tile({ id, url, title, customTitle, favicon, testId, onOpen, onMenu }: 
       }
     })}>
       <span className="start-tile-plate">
-        <SiteIcon url={url} favicon={favicon} title={title} size={28} />
+        <SiteIcon url={url} favicon={favicon} title={title} size={iconSize} />
       </span>
       <span className="start-tile-name">{name}</span>
+      {meta && <span className="start-tile-meta">{displayAddress(url)}</span>}
     </button>
   );
 }

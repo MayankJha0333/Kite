@@ -193,7 +193,7 @@ export function selectItem(id: ID, opts?: { keepSettings?: boolean }) {
   // Picking a tab (even the one already selected) leaves the Settings page —
   // but switching Space does not, so you can style each Space from Settings.
   const p = useKite.getState().ui.panel;
-  if (!opts?.keepSettings && (p === 'settings' || p === 'shortcuts')) setUi({ panel: null, panelArg: undefined });
+  if (!opts?.keepSettings && (p === 'settings' || p === 'shortcuts' || p === 'history' || p === 'downloads' || p === 'archive' || p === 'extensions')) setUi({ panel: null, panelArg: undefined });
   // The page being left is still drawn: picture it now, for when this tab is opened again.
   const leaving = activeId();
   if (leaving && leaving !== id) surface(leaving)?.snapshot();

@@ -2,14 +2,10 @@ import { Component, useEffect, useState, type ReactNode } from 'react';
 import { setUi, toast, useKite, type Panel } from '../store';
 import { DOCKED, PanelSlot, exitMs, isSheet } from './Sheet';
 import { SpaceEditor } from './Spaces';
-import { ArchivePage } from './ArchivePage';
-import { HistoryPage } from './HistoryPage';
 import { BoostEditor, BoostsList } from './Boosts';
 import { RoutingPanel } from './Routing';
 import { ImportArc } from './ImportArc';
 import { ImportBrowser } from './ImportBrowser';
-import { DownloadsPanel } from './Downloads';
-import { ExtensionsPanel } from './Extensions';
 import { Welcome } from './Welcome';
 import { Customize } from './Customize';
 
@@ -76,16 +72,12 @@ export class PanelGuard extends Component<{ children: ReactNode }, { failed: boo
 
 function PanelSwitch({ panel, arg }: { panel: Panel; arg?: string }) {
   if (panel === 'space' && arg) return <SpaceEditor id={arg} />;
-  if (panel === 'archive') return <ArchivePage />;
-  if (panel === 'history') return <HistoryPage />;
   if (panel === 'boost' && arg) return <BoostEditor key={arg} id={arg} />;
   if (panel === 'boosts') return <BoostsList />;
   if (panel === 'routing') return <RoutingPanel />;
   if (panel === 'import') return <ImportArc />;
   if (panel === 'import-browser') return <ImportBrowser />;
-  // Settings is a page inside the page area (see Stage), not a sheet.
-  if (panel === 'downloads') return <DownloadsPanel />;
-  if (panel === 'extensions') return <ExtensionsPanel />;
+  // Settings and the Library (History, Downloads, Archive, Extensions) are pages inside the page area (see Stage), not sheets.
   if (panel === 'welcome') return <Welcome />;
   if (panel === 'customize') return <Customize />;
   return null;

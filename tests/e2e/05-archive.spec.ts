@@ -77,7 +77,7 @@ test.describe('archive page', () => {
     await page.getByTestId('btn-clear-today').click();
     const toast = page.getByTestId('toast').filter({ hasText: 'Archived 2 tabs' });
     await expect(toast).toBeVisible();
-    await page.getByTestId('btn-archive').click();
+    await page.keyboard.press(`${MOD}+y`);
     const sheet = page.getByTestId('archive-page');
     await expect(sheet).toBeVisible();
     await expect(page.locator('.toasts')).toHaveAttribute('data-over', 'sheet');
@@ -92,7 +92,7 @@ test.describe('archive page', () => {
     await page.getByTestId('btn-new-tab').click(); // the blank tab, hidden from the list
     await page.getByTestId('btn-clear-today').click();
     await expect(page.getByTestId('toast').filter({ hasText: 'Archived 2 tabs' })).toHaveCount(1);
-    await page.getByTestId('btn-archive').click();
+    await page.keyboard.press(`${MOD}+y`);
     await expect(page.getByTestId('archive-page').locator('[data-testid^="archive-row"]')).toHaveCount(2);
   });
 
@@ -127,31 +127,21 @@ test.describe('archive page', () => {
     expect(s.archive).toEqual([]);
   });
 
-  test('the sheet is a dialog: named by its title, keeps Tab inside, and gives focus back', async ({ page }) => {
+  test('the Archive is a page of the Library: named, and it takes the keyboard', async ({ page }) => {
     await openApp(page);
-    await page.getByTestId('btn-archive').click();
-    const sheet = page.getByRole('dialog', { name: 'Archive' });
-    await expect(sheet).toHaveAttribute('aria-modal', 'true');
-    // Its top edge is always 12% down the window, whatever is in it.
-    const top = await sheet.evaluate(async (el) => {
-      await Promise.all(el.getAnimations().map((a) => a.finished)); // measured at rest, not while it settles
-      return Math.round(el.getBoundingClientRect().top);
-    });
-    expect(top).toBe(Math.round(page.viewportSize()!.height * 0.12));
-    await expect(page.getByTestId('archive-search')).toBeFocused();
-    // Tab from the last control comes round to the first one, and back again.
-    await page.keyboard.press('Tab');
-    await expect(page.getByTestId('archive-settings')).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press(`${MOD}+y`);
+    await expect(page.getByRole('region', { name: 'Archive' })).toBeVisible();
+    // A page in the page area, not a dialog over the window: the sidebar stays usable beside it.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('library-archive')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('archive-search')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('archive-page')).toHaveCount(0);
-    await expect(page.getByTestId('btn-archive')).toBeFocused();
   });
 
-  test('Esc empties the search first, then closes the sheet', async ({ page }) => {
+  test('Esc empties the search first, then closes the page', async ({ page }) => {
     await openApp(page);
-    await page.getByTestId('btn-archive').click();
+    await page.keyboard.press(`${MOD}+y`);
     await page.getByTestId('archive-search').fill('nothing like this');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('archive-search')).toHaveValue('');
@@ -166,16 +156,16 @@ test.describe('archive page', () => {
     await expect(page.getByTestId('archive-page')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.keyboard.press(`${MOD}+y`);
-    await expect(page.locator('.sheet-scrim')).not.toHaveAttribute('data-leaving', /.*/);
-    // The first close's timer must not take the new sheet with it.
+    await expect(page.getByTestId('library')).not.toHaveAttribute('data-leaving', /.*/);
+    // The first close's timer must not take the new page with it.
     await page.waitForTimeout(400);
     await expect(page.getByTestId('archive-page')).toBeVisible();
     await expect(page.getByTestId('archive-page')).toHaveCSS('opacity', '1');
   });
 
-  test('Esc closes the Archive; the footer button opens it', async ({ page }) => {
+  test('Esc closes the Archive', async ({ page }) => {
     await openApp(page);
-    await page.getByTestId('btn-archive').click();
+    await page.keyboard.press(`${MOD}+y`);
     await expect(page.getByTestId('archive-page')).toBeVisible();
     await expect(page.getByTestId('archive-empty')).toBeVisible();
     await page.keyboard.press('Escape');

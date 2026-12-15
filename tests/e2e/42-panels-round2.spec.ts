@@ -142,7 +142,7 @@ test.describe('panels, round 2: one way out for every sheet', () => {
 
   test('the Archive\'s "Change" fades the sheet out while Settings arrives', async ({ page }) => {
     await openApp(page);
-    await page.getByTestId('btn-archive').click();
+    await page.keyboard.press(`${MOD}+y`);
     await expect(page.getByTestId('archive-page')).toBeVisible();
     await page.waitForTimeout(350);
     const stop = await watch(page);

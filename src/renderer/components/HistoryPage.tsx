@@ -11,7 +11,7 @@ import { HOUR, DAY } from '@shared/defaults';
 import { act, toast, useKite } from '../store';
 import { openUrl, undoable } from '../commands';
 import { now } from '../platform';
-import { SearchField, Segmented, Sheet, closePanel } from './Sheet';
+import { LibraryPane, SearchField, Segmented, closePanel } from './Sheet';
 import { SiteIcon } from './SiteIcon';
 
 const PAGE = 150;
@@ -41,6 +41,16 @@ export function HistoryPage() {
   const total = useMemo(() => countHistory(history, q), [history, q]);
   const groups = useMemo(() => groupHistory(history, now(), q, limit), [history, q, limit]);
   const shown = groups.reduce((n, g) => n + g.items.length, 0);
+  const stats = useMemo(() => {
+    const t = now();
+    const day = startOfDay(t);
+    const count = (since: number) => history.filter((h) => h.lastVisitAt >= since).length.toLocaleString();
+    return [
+      { label: 'Today', value: count(day) },
+      { label: 'Last 7 days', value: count(t - 7 * DAY) },
+      { label: 'All time', value: history.length.toLocaleString() },
+    ];
+  }, [history]);
 
   const clear = (c: (typeof CLEAR_CHOICES)[number]) => {
     // "Today" is since midnight, not the last 24 hours.
@@ -52,11 +62,23 @@ export function HistoryPage() {
   };
 
   return (
-    <Sheet
+    <LibraryPane
       title="History"
       subtitle={mine && spaces.length > 1 ? `Pages you’ve visited in “${spaceName}”, newest first. Nothing here leaves this computer.` : 'Pages you’ve visited, newest first. Nothing here leaves this computer.'}
       testId="history-page"
-      size="large"
+      stats={history.length > 0 ? stats : undefined}
+      actions={
+        spaces.length > 1 && (
+          <Segmented
+            testId="history-scope"
+            label="Whose history"
+            value={scope}
+            onChange={(v) => { setScope(v); setLimit(PAGE); }}
+            options={[{ value: 'space', label: 'This Space' }, { value: 'all', label: 'All Spaces' }]}
+          />
+        )
+      }
+      tools={<SearchField autoFocus placeholder="Search history" value={q} testId="history-search" onChange={(v) => { setQ(v); setLimit(PAGE); }} />}
       footer={
         <>
           {history.length > 0 &&
@@ -78,18 +100,6 @@ export function HistoryPage() {
         </>
       }
     >
-      <div className="history-tools">
-        <SearchField autoFocus placeholder="Search history" value={q} testId="history-search" onChange={(v) => { setQ(v); setLimit(PAGE); }} />
-        {spaces.length > 1 && (
-          <Segmented
-            testId="history-scope"
-            label="Whose history"
-            value={scope}
-            onChange={(v) => { setScope(v); setLimit(PAGE); }}
-            options={[{ value: 'space', label: 'This Space' }, { value: 'all', label: 'All Spaces' }]}
-          />
-        )}
-      </div>
       {groups.length === 0 && (
         <div className="empty" data-field data-testid="history-empty">
           <div className="contour-field" aria-hidden="true" />
@@ -126,7 +136,7 @@ export function HistoryPage() {
                   const row = e.currentTarget.closest('.list-row');
                   const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('.list-row-main');
                   act((d) => deleteHistoryEntry(d, h.url, mine ? spaceId : h.spaceId));
-                  requestAnimationFrame(() => (next ?? document.querySelector<HTMLElement>('.sheet .search-field input'))?.focus());
+                  requestAnimationFrame(() => (next ?? document.querySelector<HTMLElement>('.lib-pane .search-field input'))?.focus());
                 }}>
                   <X size={14} />
                 </button>
@@ -142,6 +152,6 @@ export function HistoryPage() {
           </button>
         </div>
       )}
-    </Sheet>
+    </LibraryPane>
   );
 }

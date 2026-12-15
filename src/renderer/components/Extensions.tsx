@@ -9,7 +9,7 @@ import { bridge, isMac } from '../platform';
 import { toast } from '../store';
 import { openUrl } from '../commands';
 import { openExtensionPage, showExtensionPopup, useExtensionInstall, useExtensions } from '../extensions';
-import { Sheet, closePanel } from './Sheet';
+import { LibraryPane, closePanel } from './Sheet';
 import { ExtIcon, ExtensionAccess, ExtensionError, ExtensionReview, ExtensionSkeleton } from './ExtensionParts';
 import { ExtensionCard } from './ExtensionCard';
 import { Caps } from './Settings';
@@ -134,7 +134,7 @@ export function ExtensionsPanel() {
   };
 
   return (
-    <Sheet title="Extensions" subtitle="Chrome extensions that run inside Kite." testId="extensions" size="large">
+    <LibraryPane title="Extensions" subtitle="Chrome extensions that run inside Kite." testId="extensions" stats={list.length > 0 && !shown ? [{ label: 'On', value: String(list.filter((x) => x.enabled).length) }, { label: 'Off', value: String(list.filter((x) => !x.enabled).length) }, { label: 'Need a look', value: String(list.filter((x) => x.error).length) }] : undefined}>
       {install.preview && <ExtensionReview preview={install.preview} busy={install.busy} onCancel={install.cancel} onInstall={() => void install.install()} />}
       {shown ? (
         <Details x={shown} onBack={() => { cameFrom.current = shown.id; setDetail(null); }} />
@@ -177,6 +177,6 @@ export function ExtensionsPanel() {
 
         </>
       )}
-    </Sheet>
+    </LibraryPane>
   );
 }

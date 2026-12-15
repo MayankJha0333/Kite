@@ -235,7 +235,7 @@ test.describe('the page card', () => {
     expect(Math.round(card.x + card.width - (await at()).x - (await at()).width)).toBe(8);
     await page.evaluate(async () => {
       const url = performance.getEntriesByType('resource').map((r) => r.name).find((n) => /\/store\.ts(\?|$)/.test(n))!;
-      (await import(/* @vite-ignore */ url)).setUi({ panel: 'downloads' });
+      (await import(/* @vite-ignore */ url)).setUi({ panel: 'customize' });
     });
     await expect(page.locator('.sheet-scrim[data-dock]')).toHaveCount(1);
     const dock = (await page.locator('.sheet-scrim[data-dock] .sheet').boundingBox())!;

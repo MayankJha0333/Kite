@@ -36,6 +36,157 @@ export interface HomeState {
   barUses: number;
   /** Which starting contents this page has had (see HOME_DEFAULTS_VERSION). */
   defaultsVersion: number;
+  /** How the page is arranged (see HOME_LAYOUTS). */
+  layout: HomeLayout;
+  /** What the greeting calls you ("Good evening, Sam"); empty for no name. */
+  name: string;
+  /** What was changed from each layout's own starting options. A layout never touched has no entry. */
+  pages: Partial<Record<HomeLayout, Partial<PageOptions>>>;
+  /** Sites (by host) taken out of Frequently visited by hand, for good (the toast's Undo aside). They stay in History. */
+  hiddenSites: string[];
+}
+
+// ---- Layouts ----
+// The same parts (heading, search, Favorites, Frequently visited, widgets) arranged three ways.
+// Each layout starts from its own options and keeps its own changes, so tuning one never
+// disturbs another. Classic is the page as it has always been, and stays the default.
+
+export type HomeLayout = 'classic' | 'focus' | 'gallery';
+
+export const HOME_LAYOUTS: { id: HomeLayout; name: string; blurb: string }[] = [
+  { id: 'classic', name: 'Classic', blurb: 'One centered column' },
+  { id: 'focus', name: 'Focus', blurb: 'A large clock, search, and your Favorites in a dock' },
+  { id: 'gallery', name: 'Gallery', blurb: 'Your Favorites as large cards' },
+];
+
+/** Everything about the page that can be set, per layout. */
+export interface PageOptions {
+  greeting: boolean;
+  /** A large clock in the heading: off, or 12- or 24-hour time. */
+  clock: 'off' | '12' | '24';
+  date: boolean;
+  headSize: 'small' | 'medium' | 'large';
+  search: boolean;
+  searchShape: 'rounded' | 'pill';
+  favorites: boolean;
+  favStyle: 'tiles' | 'list';
+  tileSize: 'small' | 'medium' | 'large';
+  tileShape: 'rounded' | 'circle';
+  tileNames: boolean;
+  frequent: boolean;
+  frequentCount: 4 | 6 | 8;
+  widgets: boolean;
+  hints: boolean;
+  align: 'left' | 'center';
+  width: 'narrow' | 'regular' | 'wide';
+  /** Where the content sits in a tall window. */
+  place: 'top' | 'middle';
+}
+
+const CLASSIC: PageOptions = { greeting: true, clock: 'off', date: true, headSize: 'medium', search: true, searchShape: 'rounded', favorites: true, favStyle: 'tiles', tileSize: 'medium', tileShape: 'rounded', tileNames: true, frequent: true, frequentCount: 8, widgets: true, hints: true, align: 'center', width: 'regular', place: 'top' };
+
+/** What each layout starts with. */
+export const LAYOUT_DEFAULTS: Record<HomeLayout, PageOptions> = {
+  classic: CLASSIC,
+  focus: { ...CLASSIC, clock: '12', headSize: 'large', searchShape: 'pill', tileSize: 'small', tileNames: false, frequent: false, widgets: false, place: 'middle' },
+  gallery: { ...CLASSIC, headSize: 'small', searchShape: 'pill', tileSize: 'large', frequentCount: 4, widgets: false },
+};
+
+/** Every value an option can take; anything else in a saved file is dropped. */
+export const PAGE_OPTION_VALUES: { [K in keyof PageOptions]: readonly PageOptions[K][] } = {
+  greeting: [true, false],
+  clock: ['off', '12', '24'],
+  date: [true, false],
+  headSize: ['small', 'medium', 'large'],
+  search: [true, false],
+  searchShape: ['rounded', 'pill'],
+  favorites: [true, false],
+  favStyle: ['tiles', 'list'],
+  tileSize: ['small', 'medium', 'large'],
+  tileShape: ['rounded', 'circle'],
+  tileNames: [true, false],
+  frequent: [true, false],
+  frequentCount: [4, 6, 8],
+  widgets: [true, false],
+  hints: [true, false],
+  align: ['left', 'center'],
+  width: ['narrow', 'regular', 'wide'],
+  place: ['top', 'middle'],
+};
+
+export const MAX_NAME = 40;
+const isLayout = (v: unknown): v is HomeLayout => HOME_LAYOUTS.some((l) => l.id === v);
+
+/**
+ * Three options were switches on the page before layouts existed, and still live where they did:
+ * the shortcut hints are one switch for every layout; the greeting and Frequently visited
+ * of Classic are the page's own showGreeting and showFrequent.
+ */
+const legacy = (home: HomeState, key: keyof PageOptions): 'showHints' | 'showGreeting' | 'showFrequent' | null =>
+  key === 'hints' ? 'showHints' : home.layout !== 'classic' ? null : key === 'greeting' ? 'showGreeting' : key === 'frequent' ? 'showFrequent' : null;
+
+/** The options the page is drawn with: the layout's own, with what was changed laid over them. */
+export function pageOptions(home: HomeState): PageOptions {
+  const o: PageOptions = { ...LAYOUT_DEFAULTS[home.layout], ...home.pages[home.layout] };
+  o.hints = home.showHints;
+  if (home.layout === 'classic') {
+    o.greeting = home.showGreeting;
+    o.frequent = home.showFrequent;
+  }
+  return o;
+}
+
+/** Change one option of the layout in use. Setting it back to the layout's own value forgets the change. */
+export function setPageOption<K extends keyof PageOptions>(home: HomeState, key: K, value: PageOptions[K]): void {
+  if (!(PAGE_OPTION_VALUES[key] as readonly unknown[]).includes(value)) return;
+  const old = legacy(home, key);
+  if (old) return void (home[old] = value as boolean);
+  const own = { ...home.pages[home.layout] };
+  if (LAYOUT_DEFAULTS[home.layout][key] === value) delete own[key];
+  else own[key] = value;
+  if (Object.keys(own).length) home.pages[home.layout] = own;
+  else delete home.pages[home.layout];
+}
+
+export function setLayout(home: HomeState, layout: HomeLayout): void {
+  if (isLayout(layout)) home.layout = layout;
+}
+
+/** Has the layout in use been changed from how it starts? */
+export function pageChanged(home: HomeState): boolean {
+  return !!home.pages[home.layout] || (home.layout === 'classic' && !(home.showGreeting && home.showFrequent));
+}
+
+/** Put the layout in use back to how it starts (the shortcut hints, shared by all, are left alone). */
+export function resetPage(home: HomeState): void {
+  delete home.pages[home.layout];
+  if (home.layout === 'classic') {
+    home.showGreeting = true;
+    home.showFrequent = true;
+  }
+}
+
+export const MAX_HIDDEN = 200;
+
+/** Take a site out of Frequently visited. The next most visited site takes its place. */
+export function hideSite(home: HomeState, host: string): void {
+  if (host && !home.hiddenSites.includes(host)) home.hiddenSites = [...home.hiddenSites, host].slice(-MAX_HIDDEN);
+}
+
+function sanitizePages(raw: unknown): HomeState['pages'] {
+  const pages: HomeState['pages'] = {};
+  if (!raw || typeof raw !== 'object') return pages;
+  for (const l of HOME_LAYOUTS) {
+    const saved = (raw as Record<string, unknown>)[l.id];
+    if (!saved || typeof saved !== 'object') continue;
+    const own: Record<string, unknown> = {};
+    for (const key of Object.keys(PAGE_OPTION_VALUES) as (keyof PageOptions)[]) {
+      const v = (saved as Record<string, unknown>)[key];
+      if ((PAGE_OPTION_VALUES[key] as readonly unknown[]).includes(v) && v !== LAYOUT_DEFAULTS[l.id][key]) own[key] = v;
+    }
+    if (Object.keys(own).length) pages[l.id] = own as Partial<PageOptions>;
+  }
+  return pages;
 }
 
 /**
@@ -88,7 +239,7 @@ export function starterWidgets(): Widget[] {
  * browse) and the shortcut hints; the first run not yet shown, the command bar not yet used.
  */
 export function defaultHome(): HomeState {
-  return { widgets: starterWidgets(), showGreeting: true, showFrequent: true, showHints: true, firstRunSeen: false, barUses: 0, defaultsVersion: HOME_DEFAULTS_VERSION };
+  return { widgets: starterWidgets(), showGreeting: true, showFrequent: true, showHints: true, firstRunSeen: false, barUses: 0, defaultsVersion: HOME_DEFAULTS_VERSION, layout: 'classic', name: '', pages: {}, hiddenSites: [] };
 }
 
 const MAX_PX = 8000;
@@ -112,7 +263,14 @@ export function sanitizeHome(raw: unknown): HomeState {
   // A page saved before its starting contents existed gets them once: the starter widgets if it
   // has none, and Frequently visited and the shortcut hints switched on (they used to start off).
   const current = typeof o.defaultsVersion === 'number' && o.defaultsVersion >= HOME_DEFAULTS_VERSION;
+  const pages = sanitizePages(o.pages);
+  // Before layouts, switching the greeting off took the date with it; a page saved then keeps it that way.
+  if (o.layout === undefined && o.showGreeting === false) pages.classic = { ...pages.classic, date: false };
   return {
+    layout: isLayout(o.layout) ? o.layout : 'classic',
+    name: typeof o.name === 'string' ? o.name.trim().slice(0, MAX_NAME) : '',
+    pages,
+    hiddenSites: Array.isArray(o.hiddenSites) ? [...new Set(o.hiddenSites.filter((h): h is string => typeof h === 'string' && !!h))].slice(0, MAX_HIDDEN) : [],
     widgets: current || widgets.length ? widgets : starterWidgets(),
     showGreeting: typeof o.showGreeting === 'boolean' ? o.showGreeting : d.showGreeting,
     showFrequent: current && typeof o.showFrequent === 'boolean' ? o.showFrequent : d.showFrequent,

@@ -192,13 +192,13 @@ test.describe('command bar', () => {
     await expect(picked).toContainText('alpha.example');
   });
 
-  test('opens over a sheet, and makes nothing until a result is picked', async ({ page }) => {
+  test('opens over the Library, and makes nothing until a result is picked', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
     await page.keyboard.press(`${MOD}+t`);
     await page.getByTestId('cb-input').fill('history');
     await page.keyboard.press('Enter');
-    await expect(page.locator('.sheet')).toBeVisible();
+    await expect(page.getByTestId('history-page')).toBeVisible();
     await page.keyboard.press(`${MOD}+t`);
     const onTop = await page.getByTestId('cb-input').evaluate((el) => {
       const r = el.getBoundingClientRect();

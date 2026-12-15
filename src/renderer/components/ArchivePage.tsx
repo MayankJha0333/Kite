@@ -9,7 +9,7 @@ import { displayUrl } from '@shared/url';
 import { act, useKite } from '../store';
 import { selectItem, undoable } from '../commands';
 import { now } from '../platform';
-import { SearchField, Sheet, closePanel } from './Sheet';
+import { LibraryPane, SearchField, closePanel } from './Sheet';
 import { SiteIcon } from './SiteIcon';
 
 /** "12 hours", for the sentences below; null when auto-archive is off for this Space. */
@@ -29,9 +29,18 @@ export function ArchivePage() {
   const [confirm, setConfirm] = useState(false);
   const groups = useMemo(() => groupArchive(archive, now(), q), [archive, q]);
   const spaceName = (id: string) => spaces.find((x) => x.id === id);
+  const stats = useMemo(() => {
+    const day = new Date(now()).setHours(0, 0, 0, 0);
+    const notes = archive.filter((e) => e.kind === 'note').length;
+    return [
+      { label: 'Tidied today', value: archive.filter((e) => e.archivedAt >= day).length.toLocaleString() },
+      { label: 'Tabs', value: (archive.length - notes).toLocaleString() },
+      { label: 'Notes', value: notes.toLocaleString() },
+    ];
+  }, [archive]);
 
   return (
-    <Sheet
+    <LibraryPane
       title="Archive"
       subtitle={
         <>
@@ -40,7 +49,8 @@ export function ArchivePage() {
         </>
       }
       testId="archive-page"
-      size="large"
+      stats={archive.length > 0 ? stats : undefined}
+      tools={<SearchField autoFocus placeholder="Search the Archive" value={q} testId="archive-search" onChange={setQ} />}
       footer={
         <>
           {archive.length > 0 &&
@@ -58,7 +68,6 @@ export function ArchivePage() {
         </>
       }
     >
-      <SearchField autoFocus placeholder="Search the Archive" value={q} testId="archive-search" onChange={setQ} />
       {groups.length === 0 && (
         <div className="empty" data-field data-testid="archive-empty">
           <div className="contour-field" aria-hidden="true" />
@@ -96,7 +105,7 @@ export function ArchivePage() {
                   const row = ev.currentTarget.closest('.list-row');
                   const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('.list-row-main');
                   undoable(e.kind === 'note' ? 'Deleted the note' : 'Removed from the Archive', (d) => deleteArchived(d, e.id));
-                  requestAnimationFrame(() => (next ?? document.querySelector<HTMLElement>('.sheet .search-field input'))?.focus());
+                  requestAnimationFrame(() => (next ?? document.querySelector<HTMLElement>('.lib-pane .search-field input'))?.focus());
                 }}>
                     <X size={14} />
                   </button>
@@ -106,6 +115,6 @@ export function ArchivePage() {
           })}
         </section>
       ))}
-    </Sheet>
+    </LibraryPane>
   );
 }

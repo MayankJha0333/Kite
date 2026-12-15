@@ -1,0 +1,211 @@
+/* The Customize panel as it is drawn: four tabs that stay at the top, each section's rows
+   together on a card, and the home page's layouts and options. settings.css holds the
+   panel's first rules (.cz, .cz-row, the widget list); this file lays the finish over them. */
+
+/* ---- the panel ---- */
+.sheet-body:has(> .cz) {
+  gap: 0;
+  padding: 0 14px 20px;
+  /* the tabs stay put at the top, so nothing fades out under the title */
+  mask-image: none;
+}
+
+.sheet:has(> .sheet-body > .cz) > .sheet-head {
+  padding-bottom: 10px;
+}
+
+.cz {
+  gap: 26px;
+  padding-top: 18px;
+}
+
+/* ---- the tabs: Look, Home, Widgets, Window ---- */
+.cz-nav {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-raised);
+  margin: 0 -14px;
+  padding: 2px 14px 12px;
+  background: var(--surface-2);
+  box-shadow: 0 1px 0 var(--line);
+}
+
+.cz-nav-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-lg);
+  background: var(--fill-field);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.cz-nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-micro);
+  cursor: default;
+  transition: color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out);
+}
+
+.cz-nav-btn:hover {
+  color: var(--ink);
+  transition-duration: var(--t-instant);
+}
+
+.cz-nav-btn:active {
+  background: var(--fill-hover);
+}
+
+.cz-nav-btn[aria-current] {
+  background: var(--pill);
+  box-shadow: var(--elev-1);
+  color: var(--ink);
+}
+
+/* ---- a section: a small glyph, its name, how far it reaches ---- */
+.cz-sec {
+  gap: 10px;
+  /* a jump lands with the heading clear of the tabs */
+  scroll-margin-top: 78px;
+}
+
+.cz-sec-head {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.cz-sec-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--fill-press);
+  color: var(--ink-2);
+}
+
+.cz-sec-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  letter-spacing: -0.01em;
+}
+
+/* ---- a card: rows that belong together, a hairline between each ---- */
+.cz-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 2px 12px;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.cz-card:not([data-pad]) > * {
+  min-height: 40px;
+}
+
+.cz-card:not([data-pad]) > * + * {
+  box-shadow: 0 -1px 0 var(--line);
+}
+
+/* Content that lays itself out (the Look, the layouts, the widget list). */
+.cz-card[data-pad] {
+  gap: 10px;
+  padding: 12px;
+}
+
+.cz-card .theme-controls {
+  min-width: 0;
+}
+
+/* An option of the switch above it reads a step quieter than the switch. */
+.cz-row[data-sub] > .cz-label {
+  color: var(--ink-2);
+}
+
+.cz-row > .input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* ---- the home page: its parts, one card each under a small name ---- */
+.cz-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 8px;
+}
+
+.cz-group-title {
+  margin: 0;
+  padding-left: 12px;
+  color: var(--ink-3);
+}
+
+/* ---- the layouts: three drawings, the one in use ringed ---- */
+.cz .cz-layouts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cz-layouts > .tile {
+  gap: 6px;
+  align-items: center;
+}
+
+.cz-layout-img {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink-3);
+  transition: color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out);
+}
+
+.cz-layout-img > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.cz-layouts > .tile:hover .cz-layout-img {
+  color: var(--ink-2);
+}
+
+.cz-layouts > .tile[data-on] .cz-layout-img {
+  background: var(--pill);
+  color: var(--ink);
+}
+
+.cz-layouts > .tile > .tile-name {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.cz-blurb {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  text-wrap: pretty;
+}

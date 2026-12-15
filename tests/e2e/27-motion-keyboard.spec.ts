@@ -76,14 +76,14 @@ test.describe('motion', () => {
     await page.keyboard.press(`${MOD}+d`);
     expect(await gliding(page)).toEqual([]); // no glide…
     await page.keyboard.press(`${MOD}+y`);
-    // …but a sheet still fades in and out: a transition on opacity alone, no transform.
-    const props = await page.locator('.sheet').evaluate((el) => getComputedStyle(el).transitionProperty.split(',').map((p) => p.trim()));
+    // …but the Archive page still fades in and out: a transition on opacity alone, no transform.
+    const props = await page.getByTestId('library').evaluate((el) => getComputedStyle(el).transitionProperty.split(',').map((p) => p.trim()));
     expect(props).toContain('opacity');
     expect(props).not.toContain('transform');
     await page.keyboard.press('Escape');
     // It is drawn leaving for a moment (a fade), not cut.
-    await expect(page.locator('.sheet-scrim[data-leaving]')).toHaveCount(1);
-    await expect(page.locator('.sheet')).toHaveCount(0);
+    await expect(page.locator('[data-testid="library"][data-leaving]')).toHaveCount(1);
+    await expect(page.getByTestId('library')).toHaveCount(0);
   });
 });
 

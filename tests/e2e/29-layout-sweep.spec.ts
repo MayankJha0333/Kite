@@ -77,7 +77,7 @@ function sweep(name: string, viewport: { width: number; height: number }) {
       await page.waitForTimeout(300);
       await expectTidy(page, '[data-testid=history-page]', 'History');
       await page.keyboard.press('Escape');
-      await page.getByTestId('btn-archive').click();
+      await page.keyboard.press(`${MOD}+y`);
       await expect(page.getByTestId('archive-page')).toBeVisible();
       await page.waitForTimeout(300);
       await expectTidy(page, '[data-testid=archive-page]', 'Archive');

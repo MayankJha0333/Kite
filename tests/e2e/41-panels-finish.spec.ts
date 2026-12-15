@@ -96,15 +96,15 @@ test.describe('panels: one way in, one way out', () => {
     expect(fill).not.toMatch(/^rgba?\(\s*(1[7-9]\d|2\d\d)\s*,\s*(\d{1,2}),\s*(\d{1,2})/); // never a red plate
   });
 
-  test('a sheet closed in the middle of its entrance, or reopened in the middle of its exit, never jumps', async ({ page }) => {
+  test('the Archive page closed in the middle of its entrance, or reopened in the middle of its exit, never jumps', async ({ page }) => {
     await openApp(page);
-    // Opacity of the sheet on every frame, with the time each key was pressed.
+    // Opacity of the page on every frame, with the time each key was pressed.
     await page.evaluate(() => {
       const w = window as unknown as { __op: number[]; __marks: Record<string, number> };
       w.__op = [];
       w.__marks = {};
       const tick = () => {
-        const el = document.querySelector('.sheet');
+        const el = document.querySelector('.lib-page');
         w.__op.push(el ? Number(getComputedStyle(el).opacity) : 0);
         requestAnimationFrame(tick);
       };
@@ -116,7 +116,7 @@ test.describe('panels: one way in, one way out', () => {
     await mark('esc');
     await page.keyboard.press('Escape');
     // Turning round is a retargeted transition on the same element, never a new keyframe animation.
-    expect(await page.evaluate(() => document.querySelector('.sheet')?.getAnimations().map((a) => a.constructor.name) ?? [])).not.toContain('CSSAnimation');
+    expect(await page.evaluate(() => document.querySelector('.lib-page')?.getAnimations().map((a) => a.constructor.name) ?? [])).not.toContain('CSSAnimation');
     await page.waitForTimeout(40);
     await mark('reopen');
     await page.keyboard.press('Meta+y');
@@ -173,7 +173,7 @@ test.describe('panels: one way in, one way out', () => {
     await rows.first().getByTestId('history-delete').focus();
     await page.keyboard.press('Space');
     await expect(rows).toHaveCount(1);
-    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.sheet'))).toBe(true);
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.lib-page'))).toBe(true);
   });
 
   test('the words next to the Boosts master switch click it', async ({ page }) => {

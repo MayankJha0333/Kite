@@ -1,3 +1,4 @@
+import { isLibrary } from './components/Sheet';
 import { useMemo } from 'react';
 import { activeSpace } from '@shared/tree';
 import { ARC_FLOAT_INSET, ARC_TRAFFIC_LIGHTS } from '@shared/arcLayout';
@@ -44,6 +45,7 @@ function Shell() {
   const collapsed = settings.sidebarCollapsed;
   const fullscreen = useKite((st) => st.ui.fullscreen);
   const onSettings = useKite((st) => st.ui.panel === 'settings' || st.ui.panel === 'shortcuts');
+  const onLibrary = useKite((st) => isLibrary(st.ui.panel));
   const customizing = useKite((st) => st.ui.panel === 'customize');
   useEffect(() => bridge.onWindowState((v) => setUi({ fullscreen: v.fullscreen })), []);
   // Sites that ask for a name and password: one sheet at a time, the oldest request first.
@@ -92,14 +94,14 @@ function Shell() {
       data-fullscreen={fullscreen || undefined}
       data-mac={isMac || undefined}
       data-space={spaceId}
-      data-page={onSettings ? 'settings' : undefined}
+      data-page={onSettings ? 'settings' : onLibrary ? 'library' : undefined}
       data-customizing={customizing || undefined}
       data-backdrop={theme.photo && photoUrl ? 'photo' : theme.backdrop}
     >
       <div className="grain" aria-hidden="true" />
       <Sidebar />
       {collapsed && <EdgeHotzone side={settings.sidebarSide} />}
-      {collapsed && sidebarPeek && <div className="sidebar-peek-catcher" onMouseEnter={() => setUi({ sidebarPeek: false })} />}
+      {collapsed && sidebarPeek && <div className="sidebar-peek-catcher" onMouseEnter={() => !document.body.classList.contains('resizing') && setUi({ sidebarPeek: false })} />}
       <Stage />
       <CommandBar />
       <Panels />

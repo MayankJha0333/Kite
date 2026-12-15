@@ -479,7 +479,7 @@ test.describe('address field, toolbar and footer', () => {
     const wide = (await todayRows(page).first().boundingBox())!;
     expect([wide.x, wide.width]).toEqual([narrow.x, narrow.width]);
     // The footer stays put under the list.
-    const footer = (await page.getByTestId('btn-archive').boundingBox())!;
+    const footer = (await page.getByTestId('btn-new-space').boundingBox())!;
     expect(footer.y + footer.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   });
 });

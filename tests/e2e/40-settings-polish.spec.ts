@@ -126,7 +126,7 @@ test.describe('settings: downloads', () => {
   test('a failed download says what happened in words', async ({ page }) => {
     await openApp(page);
     await hooks(page, 't.setDownloads(arg)', [{ id: 'dl-9', url: 'https://a.com/f.zip', name: 'f.zip', path: '', kind: 'file', state: 'failed', received: 0, total: 0, speed: 0, startedAt: 1, resumable: false, site: 'a.com', error: 'net::ERR_CONNECTION_RESET' }]);
-    await page.getByTestId('btn-downloads').click();
+    await page.keyboard.press(`${MOD}+Shift+j`);
     const status = page.getByTestId('download-dl-9').getByTestId('download-status');
     await expect(status).toContainText('The connection dropped');
     await expect(status).not.toContainText('net::');
@@ -225,7 +225,7 @@ test.describe('settings: downloads order', () => {
     await openApp(page);
     await newTab(page, 'a.com');
     await hooks(page, 't.setDownloads(arg)', [{ id: 'dl-1', url: 'https://a.com/f.zip', name: 'f.zip', path: '/tmp/f.zip', kind: 'file', state: 'completed', received: 10, total: 10, speed: 0, startedAt: 1, resumable: false, site: 'a.com' }]);
-    await page.getByTestId('btn-downloads').click();
+    await page.keyboard.press(`${MOD}+Shift+j`);
     const row = (await page.getByTestId('download-dl-1').boundingBox())!;
     const media = (await page.getByTestId('page-media').boundingBox())!;
     expect(row.y).toBeLessThan(media.y);
@@ -237,7 +237,7 @@ test.describe('settings: long download names', () => {
     await openApp(page);
     const name = `${'A-very-long-file-name-that-never-seems-to-end-'.repeat(4)}.dmg`;
     await hooks(page, 't.setDownloads(arg)', [{ id: 'dl-1', url: 'https://a.com/f.dmg', name, path: '/tmp/f.dmg', kind: 'file', state: 'completed', received: 10, total: 10, speed: 0, startedAt: 1, resumable: false, site: 'a.com' }]);
-    await page.getByTestId('btn-downloads').click();
+    await page.keyboard.press(`${MOD}+Shift+j`);
     const ext = page.getByTestId('download-dl-1').locator('.dl-ext');
     await expect(ext).toHaveText('.dmg');
     await expect(ext).toBeInViewport({ ratio: 1 });

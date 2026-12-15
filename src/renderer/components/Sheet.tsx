@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Archive, Download, History, Puzzle, Search, X } from 'lucide-react';
 import { setUi, useKite, type Panel } from '../store';
 import { motionScale } from '../theme';
 import { playSound } from '../sound';
@@ -43,11 +43,15 @@ export function useExit(on: boolean): [drawn: boolean, leaving: boolean] {
   return [on || drawn, !on];
 }
 
-/** Settings and Shortcuts are pages in the page area; every other panel is a sheet. */
-export const isSheet = (p: Panel): boolean => !!p && p !== 'settings' && p !== 'shortcuts';
+/** The Library: History, Downloads, Archive and Extensions, four pages behind one row of tabs. */
+export const LIBRARY: NonNullable<Panel>[] = ['history', 'downloads', 'archive', 'extensions'];
+export const isLibrary = (p: Panel | undefined): boolean => !!p && LIBRARY.includes(p);
+
+/** Settings, Shortcuts and the Library are pages in the page area; every other panel is a sheet. */
+export const isSheet = (p: Panel): boolean => !!p && p !== 'settings' && p !== 'shortcuts' && !isLibrary(p);
 
 /** Sheets docked at the side of the window: they have no dim. */
-export const DOCKED: Panel[] = ['customize', 'downloads'];
+export const DOCKED: Panel[] = ['customize'];
 
 /** Sheets that open from a Settings row and sit over it (see `ui.under`). */
 export const OVER_SETTINGS: Panel[] = ['routing', 'boosts', 'boost'];
@@ -167,6 +171,102 @@ function useSheetFocus(ref: React.RefObject<HTMLElement>, modal: boolean) {
 }
 
 const SheetCloseContext = createContext<() => void>(() => {});
+
+const LIBRARY_TABS: { id: NonNullable<Panel>; label: string; icon: React.ReactNode }[] = [
+  { id: 'history', label: 'History', icon: <History size={16} /> },
+  { id: 'downloads', label: 'Downloads', icon: <Download size={16} /> },
+  { id: 'archive', label: 'Archive', icon: <Archive size={16} /> },
+  { id: 'extensions', label: 'Extensions', icon: <Puzzle size={16} /> },
+];
+
+/**
+ * The Library page, in the page area like Settings: the sidebar stays usable beside it, a row
+ * of tabs moves between History, Downloads, Archive and Extensions without the page leaving,
+ * and Esc or the close button returns to your page. Stage draws it; each of the four fills it
+ * with a LibraryPane.
+ */
+export function LibraryPage({ panel, leaving, children }: { panel: NonNullable<Panel>; leaving: boolean; children: React.ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  useSheetFocus(ref, false);
+  const close = useCallback(() => {
+    if (isLibrary(useKite.getState().ui.panel)) closePanel();
+  }, []);
+  useEscToClose(close);
+  const name = LIBRARY_TABS.find((t) => t.id === panel)?.label ?? 'Library';
+  const go = (id: NonNullable<Panel>) => setUi({ panel: id, panelArg: undefined });
+  const onKey = (e: React.KeyboardEvent, i: number) => {
+    const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!by) return;
+    e.preventDefault();
+    const next = LIBRARY_TABS[(i + by + LIBRARY_TABS.length) % LIBRARY_TABS.length];
+    go(next.id);
+    requestAnimationFrame(() => strip.current?.querySelector<HTMLElement>(`[data-testid="library-${next.id}"]`)?.focus());
+  };
+  return (
+    <SheetCloseContext.Provider value={close}>
+      <section ref={ref} tabIndex={-1} className="kite-page lib-page" role="region" aria-label={name} data-testid="library" data-panel={panel} data-leaving={leaving || undefined}>
+        <button className="icon-btn page-close" aria-label={`Close ${name}`} title={`Close ${name} (esc)`} data-testid="sheet-close" onClick={close}>
+          <X size={16} />
+        </button>
+        <div className="lib">
+          <header className="settings-bar lib-bar">
+            <div className="settings-tabs" role="tablist" aria-label="Library" ref={strip}>
+              {LIBRARY_TABS.map((t, i) => (
+                <button key={t.id} role="tab" id={`library-tab-${t.id}`} aria-selected={panel === t.id} aria-controls="library-panel" tabIndex={panel === t.id ? 0 : -1} className="settings-tab" data-on={panel === t.id || undefined} data-testid={`library-${t.id}`} onClick={() => go(t.id)} onKeyDown={(e) => onKey(e, i)}>
+                  <span className="settings-tab-icon" aria-hidden="true">{t.icon}</span>
+                  <span className="settings-tab-label">{t.label}</span>
+                </button>
+              ))}
+            </div>
+          </header>
+          {children}
+        </div>
+      </section>
+    </SheetCloseContext.Provider>
+  );
+}
+
+/**
+ * One page of the Library: a large title with one line under it, what acts on the whole page at
+ * the right of the title, tools that stay in view (search), the list in one centered column, and
+ * a footer for the count and the one destructive action.
+ */
+export function LibraryPane({ title, subtitle, actions, stats, tools, children, footer, testId }: { title: string; subtitle?: React.ReactNode; actions?: React.ReactNode; /** A few numbers under the title: what is in here, at a glance. */ stats?: { label: string; value: string }[]; tools?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; testId?: string }) {
+  const panel = useKite((st) => st.ui.panel ?? st.ui.leaving?.panel ?? null);
+  return (
+    <div className="lib-pane" id="library-panel" role="tabpanel" aria-labelledby={panel ? `library-tab-${panel}` : undefined} data-testid={testId}>
+      <div className="lib-main">
+        <div className="lib-col">
+          <header className="lib-head">
+            <div className="lib-head-text">
+              <h1 className="lib-title">{title}</h1>
+              {subtitle && <p className="lib-sub">{subtitle}</p>}
+            </div>
+            {actions && <div className="lib-actions">{actions}</div>}
+          </header>
+          {!!stats?.length && (
+            <dl className="lib-stats" data-testid="library-stats">
+              {stats.map((x) => (
+                <div key={x.label} className="lib-stat">
+                  <dt>{x.label}</dt>
+                  <dd>{x.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {tools && <div className="lib-tools">{tools}</div>}
+          <div className="lib-body">{children}</div>
+        </div>
+      </div>
+      {footer && (
+        <footer className="lib-foot">
+          <div className="sheet-foot lib-foot-in">{footer}</div>
+        </footer>
+      )}
+    </div>
+  );
+}
 
 /** The sheet's own close, with its exit animation: for a button inside it that finishes the sheet. */
 export function useSheetClose() {
