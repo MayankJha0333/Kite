@@ -3,6 +3,7 @@ import { launch } from './harness';
 
 const DEFAULT_IDS = Object.values({
   'uBlock Origin Lite': 'ddkjiahejlhfcafbddmgiahcphecmpfh',
+  AdBlock: 'gighmmpiobklfepjocnamgkkbiglidom',
   'Dark Reader': 'eimadpbcbfnmbkopoojfekhnkhdbieeh',
   Bitwarden: 'nngceckbapebfimnlniiiahkandclblb',
   '1Password': 'aeblfdkhhhdcdjpifhhbdiojplfjncoa',

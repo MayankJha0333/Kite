@@ -30,12 +30,13 @@ import {
   type UpdateSummary,
 } from '../shared/extensions';
 
-const MAX_PACKED = 80 * 1024 * 1024;
+/** Ad blockers ship their filter lists: AdBlock is 81 MB packed and 358 MB unpacked. */
+const MAX_PACKED = 512 * 1024 * 1024;
 /** Kite's own files inside an extension (Electron refuses folders that start with "_"). */
 const COMPAT_DIR = 'kite-compat';
 /** Kite's start-up file for an extension's background worker, placed beside the extension's own. */
 const WRAPPER = 'kite-background.js';
-const MAX_UNPACKED = 300 * 1024 * 1024;
+const MAX_UNPACKED = 1024 * 1024 * 1024;
 const MAX_FILES = 8000;
 
 interface Saved {
@@ -292,18 +293,22 @@ export function createExtensions(deps: ExtensionDeps) {
 
   function unpack(buf: Uint8Array, dir: string) {
     if (buf.length > MAX_PACKED) throw new Error('This extension file is too large.');
-    const files = unzipSync(buf.subarray(crxZipOffset(buf)));
-    const names = Object.keys(files);
-    if (names.length > MAX_FILES) throw new Error('This extension has too many files.');
+    let count = 0;
     let total = 0;
-    for (const name of names) {
+    // Checked from the sizes the archive lists, before anything is inflated into memory.
+    const files = unzipSync(buf.subarray(crxZipOffset(buf)), {
+      filter: (f) => {
+        if (++count > MAX_FILES) throw new Error('This extension has too many files.');
+        if ((total += f.originalSize) > MAX_UNPACKED) throw new Error('This extension is too large when unpacked.');
+        return true;
+      },
+    });
+    for (const name of Object.keys(files)) {
       if (name.endsWith('/')) continue;
       const rel = safeArchivePath(name);
       if (!rel) continue;
       const dest = resolve(dir, rel);
       if (!dest.startsWith(resolve(dir) + sep)) continue; // never write outside the folder
-      total += files[name].length;
-      if (total > MAX_UNPACKED) throw new Error('This extension is too large when unpacked.');
       mkdirSync(dirname(dest), { recursive: true });
       writeFileSync(dest, files[name]);
     }
