@@ -292,20 +292,6 @@ html.pip-frame-doc #root {
   cursor: grabbing;
 }
 
-/* Always-on thin dark edge, exactly on the video's outline (curved when it is): it hides
-   the light rim macOS draws around the window, so no pale line shows at the corners. */
-.pipd-ring {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: 0;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(0, 0, 0, 0.18);
-  pointer-events: none;
-}
-.pipd[data-rounded] .pipd-ring {
-  border-radius: 10px;
-}
-
 /* Arc's floating-video look: bare white glyphs over the video, faint dark chips for the
    top buttons, no bars or frosted panels (this window sits over Chromium's video window,
    so a backdrop blur has nothing to sample). */

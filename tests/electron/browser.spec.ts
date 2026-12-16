@@ -102,6 +102,12 @@ test.beforeAll(async () => {
     if (path.startsWith('/clip.mp4')) return send('video/mp4', BIG);
     if (path.startsWith('/hls/master.m3u8')) return send('application/vnd.apple.mpegurl', '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360\nlow/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1280x720\nhd/index.m3u8\n');
     if (/^\/hls\/(hd|low)\/index\.m3u8/.test(path)) return send('application/vnd.apple.mpegurl', `#EXTM3U\n#EXT-X-TARGETDURATION:4\n${SEGMENTS.map((_, i) => `#EXTINF:4.0,\nseg${i}.ts`).join('\n')}\n#EXT-X-ENDLIST\n`);
+    if (path.startsWith('/hls/live.m3u8')) return send('application/vnd.apple.mpegurl', '#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nseg0.ts\n');
+    // A player page: the video's own address (?src=) or a stream its script loads (?stream=), or neither.
+    if (path.startsWith('/player')) {
+      const q = new URL(path, 'http://x').searchParams;
+      return send('text/html', `<!doctype html><title>Player ${q.get('name')}</title><body style="margin:0"><video id="v" style="width:640px;height:360px;background:#333" ${q.get('src') ? `src="${q.get('src')}"` : ''}></video><script>${q.get('stream') ? `fetch('${q.get('stream')}')` : ''}</script>`);
+    }
     if (path.startsWith('/hls/drm.m3u8')) return send('application/vnd.apple.mpegurl', '#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://k",KEYFORMAT="com.apple.streamingkeydelivery"\n#EXTINF:4,\nseg0.ts\n#EXT-X-ENDLIST\n');
     const seg = /^\/hls\/hd\/seg(\d)\.ts/.exec(path);
     if (seg) return send('video/mp2t', SEGMENTS[Number(seg[1])]);
@@ -277,6 +283,28 @@ test('downloads: a file is saved with progress in the list; a program asks first
   await win.getByTestId('downloads-clear').click();
   await expect(win.getByTestId('downloads-empty')).toBeVisible();
   expect(existsSync(join(dir, 'report.txt'))).toBe(true); // clearing the list keeps the files
+});
+
+test('downloads: the Download button appears only on a video that can be saved', async () => {
+  const shows = async (name: string, query: string) => {
+    await open(win, url(`/player?name=${name}&${query}`));
+    await expect(row(win, `Player ${name}`)).toHaveCount(1, { timeout: 15000 });
+    await win.waitForTimeout(600);
+    return main<boolean>(app, `
+      const wc = pages.find((p) => p.getURL().includes('name=' + arg));
+      const on = () => wc.executeJavaScript("[...document.documentElement.children].some((el) => el.style.zIndex === '2147483647' && getComputedStyle(el).display === 'block')");
+      for (let i = 0; i < 12; i++) {
+        wc.sendInputEvent({ type: 'mouseMove', x: 200 + i * 5, y: 150 });
+        await new Promise((r) => setTimeout(r, 200));
+        if (await on()) return true;
+      }
+      return false;`, name);
+  };
+  expect(await shows('file', 'src=/clip.mp4')).toBe(true);
+  expect(await shows('stream', 'stream=/hls/master.m3u8')).toBe(true);
+  expect(await shows('nothing', '')).toBe(false); // put together in the page, as YouTube and Netflix do
+  expect(await shows('locked', 'stream=/hls/drm.m3u8')).toBe(false);
+  expect(await shows('live', 'stream=/hls/live.m3u8')).toBe(false);
 });
 
 test('downloads: an image can be saved converted, and an HLS video is joined from its pieces in the chosen quality', async () => {

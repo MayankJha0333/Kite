@@ -425,6 +425,8 @@ test('floating video controls (design D): play/pause, minimize to the mini playe
   // Pop it out by switching tabs.
   await open(win, site.url('/two'));
   await expect.poll(inPip, { timeout: 10000 }).toBe(true);
+  // Chromium's window doesn't notice a pointer it opens under (it would show its own dark controls for seconds).
+  if (process.platform === 'darwin') await expect.poll(() => app.evaluate(() => (globalThis as any).__kiteTest.inspectPip()?.tracksMouse), { timeout: 5000 }).toBe(false);
 
   // The controls (shown by hand here: Linux has no macOS video window to sit on).
   await app.evaluate(() => (globalThis as any).__kiteTest.pipFrame.showForTest({ x: 200, y: 200, width: 480, height: 270 }));
@@ -451,6 +453,15 @@ test('floating video controls (design D): play/pause, minimize to the mini playe
   await expect.poll(paused).toBe(true);
   await press('pip-play');
   await expect.poll(paused).toBe(false);
+
+  // The speaker button unmutes and mutes the video itself (this one starts muted); the tab is never muted.
+  const tabMuted = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().find((w) => w.getType() === 'webview' && w.getURL().includes('/video'))!.isAudioMuted());
+  await press('pip-mute');
+  await expect.poll(() => video("document.getElementById('v').muted")).toBe(false);
+  await expect(frame.getByTestId('pip-mute')).toHaveAttribute('aria-label', 'Mute');
+  await press('pip-mute');
+  await expect.poll(() => video("document.getElementById('v').muted")).toBe(true);
+  expect(await tabMuted()).toBe(false);
 
   // Minimize: the floating window goes away, the video keeps playing, the controls become the mini player.
   await press('pip-frame-minimize');

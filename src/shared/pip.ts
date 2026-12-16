@@ -130,7 +130,7 @@ export const MEDIA_STATE_SCRIPT = `(() => {
     rate: v.playbackRate || 1, volume: v.volume, ended: !!v.ended, waiting: !v.paused && !v.ended && v.readyState < 3 };
 })()`;
 
-/** Commands from the floating video's buttons. 'mute' mutes or unmutes the video's whole tab, as Arc does. */
+/** Commands from the floating video's buttons. */
 export type PipMediaCommand =
   | { cmd: 'toggle' }
   | { cmd: 'play' }
@@ -141,7 +141,7 @@ export type PipMediaCommand =
   | { cmd: 'rate'; rate: number }
   | { cmd: 'volume'; by: number }
   | { cmd: 'replay' };
-/** The commands that run inside the page (mute is done on the tab, by the main process). */
+/** The commands that are one script in the page (mute also looks at the tab, so the main process does it). */
 export type PipPlaybackCommand = Exclude<PipMediaCommand, { cmd: 'mute' }>;
 
 /** Is this a well-formed command (it comes from another window, so check it)? */
@@ -157,6 +157,17 @@ export function isPipMediaCommand(c: unknown): c is PipMediaCommand {
   return false;
 }
 
+/**
+ * `seek(seconds)` inside the page. Netflix's player stops with an error when the video's own time is
+ * changed under it, so there the jump goes through the player.
+ */
+const SEEK = `const seek = (t) => {
+  if (!/(^|\\.)netflix\\.com$/.test(location.hostname)) { v.currentTime = t; return; }
+  const players = window.netflix.appContext.state.playerApp.getAPI().videoPlayer;
+  const id = players.getAllPlayerSessionIds().find((s) => s.startsWith('watch'));
+  players.getVideoPlayerBySessionId(id).seek(Math.round(t * 1000));
+};`;
+
 /** Script that applies a command to the floating video. Resolves true if this frame had it. */
 export function pipMediaScript(c: PipPlaybackCommand): string {
   const body =
@@ -167,18 +178,21 @@ export function pipMediaScript(c: PipPlaybackCommand): string {
         : c.cmd === 'pause'
           ? `v.pause();`
           : c.cmd === 'replay'
-            ? `v.currentTime = 0; await v.play();`
+            ? `seek(0); await v.play();`
             : c.cmd === 'rate'
               ? `v.playbackRate = ${Number(c.rate)};`
               : c.cmd === 'volume'
                 ? `if (${Number(c.by)} > 0) v.muted = false; v.volume = Math.max(0, Math.min(1, Math.round(((v.volume || 0) + (${Number(c.by)})) * 100) / 100));`
                 : c.cmd === 'seek'
-            ? `v.currentTime = Math.min(${Number(c.t)}, Number.isFinite(v.duration) ? v.duration : ${Number(c.t)});`
-            : `v.currentTime = Math.max(0, Math.min((v.currentTime || 0) + (${Number(c.by)}), Number.isFinite(v.duration) ? v.duration : Infinity));`;
-  return `(async () => { const v = ${PIP_VIDEO}; if (!v) return false; try { ${body} } catch (e) {} return true; })()`;
+            ? `seek(Math.min(${Number(c.t)}, Number.isFinite(v.duration) ? v.duration : ${Number(c.t)}));`
+            : `seek(Math.max(0, Math.min((v.currentTime || 0) + (${Number(c.by)}), Number.isFinite(v.duration) ? v.duration : Infinity)));`;
+  return `(async () => { const v = ${PIP_VIDEO}; if (!v) return false; ${SEEK} try { ${body} } catch (e) {} return true; })()`;
 }
 
-/** Unmuting the tab also unmutes the video itself, if the page had muted it (otherwise nothing would be heard). */
+/** The speaker button: mute the video itself. */
+export const PIP_MUTE_VIDEO_SCRIPT = `(() => { const v = ${PIP_VIDEO}; if (!v) return false; v.muted = true; return true; })()`;
+
+/** …and unmute it (a video turned all the way down gets its sound back too). */
 export const PIP_UNMUTE_VIDEO_SCRIPT = `(() => { const v = ${PIP_VIDEO}; if (!v) return false; v.muted = false; if (v.volume === 0) v.volume = 1; return true; })()`;
 
 /** Mini player → "Show video": pop the same video out again (even if paused). */

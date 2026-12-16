@@ -5,7 +5,10 @@
 // built app's policy runs no inline script. Nothing saved is trusted: each colour is checked before it
 // goes near a style rule.
 (function () {
-  if (/[?&]mode=/.test(location.search)) return; // the little window and the floating video paint their own
+  // The floating video's controls are see-through from their very first frame (windows.css): waiting for
+  // React left a solid dark box over the video for a moment.
+  if (/[?&]mode=pip(&|$)/.test(location.search)) return document.documentElement.classList.add('pip-frame-doc');
+  if (/[?&]mode=/.test(location.search)) return; // the little window paints its own
   var c = '#252536';
   var ok = /^(#[0-9a-f]{6}|color\(display-p3 [0-9. ]+\))$/i;
   var good = function (x) {

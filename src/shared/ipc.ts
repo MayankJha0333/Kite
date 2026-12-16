@@ -189,7 +189,7 @@ export interface KiteBridge {
   onFocusTab(cb: (tabId: string) => void): () => void;
   /** From the Download button's menu on a video: a download was started there, or "Open Downloads" was chosen. */
   onVideoSave(cb: (v: { webContentsId: number; action: 'started' | 'open'; at?: { x: number; y: number } | null }) => void): () => void;
-  /** The floating video muted or unmuted its tab. */
+  /** The floating video's speaker button unmuted its tab. */
   onTabMuted(cb: (v: { tabId: string; muted: boolean }) => void): () => void;
   /** A page (by its webContents id) whose only content turned out to be a download: its tab can close. */
   onDownloadOnlyPage(cb: (webContentsId: number) => void): () => void;

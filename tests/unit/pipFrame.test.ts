@@ -84,7 +84,7 @@ describe('controlling the floating video', () => {
       },
     } as Record<string, unknown>;
     const win: Record<string, unknown> = { __kitePipVideo: v };
-    const run = (code: string) => new Function('window', 'document', `return ${code}`)(win, doc);
+    const run = (code: string) => new Function('window', 'document', 'location', `return ${code}`)(win, doc, { hostname: 'example.com' });
     return { doc, win, run };
   }
   const video = (o: Record<string, unknown> = {}) => {

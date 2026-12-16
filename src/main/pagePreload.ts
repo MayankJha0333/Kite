@@ -110,13 +110,16 @@ function start() {
  * A small "Download video" button in the corner of a video while the pointer is on it. Pressed,
  * it opens a short menu of what the page has that can be saved (a file, or each quality of a
  * stream); choosing a line starts that download. Nothing is built until the pointer first
- * rests on a video, and Kite is asked once whether the button is switched on (Settings → Peek
- * and video). It all lives in a closed shadow root, styled from script, so the page's own
+ * rests on a video Kite says can be saved: copy-protected video, and video a site puts together
+ * in the page (as YouTube does), get no button. It all lives in a closed shadow root, styled from script, so the page's own
  * styles and rules can neither change it nor stop it.
  */
 function videoBar() {
-  let allowed: boolean | null = null;
+  let allowed = true; // false: switched off in Settings
   let asking = false;
+  /** Kite's answer for each video, for the address it had then. */
+  const savable = new WeakMap<HTMLVideoElement, { src: string; ok: boolean; at: number }>();
+  const srcOf = (v: HTMLVideoElement) => v.currentSrc || v.src;
   let off = false; // closed with ×: gone until the page is loaded again
   let host: HTMLElement | null = null;
   let menu: HTMLElement | null = null;
@@ -196,7 +199,7 @@ function videoBar() {
     save.textContent = 'Looking…';
     let list: { label: string; detail: string }[] = [];
     try {
-      list = ((await ipcRenderer.invoke('page:video-list', shown?.currentSrc || shown?.src || '')) as typeof list) ?? [];
+      list = ((await ipcRenderer.invoke('page:video-list', shown ? srcOf(shown) : '')) as typeof list) ?? [];
     } catch {
       list = [];
     }
@@ -272,20 +275,28 @@ function videoBar() {
     });
     const hit = pickVideo(videos, { x, y }, { width: innerWidth, height: innerHeight });
     if (!hit) return void (shown && !over && later());
-    if (allowed) return place(hit.el);
-    if (allowed === false || asking) return;
+    const el = hit.el;
+    const src = srcOf(el);
+    const known = savable.get(el);
+    const answered = known?.src === src ? known : null;
+    if (answered?.ok && !el.mediaKeys) return place(el);
+    if (shown && !over) later();
+    // A "no" is asked again after a while: a player often loads its stream a moment after the page.
+    if (el.mediaKeys || asking || (answered && performance.now() - answered.at < 3000)) return;
     asking = true;
     void ipcRenderer
-      .invoke('page:video-bar')
-      .then((on: boolean) => {
-        allowed = !!on;
-        if (allowed && hit.el.isConnected) place(hit.el);
+      .invoke('page:video-bar', src)
+      .then((ok: boolean | null) => {
+        if (ok === null) return void (allowed = false);
+        savable.set(el, { src, ok, at: performance.now() });
+        if (ok && el.isConnected && !el.mediaKeys && srcOf(el) === src) place(el);
       })
-      .catch(() => (allowed = false));
+      .catch(() => (allowed = false))
+      .finally(() => (asking = false));
   };
   // A few times a second at most, and nothing at all on a page with no video.
   document.addEventListener('pointermove', (e) => {
-    if (off || allowed === false || e.timeStamp - last < 150) return;
+    if (off || !allowed || e.timeStamp - last < 150) return;
     last = e.timeStamp;
     if (over || !document.getElementsByTagName('video').length) return;
     look(e.clientX, e.clientY);

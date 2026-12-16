@@ -234,6 +234,18 @@ function listWindows(o: ObjC): NativeWindowInfo[] {
 
 const reported = new Set<number>();
 
+/** Kite is popping a video out, so its controls will cover the window (a site's own pop-out keeps Chromium's until you leave Kite). */
+let kiteIsPoppingOut = false;
+/** Run `pop`, which opens the floating video window; that window never notices the pointer. */
+export async function poppingOut<T>(pop: () => Promise<T>): Promise<T> {
+  kiteIsPoppingOut = true;
+  try {
+    return await pop();
+  } finally {
+    kiteIsPoppingOut = false;
+  }
+}
+
 /**
  * macOS: install the hooks that make Chromium's floating video window a panel as
  * it's being set up. Call once at startup, before any video pops out.
@@ -248,6 +260,7 @@ export function installVideoPanelHooks(log: Log) {
         behaviorBits: NS.CanJoinAllSpaces | NS.FullScreenAuxiliary,
         behaviorClear: NS.MoveToActiveSpace,
         isVideoWindow: isVideoWindowSetup,
+        unawareOfMouse: () => kiteIsPoppingOut && !frameGuard.isOff(log),
         log: (m) => log(`panel: ${m}`),
         onMark: armGuard,
       }),
@@ -420,6 +433,24 @@ export function keepPipWindowIgnoringMouse(log: Log, addr: number): boolean {
 }
 
 /**
+ * Clicking Kite's controls must not make Kite the active app (that brought its window forward and sent
+ * the video back to its tab). Electron's panel has the non-activating style, but macOS is only told so
+ * when a window is created with it; this tells it, as for the video window (objcPanel.ts).
+ */
+export function keepKiteInactiveOnClick(log: Log, controls: BrowserWindow) {
+  const o = load(log);
+  if (!o) return;
+  try {
+    const view = Number(controls.getNativeWindowHandle().readBigUInt64LE(0)); // an NSView
+    const w = view ? o.send(view, o.sel('window')) : 0;
+    const prevent = o.sel('_setPreventsActivation:');
+    if (w && o.sendBoolArg(w, o.sel('respondsToSelector:'), prevent)) o.setBool(w, prevent, true);
+  } catch (err) {
+    log(`frame: could not keep clicks on the controls from activating Kite: ${(err as Error).message}`);
+  }
+}
+
+/**
  * Chromium shows its own controls (under Kite's) while its video window has the
  * keyboard, and keeps the arrow keys. It has to stay able to take the keyboard: when
  * it couldn't, macOS stopped showing it over other apps. So when it has it, the
@@ -490,6 +521,7 @@ export function inspectPipWindow(log: Log) {
       behavior: w.behavior,
       isNonactivatingPanel: o.sendBoolArg(w.addr, o.sel('respondsToSelector:'), selNonAct) ? o.sendBool(w.addr, selNonAct) : null,
       ignoresMouse: o.sendBool(w.addr, o.sel('ignoresMouseEvents')),
+      tracksMouse: o.send(o.send(o.send(w.addr, o.sel('contentView')), o.sel('trackingAreas')), o.sel('count')) > 0,
       hasShadow: o.sendBool(w.addr, o.sel('hasShadow')),
       isOpaque: o.sendBool(w.addr, o.sel('isOpaque')),
       frame: o.frame(w.addr),

@@ -59,13 +59,15 @@ describe('the frame a launch remembers', () => {
 describe('the early paint script', () => {
   const source = readFileSync(join(__dirname, '../../src/renderer/public/shell-paint.js'), 'utf8');
   /** What the script puts in its style rule, given what localStorage holds, the Mac's appearance and the URL. */
+  const classes: string[] = [];
   const paints = (saved: string | null | (() => never), dark = false, search = '') => {
     const styles: { textContent: string; id: string }[] = [];
+    classes.length = 0;
     runInNewContext(source, {
       location: { search },
       localStorage: { getItem: () => (typeof saved === 'function' ? saved() : saved) },
       matchMedia: (q: string) => ({ matches: dark && q.includes('dark') }),
-      document: { createElement: () => ({ textContent: '', id: '' }), head: { appendChild: (el: { textContent: string; id: string }) => styles.push(el) } },
+      document: { documentElement: { classList: { add: (c: string) => classes.push(c) } }, createElement: () => ({ textContent: '', id: '' }), head: { appendChild: (el: { textContent: string; id: string }) => styles.push(el) } },
     });
     return styles[0]?.textContent;
   };
@@ -90,7 +92,14 @@ describe('the early paint script', () => {
     }
   });
   it('leaves the little window and the floating video to paint their own', () => {
-    expect(paints(saved, false, '?mode=pip')).toBeUndefined();
+    expect(paints(saved, false, '?mode=little')).toBeUndefined();
+    expect(classes).toEqual([]);
+  });
+  it('makes the floating video\u2019s controls see-through before anything is drawn (no dark box over the video)', () => {
+    for (const search of ['?mode=pip', '?mode=pip&firstrun=0']) {
+      expect(paints(saved, true, search)).toBeUndefined();
+      expect(classes).toEqual(['pip-frame-doc']);
+    }
   });
 });
 

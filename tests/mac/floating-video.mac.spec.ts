@@ -105,6 +105,7 @@ test('the floating window is a panel that can go over full-screen apps', async (
 test('Kite’s controls cover it exactly, and Chromium’s own buttons can’t show', async () => {
   const w = await inspect();
   expect(w?.ignoresMouse, 'Chromium’s window must ignore the mouse (else its buttons and grey shade show)').toBe(true);
+  expect(w?.tracksMouse, 'nor may it notice the pointer (it is told even while ignoring the mouse)').toBe(false);
   expect(w?.hasShadow, 'its own shadow is off (it draws a pale outline)').toBe(false);
   await expect.poll(async () => (await frameInfo()).mode, { timeout: 5000 }).toBe('full');
   const h = await mainScreenHeight();

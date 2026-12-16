@@ -50,6 +50,8 @@ export interface PanelOptions {
   behaviorClear: number;
   /** Is this the floating video window being set up? */
   isVideoWindow(w: WindowInfo): boolean;
+  /** Should the video window being set up not notice the pointer (Kite's controls will sit on it)? */
+  unawareOfMouse?(): boolean;
   log(msg: string): void;
   /** Called just before a window is changed (for Kite's crash safety net). */
   onMark?(): void;
@@ -118,6 +120,11 @@ function mark(rt: ClassRuntime, obj: number, reapply: boolean, why: string): str
   return msg;
 }
 
+function stopTrackingMouse(rt: ClassRuntime, view: number) {
+  const areas = () => rt.getUInt(view, rt.sel('trackingAreas'));
+  for (let n = rt.getUInt(areas(), rt.sel('count')); n > 0; n--) rt.setUInt(view, rt.sel('removeTrackingArea:'), rt.getUInt(areas(), rt.sel('lastObject')));
+}
+
 /**
  * Install the overrides on the window base class (NSWindow), once.
  * Returns a short report for the debug log.
@@ -173,9 +180,24 @@ export function installPanelHooks(rt: ClassRuntime, windowClass: number, options
     }
   }, koffi.pointer(SetInt));
 
-  keep.push(behaviorImp, levelImp);
+  // 3. Opening under the pointer, the video window is told the pointer entered it, even while it ignores the
+  // mouse, and Chromium shows its own dark controls for a few seconds. So its view's mouse tracking goes
+  // before the window is ever shown.
+  const selSetView = rt.sel('setContentView:');
+  const prevSetView = rt.getImp(windowClass, selSetView);
+  const setViewImp = koffi.register((self: number, cmd: number, view: number) => {
+    koffi.call(prevSetView, SetUInt, self, cmd, view);
+    try {
+      if (panels.has(Number(self)) && options.unawareOfMouse?.()) stopTrackingMouse(rt, Number(view));
+    } catch (err) {
+      options.log(`panel hook error: ${(err as Error).message}`);
+    }
+  }, koffi.pointer(SetUInt));
+
+  keep.push(behaviorImp, levelImp, setViewImp);
   rt.replaceMethod(windowClass, selBehavior, behaviorImp, 'v@:Q');
   rt.replaceMethod(windowClass, selLevel, levelImp, 'v@:q');
+  rt.replaceMethod(windowClass, selSetView, setViewImp, 'v@:@');
   report.push('setup hooks installed');
   hooked = true;
   return report.join(', ');

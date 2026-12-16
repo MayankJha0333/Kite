@@ -43,6 +43,8 @@ export interface PipFrameDeps {
     ignoreMouse(addr: number): void;
     /** Re-check that the video window still ignores the mouse; true if it had to be fixed. */
     keepIgnoringMouse(addr: number): boolean;
+    /** Clicking the controls leaves the app you're in active: Kite isn't brought forward. */
+    keepKiteInactiveOnClick(controls: BrowserWindow): void;
     /** If the video window has the keyboard, give it to Kite's controls; true if it did. */
     moveKeyboardOff(addr: number, controls: BrowserWindow): boolean;
     /** Round the video window's corners if that's safe; true if it did. */
@@ -73,6 +75,8 @@ export function createPipFrame(deps: PipFrameDeps) {
   /** Did the video window get rounded corners (then the shade is curved to match)? */
   let rounded = false;
   let last: PipFrameState | null = null;
+  /** When the mouse was last pressed on the controls. */
+  let pressedAt = 0;
 
   const displayKey = (r: Rect) => String(screen.getDisplayMatching(r).id);
   let remembered: Record<string, RememberedFrame> | null = null;
@@ -121,6 +125,10 @@ export function createPipFrame(deps: PipFrameDeps) {
     win.webContents.on('will-navigate', (e) => e.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('did-finish-load', () => last && send(last));
+    win.webContents.on('before-mouse-event', (_e, m) => {
+      if (m.type === 'mouseDown') pressedAt = Date.now();
+    });
+    deps.native.keepKiteInactiveOnClick(win);
     win.loadURL(deps.url());
     win.on('closed', () => (win = null));
     return win;
@@ -330,6 +338,8 @@ export function createPipFrame(deps: PipFrameDeps) {
     refresh: () => void pollMedia(),
     mode: () => mode,
     isFrameWindow: (w: BrowserWindow | null) => !!w && w === win,
+    /** Was the mouse pressed on the controls a moment ago? */
+    justPressed: () => Date.now() - pressedAt < 1000,
     /**
      * Tests: drag (or resize from an edge) by dx/dy with a pretend mouse, through the very
      * same code as a real drag (it moves the real video window on macOS). Resolves with the

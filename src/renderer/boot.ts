@@ -83,7 +83,7 @@ export async function boot() {
   bridge.onFocusTab((tabId) => {
     if (useKite.getState().s.items[tabId]) selectItem(tabId);
   });
-  // The floating video's speaker button muted its tab: show that in the sidebar.
+  // The floating video's speaker button unmuted its tab: show that in the sidebar.
   bridge.onTabMuted(({ tabId, muted }) => useKite.getState().setUi((u) => ({ muted: { ...u.muted, [tabId]: muted } })));
   // A tab opened just to download a file is closed once the download starts, as browsers do (no Undo: nothing was there).
   bridge.onDownloadOnlyPage((wcId) => closePageById(wcId, true));

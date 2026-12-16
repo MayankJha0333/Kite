@@ -188,7 +188,7 @@ test.describe('floating video controls (Arc layout)', () => {
     await expect(page.getByTestId('pip-time')).toHaveText(new RegExp(`^${Math.floor(final / 60)}:`));
   });
 
-  test('the speaker button mutes and unmutes the video’s tab', async ({ page }) => {
+  test('the speaker button mutes and unmutes the video', async ({ page }) => {
     await page.mouse.move(100, 100);
     const mute = page.getByTestId('pip-mute');
     await expect(mute).toHaveAttribute('aria-label', 'Mute');
@@ -336,12 +336,15 @@ test.describe('floating video controls (Arc layout)', () => {
     await expect(page.locator('.pipd-bottom')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   });
 
-  test('a thin dark edge always follows the video’s outline (hides macOS’s light rim at the corners)', async ({ page }) => {
-    await expect(page.locator('.pipd-ring')).toHaveCSS('border-radius', '0px');
-    await expect(page.locator('.pipd-ring')).toHaveCSS('opacity', '1'); // even with the controls hidden
+  test('no line is drawn around the video', async ({ page }) => {
     await state(page, { rounded: true });
-    await expect(page.locator('.pipd-ring')).toHaveCSS('border-radius', '10px');
-    await expect(page.locator('.pipd-ring')).toHaveCSS('box-shadow', /inset/);
+    await expect(page.getByTestId('pip-frame')).toHaveCSS('border-radius', '10px');
+    const lines = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('[data-testid=pip-frame], [data-testid=pip-frame] *')].filter((el) => {
+        const cs = getComputedStyle(el);
+        return el.clientWidth >= innerWidth - 2 && (cs.boxShadow !== 'none' || cs.borderTopWidth !== '0px' || cs.outlineStyle !== 'none');
+      }).length);
+    expect(lines).toBe(0);
   });
 
   test('the page is see-through', async ({ page }) => {

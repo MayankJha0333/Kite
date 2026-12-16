@@ -471,7 +471,7 @@ function TabsSection({ part }: { part?: string }) {
         <SwitchRow title="Shift-click to Peek" desc="Hold Shift and click any link to look at it without leaving the page." checked={st.peekOnShiftClick} onChange={(v) => set({ peekOnShiftClick: v })} testId="set-peek-shift" />
         <SwitchRow title="Pop out a playing video" desc="When you switch tabs, the video keeps playing in a small window you can move anywhere." checked={st.autoPip} onChange={(v) => set({ autoPip: v })} testId="set-autopip" />
         <SwitchRow title="Also when you switch apps" checked={st.autoPip && st.autoPipOnAppSwitch} onChange={(v) => set({ autoPipOnAppSwitch: v })} testId="set-autopip-app" off={!st.autoPip} sub />
-        <SwitchRow title="Download button on videos" desc="Point at a video and a small Download button appears in its corner. Copy-protected video can’t be saved." checked={st.videoDownloadBar} onChange={(v) => set({ videoDownloadBar: v })} testId="set-video-bar" />
+        <SwitchRow title="Download button on videos" desc="Point at a video that can be saved and a small Download button appears in its corner." checked={st.videoDownloadBar} onChange={(v) => set({ videoDownloadBar: v })} testId="set-video-bar" />
       </Group>}
     </>
   );

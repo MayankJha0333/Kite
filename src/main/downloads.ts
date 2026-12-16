@@ -342,6 +342,30 @@ export function createDownloads(deps: DownloadDeps) {
     return isMasterPlaylist(text) ? parseMasterPlaylist(text, url) : [];
   }
 
+  /** The pieces of a stream (of its best quality), or an error saying why it can't be downloaded. */
+  async function readStream(ses: Session, url: string, referrer: string, signal: AbortSignal) {
+    let playlistUrl = url;
+    let text = (await fetchBytes(ses, playlistUrl, referrer, signal, 5 * 1024 * 1024)).data.toString('utf8');
+    if (isMasterPlaylist(text)) {
+      const best = parseMasterPlaylist(text, playlistUrl)[0];
+      if (!best) throw new Error('This stream has no video Kite can read.');
+      playlistUrl = best.url;
+      text = (await fetchBytes(ses, playlistUrl, referrer, signal, 5 * 1024 * 1024)).data.toString('utf8');
+    }
+    const pl = parseMediaPlaylist(text, playlistUrl);
+    if (pl.protected) throw new Error('This video is copy-protected (DRM), so it can’t be downloaded.');
+    if (pl.live) throw new Error('This is a live broadcast. It can be downloaded once it has ended.');
+    if (!pl.segments.length || pl.segments.length > MAX_SEGMENTS) throw new Error('This stream can’t be downloaded.');
+    return pl;
+  }
+
+  /** Can this stream be downloaded (not protected, not live)? */
+  const canSaveStream = (ses: Session, url: string, referrer: string): Promise<boolean> =>
+    readStream(ses, url, referrer, AbortSignal.timeout(20_000)).then(
+      () => true,
+      () => false,
+    );
+
   /** Download an HLS stream by fetching its pieces in order and joining them. */
   async function downloadHls(wc: WebContents, url: string, title: string): Promise<void> {
     const ses = wc.session;
@@ -351,18 +375,7 @@ export function createDownloads(deps: DownloadDeps) {
     aborts.set(entry.id, ac);
     let out: ReturnType<typeof createWriteStream> | null = null;
     try {
-      let playlistUrl = url;
-      let text = (await fetchBytes(ses, playlistUrl, referrer, ac.signal, 5 * 1024 * 1024)).data.toString('utf8');
-      if (isMasterPlaylist(text)) {
-        const best = parseMasterPlaylist(text, playlistUrl)[0];
-        if (!best) throw new Error('This stream has no video Kite can read.');
-        playlistUrl = best.url;
-        text = (await fetchBytes(ses, playlistUrl, referrer, ac.signal, 5 * 1024 * 1024)).data.toString('utf8');
-      }
-      const pl = parseMediaPlaylist(text, playlistUrl);
-      if (pl.protected) throw new Error('This video is copy-protected (DRM), so it can’t be downloaded.');
-      if (pl.live) throw new Error('This is a live broadcast. It can be downloaded once it has ended.');
-      if (!pl.segments.length || pl.segments.length > MAX_SEGMENTS) throw new Error('This stream can’t be downloaded.');
+      const pl = await readStream(ses, url, referrer, ac.signal);
       // Fragmented-MP4 streams join into .mp4; classic ones into an MPEG transport stream (.ts), which every player opens.
       const path = await choosePath(withExt(safeFileName(title || nameFromUrl(url, 'video')), pl.init ? 'mp4' : 'ts'), false);
       if (!path) {
@@ -501,6 +514,7 @@ export function createDownloads(deps: DownloadDeps) {
     downloadUrl,
     saveImage,
     hlsVariants,
+    canSaveStream,
     downloadHls,
     extFor: (mime: string, url: string) => extForMime(mime) || extOf(nameFromUrl(url)),
     activeCount: () => list.filter((d) => d.state === 'progressing').length,

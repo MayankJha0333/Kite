@@ -38,10 +38,10 @@ import { findAction, isTextEditingShortcut, toAccelerator, type KeyLike } from '
 import { LITTLE_ACTIONS, type OpenRequest } from '../shared/ipc';
 import { isHtmlFile, isLocalPage } from './localPage';
 import { hostOf } from '../shared/url';
-import { describePipWindows, findPipWindow, mouseButtonDown, ignoreMouseOnPipWindow, inspectPipWindow, keepPipWindowIgnoringMouse, moveKeyboardOffPipWindow, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
+import { describePipWindows, findPipWindow, mouseButtonDown, ignoreMouseOnPipWindow, inspectPipWindow, keepKiteInactiveOnClick, keepPipWindowIgnoringMouse, moveKeyboardOffPipWindow, poppingOut, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
 import { createPipFrame } from './pipFrame';
 import { PIP_FRAME_ACTIONS, RESIZE_EDGES, savedMotion, type PipFrameAction, type ResizeEdge } from '../shared/pipFrame';
-import { isPipMediaCommand, isThumb, MEDIA_STATE_SCRIPT, pipMediaScript, PIP_REENTER_SCRIPT, PIP_THUMB_SCRIPT, PIP_TO_MINI_SCRIPT, PIP_UNMUTE_VIDEO_SCRIPT } from '../shared/pip';
+import { isPipMediaCommand, isThumb, MEDIA_STATE_SCRIPT, pipMediaScript, PIP_MUTE_VIDEO_SCRIPT, PIP_REENTER_SCRIPT, PIP_THUMB_SCRIPT, PIP_TO_MINI_SCRIPT, PIP_UNMUTE_VIDEO_SCRIPT } from '../shared/pip';
 import { createNetwork } from './network';
 import { createDownloads } from './downloads';
 import { createExtensions } from './extensions';
@@ -73,7 +73,7 @@ import { setupBrowserImport } from './browserImport';
 import { clientHints } from './clientHints';
 import { DEFAULT_PARTITION, isKitePartition, partitionForSpace } from '../shared/profiles';
 import { defaultShields, sanitizeShields, siteKey } from '../shared/shields';
-import { videoChoices, type VideoChoice } from '../shared/videoBar';
+import { directVideoUrl, videoChoices, type VideoChoice } from '../shared/videoBar';
 import type { AppInfo, ClearWhat, NativeMenuItem, Prefs, Result } from '../shared/ipc';
 import type { TabModel } from '../shared/extensionTabs';
 import type { HostEvent } from '../shared/extensionHost';
@@ -91,6 +91,10 @@ if (userDataOverride) app.setPath('userData', userDataOverride);
 app.userAgentFallback = `${app.userAgentFallback.replace(/\s(?:Kite|kite-browser|Electron)\/\S+/g, '')} Kite/${app.getVersion()}`;
 // Tests save downloads into a throwaway folder instead of your real Downloads.
 if (process.env.KITE_TEST && process.env.KITE_DOWNLOADS) app.setPath('downloads', process.env.KITE_DOWNLOADS);
+
+// Chromium opens a floating video with its own title over a black shade: for 5 seconds on sites you watch
+// a lot, for good on others. Kite's controls name the site, so the shade is never shown.
+app.commandLine.appendSwitch('enable-features', [app.commandLine.getSwitchValue('enable-features'), 'VideoPipForceTrustedForMediaPlaybackForTesting'].filter(Boolean).join(','));
 
 const PARTITION = DEFAULT_PARTITION;
 /** Tests can run in the background: windows appear without taking focus from what you're doing. */
@@ -719,6 +723,7 @@ const pipFrame = createPipFrame({
     step: (name, fn, fallback) => frameStep(debugLog, name, fn, fallback),
     ignoreMouse: (addr) => ignoreMouseOnPipWindow(debugLog, addr),
     keepIgnoringMouse: (addr) => keepPipWindowIgnoringMouse(debugLog, addr),
+    keepKiteInactiveOnClick: (controls) => keepKiteInactiveOnClick(debugLog, controls),
     moveKeyboardOff: (addr, controls) => moveKeyboardOffPipWindow(debugLog, addr, controls),
     round: (addr, r) => roundPipWindowIfSafe(debugLog, addr, r),
     describe: (addr, controls) => (debugLogOn() ? describePipWindows(debugLog, addr, controls) : null),
@@ -729,16 +734,21 @@ let pipSessionRate: number | null = null;
 /** The page whose video is floating right now (however it got there). */
 let currentPip: { wcId: number; tabId: string; host: WebContents } | null = null;
 
-/** The floating video's speaker button: mute or unmute its tab, and tell the main window (its sidebar shows it). */
+/**
+ * The floating video's speaker button: mute or unmute the video itself, so the page's own player shows it too.
+ * A tab you had muted is unmuted as well (otherwise nothing would be heard), and the main window's sidebar is told.
+ */
 async function toggleFloatingMute() {
   const pip = currentPip;
   const wc = pip ? allWebContents.fromId(pip.wcId) : undefined;
   if (!pip || !wc || wc.isDestroyed()) return;
   const m = (await runInPipPage(MEDIA_STATE_SCRIPT, false)) as { muted?: boolean } | null;
-  const mute = !(wc.isAudioMuted() || !!m?.muted);
-  wc.setAudioMuted(mute);
-  if (!mute) await runInPipPage(PIP_UNMUTE_VIDEO_SCRIPT, true);
-  if (!pip.host.isDestroyed()) pip.host.send('tab-muted', { tabId: pip.tabId, muted: mute });
+  const tabMuted = wc.isAudioMuted();
+  if (!tabMuted && !m?.muted) return void (await runInPipPage(PIP_MUTE_VIDEO_SCRIPT, true));
+  await runInPipPage(PIP_UNMUTE_VIDEO_SCRIPT, true);
+  if (!tabMuted) return;
+  wc.setAudioMuted(false);
+  if (!pip.host.isDestroyed()) pip.host.send('tab-muted', { tabId: pip.tabId, muted: false });
 }
 
 /** Tab ids the main window wants popped out on an app switch, best first. */
@@ -769,7 +779,7 @@ async function enterPip(wcId: number): Promise<string> {
   for (const frame of wc.mainFrame.framesInSubtree) {
     try {
       // `true` = run as if you clicked: browsers only allow pop-out after a user action.
-      const st = await frame.executeJavaScript(PIP_ENTER_SCRIPT, true);
+      const st = await poppingOut(() => frame.executeJavaScript(PIP_ENTER_SCRIPT, true));
       if (pipPopped(st)) {
         const page = pages.get(wcId);
         if (page) currentPip = { wcId, tabId: page.tabId, host: page.host };
@@ -895,7 +905,7 @@ async function pipFrameAction(action: PipFrameAction) {
     return;
   }
   if (action === 'show') {
-    const st = await runInPipPage(PIP_REENTER_SCRIPT, true);
+    const st = await poppingOut(() => runInPipPage(PIP_REENTER_SCRIPT, true));
     debugLog(`frame: show video → ${String(st)}`);
     if (isMac) pipFrame.showSoon();
     return;
@@ -1628,8 +1638,23 @@ function setupIpc() {
     if (!webPages.has(e.sender.id) || typeof url !== 'string' || url.length > 2048 || !/^https?:\/\//i.test(url)) return;
     network.warmLink(e.sender.id, e.sender.session, url);
   });
-  // The Download button on a video (see pagePreload.ts): whether to draw it, and its press.
-  ipcMain.handle('page:video-bar', (e) => webPages.has(e.sender.id) && prefs.videoDownloadBar);
+  // The Download button on a video (see pagePreload.ts): whether to draw it, and its press. It is drawn only
+  // when that video can be saved: a plain file, or a page with a stream that is neither protected nor live.
+  // null: the button is switched off in Settings. Each stream is looked at once per page.
+  const streamChecks = new WeakMap<WebContents, Map<string, Promise<boolean>>>();
+  ipcMain.handle('page:video-bar', async (e, src: unknown): Promise<boolean | null> => {
+    const wc = e.sender;
+    if (!webPages.has(wc.id) || !prefs.videoDownloadBar) return null;
+    if (directVideoUrl(typeof src === 'string' ? src : '')) return true;
+    let checks = streamChecks.get(wc);
+    if (!checks) streamChecks.set(wc, (checks = new Map()));
+    for (const m of network.media(wc.id).filter((x) => x.kind === 'stream').slice(0, 3)) {
+      let check = checks.get(m.url);
+      if (!check) checks.set(m.url, (check = downloads.canSaveStream(wc.session, m.url, wc.getURL())));
+      if (await check) return true;
+    }
+    return false;
+  });
   // The menu: what this page has that can be saved. The page gets the lines to show, never the
   // addresses; it answers with a line's number.
   const videoMenus = new WeakMap<WebContents, VideoChoice[]>();
@@ -2499,7 +2524,8 @@ if (!gotLock) {
       if (clickedControls) return;
       setTimeout(() => {
         const w = BrowserWindow.getFocusedWindow();
-        if (!w || !pipFrame.isFrameWindow(w)) return;
+        // A quick click is over before macOS reports Kite active, so ask the controls whether they were just pressed.
+        if (!w || !pipFrame.isFrameWindow(w) || pipFrame.justPressed()) return;
         const main = ensureMainWindow();
         if (main.isMinimized()) main.restore();
         main.show();

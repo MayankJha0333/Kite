@@ -47,10 +47,7 @@ export function PipFrameApp() {
     return () => ro.disconnect();
   }, [st.mode]);
 
-  useEffect(() => {
-    document.documentElement.classList.add('pip-frame-doc');
-    return bridge.onPipFrameState((v) => setSt(v));
-  }, []);
+  useEffect(() => bridge.onPipFrameState((v) => setSt(v)), []);
 
   const endDrag = () => {
     if (!dragging.current) return;
@@ -180,8 +177,6 @@ export function PipFrameApp() {
       onPointerCancel={endDrag}
       onLostPointerCapture={endDrag}
     >
-      <div className="pipd-ring" />
-
       {/* Top bar: Back to Tab on the left, the site in the middle, Minimize and Close on the right. */}
       <div className="pipd-top">
         <button className="pipd-chip" data-testid="pip-frame-back" aria-label="Back to Tab" title="Back to Tab" onClick={() => bridge.pipFrameAction('back')}>

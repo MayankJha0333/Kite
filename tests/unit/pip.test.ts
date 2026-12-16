@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appSwitchTargets, MEDIA_TRACKER_SCRIPT, PIP_ENTER_SCRIPT, pipPopped, planOnSwitch } from '@shared/pip';
+import { appSwitchTargets, MEDIA_TRACKER_SCRIPT, PIP_ENTER_SCRIPT, pipMediaScript, pipPopped, planOnSwitch } from '@shared/pip';
 
 const on = { autoPip: true, autoPipOnAppSwitch: true };
 
@@ -121,6 +121,34 @@ describe('pop-out script inside the page', () => {
     expect(pipPopped('ok')).toBe(true);
     expect(pipPopped('already')).toBe(true);
     for (const s of ['none', 'off', 'skipped x', 'error y', true, undefined]) expect(pipPopped(s)).toBe(false);
+  });
+});
+
+describe('seeking from the floating controls', () => {
+  /** Runs a command's script on a page of `hostname` with a 100-second video at 40 seconds. */
+  async function run(hostname: string, cmd: Parameters<typeof pipMediaScript>[0]) {
+    const writes: number[] = [];
+    const playerSeeks: number[] = [];
+    const v = { duration: 100, play: async () => undefined, get currentTime() { return 40; }, set currentTime(t: number) { writes.push(t); } };
+    const videoPlayer = {
+      getAllPlayerSessionIds: () => ['motion-billboard-1', 'watch-2'],
+      getVideoPlayerBySessionId: (id: string) => ({ seek: (ms: number) => void (id === 'watch-2' && playerSeeks.push(ms)) }),
+    };
+    const win = { netflix: { appContext: { state: { playerApp: { getAPI: () => ({ videoPlayer }) } } } } };
+    await new Function('window', 'document', 'location', `return ${pipMediaScript(cmd)}`)(win, { pictureInPictureElement: v }, { hostname });
+    return { writes, playerSeeks };
+  }
+
+  it('sets the video’s time on an ordinary site', async () => {
+    expect(await run('www.youtube.com', { cmd: 'seek', t: 70 })).toEqual({ writes: [70], playerSeeks: [] });
+    expect(await run('notnetflix.com', { cmd: 'skip', by: 15 })).toEqual({ writes: [55], playerSeeks: [] });
+  });
+
+  it('never touches the video’s time on Netflix (error M7375): its player does the jump, in milliseconds', async () => {
+    expect(await run('www.netflix.com', { cmd: 'seek', t: 70 })).toEqual({ writes: [], playerSeeks: [70_000] });
+    expect(await run('www.netflix.com', { cmd: 'seek', t: 500 })).toEqual({ writes: [], playerSeeks: [100_000] });
+    expect(await run('www.netflix.com', { cmd: 'skip', by: -15 })).toEqual({ writes: [], playerSeeks: [25_000] });
+    expect(await run('www.netflix.com', { cmd: 'replay' })).toEqual({ writes: [], playerSeeks: [0] });
   });
 });
 
