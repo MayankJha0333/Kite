@@ -38,7 +38,7 @@ import { findAction, isTextEditingShortcut, toAccelerator, type KeyLike } from '
 import { LITTLE_ACTIONS, type OpenRequest } from '../shared/ipc';
 import { isHtmlFile, isLocalPage } from './localPage';
 import { hostOf } from '../shared/url';
-import { describePipWindows, findPipWindow, mouseButtonDown, ignoreMouseOnPipWindow, inspectPipWindow, keepKiteInactiveOnClick, keepPipWindowIgnoringMouse, moveKeyboardOffPipWindow, poppingOut, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
+import { describePipWindows, findPipWindow, mouseButtonDown, ignoreMouseOnPipWindow, rejoinDesktops, inspectPipWindow, keepKiteInactiveOnClick, keepPipWindowIgnoringMouse, moveKeyboardOffPipWindow, poppingOut, roundPipWindowIfSafe, floatPipWindowsSoon, frameStep, installVideoPanelHooks, setPipWindowFrame } from './macWindows';
 import { createPipFrame } from './pipFrame';
 import { PIP_FRAME_ACTIONS, RESIZE_EDGES, savedMotion, type PipFrameAction, type ResizeEdge } from '../shared/pipFrame';
 import { isPipMediaCommand, isThumb, MEDIA_STATE_SCRIPT, pipMediaScript, PIP_MUTE_VIDEO_SCRIPT, PIP_REENTER_SCRIPT, PIP_THUMB_SCRIPT, PIP_TO_MINI_SCRIPT, PIP_UNMUTE_VIDEO_SCRIPT } from '../shared/pip';
@@ -675,6 +675,7 @@ let pipMotion = { at: 0, v: { reduceMotion: false, motionSpeed: 1, motionScale: 
 /** Kite's controls over the floating video, and its mini player (design D) — macOS. */
 const pipFrame = createPipFrame({
   log: (m) => debugLog(m),
+  report: (m) => errorLog(m),
   url: () => rendererUrl('?mode=pip'),
   webPreferences: () => ({ ...baseWebPreferences(), webviewTag: false }),
   media: async () => {
@@ -725,6 +726,7 @@ const pipFrame = createPipFrame({
     keepIgnoringMouse: (addr) => keepPipWindowIgnoringMouse(debugLog, addr),
     keepKiteInactiveOnClick: (controls) => keepKiteInactiveOnClick(debugLog, controls),
     moveKeyboardOff: (addr, controls) => moveKeyboardOffPipWindow(debugLog, addr, controls),
+    rejoinDesktops: (addr, controls) => rejoinDesktops(debugLog, addr, controls),
     round: (addr, r) => roundPipWindowIfSafe(debugLog, addr, r),
     describe: (addr, controls) => (debugLogOn() ? describePipWindows(debugLog, addr, controls) : null),
   },

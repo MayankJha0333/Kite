@@ -26,6 +26,8 @@ export interface PipMediaInfo {
 
 export interface PipFrameDeps {
   log(msg: string): void;
+  /** Worth keeping in every build's error log. */
+  report(msg: string): void;
   url(): string;
   webPreferences(): Electron.WebPreferences;
   /** The floating video's playback position, and its page's title and site. */
@@ -47,6 +49,8 @@ export interface PipFrameDeps {
     keepKiteInactiveOnClick(controls: BrowserWindow): void;
     /** If the video window has the keyboard, give it to Kite's controls; true if it did. */
     moveKeyboardOff(addr: number, controls: BrowserWindow): boolean;
+    /** Put both windows back on desktops macOS dropped them from; how many the video was missing from. */
+    rejoinDesktops(addr: number, controls: BrowserWindow): number;
     /** Round the video window's corners if that's safe; true if it did. */
     round(addr: number, radius: number): boolean;
     /** For the debug log: the video window's and the controls' state as macOS sees it. */
@@ -146,6 +150,14 @@ export function createPipFrame(deps: PipFrameDeps) {
     if (win && !win.isDestroyed() && !win.webContents.isLoading()) win.webContents.send('pip-frame-state', state);
   }
 
+  let checkedDesktops = 0;
+  function checkDesktops() {
+    if (!win || win.isDestroyed() || !pipAddr || Date.now() - checkedDesktops < 2000) return;
+    checkedDesktops = Date.now();
+    const n = deps.native.rejoinDesktops(pipAddr, win);
+    if (n) deps.report(`floating video: macOS had dropped it from ${n} desktop${n === 1 ? '' : 's'}; put back`);
+  }
+
   let missing = 0;
   async function pollMedia() {
     if (mode === 'hidden') return;
@@ -228,6 +240,7 @@ export function createPipFrame(deps: PipFrameDeps) {
     if (mode !== 'full' || !pipAddr || drag) return;
     const p = deps.native.find();
     if (!p || p.addr !== pipAddr) return hide('video window closed');
+    checkDesktops();
     if (deps.native.keepIgnoringMouse(p.addr)) deps.log('frame: the video window was taking the mouse again — switched off');
     if (win && !win.isDestroyed() && deps.native.moveKeyboardOff(p.addr, win)) deps.log('frame: the video window had the keyboard — moved to Kite’s controls');
     const state = win && !win.isDestroyed() ? deps.native.describe?.(p.addr, win) : null;
@@ -247,6 +260,7 @@ export function createPipFrame(deps: PipFrameDeps) {
     stopTimers();
     if (mode !== 'hidden') deps.log(`frame: hidden (${why})`);
     mode = 'hidden';
+    checkedDesktops = 0;
     pipAddr = 0;
     pipBounds = null;
     last = null;

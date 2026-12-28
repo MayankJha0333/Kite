@@ -302,7 +302,7 @@ test('video pop-out: a real playing video floats when you switch tabs or apps, a
   await win.waitForTimeout(500);
   expect(await videoPage()).toBe(true);
   // Kite's own window in front again -> returns
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].emit('focus'));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().includes('mode=pip'))!.emit('focus'));
   await expect.poll(videoPage, { timeout: 10000 }).toBe(false);
   // Every attempt is written to the debug log, with the reason
   const log = readFileSync(logFile, 'utf8');
@@ -509,7 +509,7 @@ test('video pop-out: after you close the floating video, leaving Kite does not p
     }, js);
   const inPip = () => video('!!document.pictureInPictureElement');
   const leaveKite = () => app.evaluate(({ app }) => app.emit('did-resign-active'));
-  const backToKite = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].emit('focus'));
+  const backToKite = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().includes('mode=pip'))!.emit('focus'));
 
   await leaveKite();
   await expect.poll(inPip, { timeout: 10000 }).toBe(true);
@@ -551,7 +551,7 @@ test('video pop-out: a page that never answers, or answers after you are back, d
     }, js);
   const inPip = () => video('!!document.pictureInPictureElement');
   const leaveKite = () => app.evaluate(({ app }) => app.emit('did-resign-active'));
-  const backToKite = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].emit('focus'));
+  const backToKite = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().includes('mode=pip'))!.emit('focus'));
 
   // The Mac slept while the video was popping out: the page answers only once you're back in Kite.
   await video(`{ const real = HTMLVideoElement.prototype.requestPictureInPicture;
@@ -572,6 +572,44 @@ test('video pop-out: a page that never answers, or answers after you are back, d
   await expect.poll(() => video("!window.__answered && !document.getElementById('v').paused").catch(() => false), { timeout: 15000 }).toBe(true);
   await leaveKite();
   await expect.poll(inPip, { timeout: 5000, message: 'leaving Kite pops the video out again' }).toBe(true);
+  await app.close();
+});
+
+test('video pop-out: a floating video macOS dropped from the open full-screen apps is put back on them', async () => {
+  test.skip(NO_DESKTOP || process.platform !== 'darwin', 'needs a real Mac desktop with picture-in-picture');
+  const { app, win } = await launch();
+  await open(win, site.url('/video'));
+  await expect(win.locator('[data-title="Video Page"] [data-testid^="sound-"]')).toBeVisible({ timeout: 15000 });
+  await app.evaluate(({ app }) => app.emit('did-resign-active'));
+  const inspect = () => app.evaluate(() => (globalThis as any).__kiteTest.inspectPip()) as Promise<{ windowNumber: number; desktops: number[] | null }>;
+  await expect.poll(async () => (await inspect())?.desktops?.length ?? 0, { timeout: 10000 }).toBeGreaterThan(0);
+  await win.waitForTimeout(500);
+  const before = await inspect();
+  const desktops = [...before.desktops!].sort();
+  if (desktops.length < 2) {
+    await app.close();
+    test.skip(true, 'needs a second desktop or a full-screen app open');
+  }
+  // What macOS does by itself after hours of use.
+  await app.evaluate((_e, { id, drop, koffiPath }) => {
+    const koffi = (process as any).mainModule.require(koffiPath);
+    const P = 'uintptr_t';
+    const lib = koffi.load('/usr/lib/libobjc.A.dylib');
+    const sky = koffi.load('/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight');
+    const sel = lib.func('sel_registerName', P, ['str']);
+    const cls = lib.func('objc_getClass', P, ['str']);
+    const send = lib.func('objc_msgSend', P, [P, P]);
+    const sendInt = lib.func('objc_msgSend', P, [P, P, 'int64_t']);
+    const sendObj = lib.func('objc_msgSend', 'void', [P, P, P]);
+    const list = (ids: number[]) => {
+      const arr = send(cls('NSMutableArray'), sel('array'));
+      for (const n of ids) sendObj(arr, sel('addObject:'), sendInt(cls('NSNumber'), sel('numberWithLongLong:'), n));
+      return arr;
+    };
+    sky.func('SLSRemoveWindowsFromSpaces', 'void', ['int', P, P])(sky.func('SLSMainConnectionID', 'int', [])(), list([id]), list(drop));
+  }, { id: before.windowNumber, drop: desktops.slice(1), koffiPath: join(process.cwd(), 'node_modules/koffi') });
+  await expect.poll(async () => (await inspect()).desktops!.length, { timeout: 1500, intervals: [50] }).toBeLessThan(desktops.length);
+  await expect.poll(async () => [...(await inspect()).desktops!].sort(), { timeout: 5000 }).toEqual(desktops);
   await app.close();
 });
 

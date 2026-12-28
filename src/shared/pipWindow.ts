@@ -42,3 +42,11 @@ export function isPipWindow(w: NativeWindowInfo, ours: ReadonlySet<number>): boo
 export function isVideoWindowSetup(w: { className: string; level: number; behavior: number }): boolean {
   return /NativeWidgetMacFramelessNSWindow/.test(w.className) && w.level === NS.FloatingLevel && (w.behavior & NS.CanJoinAllSpaces) !== 0;
 }
+
+/**
+ * Desktops (ids) the floating video should be on but isn't. `displays`: every display's desktops, full-screen
+ * apps included; `joined`: the ones the window is on. Only displays it is already on count: it isn't meant for the others.
+ */
+export function missingDesktops(displays: number[][], joined: number[]): number[] {
+  return displays.filter((d) => d.some((id) => joined.includes(id))).flatMap((d) => d.filter((id) => !joined.includes(id)));
+}

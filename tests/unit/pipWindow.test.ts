@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPipWindow, isVideoWindowSetup, NS, type NativeWindowInfo } from '@shared/pipWindow';
+import { isPipWindow, isVideoWindowSetup, missingDesktops, NS, type NativeWindowInfo } from '@shared/pipWindow';
 
 const win = (o: Partial<NativeWindowInfo> = {}): NativeWindowInfo => ({
   addr: 100,
@@ -36,5 +36,16 @@ describe('recognising the video window while Chromium sets it up', () => {
     expect(isVideoWindowSetup({ ...base, className: 'ElectronNSWindow' })).toBe(false);
     expect(isVideoWindowSetup({ ...base, level: 0 })).toBe(false);
     expect(isVideoWindowSetup({ ...base, behavior: 4 | 32 })).toBe(false);
+  });
+});
+
+describe('desktops the video window was dropped from', () => {
+  it('finds the full-screen apps it is missing from', () => {
+    expect(missingDesktops([[1, 16, 1828, 2663]], [1, 2663])).toEqual([16, 1828]);
+    expect(missingDesktops([[1, 16]], [1, 16])).toEqual([]);
+  });
+  it('leaves the desktops of a display it is not on alone', () => {
+    expect(missingDesktops([[1, 16], [2, 40]], [1])).toEqual([16]);
+    expect(missingDesktops([[1, 16]], [])).toEqual([]);
   });
 });

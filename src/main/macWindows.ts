@@ -6,7 +6,7 @@
 import { app, BrowserWindow } from 'electron';
 import { existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isPipWindow, isVideoWindowSetup, NS, type NativeWindowInfo } from '../shared/pipWindow';
+import { isPipWindow, isVideoWindowSetup, missingDesktops, NS, type NativeWindowInfo } from '../shared/pipWindow';
 import type { Rect } from '../shared/pipFrame';
 import { installPanelHooks, isPanel, markPanel, type ClassRuntime } from './objcPanel';
 
@@ -473,6 +473,89 @@ export function moveKeyboardOffPipWindow(log: Log, addr: number, controls: Brows
   }
 }
 
+interface Desktops {
+  /** Every display's desktops, full-screen apps included. */
+  all(): number[][];
+  /** The desktops a window is on. */
+  of(windowNumber: number): number[];
+  add(windowNumber: number, desktops: number[]): void;
+}
+let desktops: Desktops | null | false = null;
+
+/** macOS has no public way to ask which desktops a window is on; this is what the window server itself offers. */
+function loadDesktops(o: ObjC, log: Log): Desktops | null {
+  if (desktops !== null) return desktops || null;
+  desktops = false;
+  try {
+    const { koffi } = o.runtime;
+    const lib = koffi.load('/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight');
+    const P = 'uintptr_t';
+    const connection = Number(lib.func('SLSMainConnectionID', 'int', [])());
+    const copyAll = lib.func('SLSCopyManagedDisplaySpaces', P, ['int']) as Fn;
+    const copyOf = lib.func('SLSCopySpacesForWindows', P, ['int', 'int', P]) as Fn;
+    const addTo = lib.func('SLSAddWindowsToSpaces', 'void', ['int', P, P]) as Fn;
+    // Small numbers and short strings are packed into 64-bit values too big for a JavaScript number, so unlike
+    // the addresses elsewhere in this file, these stay exactly as koffi gives them.
+    type Ref = number | bigint;
+    const objcLib = koffi.load('/usr/lib/libobjc.A.dylib');
+    const send = objcLib.func('objc_msgSend', P, [P, P]) as (obj: Ref, sel: number) => Ref;
+    const sendRef = objcLib.func('objc_msgSend', P, [P, P, P]) as (obj: Ref, sel: number, arg: Ref) => Ref;
+    const sendText = objcLib.func('objc_msgSend', P, [P, P, 'str']) as (obj: Ref, sel: number, arg: string) => Ref;
+    const items = (arr: Ref) => (arr ? Array.from({ length: Number(send(arr, o.sel('count'))) }, (_, i) => sendRef(arr, o.sel('objectAtIndex:'), i)) : []);
+    const entry = (dict: Ref, key: string) => sendRef(dict, o.sel('objectForKey:'), sendText(o.cls('NSString'), o.sel('stringWithUTF8String:'), key));
+    const num = (n: Ref) => Number(send(n, o.sel('longLongValue')));
+    const list = (ids: number[]) => {
+      const arr = send(o.cls('NSMutableArray'), o.sel('array'));
+      for (const id of ids) sendRef(arr, o.sel('addObject:'), sendRef(o.cls('NSNumber'), o.sel('numberWithLongLong:'), id));
+      return arr;
+    };
+    /** Read a list macOS made for us, then let it go. */
+    const reading = <T>(arr: Ref, read: (arr: Ref) => T): T => {
+      try {
+        return read(arr);
+      } finally {
+        if (arr) send(arr, o.sel('release'));
+      }
+    };
+    desktops = {
+      all: () => reading(copyAll(connection) as Ref, (arr) => items(arr).map((d) => items(entry(d, 'Spaces')).map((s) => num(entry(s, 'id64'))))),
+      of: (w) => reading(copyOf(connection, 7, list([w])) as Ref, (arr) => items(arr).map(num)),
+      add: (w, ids) => void addTo(connection, list([w]), list(ids)),
+    };
+    return desktops;
+  } catch (err) {
+    log(`desktops: not available: ${(err as Error).message}`);
+    return null;
+  }
+}
+
+/**
+ * macOS can drop the video window and Kite's controls from the full-screen apps that are already open (seen after
+ * hours of use; their settings stay the same). Both windows are kept and reused, and neither showing them again nor
+ * setting them up again brings them back, so they are put back here. Returns how many desktops the video was missing from.
+ */
+export function rejoinDesktops(log: Log, addr: number, controls: BrowserWindow): number {
+  const o = load(log);
+  const d = o && loadDesktops(o, log);
+  if (!o || !d) return 0;
+  try {
+    const all = d.all();
+    const view = Number(controls.getNativeWindowHandle().readBigUInt64LE(0)); // an NSView
+    const putBack = (w: number) => {
+      const number = w ? o.sendLevel(w, o.sel('windowNumber')) : 0;
+      if (number <= 0) return 0; // not on screen
+      const missing = missingDesktops(all, d.of(number));
+      if (missing.length) d.add(number, missing);
+      return missing.length;
+    };
+    putBack(view ? o.send(view, o.sel('window')) : 0);
+    return putBack(addr);
+  } catch (err) {
+    log(`desktops: could not check the video window: ${(err as Error).message}`);
+    return 0;
+  }
+}
+
 /** Is a mouse button held down right now (anywhere)? False if it can't be read. */
 export function mouseButtonDown(log: Log): boolean {
   const o = load(log);
@@ -526,6 +609,8 @@ export function inspectPipWindow(log: Log) {
       tracksMouse: o.send(o.send(o.send(w.addr, o.sel('contentView')), o.sel('trackingAreas')), o.sel('count')) > 0,
       hasShadow: o.sendBool(w.addr, o.sel('hasShadow')),
       isOpaque: o.sendBool(w.addr, o.sel('isOpaque')),
+      windowNumber: o.sendLevel(w.addr, o.sel('windowNumber')),
+      desktops: loadDesktops(o, log)?.of(o.sendLevel(w.addr, o.sel('windowNumber'))) ?? null,
       frame: o.frame(w.addr),
     };
   } catch (err) {
