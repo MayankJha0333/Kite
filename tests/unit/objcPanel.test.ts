@@ -61,6 +61,7 @@ describeWithObjc('floating video window hooks (Objective-C runtime)', () => {
   add(NSWin, 'collectionBehavior', (s: number) => st(Number(s)).behavior, T.GetU, 'Q@:');
   add(NSWin, 'setCollectionBehavior:', (s: number, _c: number, v: number) => void (st(Number(s)).behavior = Number(v)), T.SetU, 'v@:Q');
   add(NSWin, 'styleMask', () => 32776, T.GetU, 'Q@:');
+  add(NSWin, '_preventsActivation', (s: number) => st(Number(s)).prevents, T.GetB, 'c@:');
   add(NSWin, '_isNonactivatingPanel', () => false, T.GetB, 'c@:');
   add(NSWin, '_setPreventsActivation:', (s: number, _c: number, v: boolean) => void (st(Number(s)).prevents = !!v), T.SetB, 'v@:c');
   add(NSWin, 'setHidesOnDeactivate:', (s: number, _c: number, v: boolean) => void (st(Number(s)).hides = !!v), T.SetB, 'v@:c');
@@ -85,6 +86,7 @@ describeWithObjc('floating video window hooks (Objective-C runtime)', () => {
     replaceMethod: (c, s, imp, t) => void replaceMethod(c, s, imp, t),
     getUInt: (o, s) => Number(koffi.call(msgLookup(o, s), T.GetU, o, s)),
     getInt: (o, s) => Number(koffi.call(msgLookup(o, s), T.GetI, o, s)),
+    getBool: (o, s) => !!koffi.call(msgLookup(o, s), T.GetB, o, s),
     setUInt: (o, s, v) => koffi.call(msgLookup(o, s), T.SetU, o, s, v),
     setBool: (o, s, v) => koffi.call(msgLookup(o, s), T.SetB, o, s, v),
     respondsTo: (o, s) => Number(getMethod(Number(lookUpClass(className(o))), s) ?? 0) !== 0,
@@ -152,6 +154,22 @@ describeWithObjc('floating video window hooks (Objective-C runtime)', () => {
     expect(isPanel(menu)).toBe(false);
     expect(nonAct(menu)).toBe(false);
     expect(mask(menu)).toBe(32776);
+  });
+
+  it('a new window at a closed video window’s address starts afresh', () => {
+    const w = Number(createInstance(Watched, 0));
+    chromiumSetsUp(w, 'behavior-first');
+    state.delete(w); // it closed, and a menu gets its address
+    call(w, 'setLevel:', T.SetI, 101);
+    expect(nonAct(w)).toBe(false);
+
+    for (const order of ['behavior-first', 'level-first'] as const) {
+      state.delete(w); // …and later another video, which needs the whole setup
+      chromiumSetsUp(w, order);
+      expect(nonAct(w)).toBe(true);
+      expect(st(w).prevents).toBe(true);
+      expect(behavior(w)).toBe(1 | 4 | 32 | NS.FullScreenAuxiliary);
+    }
   });
 
   it('a video window already on screen can still be marked (fallback)', () => {

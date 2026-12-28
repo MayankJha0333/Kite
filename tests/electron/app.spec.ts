@@ -539,6 +539,62 @@ test('video pop-out: after you close the floating video, leaving Kite does not p
   await app.close();
 });
 
+test('video pop-out: a page that never answers, or answers after you are back, does not stop later pop-outs', async () => {
+  test.skip(NO_DESKTOP, 'needs a real desktop with window focus and picture-in-picture, which CI runners do not have');
+  const { app, win } = await launch();
+  await open(win, site.url('/video'));
+  await expect(win.locator('[data-title="Video Page"] [data-testid^="sound-"]')).toBeVisible({ timeout: 15000 });
+  const video = (js: string) =>
+    app.evaluate(async ({ webContents }, code) => {
+      const wc = webContents.getAllWebContents().find((w) => w.getType() === 'webview' && w.getURL().includes('/video'));
+      return wc ? wc.executeJavaScript(code) : null;
+    }, js);
+  const inPip = () => video('!!document.pictureInPictureElement');
+  const leaveKite = () => app.evaluate(({ app }) => app.emit('did-resign-active'));
+  const backToKite = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].emit('focus'));
+
+  // The Mac slept while the video was popping out: the page answers only once you're back in Kite.
+  await video(`{ const real = HTMLVideoElement.prototype.requestPictureInPicture;
+    HTMLVideoElement.prototype.requestPictureInPicture = async function () { await new Promise((r) => setTimeout(r, 600)); window.__answered = true; return real.call(this); }; true }`);
+  await leaveKite();
+  await win.waitForTimeout(150);
+  await backToKite();
+  await expect.poll(() => video('!!window.__answered'), { timeout: 5000 }).toBe(true);
+  await win.waitForTimeout(500);
+  expect(await inPip(), 'you are back in Kite, so the video belongs in its page').toBe(false);
+
+  // The page never answers, then reloads.
+  await video('HTMLVideoElement.prototype.requestPictureInPicture = () => new Promise(() => {}); true');
+  await leaveKite();
+  await win.waitForTimeout(150);
+  await backToKite();
+  await video('location.reload(); true').catch(() => undefined);
+  await expect.poll(() => video("!window.__answered && !document.getElementById('v').paused").catch(() => false), { timeout: 15000 }).toBe(true);
+  await leaveKite();
+  await expect.poll(inPip, { timeout: 5000, message: 'leaving Kite pops the video out again' }).toBe(true);
+  await app.close();
+});
+
+test('floating video controls: they come back if their process dies', async () => {
+  test.skip(NO_DESKTOP || process.platform !== 'darwin', 'needs a real Mac desktop with picture-in-picture');
+  const { app, win } = await launch();
+  await open(win, site.url('/video'));
+  await expect(win.locator('[data-title="Video Page"] [data-testid^="sound-"]')).toBeVisible({ timeout: 15000 });
+  await app.evaluate(({ app }) => app.emit('did-resign-active'));
+  /** Do the controls on screen answer? */
+  const alive = () =>
+    app.evaluate(async ({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('mode=pip'));
+      if (!w?.isVisible() || w.webContents.isCrashed()) return false;
+      return w.webContents.executeJavaScript("!!document.querySelector('[data-testid=pip-play]')");
+    });
+  await expect.poll(alive, { timeout: 10000 }).toBe(true);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('mode=pip'))!.webContents.forcefullyCrashRenderer());
+  await expect.poll(alive, { timeout: 1000 }).toBe(false);
+  await expect.poll(alive, { timeout: 8000, message: 'the controls work again' }).toBe(true);
+  await app.close();
+});
+
 test('opening a saved .html file with Kite opens it in a tab', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kite-file-'));
   const file = join(dir, 'saved page.html');

@@ -30,6 +30,7 @@ export interface ClassRuntime {
   replaceMethod(cls: number, sel: number, imp: unknown, types: string): void;
   getUInt(obj: number, sel: number): number;
   getInt(obj: number, sel: number): number;
+  getBool(obj: number, sel: number): boolean;
   setUInt(obj: number, sel: number, v: number): void;
   setBool(obj: number, sel: number, v: boolean): void;
   respondsTo(obj: number, sel: number): boolean;
@@ -55,6 +56,8 @@ export interface PanelOptions {
   log(msg: string): void;
   /** Called just before a window is changed (for Kite's crash safety net). */
   onMark?(): void;
+  /** A window that acted as a panel is gone, and a new one has its address. */
+  onForget?(obj: number): void;
 }
 
 // AppKit's flags all fit in 32 bits.
@@ -120,6 +123,18 @@ function mark(rt: ClassRuntime, obj: number, reapply: boolean, why: string): str
   return msg;
 }
 
+/**
+ * macOS gives a closed window's address to a later one. Remembered as a panel, that new video window would skip
+ * its own setup (mark) and not show over full-screen apps, until Kite was restarted. A window we marked prevents
+ * activation; a new one doesn't yet. (Hooking -close instead crashes: closing a window runs JavaScript, inside the hook's own call.)
+ */
+function forgetIfReplaced(rt: ClassRuntime, obj: number) {
+  const prevents = rt.sel('_preventsActivation');
+  if (!panels.has(obj) || !rt.respondsTo(obj, prevents) || rt.getBool(obj, prevents)) return;
+  panels.delete(obj);
+  opts?.onForget?.(obj);
+}
+
 function stopTrackingMouse(rt: ClassRuntime, view: number) {
   const areas = () => rt.getUInt(view, rt.sel('trackingAreas'));
   for (let n = rt.getUInt(areas(), rt.sel('count')); n > 0; n--) rt.setUInt(view, rt.sel('removeTrackingArea:'), rt.getUInt(areas(), rt.sel('lastObject')));
@@ -158,6 +173,7 @@ export function installPanelHooks(rt: ClassRuntime, windowClass: number, options
     const obj = Number(self);
     let v = Number(value);
     try {
+      forgetIfReplaced(rt, obj);
       if (!panels.has(obj) && options.isVideoWindow({ className: rt.className(obj), level: rt.getInt(obj, selGetLevel), behavior: v })) {
         mark(rt, obj, false, 'collection behaviour set');
       }
@@ -172,6 +188,7 @@ export function installPanelHooks(rt: ClassRuntime, windowClass: number, options
     koffi.call(prevLevel, SetInt, self, cmd, value);
     const obj = Number(self);
     try {
+      forgetIfReplaced(rt, obj);
       if (!panels.has(obj) && options.isVideoWindow({ className: rt.className(obj), level: Number(value), behavior: rt.getUInt(obj, selGetBehavior) })) {
         mark(rt, obj, true, 'level set');
       }
@@ -210,8 +227,3 @@ export function markPanel(rt: ClassRuntime, obj: number, why: string): string {
 }
 
 export const isPanel = (obj: number) => panels.has(obj);
-
-/** Stop treating a window as a panel (it closed; its address may be reused). */
-export function forgetPanel(obj: number) {
-  panels.delete(obj);
-}

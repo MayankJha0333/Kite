@@ -819,6 +819,8 @@ async function exitPip(wcId: number) {
 
 /** You switched to another app: pop the visible playing video out right away. */
 let leaving = false;
+/** Counts your departures and returns, so a pop-out still under way when you come back knows it's too late. */
+let leaveTurn = 0;
 async function autoPipOnLeave(why: string) {
   const host = pipTargetsHost;
   if (!host || host.isDestroyed() || !pipTargets.length || pipLeft || leaving) {
@@ -826,14 +828,15 @@ async function autoPipOnLeave(why: string) {
     return;
   }
   leaving = true;
+  const turn = ++leaveTurn;
   try {
-    await leaveNow(host, why);
+    await leaveNow(host, why, turn);
   } finally {
-    leaving = false;
+    if (turn === leaveTurn) leaving = false;
   }
 }
 
-async function leaveNow(host: WebContents, why: string) {
+async function leaveNow(host: WebContents, why: string, turn: number) {
   const t0 = Date.now();
   for (const tabId of pipTargets) {
     const wcId = pageForTab(tabId, host);
@@ -844,6 +847,11 @@ async function leaveNow(host: WebContents, why: string) {
     }
     const status = await enterPip(wcId);
     debugLog(`leave (${why}): tab ${tabId} → ${status} (${Date.now() - t0}ms)`);
+    if (turn !== leaveTurn) {
+      // You came back before the page answered. If you've left again since, that departure decides.
+      if (pipPopped(status) && !leaving && !pipLeft) await exitPip(wcId);
+      return;
+    }
     if (pipPopped(status)) {
       // Switched to a little window or a Kite dialog after all? Then it wasn't an app switch.
       const f = BrowserWindow.getFocusedWindow();
@@ -861,6 +869,12 @@ async function leaveNow(host: WebContents, why: string) {
 
 /** Kite's main window is in front again: put the video back in its page. */
 async function autoPipReturn(why: string) {
+  if (leaving) {
+    // A page that is stuck, or reloads meanwhile, never answers: don't let it block every later departure.
+    debugLog(`return (${why}): a pop-out was still under way`);
+    leaveTurn++;
+    leaving = false;
+  }
   const left = pipLeft;
   if (!left) return;
   pipLeft = null;

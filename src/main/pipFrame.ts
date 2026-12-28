@@ -125,6 +125,13 @@ export function createPipFrame(deps: PipFrameDeps) {
     win.webContents.on('will-navigate', (e) => e.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('did-finish-load', () => last && send(last));
+    // This window is kept for as long as Kite runs, so if its process dies its buttons would stay dead: load it again
+    // (after a second, so one that dies at every start doesn't spin).
+    const contents = win.webContents;
+    contents.on('render-process-gone', (_e, d) => {
+      deps.log(`frame: the controls' process went away (${d.reason})`);
+      if (d.reason !== 'clean-exit') setTimeout(() => !contents.isDestroyed() && contents.reload(), 1000);
+    });
     win.webContents.on('before-mouse-event', (_e, m) => {
       if (m.type === 'mouseDown') pressedAt = Date.now();
     });
@@ -243,6 +250,7 @@ export function createPipFrame(deps: PipFrameDeps) {
     pipAddr = 0;
     pipBounds = null;
     last = null;
+    missing = 0;
     thumb = undefined;
     if (win && !win.isDestroyed()) win.hide();
   }

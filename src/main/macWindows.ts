@@ -166,6 +166,7 @@ function load(log: Log): ObjC | null {
       replaceMethod: (c, s, imp, t) => void replaceMethod(c, s, imp, t),
       getUInt: (o, s) => Number(send(o, s)),
       getInt: (o, s) => Number(sendLevel(o, s)),
+      getBool: (o, s) => !!sendBool(o, s),
       setUInt: (o, s, v) => void setUInt(o, s, v),
       setBool: (o, s, v) => void setBool(o, s, v),
       respondsTo: (o, s) => !!sendBoolArg(o, selOf('respondsToSelector:'), s),
@@ -263,6 +264,7 @@ export function installVideoPanelHooks(log: Log) {
         unawareOfMouse: () => kiteIsPoppingOut && !frameGuard.isOff(log),
         log: (m) => log(`panel: ${m}`),
         onMark: armGuard,
+        onForget: (w) => reported.delete(w),
       }),
     );
     log(`panel: ${report}`);
