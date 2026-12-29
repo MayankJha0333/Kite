@@ -22,7 +22,7 @@ import {
   type WebContents,
   nativeImage,
 } from 'electron';
-import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fetchSuggestions } from './searchSuggestions';
@@ -671,11 +671,29 @@ function debugLog(msg: string) {
   }
 }
 
+/**
+ * What the floating video did and why, kept in every build (kite-pip.log in Kite's data folder): its faults show
+ * up after hours of use, in the installed app. Tab ids and outcomes only, no addresses or titles.
+ */
+function pipLog(msg: string) {
+  debugLog(msg);
+  try {
+    const file = join(app.getPath('userData'), 'kite-pip.log');
+    if (existsSync(file) && statSync(file).size > 200_000) renameSync(file, `${file}.old`);
+    appendFileSync(file, `${new Date().toISOString()} ${msg}\n`);
+  } catch {
+    /* nowhere to write */
+  }
+}
+
 let pipMotion = { at: 0, v: { reduceMotion: false, motionSpeed: 1, motionScale: 1 } };
 /** Kite's controls over the floating video, and its mini player (design D) — macOS. */
 const pipFrame = createPipFrame({
-  log: (m) => debugLog(m),
-  report: (m) => errorLog(m),
+  log: pipLog,
+  report: (m) => {
+    errorLog(m);
+    pipLog(m);
+  },
   url: () => rendererUrl('?mode=pip'),
   webPreferences: () => ({ ...baseWebPreferences(), webviewTag: false }),
   media: async () => {
@@ -826,7 +844,7 @@ let leaveTurn = 0;
 async function autoPipOnLeave(why: string) {
   const host = pipTargetsHost;
   if (!host || host.isDestroyed() || !pipTargets.length || pipLeft || leaving) {
-    debugLog(`leave (${why}): nothing to do [targets=${pipTargets.length}, already=${!!pipLeft || leaving}]`);
+    pipLog(`leave (${why}): nothing to do [targets=${pipTargets.length}, already=${!!pipLeft || leaving}]`);
     return;
   }
   leaving = true;
@@ -844,11 +862,11 @@ async function leaveNow(host: WebContents, why: string, turn: number) {
     const wcId = pageForTab(tabId, host);
     if (wcId === null) continue;
     if (pipClosedHere(wcId)) {
-      debugLog(`leave (${why}): tab ${tabId} → skipped (you closed its floating video)`);
+      pipLog(`leave (${why}): tab ${tabId} → skipped (you closed its floating video)`);
       continue;
     }
     const status = await enterPip(wcId);
-    debugLog(`leave (${why}): tab ${tabId} → ${status} (${Date.now() - t0}ms)`);
+    pipLog(`leave (${why}): tab ${tabId} → ${status} (${Date.now() - t0}ms)`);
     if (turn !== leaveTurn) {
       // You came back before the page answered. If you've left again since, that departure decides.
       if (pipPopped(status) && !leaving && !pipLeft) await exitPip(wcId);
@@ -859,7 +877,7 @@ async function leaveNow(host: WebContents, why: string, turn: number) {
       const f = BrowserWindow.getFocusedWindow();
       if (!isMac && f && isKiteWindow(f) && f !== mainWindow) {
         await exitPip(wcId);
-        debugLog('leave: focus went to another Kite window, video returned');
+        pipLog('leave: focus went to another Kite window, video returned');
         return;
       }
       pipLeft = { wcId, tabId, host };
@@ -873,7 +891,7 @@ async function leaveNow(host: WebContents, why: string, turn: number) {
 async function autoPipReturn(why: string) {
   if (leaving) {
     // A page that is stuck, or reloads meanwhile, never answers: don't let it block every later departure.
-    debugLog(`return (${why}): a pop-out was still under way`);
+    pipLog(`return (${why}): a pop-out was still under way`);
     leaveTurn++;
     leaving = false;
   }
@@ -881,7 +899,7 @@ async function autoPipReturn(why: string) {
   if (!left) return;
   pipLeft = null;
   await exitPip(left.wcId);
-  debugLog(`return (${why}): tab ${left.tabId}`);
+  pipLog(`return (${why}): tab ${left.tabId}`);
   if (!left.host.isDestroyed()) left.host.send('pip-state', { tabId: left.tabId, popped: false });
 }
 
@@ -904,7 +922,7 @@ async function runInPipPage(script: string, userGesture: boolean): Promise<unkno
 /** Back to tab / Minimize / Show video / Close on the floating video and mini player. */
 async function pipFrameAction(action: PipFrameAction) {
   testHooks?.frameActions.push(action);
-  debugLog(`frame: ${action}`);
+  pipLog(`frame: ${action}`);
   const pip = currentPip;
   if (action === 'back') {
     const win = ensureMainWindow();
@@ -922,7 +940,7 @@ async function pipFrameAction(action: PipFrameAction) {
   }
   if (action === 'show') {
     const st = await poppingOut(() => runInPipPage(PIP_REENTER_SCRIPT, true));
-    debugLog(`frame: show video → ${String(st)}`);
+    pipLog(`frame: show video → ${String(st)}`);
     if (isMac) pipFrame.showSoon();
     return;
   }
@@ -1591,7 +1609,7 @@ function setupIpc() {
     const page = pages.get(id);
     if (!page || page.host !== e.sender) return false;
     const status = await enterPip(id);
-    debugLog(`enter (switch or ⌘⇧P): tab ${page.tabId} → ${status}`);
+    pipLog(`enter (switch or ⌘⇧P): tab ${page.tabId} → ${status}`);
     return pipPopped(status);
   });
   handle('pip:exit', async (e, id: number) => {
@@ -2528,7 +2546,7 @@ if (!gotLock) {
       void autoPipOnLeave('app inactive');
     });
     app.on('did-become-active', () => {
-      debugLog('app active again');
+      pipLog('app active again');
       if (!isMac) return;
       // ⌘Tab or the Dock: macOS gives the keyboard back to whichever Kite window last had it. When
       // that is the floating video's controls (they float on every desktop), Kite's own window is
@@ -2546,7 +2564,7 @@ if (!gotLock) {
         if (main.isMinimized()) main.restore();
         main.show();
         main.focus();
-        debugLog('app active again: the keyboard went to the video controls — Kite’s window brought forward instead');
+        pipLog('app active again: the keyboard went to the video controls — Kite’s window brought forward instead');
       }, 50);
     });
   });

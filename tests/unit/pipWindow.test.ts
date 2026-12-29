@@ -41,11 +41,14 @@ describe('recognising the video window while Chromium sets it up', () => {
 
 describe('desktops the video window was dropped from', () => {
   it('finds the full-screen apps it is missing from', () => {
-    expect(missingDesktops([[1, 16, 1828, 2663]], [1, 2663])).toEqual([16, 1828]);
-    expect(missingDesktops([[1, 16]], [1, 16])).toEqual([]);
+    expect(missingDesktops([[1, 16, 1828, 2663]], [1, 2663], -1)).toEqual([16, 1828]);
+    expect(missingDesktops([[1, 16]], [1, 16], -1)).toEqual([]);
   });
   it('leaves the desktops of a display it is not on alone', () => {
-    expect(missingDesktops([[1, 16], [2, 40]], [1])).toEqual([16]);
-    expect(missingDesktops([[1, 16]], [])).toEqual([]);
+    expect(missingDesktops([[1, 16], [2, 40]], [1], -1)).toEqual([16]);
+  });
+  it('dropped from every desktop, it goes back on those of the display it is at', () => {
+    expect(missingDesktops([[1, 16], [2, 40]], [], 1)).toEqual([2, 40]);
+    expect(missingDesktops([[1, 16], [2, 40]], [], -1)).toEqual([]);
   });
 });

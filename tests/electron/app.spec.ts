@@ -577,7 +577,7 @@ test('video pop-out: a page that never answers, or answers after you are back, d
 
 test('video pop-out: a floating video macOS dropped from the open full-screen apps is put back on them', async () => {
   test.skip(NO_DESKTOP || process.platform !== 'darwin', 'needs a real Mac desktop with picture-in-picture');
-  const { app, win } = await launch();
+  const { app, win, userData } = await launch();
   await open(win, site.url('/video'));
   await expect(win.locator('[data-title="Video Page"] [data-testid^="sound-"]')).toBeVisible({ timeout: 15000 });
   await app.evaluate(({ app }) => app.emit('did-resign-active'));
@@ -591,7 +591,7 @@ test('video pop-out: a floating video macOS dropped from the open full-screen ap
     test.skip(true, 'needs a second desktop or a full-screen app open');
   }
   // What macOS does by itself after hours of use.
-  await app.evaluate((_e, { id, drop, koffiPath }) => {
+  const dropFrom = (drop: number[]) => app.evaluate((_e, { id, drop, koffiPath }) => {
     const koffi = (process as any).mainModule.require(koffiPath);
     const P = 'uintptr_t';
     const lib = koffi.load('/usr/lib/libobjc.A.dylib');
@@ -607,9 +607,20 @@ test('video pop-out: a floating video macOS dropped from the open full-screen ap
       return arr;
     };
     sky.func('SLSRemoveWindowsFromSpaces', 'void', ['int', P, P])(sky.func('SLSMainConnectionID', 'int', [])(), list([id]), list(drop));
-  }, { id: before.windowNumber, drop: desktops.slice(1), koffiPath: join(process.cwd(), 'node_modules/koffi') });
-  await expect.poll(async () => (await inspect()).desktops!.length, { timeout: 1500, intervals: [50] }).toBeLessThan(desktops.length);
-  await expect.poll(async () => [...(await inspect()).desktops!].sort(), { timeout: 5000 }).toEqual(desktops);
+  }, { id: before.windowNumber, drop, koffiPath: join(process.cwd(), 'node_modules/koffi') });
+  const joined = async () => [...((await inspect())?.desktops ?? [])].sort();
+  await dropFrom(desktops.slice(1));
+  await expect.poll(async () => (await joined()).length, { timeout: 1500, intervals: [50] }).toBeLessThan(desktops.length);
+  await expect.poll(joined, { timeout: 5000 }).toEqual(desktops);
+
+  // From every desktop: macOS only does that to a hidden window, so while you are back in Kite.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().includes('mode=pip'))!.emit('focus'));
+  await expect.poll(async () => (await inspect())?.windowNumber ?? 0, { timeout: 5000 }).toBe(0);
+  await win.waitForTimeout(500); // until macOS itself counts it as hidden
+  await dropFrom(desktops);
+  await app.evaluate(({ app }) => app.emit('did-resign-active'));
+  await expect.poll(joined, { timeout: 5000 }).toEqual(desktops);
+  expect(readFileSync(join(userData, 'kite-pip.log'), 'utf8')).toContain(`macOS had dropped it from ${desktops.length} desktops`);
   await app.close();
 });
 

@@ -478,6 +478,8 @@ interface Desktops {
   all(): number[][];
   /** The desktops a window is on. */
   of(windowNumber: number): number[];
+  /** Which display (an index into `all()`) a window is at, even when it is on no desktop. -1 if macOS doesn't say. */
+  display(windowNumber: number): number;
   add(windowNumber: number, desktops: number[]): void;
 }
 let desktops: Desktops | null | false = null;
@@ -493,6 +495,7 @@ function loadDesktops(o: ObjC, log: Log): Desktops | null {
     const connection = Number(lib.func('SLSMainConnectionID', 'int', [])());
     const copyAll = lib.func('SLSCopyManagedDisplaySpaces', P, ['int']) as Fn;
     const copyOf = lib.func('SLSCopySpacesForWindows', P, ['int', 'int', P]) as Fn;
+    const copyDisplay = lib.func('SLSCopyManagedDisplayForWindow', P, ['int', 'uint32_t']) as Fn;
     const addTo = lib.func('SLSAddWindowsToSpaces', 'void', ['int', P, P]) as Fn;
     // Small numbers and short strings are packed into 64-bit values too big for a JavaScript number, so unlike
     // the addresses elsewhere in this file, these stay exactly as koffi gives them.
@@ -520,6 +523,10 @@ function loadDesktops(o: ObjC, log: Log): Desktops | null {
     desktops = {
       all: () => reading(copyAll(connection) as Ref, (arr) => items(arr).map((d) => items(entry(d, 'Spaces')).map((s) => num(entry(s, 'id64'))))),
       of: (w) => reading(copyOf(connection, 7, list([w])) as Ref, (arr) => items(arr).map(num)),
+      display: (w) =>
+        reading(copyDisplay(connection, w) as Ref, (at) =>
+          at ? reading(copyAll(connection) as Ref, (arr) => items(arr).findIndex((d) => (Number(sendRef(at, o.sel('isEqual:'), entry(d, 'Display Identifier'))) & 0xff) !== 0)) : -1,
+        ),
       add: (w, ids) => void addTo(connection, list([w]), list(ids)),
     };
     return desktops;
@@ -544,7 +551,9 @@ export function rejoinDesktops(log: Log, addr: number, controls: BrowserWindow):
     const putBack = (w: number) => {
       const number = w ? o.sendLevel(w, o.sel('windowNumber')) : 0;
       if (number <= 0) return 0; // not on screen
-      const missing = missingDesktops(all, d.of(number));
+      const joined = d.of(number);
+      // With one display there is no doubt which one it is (and macOS may name it just "Main").
+      const missing = missingDesktops(all, joined, joined.length ? -1 : all.length === 1 ? 0 : d.display(number));
       if (missing.length) d.add(number, missing);
       return missing.length;
     };

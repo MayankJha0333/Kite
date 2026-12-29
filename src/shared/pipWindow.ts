@@ -45,8 +45,10 @@ export function isVideoWindowSetup(w: { className: string; level: number; behavi
 
 /**
  * Desktops (ids) the floating video should be on but isn't. `displays`: every display's desktops, full-screen
- * apps included; `joined`: the ones the window is on. Only displays it is already on count: it isn't meant for the others.
+ * apps included; `joined`: the ones the window is on. Only displays it is already on count: it isn't meant for the
+ * others. On no desktop at all, that is `home`, the display macOS says the window is at (an index, -1 if unknown).
  */
-export function missingDesktops(displays: number[][], joined: number[]): number[] {
+export function missingDesktops(displays: number[][], joined: number[], home: number): number[] {
+  if (!joined.length) return displays[home] ?? [];
   return displays.filter((d) => d.some((id) => joined.includes(id))).flatMap((d) => d.filter((id) => !joined.includes(id)));
 }
