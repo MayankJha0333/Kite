@@ -411,6 +411,24 @@ export function ruleLines(text: string): string[] {
 /** Rules for $removeparam (handled by their own engine: see network.ts). */
 export const isParamRule = (line: string) => /\$(?:[^$]*,)?~?removeparam\b/.test(line);
 
+/**
+ * `url` without the parameters missing from `rewritten`, the filter engine's version of it. Only
+ * the names are taken from the engine: it encodes every value a second time ("a+b" → "a%2Bb"),
+ * so what stays is copied from `url` as it was. Null when nothing was removed.
+ */
+export function withoutParams(url: string, rewritten: string): string | null {
+  const [, base, query, hash] = /^([^?#]*)\?([^#]*)(.*)$/s.exec(url) ?? [];
+  if (!query) return null;
+  const nameOf = (part: string) => part.split('=', 1)[0];
+  const at = rewritten.indexOf('?');
+  const left = new Set(at < 0 ? [] : rewritten.slice(at + 1).split('&').map((p) => decodeURIComponent(nameOf(p).replace(/\+/g, ' '))));
+  const parts = query.split('&');
+  const kept = parts.filter((p) => !p || left.has(nameOf(p)));
+  if (kept.length === parts.length) return null;
+  const rest = kept.join('&');
+  return `${base}${rest && `?${rest}`}${hash}`;
+}
+
 // ---- Tracking protection helpers ----------------------------------------------------
 
 const SEARCH_HOSTS = /(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com|yandex\.[a-z]+|baidu\.com|ecosia\.org|search\.brave\.com|kagi\.com|startpage\.com|qwant\.com)$/;

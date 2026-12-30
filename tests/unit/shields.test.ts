@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FiltersEngine, Request } from '@ghostery/adblocker';
 import {
   BUILTIN_FILTERS, BUILTIN_PARAMS, FILTER_LISTS, capCookie, defaultShields, httpsUpgrade, isAllowedSite, isLocalHost, isParamRule, languageCodes, listSources, listUrl, loadErrorText, ruleLines, sanitizeShields,
-  searchReferrer, securityLevel, setSiteAllowed, shieldsActive, siteKey,
+  searchReferrer, securityLevel, setSiteAllowed, shieldsActive, siteKey, withoutParams,
 } from '../../src/shared/shields';
 import { build } from '../../src/main/shieldsWorker';
 import { listTitle, notAList } from '../../src/main/filterLists';
@@ -218,6 +218,20 @@ describe('filter engine build (the worker)', () => {
     expect(params.match(req('https://a.test/p?fbclid=1&gclid=2&utm_source=x&id=3', 'https://a.test/p', 'main_frame')).rewrite?.url).toBe('https://a.test/p?id=3');
     expect(params.match(req('https://shop.test/i?ref=abc&q=1', 'https://shop.test/', 'main_frame')).rewrite?.url).toBe('https://shop.test/i?q=1');
     expect(params.match(req('https://other.test/i?ref=abc', 'https://other.test/', 'main_frame')).rewrite).toBeUndefined();
+  });
+
+  it('taking parameters off leaves the rest of the address exactly as it was', () => {
+    const r = build({ id: 4, lists: [{ id: 't', text: list }], userRules: '', resources: null });
+    const params = FiltersEngine.deserialize(r.params);
+    const strip = (url: string) => {
+      const next = params.match(req(url, url, 'main_frame')).rewrite?.url;
+      return next ? withoutParams(url, next) : null;
+    };
+    expect(strip('https://g.test/search?q=red+kite+c%2B%2B&gclid=1&oq=red+kite')).toBe('https://g.test/search?q=red+kite+c%2B%2B&oq=red+kite');
+    expect(strip('https://g.test/search?fbclid=1&q=caf%C3%A9%20au%20lait')).toBe('https://g.test/search?q=caf%C3%A9%20au%20lait');
+    expect(strip('https://g.test/go?u=https%3A%2F%2Fa.test%2F%3Fx%3D1&gclid=2&flag&a%5B%5D=1&a+b=2#part?gclid=3')).toBe('https://g.test/go?u=https%3A%2F%2Fa.test%2F%3Fx%3D1&flag&a%5B%5D=1&a+b=2#part?gclid=3');
+    expect(strip('https://g.test/p?gclid=2&fbclid=1')).toBe('https://g.test/p');
+    expect(strip('https://g.test/search?q=red+kite')).toBeNull();
   });
 
   it('your rules: block, unblock (beating the lists), hide; unreadable lines are reported', () => {

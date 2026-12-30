@@ -2149,7 +2149,10 @@ function setupIpc() {
  * and only its items are used. Rebuilt whenever shortcuts change.
  */
 function buildAppMenu() {
-  const send = (action: string) => () => {
+  const send = (action: string) => (_item?: unknown, _win?: unknown, event?: Electron.KeyboardEvent) => {
+    // macOS still runs an item for a key the page left unused, registered or not. For ⌘← and its kind the
+    // page has already been asked (see before-input-event), so acting here too would go back twice.
+    if (event?.triggeredByAccelerator && isTextEditingShortcut(shortcuts[action] ?? '', isMac)) return;
     const w = focusedAppWindow();
     if (w) sendShortcut(w.webContents, action);
   };

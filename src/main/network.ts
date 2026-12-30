@@ -10,7 +10,7 @@ import { app, net, type Session, type WebContents } from 'electron';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FiltersEngine, Request } from '@ghostery/adblocker';
-import { BUILTIN_FILTERS, BUILTIN_PARAMS, capCookie, deAmpUrl, debounceUrl, httpsUpgrade, isAllowedSite, languageCodes, listSources, searchReferrer, shieldsActive, type Shields } from '../shared/shields';
+import { BUILTIN_FILTERS, BUILTIN_PARAMS, capCookie, deAmpUrl, debounceUrl, httpsUpgrade, isAllowedSite, languageCodes, listSources, searchReferrer, shieldsActive, withoutParams, type Shields } from '../shared/shields';
 import { farbleSeed } from '../shared/fingerprint';
 import { randomInt } from 'node:crypto';
 import { mediaKind, nameFromUrl, type MediaItem } from '../shared/downloads';
@@ -219,7 +219,7 @@ export function createNetwork(deps: NetworkDeps) {
     if (!deps.prefs().shields.stripParams || !url.includes('?')) return null;
     try {
       const next = params.match(request(url, sourceUrl, type)).rewrite?.url;
-      return next && next !== url ? next : null;
+      return next ? withoutParams(url, next) : null;
     } catch {
       return null;
     }
