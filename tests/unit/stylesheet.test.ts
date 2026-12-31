@@ -80,10 +80,10 @@ describe('foundations.css', () => {
 
   it('moves things one way: no ease-in, nothing from nothing, no blur, a short rise', () => {
     const frames = [...css.matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^}]*\})*)\s*\}/g)];
-    expect(frames.map((m) => m[1])).toEqual(expect.arrayContaining(['arrive', 'leave', 'fade-in', 'fade-out', 'thread-run']));
+    expect(frames.map((m) => m[1])).toEqual(expect.arrayContaining(['arrive', 'leave', 'pop-in', 'pop-out', 'rise-in', 'drop-in', 'fade-in', 'fade-out', 'thread-run']));
     for (const [, name, body] of frames) {
       expect(body, name).not.toMatch(/scale\(0\)|blur\(|width|height|margin|padding|top|left/);
-      for (const m of body.matchAll(/translateY\((-?[\d.]+)px\)/g)) expect(Math.abs(Number(m[1])), name).toBeLessThanOrEqual(4);
+      for (const m of body.matchAll(/translateY\((-?[\d.]+)px\)/g)) expect(Math.abs(Number(m[1])), name).toBeLessThanOrEqual(14);
     }
     // No rule in the two shared files eases in (the --ease-in name is an alias of ease-out until its last use elsewhere is gone).
     for (const file of ['foundations.css', 'motion.css']) {

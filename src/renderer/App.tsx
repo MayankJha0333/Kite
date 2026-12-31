@@ -18,6 +18,7 @@ import type { AuthRequest } from '@shared/ipc';
 import { AuthPrompt } from './components/AuthPrompt';
 import { useSystemDark } from './systemDark';
 import { pruneImages, useImageUrl } from './images';
+import { playsIntro } from './motion';
 
 export { useSystemDark };
 
@@ -48,6 +49,8 @@ function Shell() {
   const onLibrary = useKite((st) => isLibrary(st.ui.panel));
   const customizing = useKite((st) => st.ui.panel === 'customize');
   useEffect(() => bridge.onWindowState((v) => setUi({ fullscreen: v.fullscreen })), []);
+  // The window's entrance, once: the mark comes off when the page card (the last to move) has landed.
+  const [intro, setIntro] = useState(playsIntro);
   // Sites that ask for a name and password: one sheet at a time, the oldest request first.
   const [signIns, setSignIns] = useState<AuthRequest[]>([]);
   useEffect(() => {
@@ -97,6 +100,8 @@ function Shell() {
       data-page={onSettings ? 'settings' : onLibrary ? 'library' : undefined}
       data-customizing={customizing || undefined}
       data-backdrop={theme.photo && photoUrl ? 'photo' : theme.backdrop}
+      data-intro={intro || undefined}
+      onAnimationEnd={intro ? (e) => e.animationName === 'intro-card' && setIntro(false) : undefined}
     >
       <div className="grain" aria-hidden="true" />
       <Sidebar />

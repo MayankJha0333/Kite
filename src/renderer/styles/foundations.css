@@ -221,6 +221,12 @@ kbd {
   --t-settle: calc(240ms * var(--speed, 1));
   --t-move: calc(280ms * var(--speed, 1));
   --t-exit: calc(140ms * var(--speed, 1));
+  /* what a key starts (the command bar, a tab switch): short enough never to read as a wait */
+  --t-key: calc(150ms * var(--speed, 1));
+  /* the gap between one item and the next when a group arrives in turn (see [data-stagger]) */
+  --t-stagger: calc(32ms * var(--speed, 1));
+  /* the window's entrance at launch */
+  --t-intro: calc(520ms * var(--speed, 1));
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   /* a spring with no bounce, sampled: fast off the line, long soft landing */
@@ -372,19 +378,30 @@ kbd {
 }
 
 /* ==== Movements ==================================================================
-   Four, shared by every surface. Use them with the motion tokens (--t-pop, --t-settle,
-   --t-exit, --ease-out, --ease-settle).
+   Shared by every surface. Use them with the motion tokens (--t-key, --t-pop, --t-settle,
+   --t-exit, --ease-out, --ease-settle) and the springs theme.ts sets (--spring-firm,
+   --spring-springy and their -dur times).
 
    arrive    something appearing under the pointer: a popover, sheet, toast, Peek. It
              comes up 4px from 98% size. Menus and popovers set transform-origin to the
              corner nearest their trigger; sheets stay centered.
    leave     the same, going: quicker (--t-exit) and no further than 4px.
+   pop-in    something small growing from the thing that opened it (a menu, the command
+             bar, a tile): from 94% size, on a spring. Set transform-origin.
+   pop-out   its exit: to 97%, quicker.
+   rise-in   content taking its place on a page (a heading, a card, a row): up 10px.
+   drop-in   the same from above (the find bar, a banner): down 8px.
    fade-in   opacity only: scrims, and everything under Reduce Motion.
    fade-out  its exit.
 
-   Nothing eases in, nothing grows from nothing, nothing blurs. What starts from the
-   keyboard (switching tabs, the command bar, shortcuts) does not animate at all: it
-   happens hundreds of times a day, and any motion there reads as latency. */
+   The rules that keep this much motion from feeling slow:
+   - only transform, opacity and clip-path move; never width, height, top, left or margin;
+   - nothing eases in, and nothing a key starts takes longer than --t-key;
+   - typing and clicking never wait: a surface takes input from its first frame, and what can
+     be reversed (a toggle, a hover, an open/close) is a transition, so it turns round midway;
+   - a group arrives in turn only once, when its surface opens ([data-stagger]); what changes
+     afterwards (results while you type) is simply there;
+   - anything that runs without end is marked [data-ambient], so Reduce Motion can stop it. */
 
 @keyframes arrive {
   from {
@@ -400,6 +417,34 @@ kbd {
   }
 }
 
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -410,6 +455,60 @@ kbd {
   to {
     opacity: 0;
   }
+}
+
+/* A group arriving in turn: put data-stagger on the parent and --i (0, 1, 2…) on each child
+   (motion.ts: stagger(i)). Each child rises a beat after the one before; --stagger-max caps
+   the wait so a long list never trails. */
+[data-stagger] > * {
+  animation: rise-in var(--t-settle) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), var(--stagger-max, 8)) * var(--t-stagger));
+}
+
+/* The glider: one highlight that slides to whichever item is chosen (motion.ts: useGlider),
+   instead of a fill that jumps from item to item. Its owner gives it a fill and a radius. */
+.glider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.glider[data-placed] {
+  opacity: 1;
+  transition:
+    transform var(--spring-firm-dur) var(--spring-firm),
+    opacity var(--t-fast) var(--ease-out);
+}
+
+/* The window's entrance, once at launch: the sidebar slides in from its side and the page
+   card rises into place. Both are transforms on things already laid out, so nothing behind
+   them reflows and the first click lands where it will stay. */
+@keyframes intro-sidebar {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--intro-from, -1) * 24px));
+  }
+}
+
+@keyframes intro-card {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
+.app[data-intro] .sidebar {
+  animation: intro-sidebar var(--t-intro) var(--ease-settle) backwards;
+}
+
+.app[data-intro][data-side='right'] .sidebar {
+  --intro-from: 1;
+}
+
+.app[data-intro] .stage > .card {
+  animation: intro-card var(--t-intro) var(--ease-settle) calc(var(--t-stagger) * 2) backwards;
 }
 
 /* ==== The browser's own surfaces ==================================================
