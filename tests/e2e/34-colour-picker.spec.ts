@@ -1,7 +1,7 @@
 // The Space's colour panel: a field with up to three dots that paints the window as you drag.
 
 import { dragDot, cssVar } from './colourField';
-import { test, expect, openApp, savedState, openLook } from './fixtures';
+import { test, expect, openApp, savedState, openLook, settled } from './fixtures';
 
 async function openEditor(page: import('@playwright/test').Page) {
   await page.getByTestId('space-menu').click();
@@ -170,6 +170,7 @@ test.describe('colour field', () => {
   test('Vivid greys every dot without moving it, and bringing it back restores the colour; the buttons stay off the field', async ({ page }) => {
     await openApp(page);
     await openLook(page);
+    await settled(page, 'customize'); // it slides in: a drag needs the field where it will stay
     await dragDot(page, 0, 0.62, 0.72);
     const left = async () => (await page.getByTestId('colour-dot-0').boundingBox())!.x;
     const colour = async (): Promise<string> => (await savedState(page)).spaces[0].theme.colors[0];
