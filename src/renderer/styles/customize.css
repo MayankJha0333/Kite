@@ -5,7 +5,9 @@
 /* ---- the panel ---- */
 .sheet-body:has(> .cz) {
   gap: 0;
-  padding: 0 14px 20px;
+  padding: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
   /* the tabs stay put at the top, so nothing fades out under the title */
   mask-image: none;
 }
@@ -14,17 +16,24 @@
   padding-bottom: 10px;
 }
 
-.cz {
+/* The sections scroll below the tabs, so no row is ever drawn over or under them. */
+.sheet-body > .cz {
+  flex: 1;
   gap: 26px;
-  padding-top: 18px;
+  min-height: 0;
+  padding: 18px 14px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.cz > * {
+  flex-shrink: 0;
 }
 
 /* ---- the tabs: Look, Home, Widgets, Window ---- */
 .cz-nav {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-raised);
-  margin: 0 -14px;
+  flex: none;
   padding: 2px 14px 12px;
   background: var(--surface-2);
   box-shadow: 0 1px 0 var(--line);
@@ -88,8 +97,7 @@
 /* ---- a section: a small glyph, its name, how far it reaches ---- */
 .cz-sec {
   gap: 10px;
-  /* a jump lands with the heading clear of the tabs */
-  scroll-margin-top: 78px;
+  scroll-margin-top: 12px;
 }
 
 .cz-sec-head {

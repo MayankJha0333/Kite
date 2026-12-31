@@ -333,13 +333,15 @@ test.describe('settings: where a tab opens', () => {
     const x = async () => (await page.locator('.settings-page-title').boundingBox())!.x;
     const general = await x();
     await page.getByTestId('settings-shortcuts').click();
+    await settled(page, 'settings'); // the tab slides in from its side
     expect(await x()).toBe(general);
     await page.getByTestId('settings-search').fill('about');
     await expect(page.getByTestId('settings-advanced')).toHaveAttribute('aria-selected', 'true');
+    await settled(page, 'settings');
     expect(await x()).toBe(general); // one short section, nothing to scroll
   });
 
-  test('the tabs work from the keyboard: arrows move along them, and nothing animates in', async ({ page }) => {
+  test('the tabs work from the keyboard: arrows move along them, and a change of tab is over in a key press', async ({ page }) => {
     await openApp(page);
     await openSettings(page);
     await page.getByTestId('settings-general').focus();
@@ -349,8 +351,11 @@ test.describe('settings: where a tab opens', () => {
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByTestId('settings-advanced')).toHaveAttribute('aria-selected', 'true');
-    // A tab change swaps the content: no entrance on the new tab's groups.
-    expect(await page.locator('.settings-body').evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    // The new tab slides in once, within --t-key, and its cards do not rise in turn again.
+    const moving = await page.locator('.settings-body').evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation).map((a) => [(a as CSSAnimation).animationName, Number(a.effect!.getComputedTiming().endTime)] as const));
+    expect(moving.filter(([name]) => name === 'rise-in')).toEqual([]);
+    for (const [name, end] of moving) expect(end, name).toBeLessThanOrEqual(240);
+    await expect.poll(() => page.locator('.settings-body').evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   });
 
   test('a narrow window keeps the tab labels and the search field', async ({ page }) => {

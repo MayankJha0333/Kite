@@ -1281,10 +1281,11 @@ select.input:disabled {
   transition: opacity var(--t-exit) var(--ease-out), clip-path var(--t-exit) var(--ease-out), content-visibility var(--t-exit) allow-discrete;
 }
 
+/* Opening, the content is there at once (a search can scroll to it); only closing holds it. */
 .disclosure[open]::details-content {
   opacity: 1;
   clip-path: inset(-8px);
-  transition-duration: var(--t-settle);
+  transition: opacity var(--t-settle) var(--ease-out), clip-path var(--t-settle) var(--ease-out);
 }
 
 /* Anything switched off by a setting above it. */

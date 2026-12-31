@@ -78,7 +78,7 @@ function CzNav() {
   const track = useRef<HTMLDivElement>(null);
   const fontScale = useKite((st) => st.s.settings.fontScale);
   const glider = useGlider(track, '[aria-current="true"]', [at, fontScale]);
-  const body = () => ref.current?.closest<HTMLElement>('.sheet-body') ?? null;
+  const body = () => ref.current?.parentElement?.querySelector<HTMLElement>(':scope > .cz') ?? null;
   const section = (id: string) => body()?.querySelector<HTMLElement>(`[data-testid="${id}"]`) ?? null;
   useEffect(() => {
     const el = body();
