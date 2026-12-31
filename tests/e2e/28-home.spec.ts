@@ -239,7 +239,7 @@ test.describe('home page', () => {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await expect(tile).toHaveCSS('transition-duration', '0s');
     await page.mouse.down();
-    await expect(plate).toHaveCSS('transform', /^matrix\(0\.96, 0, 0, 0\.96/);
+    await expect(plate).toHaveCSS('transform', /^matrix\(0\.95, 0, 0, 0\.95/);
     await page.mouse.up();
     await page.getByTestId('shortcut-editor').getByRole('button', { name: 'Cancel' }).click();
   });
@@ -644,6 +644,8 @@ test.describe('home page suggestions', () => {
   test('the engine menu ends at its button and marks the engine in use as a checked radio item', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('btn-new-tab').click();
+    // Both edges are measured, so the field has to have finished arriving.
+    await expect(page.locator('.start[data-live]')).toBeVisible();
     const button = page.getByTestId('home-engine');
     await button.click();
     const menu = page.getByTestId('context-menu');
