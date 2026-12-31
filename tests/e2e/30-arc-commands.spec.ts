@@ -5,7 +5,7 @@
 // to a neighbour instead of an empty window.
 
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab, pinnedRows, savedState, visibleFrame, MOD, settled } from './fixtures';
+import { test, expect, openApp, newTab, pinnedRows, savedState, visibleFrame, MOD, settled, settledRows } from './fixtures';
 import { movedOn, watchMoves } from './overlayMoves';
 
 const calls = (page: Page) => page.evaluate(() => [...((window as any).__kiteTest.calls as string[])]);
@@ -147,6 +147,8 @@ test.describe('sidebar menus', () => {
     await openApp(page);
     await newTab(page, 'a.com');
     await newTab(page, 'b.com');
+    // The rows are still making room for the new tab: measured mid-glide, the click would land on another row.
+    await settledRows(page);
     const row = page.locator('[data-testid=today-list] [data-testid^=row-]:not([data-active])').first();
     const box = (await row.boundingBox())!;
     const at = { x: box.x + 40, y: box.y + 10 };

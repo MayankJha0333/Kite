@@ -110,7 +110,7 @@ export function Rail() {
 
   return (
     <nav className="sb-rail no-drag" ref={strip} role="tablist" aria-label="Sidebar views" aria-orientation="vertical" data-testid="rail" data-shown={shown || undefined}>
-      <div className="glider" ref={mark as React.RefObject<HTMLDivElement>} aria-hidden="true" />
+      <div className="glider" ref={mark} aria-hidden="true" />
       {VIEWS.map((v, i) => {
         const on = view === v.id;
         const busy = v.id === 'downloads' && coming.length > 0;

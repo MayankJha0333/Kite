@@ -25,8 +25,8 @@ export const stagger = (i: number): CSSProperties => ({ '--i': i }) as CSSProper
  * slide is a CSS transition that `data-placed` switches on (foundations.css), and
  * motion.css leaves no transform transition when motion is reduced.
  */
-export function useGlider<C extends HTMLElement>(container: RefObject<C | null>, selector: string, deps: DependencyList): RefObject<HTMLDivElement | null> {
-  const glider = useRef<HTMLDivElement | null>(null);
+export function useGlider<C extends HTMLElement>(container: RefObject<C | null>, selector: string, deps: DependencyList): RefObject<HTMLDivElement> {
+  const glider = useRef<HTMLDivElement>(null!);
   useLayoutEffect(() => {
     const root = container.current;
     const el = glider.current;
@@ -37,12 +37,15 @@ export function useGlider<C extends HTMLElement>(container: RefObject<C | null>,
         delete el.dataset.placed;
         return;
       }
-      const from = root.getBoundingClientRect();
-      const to = target.getBoundingClientRect();
-      const x = to.left - from.left - root.clientLeft + root.scrollLeft;
-      const y = to.top - from.top - root.clientTop + root.scrollTop;
-      el.style.width = `${to.width}px`;
-      el.style.height = `${to.height}px`;
+      // Laid-out places, not drawn ones: a surface that is still scaling in would otherwise put the highlight a little off.
+      let x = 0;
+      let y = 0;
+      for (let n: HTMLElement | null = target; n && n !== root; n = n.offsetParent as HTMLElement | null) {
+        x += n.offsetLeft;
+        y += n.offsetTop;
+      }
+      el.style.width = `${target.offsetWidth}px`;
+      el.style.height = `${target.offsetHeight}px`;
       el.style.transform = `translate(${x}px, ${y}px)`;
       if (el.dataset.placed === undefined) {
         // Not shown until now: take the place at once, then let later moves slide.

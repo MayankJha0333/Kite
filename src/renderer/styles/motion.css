@@ -5,7 +5,8 @@
 
    The two blocks below are the same rules, once for Kite's switch and once for the system's
    setting. A new overlay that should fade in under Reduce Motion is added to both.
-   The command bar and menus are not in the lists: they open in one frame for everyone. */
+   The command bar and menus are not in the lists: under Reduce Motion they fade without travelling
+   (overlays.css), and what is inside them changes in one frame. */
 
 /* Kite's switch (Settings → Reduce Motion). */
 .app[data-motion='reduced'] *,
@@ -17,7 +18,7 @@
   transition-duration: 120ms !important;
   transition-timing-function: ease !important;
 }
-/* The command bar and menus answer a key in one frame, reduced or not. */
+/* Inside the command bar and menus, a key is answered in one frame: the selection never lags the arrow keys. */
 .app[data-motion='reduced'] :is(.cb, .menu) :is(*, *::before, *::after) {
   transition-duration: 0s !important;
 }

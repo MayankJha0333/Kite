@@ -78,7 +78,7 @@ export function LittleApp() {
   useEffect(() => {
     if (menu && menuShown) menuRef.current?.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus();
   }, [menu, menuShown]);
-  // The menu stays in the page for its short exit (the same 120ms fade as every other menu), then goes.
+  // The menu stays in the page for its short exit (a 120ms fade), then goes.
   useEffect(() => {
     if (menu) return setMenuShown(true);
     if (!menuShown) return;

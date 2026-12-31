@@ -292,7 +292,7 @@ export function SpaceBar() {
 
   return (
     <div className="space-bar" role="tablist" aria-label="Spaces" data-testid="space-bar" data-single={spaces.length === 1 || undefined} ref={bar} onKeyDown={moveBetween} data-by={lastInputWasPointer() ? 'pointer' : 'key'}>
-      <div className="glider" ref={mark as React.RefObject<HTMLDivElement>} aria-hidden="true" />
+      <div className="glider" ref={mark} aria-hidden="true" />
       {spaces.map((sp) => (
         <DropZone key={sp.id} zone={{ type: 'space', spaceId: sp.id }} className="space-dot-wrap">
           <button
