@@ -40,7 +40,9 @@ test('real app: tabs drop into folders, closed folders open on hover, picked tab
     const children = win.locator('.folder-children:not(.folder-peek) [data-dnd-row]');
     const today = '[data-testid=today-list] [data-dnd-row]';
 
-    // 1. Onto the empty folder's "Drop tabs here".
+    // 1. Onto the empty folder's "Drop tabs here". The rows are still making room for the new folder: a row
+    // measured mid-glide is no longer under the pointer when the button goes down.
+    await win.evaluate(() => Promise.all([...document.querySelectorAll('.sb-scroll [data-flip]')].flatMap((el) => el.getAnimations().map((a) => a.finished.catch(() => undefined)))));
     await drag(win, today, await mid(win, '.folder-empty'));
     await expect(children).toHaveCount(1);
 
