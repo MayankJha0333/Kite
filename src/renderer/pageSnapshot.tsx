@@ -222,7 +222,8 @@ export function usePageSnapshots(id: ID, enabled: boolean, visible: boolean, ini
       // With a picture of where it is going, the push starts as soon as there is one of the page left;
       // without, the page stays until the new one lands.
       if (d.to && snapshotCache.get(id, d.to, now())) {
-        const start = () => l.departure === d && play();
+        // Still no picture at the timer: leave it to the grab, or to the commit.
+        const start = () => l.departure === d && d.src && play();
         void fresh.then(start);
         timers.current.grab = setTimeout(start, GRAB_WAIT_MS);
       } else if (step) drop();

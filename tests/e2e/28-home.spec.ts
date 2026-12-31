@@ -338,6 +338,8 @@ test.describe('home page', () => {
     await page.getByTestId('btn-new-tab').click();
     const line = page.getByTestId('start-empty-hint');
     await expect(line).toBeVisible();
+    // The new tab's page is still rising: measure where to drop once it is at rest.
+    await expect(page.locator('.surface-slot[data-enter]')).toHaveCount(0);
     const row = page.locator('[data-testid^="row-"]').filter({ hasText: /a\.com|A/ }).first();
     const from = (await row.boundingBox())!;
     const to = (await line.boundingBox())!;
