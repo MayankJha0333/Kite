@@ -58,7 +58,7 @@ function MenuList({ items, x, y, onClose, level = 0, flipX, entered = 0, onBack 
   const id = useId();
   const { owner, claim, leaving, onGone } = useContext(Steering);
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ x, y });
+  const [pos, setPos] = useState({ x, y, origin: '0 0' });
   const [open, setOpen] = useState<number | null>(null);
   const [focus, setFocus] = useState(-1);
   // True while the arrow keys are steering: the row under a resting pointer stops looking picked.
@@ -101,14 +101,17 @@ function MenuList({ items, x, y, onClose, level = 0, flipX, entered = 0, onBack 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
+    // Layout size: the box is still popping in, so its drawn size is smaller than its real one.
+    const { offsetWidth: width, offsetHeight: height } = el;
     // A submenu that does not fit on the right opens on the left of its parent instead of sliding over it.
-    const fitsRight = x + r.width + 6 <= window.innerWidth;
-    const px = endAligned.has(items) ? x - r.width : !fitsRight && flipX !== undefined && flipX - r.width >= 6 ? flipX - r.width : x;
-    setPos({
-      x: Math.max(6, Math.min(px, window.innerWidth - r.width - 6)),
-      y: Math.max(6, Math.min(y, window.innerHeight - r.height - 6)),
-    });
+    const fitsRight = x + width + 6 <= window.innerWidth;
+    const flipped = !fitsRight && flipX !== undefined && flipX - width >= 6;
+    const px = endAligned.has(items) ? x - width : flipped ? flipX - width : x;
+    const left = Math.max(6, Math.min(px, window.innerWidth - width - 6));
+    const top = Math.max(6, Math.min(y, window.innerHeight - height - 6));
+    // It grows from the point it was asked for at; a flipped submenu from the side its parent is on.
+    const within = (v: number, max: number) => Math.max(0, Math.min(v, max));
+    setPos({ x: left, y: top, origin: `${flipped ? width : within(x - left, width)}px ${within(y - top, height)}px` });
   }, [x, y, flipX, items]);
 
   useLayoutEffect(() => {
@@ -169,7 +172,7 @@ function MenuList({ items, x, y, onClose, level = 0, flipX, entered = 0, onBack 
       ref={ref}
       className="menu"
       role="menu"
-      style={{ left: pos.x, top: pos.y }}
+      style={{ left: pos.x, top: pos.y, transformOrigin: pos.origin }}
       data-keys={keys || undefined}
       data-leaving={leaving || undefined}
       // A menu on its way out is no longer "the menu" to anything that looks for one.
@@ -230,20 +233,21 @@ function MenuList({ items, x, y, onClose, level = 0, flipX, entered = 0, onBack 
 }
 
 function SubMenu({ items, parent, index, onClose, entered, onBack }: { items: ContextMenuItem[]; parent: React.RefObject<HTMLDivElement>; index: number; onClose: () => void; entered: number; onBack: () => void }) {
-  const row = parent.current?.querySelector(`[data-row-index="${index}"]`) as HTMLElement | null;
-  const r = row?.getBoundingClientRect();
-  const pr = parent.current?.getBoundingClientRect();
-  if (!r || !pr) return null;
+  const menu = parent.current;
+  const row = menu?.querySelector<HTMLElement>(`[data-row-index="${index}"]`);
+  if (!menu || !row) return null;
+  // Layout positions, not drawn ones: → can be pressed while the parent is still popping in.
+  const top = menu.offsetTop + menu.clientTop + row.offsetTop - menu.scrollTop;
   // Rendered outside the parent menu, which scrolls and would clip it.
-  const host = parent.current?.closest('.app') ?? document.body;
-  return createPortal(<MenuList items={items} x={pr.right - 4} y={r.top - 5} flipX={pr.left + 4} onClose={onClose} level={1} entered={entered} onBack={onBack} />, host);
+  const host = menu.closest('.app') ?? document.body;
+  return createPortal(<MenuList items={items} x={menu.offsetLeft + menu.offsetWidth - 4} y={top - 5} flipX={menu.offsetLeft + 4} onClose={onClose} level={1} entered={entered} onBack={onBack} />, host);
 }
 
 type OpenMenu = NonNullable<ReturnType<typeof useKite.getState>['ui']['menu']>;
 
 export function ContextMenuHost() {
   const menu = useKite((st) => st.ui.menu);
-  // A menu is on screen at once and fades as it goes: `shown` outlives `menu` by that fade.
+  // `shown` outlives `menu` by the menu's exit.
   const [shown, setShown] = useState<{ menu: OpenMenu; n: number } | null>(null);
   const [owner, claim] = useState('');
   if (menu && menu !== shown?.menu) setShown({ menu, n: (shown?.n ?? 0) + 1 });
@@ -263,7 +267,7 @@ export function ContextMenuHost() {
     };
   }, [menu]);
 
-  // The fade normally ends itself (the menu's transitionend); this is for when it cannot run.
+  // The exit normally ends itself (the menu's transitionend); this is for when it cannot run.
   useEffect(() => {
     if (!leaving) return;
     const t = setTimeout(() => setShown(null), 400);

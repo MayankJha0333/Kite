@@ -1,8 +1,10 @@
 /* Overlays: command bar, menus, toasts. */
 
 /* ---- command bar ----------------------------------------------------------
-   ⌘T is used hundreds of times a day, so nothing here moves: the bar and its scrim are
-   simply there, and simply gone. It sits above sheets, so it can be called from anywhere. */
+   ⌘T is used hundreds of times a day, so the movement is short and never in the way: the
+   bar pops in from just above its place over a faint dim, takes typing from its first
+   frame, and leaves faster than it came. These are transitions, so a bar asked for again
+   while it is leaving turns round from where it is. It sits above sheets. */
 
 .cb-scrim {
   position: absolute;
@@ -13,14 +15,46 @@
   align-items: flex-start;
   /* Arc's box top is 231 pt in an 800 pt window, and never moves with the number of results. */
   padding: 28.875vh 24px 24px;
-  /* Arc does not dim the page behind the bar. */
-  background: transparent;
-  animation: none;
+}
+
+/* A faint dim, on its own layer: fading the scrim itself would fade the bar and break its blur. */
+.cb-scrim::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.12);
+  pointer-events: none;
+  transition: opacity var(--t-key) var(--ease-out);
+}
+
+.cb-scrim[data-leaving] {
+  pointer-events: none;
+}
+
+.cb-scrim[data-leaving]::before {
+  opacity: 0;
+  transition-duration: calc(var(--t-exit) * 0.7);
+}
+
+@starting-style {
+  .cb-scrim::before {
+    opacity: 0;
+  }
 }
 
 /* Arc: a 0.5 pt black outer stroke, a 1 pt light inner border, R12, a blurred translucent dark fill. */
 .cb {
   --cb-selected: var(--accent);
+  /* The glider finds the chosen row from these: rows are all one height. */
+  --cb-row-h: 46px;
+  --cb-row-gap: 4px;
+  --cb-list-top: 6.5px;
+  /* above the dim */
+  position: relative;
+  transform-origin: 50% 0;
+  transition:
+    opacity var(--t-key) var(--ease-out),
+    transform var(--t-key) var(--ease-out);
   display: flex;
   flex-direction: column;
   width: min(766px, 100%);
@@ -34,7 +68,19 @@
   -webkit-backdrop-filter: blur(40px) saturate(1.4);
   backdrop-filter: blur(40px) saturate(1.4);
   box-shadow: 0 0 0 0.5px #000;
-  animation: none;
+}
+
+@starting-style {
+  .cb {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+
+.cb-scrim[data-leaving] .cb {
+  opacity: 0;
+  transform: scale(0.97);
+  transition-duration: calc(var(--t-exit) * 0.7);
 }
 
 .cb-input-row {
@@ -89,8 +135,35 @@
   /* Five rows on a 50 pt pitch, then it scrolls. */
   max-height: 261px;
   overflow-y: auto;
-  padding: 6.5px 9px 11.5px;
+  padding: var(--cb-list-top) 9px 11.5px;
   scroll-padding-block: 6px;
+  /* the glider scrolls with the rows */
+  position: relative;
+}
+
+/* The first results rise in turn, quickly enough that all of them are in within about 200ms. */
+.cb-list[data-stagger] {
+  --stagger-max: 5;
+}
+
+.cb-list[data-stagger] > * {
+  animation-duration: var(--t-key);
+  animation-delay: calc(min(var(--i, 0), var(--stagger-max)) * var(--t-stagger) / 3);
+}
+
+/* `translate` carries it from row to row and leaves `transform` to the stagger. */
+.cb-glider {
+  top: var(--cb-list-top);
+  left: 9px;
+  right: 9px;
+  height: var(--cb-row-h);
+  border-radius: var(--r-sm);
+  background: var(--cb-selected);
+  translate: 0 calc(var(--sel) * (var(--cb-row-h) + var(--cb-row-gap)));
+}
+
+.cb-glider[data-placed] {
+  transition: translate var(--spring-firmFast-dur) var(--spring-firmFast);
 }
 
 /* Arc names no sections. */
@@ -99,23 +172,32 @@
 }
 
 .cb-row {
+  /* above the glider */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 46px;
-  margin-bottom: 4px;
+  height: var(--cb-row-h);
+  margin-bottom: var(--cb-row-gap);
   padding: 0 13px;
   border-radius: 6px;
   cursor: default;
   color: rgb(255 255 255 / 0.8);
 }
 
-.cb-row:hover {
+/* The words take the highlight's color as it arrives under them. */
+.cb-row,
+.cb-row-icon,
+.cb-row-sub,
+.cb-row-meta {
+  transition: color var(--t-fast) var(--ease-out);
+}
+
+.cb-row:not([data-on]):hover {
   background: rgb(255 255 255 / 0.05);
 }
 
 .cb-row[data-on] {
-  background: var(--cb-selected);
   color: var(--accent-ink);
 }
 
@@ -284,9 +366,26 @@
   background: var(--fill-field);
 }
 
+/* "Switch to tab" answers the arrows with a little pop; typing just shows it. */
+.cb-list[data-stepped] .cb-go,
+.cb-badge,
+.ext-badge,
+.ext-pinned,
+.ov-swap {
+  animation: ov-pop var(--spring-springyFast-dur) var(--spring-springyFast) backwards;
+}
+
+@keyframes ov-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
 /* ---- menus ----------------------------------------------------------------
    Drawn to the measure of a macOS menu, so these and the native page menu read as one
-   app. A menu is there in one frame; it fades only as it goes. */
+   app. A menu pops out of the corner it was asked for at, takes keys from its first
+   frame, and goes quicker than it came. Its rows answer the pointer at once. */
 
 .menu {
   position: fixed;
@@ -301,12 +400,35 @@
   border-radius: var(--r-lg);
   background: var(--surface-2);
   box-shadow: var(--elev-2);
-  transition: opacity var(--t-fast) var(--ease-out);
 }
 
-.menu[data-leaving] {
+.menu,
+.ext-menu {
+  transition:
+    opacity var(--t-exit) var(--ease-out),
+    transform var(--spring-firmFast-dur) var(--spring-firmFast);
+}
+
+/* The little window's menu hangs from its button's right edge. */
+.little-menu {
+  transform-origin: top right;
+}
+
+@starting-style {
+  .menu,
+  .ext-menu {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+.menu[data-leaving],
+.ext-menu[data-leaving] {
   opacity: 0;
+  transform: scale(0.96);
   pointer-events: none;
+  transition-duration: calc(var(--t-exit) * 0.7);
+  transition-timing-function: var(--ease-out);
 }
 
 .menu-item {
@@ -392,9 +514,10 @@
 }
 
 /* ---- toasts ---------------------------------------------------------------
-   One kind: a slip of paper at the foot of the page. It comes up 8px and fades; these are
-   transitions, so a toast that is replaced or dismissed mid-way carries on from where it
-   is instead of starting over. */
+   One kind: a slip of paper at the foot of the page. It springs up from below and sinks as
+   it goes; these are transitions, so a toast that is replaced or dismissed mid-way carries
+   on from where it is instead of starting over. Toasts.tsx glides the others to their new
+   places and drains the line that shows how long one has left. */
 
 .toasts {
   position: absolute;
@@ -438,19 +561,34 @@
   pointer-events: auto;
   transition:
     opacity var(--t-pop) var(--ease-out),
-    transform var(--t-pop) var(--ease-out);
+    transform var(--spring-springy-dur) var(--spring-springy);
 }
 
 @starting-style {
   .toast {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(16px) scale(0.96);
   }
 }
 
 .toast[data-leaving] {
   opacity: 0;
+  transform: translateY(10px) scale(0.96);
   transition-duration: var(--t-exit);
+  transition-timing-function: var(--ease-out);
+  pointer-events: none;
+}
+
+/* The time it has left, draining along its foot; it stands still while someone is on it. */
+.toast-time {
+  position: absolute;
+  right: var(--r-lg);
+  bottom: 0;
+  left: var(--r-lg);
+  height: var(--thread-w);
+  border-radius: var(--thread-w);
+  background: var(--accent);
+  transform-origin: left center;
   pointer-events: none;
 }
 
@@ -505,7 +643,10 @@
   box-shadow: var(--elev-1);
   color: var(--ink-2);
   opacity: 0;
-  transition: opacity var(--t-fast) var(--ease-out);
+  transform: scale(0.7);
+  transition:
+    opacity var(--t-fast) var(--ease-out),
+    transform var(--spring-springyFast-dur) var(--spring-springyFast);
 }
 
 /* The tab is 18px to the eye and 26px to the pointer. */
@@ -518,11 +659,31 @@
 .toast:hover .toast-close,
 .toast-close:focus-visible {
   opacity: 1;
-  transition-duration: var(--t-instant);
+  transform: none;
+  transition-duration: var(--t-instant), var(--spring-springyFast-dur);
 }
 
 .toast-close:hover {
   color: var(--ink);
+}
+
+/* Reduce Motion: what leaves only fades (no last shrink or sink), and nothing drains. */
+.app[data-motion='reduced'] :is(.cb-scrim[data-leaving] .cb, .menu[data-leaving], .ext-menu[data-leaving], .toast[data-leaving]) {
+  transform: none;
+}
+
+.app[data-motion='reduced'] .toast-time {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app :is(.cb-scrim[data-leaving] .cb, .menu[data-leaving], .ext-menu[data-leaving], .toast[data-leaving]) {
+    transform: none;
+  }
+
+  .app .toast-time {
+    display: none;
+  }
 }
 
 /* A download starting: a badge flies from the page to Downloads in the sidebar, which answers

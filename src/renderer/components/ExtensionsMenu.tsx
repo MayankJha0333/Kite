@@ -1,13 +1,14 @@
 // The puzzle button in the sidebar's top toolbar: a menu of the extensions that are on, with a pin for each,
 // and the pinned ones as buttons of their own beside it.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PanelRight, Pin, PinOff, Puzzle } from 'lucide-react';
 import type { ExtensionInfo } from '@shared/extensions';
 import { updateSettings } from '@shared/settings';
 import { act, setUi, useKite } from '../store';
 import { clickExtension, openSidePanel, useExtensionActions, useExtensions } from '../extensions';
 import { ExtIcon } from './ExtensionParts';
+import { useExit } from './Sheet';
 
 /** What its button does (see clickExtension): its popup as a bubble under `from`, its side panel, or chrome.action.onClicked; failing that its options as a tab; failing that the Extensions page. */
 export function activate(x: ExtensionInfo, from: Element | null) {
@@ -47,6 +48,7 @@ export function ExtensionsButtons() {
   const actions = useExtensionActions();
   const pinned = useKite((st) => st.s.settings.pinnedExtensions);
   const [open, setOpen] = useState(false);
+  const [drawn, leaving] = useExit(open);
   const trigger = useRef<HTMLButtonElement>(null);
 
   // A pin for an extension that is gone is forgotten.
@@ -77,45 +79,40 @@ export function ExtensionsButtons() {
           );
         })}
       </div>
-      {open && <ExtensionsMenu list={list.filter((x) => x.enabled)} pinned={pinned} anchor={trigger.current} close={() => setOpen(false)} />}
+      {drawn && <ExtensionsMenu list={list.filter((x) => x.enabled)} pinned={pinned} anchor={trigger.current} leaving={leaving} close={() => setOpen(false)} />}
     </>
   );
 }
 
-function ExtensionsMenu({ list, pinned, anchor, close: gone }: { list: ExtensionInfo[]; pinned: string[]; anchor: HTMLElement | null; close: () => void }) {
+function ExtensionsMenu({ list, pinned, anchor, leaving, close }: { list: ExtensionInfo[]; pinned: string[]; anchor: HTMLElement | null; leaving: boolean; close: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  // Like every menu: there in one frame, and it fades (--t-fast) as it goes.
-  const [leaving, setLeaving] = useState(false);
-  const leave = useRef(false);
-  const close = useCallback(() => {
-    if (leave.current) return;
-    leave.current = true;
-    const ms = box.current ? parseFloat(getComputedStyle(box.current).transitionDuration) * 1000 : 0;
-    if (!(ms > 0)) return gone();
-    setLeaving(true);
-    setTimeout(gone, ms);
-  }, [gone]);
   // It opens downward from the button, inside the window.
   useLayoutEffect(() => {
     const el = box.current;
     const r = anchor?.getBoundingClientRect();
     if (!el || !r) return;
-    el.style.left = `${Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, r.left))}px`;
+    const left = Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, r.left));
+    el.style.left = `${left}px`;
     el.style.top = `${r.bottom + 6}px`;
     el.style.maxHeight = `${window.innerHeight - r.bottom - 14}px`;
-    el.style.transformOrigin = `${r.left + r.width / 2 - el.getBoundingClientRect().left}px 0`;
-    el.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    el.style.transformOrigin = `${r.left + r.width / 2 - left}px 0`;
   }, [anchor]);
+  // It takes the keys as it opens, and again if it is asked back while leaving.
+  useLayoutEffect(() => {
+    if (!leaving) box.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    else if (box.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  }, [leaving]);
   useEffect(() => {
+    if (leaving) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || leave.current) return;
+      if (e.key !== 'Escape') return;
       e.stopPropagation();
       close();
       anchor?.focus();
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
-  }, [close, anchor]);
+  }, [close, anchor, leaving]);
 
   // A menu steers with the arrows, like the app's other menus; Tab leaves it, and closes it.
   const steer = (e: React.KeyboardEvent) => {
@@ -138,8 +135,8 @@ function ExtensionsMenu({ list, pinned, anchor, close: gone }: { list: Extension
   const togglePin = (id: string) => setPinned(pinned.includes(id) ? pinned.filter((p) => p !== id) : [...pinned, id]);
   return (
     <>
-      <div className="site-info-catcher" onMouseDown={close} />
-      <div ref={box} className="ext-menu" role="menu" aria-label="Extensions" data-leaving={leaving || undefined} data-testid="ext-menu" onKeyDown={steer}>
+      {!leaving && <div className="site-info-catcher" onMouseDown={close} />}
+      <div ref={box} className="ext-menu" role="menu" aria-label="Extensions" data-leaving={leaving || undefined} {...(leaving ? ({ inert: '' } as object) : {})} data-testid="ext-menu" onKeyDown={steer}>
         {list.length === 0 && <p className="muted ext-menu-empty">No extensions are turned on.</p>}
         {list.map((x) => {
           const on = pinned.includes(x.id);
@@ -157,7 +154,7 @@ function ExtensionsMenu({ list, pinned, anchor, close: gone }: { list: Extension
                 </button>
               )}
               <button className="icon-btn small" role="menuitemcheckbox" aria-checked={on} aria-label={on ? `Unpin ${x.name}` : `Pin ${x.name}`} title={on ? 'Unpin' : 'Pin to the sidebar'} data-testid="ext-menu-pin" data-active={on || undefined} onClick={() => togglePin(x.id)}>
-                {on ? <PinOff size={14} /> : <Pin size={14} />}
+                {on ? <PinOff key="unpin" size={14} className="ov-swap" /> : <Pin key="pin" size={14} className="ov-swap" />}
               </button>
             </div>
           );

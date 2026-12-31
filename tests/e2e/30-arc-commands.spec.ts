@@ -5,7 +5,8 @@
 // to a neighbour instead of an empty window.
 
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab, pinnedRows, savedState, visibleFrame, MOD } from './fixtures';
+import { test, expect, openApp, newTab, pinnedRows, savedState, visibleFrame, MOD, settled } from './fixtures';
+import { movedOn, watchMoves } from './overlayMoves';
 
 const calls = (page: Page) => page.evaluate(() => [...((window as any).__kiteTest.calls as string[])]);
 
@@ -140,8 +141,65 @@ test.describe('sidebar menus', () => {
     await page.getByTestId('menu-more').hover();
     await expect(page.getByTestId('context-submenu')).toBeVisible();
     expect(await labels(page, 'context-submenu')).toEqual(['Always Open a.com in Home', 'Copy as Markdown Link', 'Duplicate', 'Rename', 'Put to Sleep']);
-    // It is on screen in one frame: nothing animates it in.
-    expect(await page.getByTestId('context-menu').evaluate((el) => el.getAnimations().length)).toBe(0);
+  });
+
+  test('a menu pops out of the pointer, takes keys at once, and its rows answer without a fade', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await newTab(page, 'b.com');
+    const row = page.locator('[data-testid=today-list] [data-testid^=row-]:not([data-active])').first();
+    const box = (await row.boundingBox())!;
+    const at = { x: box.x + 40, y: box.y + 10 };
+    await watchMoves(page);
+    await page.mouse.click(at.x, at.y, { button: 'right' });
+    expect(await movedOn(page, 'menu')).toEqual(['opacity', 'transform']);
+    // Home first: the pointer rests on the menu's corner and may or may not have picked a row.
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowDown');
+    await expect(highlighted(page)).toHaveText('Pin');
+    expect(await page.locator('.menu-item.focus').evaluate((el) => el.getAnimations().length)).toBe(0);
+    await settled(page, 'context-menu');
+    // It grew from where the pointer was.
+    const grew = await page.getByTestId('context-menu').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const [x, y] = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat);
+      return { x: r.x + x, y: r.y + y, transform: getComputedStyle(el).transform };
+    });
+    expect(Math.abs(grew.x - at.x)).toBeLessThan(2);
+    expect(Math.abs(grew.y - at.y)).toBeLessThan(2);
+    expect(grew.transform).toBe('none');
+    // → while it is at rest: the submenu pops from its parent's side.
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowUp');
+    await watchMoves(page);
+    await page.keyboard.press('ArrowRight');
+    expect(await movedOn(page, 'menu')).toEqual(['opacity', 'transform']);
+    // Leaving, it is already out of the way of what is behind it.
+    const leaving = await page.evaluate(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await new Promise((r) => requestAnimationFrame(r));
+      return [...document.querySelectorAll('.menu')].map((el) => getComputedStyle(el).pointerEvents);
+    });
+    expect(leaving).toEqual(['none', 'none']);
+    await expect(page.locator('.menu')).toHaveCount(0);
+  });
+
+  const openMenuAgain = async (page: Page) => {
+    await watchMoves(page);
+    await page.locator('[data-testid=today-list] [data-testid^=row-]:not([data-active])').first().click({ button: 'right' });
+  };
+
+  test('under Reduce Motion a menu neither grows nor shrinks', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openTabMenu(page);
+    await watchMoves(page);
+    await page.keyboard.press('Escape');
+    expect(await movedOn(page, 'menu')).not.toContain('transform');
+    await openMenuAgain(page);
+    expect(await movedOn(page, 'menu')).not.toContain('transform');
+    expect(await page.getByTestId('context-menu').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.menu')).toHaveCount(0);
   });
 
   test('arrows, Home and End, typing a name, → into a submenu and ← back out, Enter, Esc', async ({ page }) => {
@@ -224,6 +282,50 @@ test.describe('toasts', () => {
     await runAction(page, 'Copy Link');
     await toast.hover();
     await toast.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(toast).toHaveCount(0);
+  });
+
+  test('a line drains with the time left, and stands still while the pointer is on the toast', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await runAction(page, 'Copy Link');
+    const toast = page.getByTestId('toast').filter({ hasText: 'Copied link' });
+    const left = () => toast.locator('.toast-time').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+    const early = await left();
+    await page.waitForTimeout(600);
+    expect(await left()).toBeLessThan(early - 0.05);
+    await toast.hover();
+    const held = await left();
+    await page.waitForTimeout(400);
+    expect(await left()).toBeCloseTo(held, 3);
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(400);
+    expect(await left()).toBeLessThan(held - 0.03);
+  });
+
+  test('it springs up from below, and the one already there glides up to make room', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await runAction(page, 'Copy Link');
+    await expect(page.getByTestId('toast')).toHaveCount(1);
+    // The first one's arrival is over (the line along its foot goes on draining).
+    await expect.poll(() => page.getByTestId('toast').evaluate((el) => el.getAnimations().length)).toBe(0);
+    await watchMoves(page);
+    await page.evaluate(() => window.__kiteTest!.shortcut('closeTab'));
+    // The one already there glides ('toast-flip'); the new one comes up from below.
+    expect(await movedOn(page, 'toast')).toEqual(['opacity', 'toast-flip', 'transform']);
+  });
+
+  test('under Reduce Motion it only fades, and no line drains', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await runAction(page, 'Copy Link');
+    const toast = page.getByTestId('toast');
+    await expect(toast.locator('.toast-time')).toBeHidden();
+    await watchMoves(page);
+    await toast.getByRole('button', { name: 'Dismiss' }).click();
+    expect(await movedOn(page, 'toast')).not.toContain('transform');
     await expect(toast).toHaveCount(0);
   });
 });

@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab, todayRows, activeRowTitle, MOD, openLook } from './fixtures';
+import { test, expect, openApp, newTab, todayRows, activeRowTitle, MOD, openLook, settled } from './fixtures';
+import { moves, watchMoves } from './overlayMoves';
 
-/** Contrast of an element's text against what is painted behind it: its own fills, on top of `surface`. */
+/** Contrast of an element's text against what is painted behind it: its own fills, on top of the glider, on top of `surface`. */
 async function contrastOn(page: Page, selector: string, surface: string) {
   return page.evaluate(
     ([sel, base]) => {
@@ -13,6 +14,8 @@ async function contrastOn(page: Page, selector: string, surface: string) {
         layers.unshift(getComputedStyle(el).backgroundColor);
         if (el.matches(base)) break;
       }
+      // The highlight is a sibling lying between the bar and the row's words.
+      layers.splice(1, 0, getComputedStyle(document.querySelector('.cb-glider')!).backgroundColor);
       const paint = (colors: string[]) => {
         ctx.clearRect(0, 0, 1, 1);
         for (const c of colors) {
@@ -114,9 +117,13 @@ test.describe('command bar', () => {
         el.remove();
         return out;
       };
-      return { fill: getComputedStyle(row).backgroundColor, accent: probe('color(display-p3 0.2627 0.2824 0.8118)', 'background-color') };
+      return { fill: getComputedStyle(document.querySelector('.cb-glider')!).backgroundColor, own: getComputedStyle(row).backgroundColor, accent: probe('color(display-p3 0.2627 0.2824 0.8118)', 'background-color') };
     });
     expect(look.fill).toBe(look.accent);
+    // One highlight, not two: the row has no fill of its own.
+    expect(look.own).toBe('rgba(0, 0, 0, 0)');
+    // The words have finished taking the highlight's color.
+    await settled(page, 'command-bar');
     // Arc's selected fill is a fixed #4348cf (Display P3), not the Space accent. The title on it reads, and the quieter address still reads: at least 4.5:1 and 3:1.
     expect(await contrastOn(page, '.cb-row[data-on] .cb-row-sub', '.cb')).toBeGreaterThanOrEqual(3);
     expect(await contrastOn(page, '.cb-row[data-on] .cb-row-title', '.cb')).toBeGreaterThanOrEqual(4.5);
@@ -129,13 +136,13 @@ test.describe('command bar', () => {
     await expect(page.locator('.app')).not.toHaveAttribute('data-look', 'kite');
     await page.keyboard.press('Escape');
     await page.keyboard.press(`${MOD}+t`);
-    const look = await page.locator('.cb-row[data-on]').evaluate((row) => {
+    const look = await page.locator('.cb-glider').evaluate((glider) => {
       const probe = document.createElement('i');
       probe.style.backgroundColor = 'var(--accent)';
       document.querySelector('.app')!.appendChild(probe);
       const accent = getComputedStyle(probe).backgroundColor;
       probe.remove();
-      return { fill: getComputedStyle(row).backgroundColor, accent, blur: getComputedStyle(document.querySelector('.cb')!).backdropFilter };
+      return { fill: getComputedStyle(glider).backgroundColor, accent, blur: getComputedStyle(document.querySelector('.cb')!).backdropFilter };
     });
     expect(look.fill).toBe(look.accent);
     if (await page.locator('.app[data-theme="dark"]').count()) expect(look.blur).toBe('none');
@@ -330,6 +337,7 @@ test.describe('command bar', () => {
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'dark');
     await page.getByTestId('sheet-close').click();
     await page.keyboard.press(`${MOD}+t`);
+    await settled(page, 'command-bar');
     const dark = await style();
     expect(dark.blur).toContain('blur');
     expect(dark.text).toBe('rgb(255, 255, 255)');
@@ -339,10 +347,145 @@ test.describe('command bar', () => {
     await expect(page.getByTestId('app')).toHaveAttribute('data-theme', 'light');
     await page.getByTestId('sheet-close').click();
     await page.keyboard.press(`${MOD}+t`);
+    await settled(page, 'command-bar');
     const light = await style();
     expect(light.blur).toBe('none');
     expect(Number(/\d+/.exec(light.bg)![0])).toBeGreaterThan(200); // paper, opaque
     expect(light.text).not.toBe('rgb(255, 255, 255)');
     expect(light.width).toBe(dark.width); // same geometry
+  });
+});
+
+test.describe('command bar movement', () => {
+  /** Slow every movement down, so a test can look at one while it runs. */
+  const slow = (page: Page) =>
+    page.evaluate(async () => {
+      const path = performance.getEntriesByType('resource').map((e) => e.name).find((n) => new URL(n).pathname === '/store.ts') ?? '/store.ts';
+      const m = await import(/* @vite-ignore */ path);
+      m.act((d: any) => void (d.settings.motionSpeed = 0.25));
+    });
+
+  test('typing from the very first frame loses nothing', async ({ page }) => {
+    await openApp(page);
+    await slow(page);
+    await page.keyboard.press(`${MOD}+t`);
+    await page.keyboard.type('zzqxv first');
+    await expect(page.getByTestId('cb-input')).toHaveValue('zzqxv first');
+  });
+
+  test('pops in over a dim within the time a key allows, and comes to rest', async ({ page }) => {
+    await openApp(page);
+    await watchMoves(page);
+    await page.keyboard.press(`${MOD}+t`);
+    const now = await moves(page);
+    for (const what of ['opacity', 'transform']) expect(now).toContainEqual({ on: 'cb', what, ms: 150 });
+    expect(now).toContainEqual({ on: 'cb-scrim', what: 'opacity', ms: 150 });
+    // The first results rise in turn, all of them in within about 200ms.
+    const rises = now.filter((a) => a.what === 'rise-in');
+    expect(rises.length).toBeGreaterThan(1);
+    expect(Math.max(...rises.map((a) => a.ms))).toBeLessThanOrEqual(210);
+    await settled(page, 'command-bar');
+    expect(await page.locator('.cb').evaluate((el) => [getComputedStyle(el).opacity, getComputedStyle(el).transform])).toEqual(['1', 'none']);
+    expect(await page.locator('.cb-scrim').evaluate((el) => getComputedStyle(el, '::before').backgroundColor)).toBe('rgba(0, 0, 0, 0.12)');
+  });
+
+  test('results rise only as the bar opens: what typing brings is simply there', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'github.com');
+    await newTab(page, 'b.com');
+    await page.keyboard.press(`${MOD}+t`);
+    await settled(page, 'command-bar');
+    await expect(page.getByTestId('cb-results')).not.toHaveAttribute('data-stagger');
+    await watchMoves(page);
+    await page.keyboard.type('g');
+    expect((await moves(page)).filter((a) => a.what === 'rise-in' || a.what === 'translate')).toEqual([]);
+    // Nor does clearing the box deal the first list out again.
+    await watchMoves(page);
+    await page.keyboard.press('Escape');
+    expect((await moves(page)).filter((a) => a.what === 'rise-in')).toEqual([]);
+  });
+
+  test('one highlight slides to the row the arrows pick, and lands exactly on it', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'github.com');
+    await newTab(page, 'b.com');
+    await page.keyboard.press(`${MOD}+t`);
+    await settled(page, 'command-bar');
+    const off = () =>
+      page.evaluate(() => {
+        const g = document.querySelector('.cb-glider')!.getBoundingClientRect();
+        const r = document.querySelector('.cb-row[data-on]')!.getBoundingClientRect();
+        return Math.max(Math.abs(g.x - r.x), Math.abs(g.y - r.y), Math.abs(g.width - r.width), Math.abs(g.height - r.height));
+      });
+    expect(await off()).toBeLessThan(0.5);
+    await watchMoves(page);
+    await page.keyboard.press('ArrowDown');
+    expect((await moves(page)).map((a) => a.what)).toContain('translate');
+    await settled(page, 'command-bar');
+    expect(await off()).toBeLessThan(0.5);
+    // Down past the fold: the highlight scrolls with the rows.
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await settled(page, 'command-bar');
+    expect(await off()).toBeLessThan(0.5);
+    // The pointer moves the same highlight.
+    await page.locator('.cb-row').nth(2).hover();
+    await settled(page, 'command-bar');
+    expect(await off()).toBeLessThan(0.5);
+  });
+
+  test('leaves at once: inert, out of the way, showing what it showed, while the result already runs', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'github.com');
+    await newTab(page, 'b.com');
+    await slow(page);
+    await page.keyboard.press(`${MOD}+t`);
+    const rows = await page.locator('.cb-row').allTextContents();
+    await page.keyboard.press('Enter');
+    const bar = page.locator('.cb-scrim[data-leaving]');
+    await expect(bar).toHaveAttribute('inert', '');
+    expect(await bar.evaluate((el) => [getComputedStyle(el).pointerEvents, el.contains(document.activeElement)])).toEqual(['none', false]);
+    await expect(page.getByTestId('command-bar')).toHaveCount(0);
+    // The tab is already switched, and the leaving list has not rearranged itself around that.
+    expect(await activeRowTitle(page)).toBe('github.com');
+    expect(await page.locator('.cb-row').allTextContents()).toEqual(rows);
+    await expect(page.locator('.cb')).toHaveCount(0);
+  });
+
+  test('asked for again while leaving, a fresh bar takes over from where the old one is', async ({ page }) => {
+    await openApp(page);
+    await slow(page);
+    await page.keyboard.press(`${MOD}+t`);
+    await page.getByTestId('cb-input').fill('old words');
+    await settled(page, 'command-bar');
+    await page.locator('.cb').evaluate((el) => el.setAttribute('data-first', ''));
+    // Esc takes back the words, and then closes.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.cb-scrim[data-leaving]')).toHaveCount(1);
+    await page.keyboard.press(`${MOD}+t`);
+    await page.keyboard.type('zz');
+    await expect(page.getByTestId('cb-input')).toHaveValue('zz');
+    // The same box, turned round: it is not taken away and popped in again from nothing.
+    await expect(page.locator('.cb')).toHaveCount(1);
+    await expect(page.locator('.cb')).toHaveAttribute('data-first', '');
+  });
+
+  test('under Reduce Motion nothing travels', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    await newTab(page, 'github.com');
+    await newTab(page, 'b.com');
+    await watchMoves(page);
+    const travels = async () => (await moves(page)).filter((a) => a.what === 'transform' || a.what === 'translate' || a.ms > 130);
+    await page.keyboard.press(`${MOD}+t`);
+    expect(await travels()).toEqual([]);
+    await page.keyboard.press('ArrowDown');
+    expect(await travels()).toEqual([]);
+    await page.keyboard.press('Escape');
+    expect(await travels()).toEqual([]);
+    const bar = page.locator('.cb-scrim[data-leaving] .cb');
+    if (await bar.count()) expect(await bar.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+    await expect(page.locator('.cb')).toHaveCount(0);
   });
 });

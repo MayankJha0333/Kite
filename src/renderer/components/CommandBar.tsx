@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AppWindow, Archive, ArrowLeft, ArrowRight, Camera, Clock, Code, Columns2, Command, Copy, Download, Folder, Globe, Import, Keyboard, Moon, PanelLeft, Pencil, PictureInPicture2, Pin,
   Plus, Printer, Puzzle, RefreshCw, RotateCw, Save, Search, Settings, Shield, SlidersHorizontal, Sparkles, Star, StickyNote, Trash2, Undo2, Volume2, VolumeX, Waypoints, X, Zap, ZoomIn, ZoomOut,
@@ -15,13 +15,51 @@ import { isMac } from '../platform';
 import { useInlineCompletion } from '../inlineCompletion';
 import { useSearchSuggestions } from '../searchSuggestions';
 import { useExtensionPages, useOmnibox } from '../extensions';
+import { stagger } from '../motion';
+import { useExit } from './Sheet';
 import { SiteIcon } from './SiteIcon';
 import { SFSymbol } from './SFSymbol';
 
 export function CommandBar() {
   const cb = useKite((st) => st.ui.commandBar);
-  if (!cb) return null;
-  return <CommandBarInner key={`${cb.mode}:${cb.initial}:${cb.target ?? ''}`} mode={cb.mode} initial={cb.initial} target={cb.target} />;
+  const [drawn, leaving] = useExit(!!cb);
+  // What was open, for the bar to keep drawing while it leaves.
+  const last = useRef(cb);
+  // Counts openings: ⌘T during the exit starts a fresh bar inside the same box, which turns round from where it is.
+  const opening = useRef(0);
+  const wasOpen = useRef(false);
+  if (cb && !wasOpen.current) opening.current++;
+  wasOpen.current = !!cb;
+  if (cb) last.current = cb;
+  const scrim = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // A leaving bar gives focus up at once, to whatever wants it next.
+    if (leaving && scrim.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  }, [leaving]);
+  const open = last.current;
+  if (!drawn || !open) return null;
+  return (
+    <div
+      ref={scrim}
+      className="cb-scrim"
+      // A bar on its way out is no longer "the command bar" to anything that looks for one.
+      data-testid={leaving ? undefined : 'command-bar'}
+      data-leaving={leaving || undefined}
+      {...(leaving ? ({ inert: '' } as object) : {})}
+      onMouseDown={(e) => e.target === e.currentTarget && setUi({ commandBar: null })}
+    >
+      <div className="cb" role="dialog" aria-label="Command bar">
+        <CommandBarInner key={`${opening.current}:${open.mode}:${open.initial}:${open.target ?? ''}`} leaving={leaving} mode={open.mode} initial={open.initial} target={open.target} />
+      </div>
+    </div>
+  );
+}
+
+/** `value`, or the last one seen before `hold`: a bar that is leaving shows what it showed. */
+function useHeld<T>(value: T, hold: boolean): T {
+  const held = useRef(value);
+  if (!hold) held.current = value;
+  return held.current;
 }
 
 /** `loose` follows the match that put the row in the list; an address is only ever matched as typed. */
@@ -80,7 +118,7 @@ function OmniboxText({ text }: { text: string }) {
   );
 }
 
-function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; initial: string; target?: 'split' }) {
+function CommandBarInner({ mode, initial, target, leaving }: { mode: 'new' | 'edit'; initial: string; target?: 'split'; leaving: boolean }) {
   // The selection is remembered by what is selected, not by its position, so it stays on the
   // same row when the list changes underneath it (a tab's title arriving, a page loading).
   const [selKey, setSelKey] = useState<string | null>(null);
@@ -92,9 +130,15 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
   const s = useKite((st) => st.s);
   const touched = useRef(false);
 
-  useEffect(() => {
+  // Before the first paint, so the first key typed lands in the box.
+  useLayoutEffect(() => {
     ref.current?.focus();
     ref.current?.select();
+  }, []);
+  // The first results rise in turn, once: whatever the list shows after that is simply there.
+  const [arriving, setArriving] = useState(true);
+  useEffect(() => {
+    void Promise.allSettled((listRef.current?.getAnimations({ subtree: true }) ?? []).map((a) => a.finished)).then(() => setArriving(false));
   }, []);
 
   // A pane of a split view is filled with a page, never with an action.
@@ -103,11 +147,11 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
   const keywords = useMemo(() => (installed ?? []).flatMap((x) => (x.enabled && !x.error && x.keyword ? [{ id: x.id, keyword: x.keyword }] : [])), [installed]);
   const keyed = useMemo(() => (target === 'split' ? null : omniboxInput(q, keywords)), [target, q, keywords]);
   const keyedExt = keyed ? installed?.find((x) => x.id === keyed.id) : undefined;
-  const omnibox = useOmnibox(keyed);
+  const omnibox = useOmnibox(leaving ? null : keyed);
   // In edit mode, show suggestions only once the user starts typing.
   const asked = !(mode === 'edit' && !touched.current);
   const words = useSearchSuggestions(ic.typed, asked && !keyed && s.settings.searchSuggestions);
-  const results = useMemo(
+  const found = useMemo(
     () => {
       if (!asked) return [];
       if (keyed && keyedExt) return omniboxRows(keyed, keyedExt, { defaultDescription: omnibox?.defaultDescription ?? '', suggestions: omnibox?.suggestions ?? [] });
@@ -116,6 +160,8 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
     },
     [s, q, asked, available, ic.suffix, ic.shown, words, keyed, keyedExt, omnibox?.defaultDescription, omnibox?.suggestions],
   );
+  // Running a result changes what would match: the leaving bar keeps the list it was closed with.
+  const results = useHeld(found, leaving);
   const sel = Math.max(0, selKey ? results.findIndex((r) => r.key === selKey) : 0);
   const typed = q.trim() !== '';
 
@@ -203,123 +249,136 @@ function CommandBarInner({ mode, initial, target }: { mode: 'new' | 'edit'; init
 
   const ModeIcon = target === 'split' ? Columns2 : mode === 'edit' ? Globe : Search;
 
+  const testId = (id: string) => (leaving ? undefined : id);
+
   return (
-    <div className="cb-scrim" data-testid="command-bar" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="cb" role="dialog" aria-label="Command bar">
-        <div className="cb-input-row">
-          <span className="cb-icon" aria-hidden="true">
-            {ModeIcon === Search ? <SFSymbol name="magnifyingglass" size={17} scale="small" color="currentColor" /> : <ModeIcon size={17} />}
+    <>
+      <div className="cb-input-row">
+        <span className="cb-icon" aria-hidden="true">
+          {ModeIcon === Search ? <SFSymbol name="magnifyingglass" size={17} scale="small" color="currentColor" /> : <ModeIcon size={17} />}
+        </span>
+        <input
+          ref={ref}
+          className="cb-input"
+          data-testid={testId('cb-input')}
+          {...ic.props}
+          spellCheck={false}
+          autoComplete="off"
+          placeholder={target === 'split' ? 'Open beside this page' : mode === 'edit' ? 'Enter an address' : 'Search, enter an address, or run a command'}
+          role="combobox"
+          aria-label={target === 'split' ? 'Open in Split View' : 'Search, address or command'}
+          aria-autocomplete="list"
+          aria-expanded={results.length > 0}
+          aria-controls="cb-list"
+          aria-activedescendant={results[sel] ? `cb-${sel}` : undefined}
+          onChange={(e) => {
+            touched.current = true;
+            setSelKey(null);
+            ic.props.onChange(e);
+          }}
+          onKeyDown={onKeyDown}
+        />
+        {target === 'split' && <span className="chip cb-badge">Split View</span>}
+        {keyed && keyedExt && (
+          <span className="chip cb-badge" data-testid={testId('cb-keyword')}>
+            {keyedExt.name}
           </span>
-          <input
-            ref={ref}
-            className="cb-input"
-            data-testid="cb-input"
-            {...ic.props}
-            spellCheck={false}
-            autoComplete="off"
-            placeholder={target === 'split' ? 'Open beside this page' : mode === 'edit' ? 'Enter an address' : 'Search, enter an address, or run a command'}
-            role="combobox"
-            aria-label={target === 'split' ? 'Open in Split View' : 'Search, address or command'}
-            aria-autocomplete="list"
-            aria-expanded={results.length > 0}
-            aria-controls="cb-list"
-            aria-activedescendant={results[sel] ? `cb-${sel}` : undefined}
-            onChange={(e) => {
-              touched.current = true;
-              setSelKey(null);
-              ic.props.onChange(e);
-            }}
-            onKeyDown={onKeyDown}
-          />
-          {target === 'split' && <span className="chip cb-badge">Split View</span>}
-          {keyed && keyedExt && (
-            <span className="chip cb-badge" data-testid="cb-keyword">
-              {keyedExt.name}
-            </span>
-          )}
-        </div>
-        {results.length > 0 && (
-          <div className="cb-list" id="cb-list" role="listbox" aria-label="Results" ref={listRef} data-testid="cb-results">
-            {results.map((r, i) => {
-              const on = i === sel;
-              const isPage = r.kind === 'tab' || r.kind === 'note';
-              // Nothing typed: the two halves of the list are named. Typed: the order speaks for itself.
-              const label = r.kind === 'word' ? (results[i - 1]?.kind === 'word' ? null : 'Search') : typed || (i > 0 && (results[i - 1].kind === 'action') === (r.kind === 'action')) ? null : r.kind === 'action' ? 'Actions' : 'Recent tabs';
-              const elsewhere = isPage && r.spaceId && r.spaceId !== s.activeSpaceId ? r.spaceName : null;
-              // Only the selected row says what Enter does, and only where it is not "open".
-              const hint = on && isPage && target !== 'split' ? (r.kind === 'tab' ? 'Switch to tab' : 'Switch to note') : null;
-              const shortcut = r.kind === 'action' ? s.settings.shortcuts[r.actionId] : '';
-              const ActionIcon = r.kind === 'action' ? (ACTION_ICONS[r.actionId] ?? Command) : null;
-              return (
-                <Fragment key={r.key}>
-                  {label && (
-                    <div className="section-label cb-label" role="presentation">
-                      {label}
-                    </div>
+        )}
+      </div>
+      {results.length > 0 && (
+        <div
+          className="cb-list"
+          id="cb-list"
+          role="listbox"
+          aria-label="Results"
+          ref={listRef}
+          data-testid={testId('cb-results')}
+          data-stagger={(arriving && !touched.current) || undefined}
+          // The selection was moved by hand, not by typing.
+          data-stepped={selKey ? '' : undefined}
+        >
+          {/* The selection: one highlight behind the chosen row. New results make a new one, which is simply in its place. */}
+          <div className="glider cb-glider" key={`${q}\n${results.map((r) => r.key).join('\n')}`} style={{ '--i': sel, '--sel': sel } as React.CSSProperties} data-placed="" aria-hidden />
+          {results.map((r, i) => {
+            const on = i === sel;
+            const isPage = r.kind === 'tab' || r.kind === 'note';
+            // Nothing typed: the two halves of the list are named. Typed: the order speaks for itself.
+            const label = r.kind === 'word' ? (results[i - 1]?.kind === 'word' ? null : 'Search') : typed || (i > 0 && (results[i - 1].kind === 'action') === (r.kind === 'action')) ? null : r.kind === 'action' ? 'Actions' : 'Recent tabs';
+            const elsewhere = isPage && r.spaceId && r.spaceId !== s.activeSpaceId ? r.spaceName : null;
+            // Only the selected row says what Enter does, and only where it is not "open".
+            const hint = on && isPage && target !== 'split' ? (r.kind === 'tab' ? 'Switch to tab' : 'Switch to note') : null;
+            const shortcut = r.kind === 'action' ? s.settings.shortcuts[r.actionId] : '';
+            const ActionIcon = r.kind === 'action' ? (ACTION_ICONS[r.actionId] ?? Command) : null;
+            return (
+              <Fragment key={r.key}>
+                {label && (
+                  <div className="section-label cb-label" role="presentation">
+                    {label}
+                  </div>
+                )}
+                <div
+                  id={`cb-${i}`}
+                  role="option"
+                  aria-selected={on}
+                  data-index={i}
+                  data-kind={r.kind}
+                  data-testid={testId(`cb-result-${r.kind}`)}
+                  className="cb-row"
+                  data-on={on || undefined}
+                  style={stagger(i)}
+                  onMouseMove={() => !on && setSelKey(r.key)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    run(r, e.metaKey || e.ctrlKey);
+                  }}
+                >
+                  <span className="cb-row-icon" aria-hidden="true">
+                    {r.kind === 'tab' || r.kind === 'history' ? (
+                      <SiteIcon url={r.url} title={r.title} favicon={r.kind === 'tab' ? (getS().items[r.itemId] as { favicon?: string })?.favicon : undefined} size={16} />
+                    ) : r.kind === 'open' ? (
+                      <Globe size={16} />
+                    ) : r.kind === 'search' || r.kind === 'word' ? (
+                      <Search size={16} />
+                    ) : r.kind === 'note' ? (
+                      <StickyNote size={16} />
+                    ) : ActionIcon ? (
+                      <ActionIcon size={16} />
+                    ) : r.kind === 'space' ? (
+                      <span className="cb-space-icon">{r.icon}</span>
+                    ) : r.kind === 'extension' ? (
+                      r.icon ? <img src={r.icon} alt="" width={16} height={16} /> : <Puzzle size={16} />
+                    ) : null}
+                  </span>
+                  <span className="cb-row-title">
+                    {r.kind === 'search' ? <>Search {r.engine} for “{r.title}”</> : r.kind === 'open' ? <>Open {displayUrl(r.url)}</> : r.kind === 'extension' ? <OmniboxText text={r.title} /> : <Highlight text={s.settings.tidyTitles && (r.kind === 'tab' || r.kind === 'history') ? tidyTitle(r.title, r.url) : r.title} query={q} />}
+                  </span>
+                  {r.kind === 'extension' && r.key === 'ext:default' && <span className="cb-row-sub">{r.name}</span>}
+                  {(r.kind === 'tab' || r.kind === 'history') && (
+                    <span className="cb-row-sub">
+                      <Highlight text={displayUrl(r.url)} query={q} loose={false} />
+                    </span>
                   )}
-                  <div
-                    id={`cb-${i}`}
-                    role="option"
-                    aria-selected={on}
-                    data-index={i}
-                    data-kind={r.kind}
-                    data-testid={`cb-result-${r.kind}`}
-                    className="cb-row"
-                    data-on={on || undefined}
-                    onMouseMove={() => !on && setSelKey(r.key)}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      run(r, e.metaKey || e.ctrlKey);
-                    }}
-                  >
-                    <span className="cb-row-icon" aria-hidden="true">
-                      {r.kind === 'tab' || r.kind === 'history' ? (
-                        <SiteIcon url={r.url} title={r.title} favicon={r.kind === 'tab' ? (getS().items[r.itemId] as { favicon?: string })?.favicon : undefined} size={16} />
-                      ) : r.kind === 'open' ? (
-                        <Globe size={16} />
-                      ) : r.kind === 'search' || r.kind === 'word' ? (
-                        <Search size={16} />
-                      ) : r.kind === 'note' ? (
-                        <StickyNote size={16} />
-                      ) : ActionIcon ? (
-                        <ActionIcon size={16} />
-                      ) : r.kind === 'space' ? (
-                        <span className="cb-space-icon">{r.icon}</span>
-                      ) : r.kind === 'extension' ? (
-                        r.icon ? <img src={r.icon} alt="" width={16} height={16} /> : <Puzzle size={16} />
-                      ) : null}
-                    </span>
-                    <span className="cb-row-title">
-                      {r.kind === 'search' ? <>Search {r.engine} for “{r.title}”</> : r.kind === 'open' ? <>Open {displayUrl(r.url)}</> : r.kind === 'extension' ? <OmniboxText text={r.title} /> : <Highlight text={s.settings.tidyTitles && (r.kind === 'tab' || r.kind === 'history') ? tidyTitle(r.title, r.url) : r.title} query={q} />}
-                    </span>
-                    {r.kind === 'extension' && r.key === 'ext:default' && <span className="cb-row-sub">{r.name}</span>}
-                    {(r.kind === 'tab' || r.kind === 'history') && (
-                      <span className="cb-row-sub">
-                        <Highlight text={displayUrl(r.url)} query={q} loose={false} />
+                  <span className="cb-row-meta">
+                    {(hint || elsewhere) && <span>{[hint, elsewhere].filter(Boolean).join(' · ')}</span>}
+                    {hint && (
+                      <span className="cb-go" aria-hidden="true">
+                        <SFSymbol name="arrow.right" size={12} weight="bold" color="currentColor" />
                       </span>
                     )}
-                    <span className="cb-row-meta">
-                      {(hint || elsewhere) && <span>{[hint, elsewhere].filter(Boolean).join(' · ')}</span>}
-                      {hint && (
-                        <span className="cb-go" aria-hidden="true">
-                          <SFSymbol name="arrow.right" size={12} weight="bold" color="currentColor" />
-                        </span>
-                      )}
-                      {r.kind === 'history' && <Clock size={14} aria-label="From history" />}
-                      {shortcut && <kbd>{formatShortcut(shortcut, isMac)}</kbd>}
-                    </span>
-                  </div>
-                </Fragment>
-              );
-            })}
-          </div>
-        )}
-        <div className="cb-foot" aria-hidden="true">
-          <span><kbd className="kbd">↩</kbd> {target === 'split' ? 'Open beside' : 'Open'}</span>
-          {target !== 'split' && <span><kbd className="kbd">{isMac ? '⌘↩' : 'Ctrl ↩'}</kbd> New tab</span>}
-          <span><kbd className="kbd">esc</kbd> Close</span>
+                    {r.kind === 'history' && <Clock size={14} aria-label="From history" />}
+                    {shortcut && <kbd>{formatShortcut(shortcut, isMac)}</kbd>}
+                  </span>
+                </div>
+              </Fragment>
+            );
+          })}
         </div>
+      )}
+      <div className="cb-foot" aria-hidden="true">
+        <span><kbd className="kbd">↩</kbd> {target === 'split' ? 'Open beside' : 'Open'}</span>
+        {target !== 'split' && <span><kbd className="kbd">{isMac ? '⌘↩' : 'Ctrl ↩'}</kbd> New tab</span>}
+        <span><kbd className="kbd">esc</kbd> Close</span>
       </div>
-    </div>
+    </>
   );
 }

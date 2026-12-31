@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, MOD } from './fixtures';
+import { test, expect, openApp, MOD, settled } from './fixtures';
+import { movedOn, watchMoves } from './overlayMoves';
 
 const hooks = <T,>(page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a]) => new Function('t', 'arg', `return ${f}`)((window as any).__kiteTest, a), [fn, arg] as const) as Promise<T>;
 
@@ -269,13 +270,17 @@ test.describe('Extensions page: first visit', () => {
 });
 
 test.describe('the puzzle menu follows the menu rules', () => {
-  test('it opens without animation, rows are 24px with a hover, and it fades out before it goes', async ({ page }) => {
+  test('it pops out of the puzzle button, rows are 24px with a hover, and it pops away before it goes', async ({ page }) => {
     await openApp(page);
     await hooks(page, 't.setExtensions(arg)', [installed('x-1', 'Dark Pages')]);
+    await watchMoves(page);
     await page.getByTestId('btn-extensions').click();
     const menu = page.getByTestId('ext-menu');
     await expect(menu).toBeVisible();
-    expect(await menu.evaluate((el) => el.getAnimations().length)).toBe(0);
+    expect(await movedOn(page, 'ext-menu')).toEqual(['opacity', 'transform']);
+    // The keys are its from the first frame.
+    await expect(menu.getByTestId('ext-menu-open')).toBeFocused();
+    await settled(page, 'ext-menu');
     const h = (sel: string) => menu.locator(sel).first().evaluate((el) => el.getBoundingClientRect().height);
     expect(await h('.ext-menu-main')).toBe(24);
     expect(await h('[data-testid=ext-menu-manage]')).toBe(24);
@@ -285,6 +290,11 @@ test.describe('the puzzle menu follows the menu rules', () => {
     await expect.poll(() => manage.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(rest);
     await page.keyboard.press('Escape');
     await expect(menu).toHaveAttribute('data-leaving', 'true');
+    // Leaving, it holds nothing: the button takes a click again and brings it straight back.
+    await page.getByTestId('btn-extensions').click();
+    await expect(menu).not.toHaveAttribute('data-leaving');
+    await expect(menu.getByTestId('ext-menu-open')).toBeFocused();
+    await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
   });
 });

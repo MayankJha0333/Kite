@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { ARC_SPRINGS, springDuration, springEasing } from '@shared/designTokens';
 import { activeItemId } from '@shared/ops';
 import { useKite, setUi, type Toast } from '../store';
 import { motionScale } from '../theme';
@@ -8,6 +9,8 @@ import { motionScale } from '../theme';
 const GRACE_MS = 1200;
 /** If the exit cannot play (a hidden window draws nothing), the toast is removed after this. */
 const EXIT_FALLBACK_MS = 400;
+/** How the others move over when a toast arrives or goes. */
+const GLIDE = { ms: springDuration(ARC_SPRINGS.firm), easing: springEasing(ARC_SPRINGS.firm, 48) };
 
 const leave = (id: number) => setUi((u) => ({ toasts: u.toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t)) }));
 const remove = (id: number) => setUi((u) => ({ toasts: u.toasts.filter((t) => t.id !== id || !t.leaving) }));
@@ -27,6 +30,7 @@ function ToastItem({ t, hidden }: { t: Toast; hidden: boolean }) {
   // Under the pointer or holding keyboard focus: someone is reading it or about to act on it.
   const [held, setHeld] = useState(false);
   const left = useRef(t.ms);
+  const line = useRef<HTMLSpanElement>(null);
 
   // Shown again (the same message, or a new one in its place): the clock starts over.
   useEffect(() => {
@@ -38,7 +42,11 @@ function ToastItem({ t, hidden }: { t: Toast; hidden: boolean }) {
     if (t.leaving || held || hidden) return;
     const started = performance.now();
     const timer = setTimeout(() => leave(t.id), left.current);
+    // The line drains in step with the clock and is paused with it. Real time, so no speed setting.
+    line.current?.getAnimations().forEach((a) => a.cancel());
+    const drain = line.current?.animate([{ transform: `scaleX(${Math.min(1, left.current / t.ms)})` }, { transform: 'scaleX(0)' }], { duration: left.current, fill: 'forwards' });
     return () => {
+      drain?.pause();
       clearTimeout(timer);
       left.current = Math.max(GRACE_MS, left.current - (performance.now() - started));
     };
@@ -77,6 +85,7 @@ function ToastItem({ t, hidden }: { t: Toast; hidden: boolean }) {
       <button className="toast-close" aria-label="Dismiss" onClick={() => leave(t.id)}>
         <X size={12} aria-hidden="true" />
       </button>
+      <span ref={line} className="toast-time" aria-hidden="true" />
     </div>
   );
 }
@@ -113,7 +122,7 @@ export function Toasts({ full = false }: { full?: boolean }) {
         const cur = gliding.length ? parseFloat(getComputedStyle(n).translate.split(' ')[1] ?? '0') || 0 : 0;
         gliding.forEach((a) => a.cancel());
         const from = was - top + cur;
-        if (Math.abs(from) >= 1) n.animate([{ translate: `0 ${from}px` }, { translate: '0 0' }], { id: 'toast-flip', duration: 180 * motionScale(settings), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+        if (Math.abs(from) >= 1) n.animate([{ translate: `0 ${from}px` }, { translate: '0 0' }], { id: 'toast-flip', duration: GLIDE.ms * motionScale(settings), easing: GLIDE.easing });
       }
     });
     tops.current = next;
