@@ -55,6 +55,7 @@ export function ArchivePage() {
         </>
       }
       testId="archive-page"
+      listKey={q}
       stats={archive.length > 0 ? stats : undefined}
       tools={<SearchField autoFocus placeholder="Search the Archive" value={q} testId="archive-search" onChange={setQ} />}
       footer={
@@ -81,13 +82,13 @@ export function ArchivePage() {
         </div>
       )}
       {groups.map((g) => (
-        <section key={g.label} className="list-group">
+        <section key={g.label} className="list-group" data-move={`day-${g.label}`}>
           <h3 className="section-label arch-day">{g.label}</h3>
           {g.items.map((e) => {
             const sp = spaceName(e.spaceId);
             return (
               // --c: the Space it came from, for the stripe down the row's edge.
-              <div key={e.id} className="list-row" data-testid="archive-row" data-title={e.title} style={{ ['--c' as string]: accents.get(e.spaceId) ?? 'var(--ink-4)' }}>
+              <div key={e.id} data-move={e.id} className="list-row" data-testid="archive-row" data-title={e.title} style={{ ['--c' as string]: accents.get(e.spaceId) ?? 'var(--ink-4)' }}>
                 <button
                   className="list-row-main"
                   data-testid="archive-restore"

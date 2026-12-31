@@ -134,7 +134,7 @@ export function ExtensionsPanel() {
   };
 
   return (
-    <LibraryPane title="Extensions" subtitle="Chrome extensions that run inside Kite." testId="extensions" stats={list.length > 0 && !shown ? [{ label: 'On', value: String(list.filter((x) => x.enabled).length) }, { label: 'Off', value: String(list.filter((x) => !x.enabled).length) }, { label: 'Need a look', value: String(list.filter((x) => x.error).length) }] : undefined}>
+    <LibraryPane listKey={shown?.id ?? ''} title="Extensions" subtitle="Chrome extensions that run inside Kite." testId="extensions" stats={list.length > 0 && !shown ? [{ label: 'On', value: String(list.filter((x) => x.enabled).length) }, { label: 'Off', value: String(list.filter((x) => !x.enabled).length) }, { label: 'Need a look', value: String(list.filter((x) => x.error).length) }] : undefined}>
       {install.preview && <ExtensionReview preview={install.preview} busy={install.busy} onCancel={install.cancel} onInstall={() => void install.install()} />}
       {shown ? (
         <Details x={shown} onBack={() => { cameFrom.current = shown.id; setDetail(null); }} />

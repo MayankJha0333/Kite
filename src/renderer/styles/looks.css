@@ -92,7 +92,7 @@
 }
 
 /* The chosen segment: its own pill, or the pill an equal-width track slides (controls.css). */
-.app[data-style] :is(.segmented:not(.fill) > button:is([data-on], [aria-checked='true'], [aria-selected='true'], [aria-pressed='true']), .segmented.fill::before) {
+.app[data-style] :is(.segmented > .glider, .segmented.fill::before) {
   box-shadow: var(--lit), var(--elev-1);
 }
 
@@ -181,7 +181,7 @@
   border-radius: 20px;
 }
 
-.app[data-style='halo'] :is(.space-dot[data-active], .segmented, .segmented > button, .segmented.fill::before) {
+.app[data-style='halo'] :is(.space-dot[data-active], .segmented, .segmented > button, .segmented > .glider, .segmented.fill::before) {
   border-radius: var(--r-full);
 }
 

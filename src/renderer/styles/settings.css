@@ -88,9 +88,10 @@
   flex: none;
 }
 
-/* The tabs are words on a line: the chosen one is underlined in the Space's accent. The
-   padding gives the keyboard ring of a tab room inside the scrolling strip. */
+/* The tabs are words on a line: one underline in the Space's accent slides to the chosen one
+   (useGlider). The padding gives the keyboard ring of a tab room inside the scrolling strip. */
 .settings-tabs {
+  position: relative;
   display: flex;
   flex: 1;
   gap: 2px;
@@ -112,6 +113,12 @@
   color: var(--ink-2);
   font: inherit;
   cursor: default;
+  transition: color var(--t-key) var(--ease-out), transform var(--spring-springyFast-dur) var(--spring-springyFast);
+}
+
+.settings-tab:active {
+  transform: scale(0.97);
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 .settings-tab-icon {
@@ -125,15 +132,21 @@
   white-space: nowrap;
 }
 
-.settings-tab::after {
+.settings-tab::after,
+.settings-tabs > .glider::after {
   content: '';
   position: absolute;
   inset: auto 10px 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--accent);
+  background: var(--line-strong);
   opacity: 0;
-  transition: opacity var(--t-fast) var(--ease-out);
+  transition: opacity var(--t-key) var(--ease-out);
+}
+
+.settings-tabs > .glider::after {
+  background: var(--accent);
+  opacity: 1;
 }
 
 .settings-tab:hover,
@@ -142,13 +155,7 @@
   color: var(--ink);
 }
 
-.settings-tab:hover::after {
-  background: var(--line-strong);
-  opacity: 1;
-}
-
-.settings-tab[data-on]::after {
-  background: var(--accent);
+.settings-tab:hover:not([data-on])::after {
   opacity: 1;
 }
 
@@ -213,6 +220,8 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
+  /* a tab coming in from the side never makes the page scroll sideways */
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-gutter: stable both-edges;
   scroll-padding-top: 16px;
@@ -417,6 +426,18 @@
   font-size: var(--fs-body);
   font-weight: var(--fw-medium);
   line-height: var(--lh-body);
+}
+
+/* As Settings opens, its title and cards rise in turn. A change of tab slides instead
+   (controls.css), and while searching the cards are simply there. */
+.settings-body[data-rise] :is(.settings-head, .settings-banner, .settings-section) {
+  animation: rise-in var(--t-settle) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), var(--stagger-max, 8)) * var(--t-stagger));
+}
+
+/* A row switched off by the one above it dims over a beat, not in a flash. */
+.set-row {
+  transition: opacity var(--t-key) var(--ease-out), background-color var(--t-key) var(--ease-out);
 }
 
 /* ==== Groups and rows ==========================================================
@@ -634,10 +655,6 @@ fieldset.adb-group {
 
 .set-more > summary + .set-group {
   margin-top: 12px;
-}
-
-.set-more[open] > summary ~ * {
-  animation: fade-in var(--t-pop) var(--ease-out);
 }
 
 /* Pressed: the same answer as the buttons beside it. */
@@ -885,6 +902,14 @@ fieldset.adb-group {
   padding: 12px;
 }
 
+/* The Color or Picture tab's sections, spaced as the editor spaces its own. */
+.te-tab {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+}
+
 .te-sec {
   display: flex;
   flex-direction: column;
@@ -1008,6 +1033,12 @@ fieldset.adb-group {
   box-shadow: var(--elev-1);
   cursor: grab;
   touch-action: none;
+  /* never left or top: a dragged dot stays under the finger */
+  transition: scale var(--spring-springyFast-dur) var(--spring-springyFast);
+}
+
+.cf-dot:hover {
+  scale: 1.1;
 }
 
 .cf-dot[data-covered] {
@@ -1016,6 +1047,7 @@ fieldset.adb-group {
 
 .cf-dot:active {
   cursor: grabbing;
+  scale: 1.2;
 }
 
 .cf-dot[data-on]:not(:focus-visible) {
@@ -1046,17 +1078,25 @@ fieldset.adb-group {
   border: 0;
   border-radius: var(--r-md);
   box-shadow: inset 0 0 0 1px var(--line-strong);
-  transition: transform var(--t-fast) var(--ease-out);
+  outline: 0 solid transparent;
+  /* the chosen ring springs out around the swatch */
+  transition: transform var(--spring-springyFast-dur) var(--spring-springyFast), outline-color var(--t-key) var(--ease-out), outline-offset var(--spring-springy-dur) var(--spring-springy);
 }
 
-/* Both tile pickers answer the same way: a quiet ring on hover, the same 0.97 press as every button. */
+/* Both tile pickers answer the same way: a quiet ring and a small lift on hover, a press that
+   springs back. */
 .look:hover,
 .tile:hover .tile-img {
   box-shadow: inset 0 0 0 1px var(--line-strong), 0 0 0 1px var(--line);
 }
 
+.look:hover {
+  transform: scale(1.08);
+}
+
 .look:active {
-  transform: scale(0.97);
+  transform: scale(0.94);
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 .look[data-on]:not(:focus-visible) {
@@ -1098,7 +1138,12 @@ fieldset.adb-group {
   background-position: center;
   background-size: cover;
   box-shadow: inset 0 0 0 1px var(--line);
-  transition: transform var(--t-fast) var(--ease-out);
+  outline: 0 solid transparent;
+  transition: transform var(--spring-springyFast-dur) var(--spring-springyFast), outline-color var(--t-key) var(--ease-out), outline-offset var(--spring-springy-dur) var(--spring-springy);
+}
+
+.tile:hover .tile-img {
+  transform: translateY(-2px);
 }
 
 .tile-name {
@@ -1114,7 +1159,8 @@ fieldset.adb-group {
 }
 
 .tile:active .tile-img {
-  transform: scale(0.97);
+  transform: scale(0.95);
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 .tile[data-on] {
@@ -1331,6 +1377,22 @@ fieldset.adb-group {
   container-type: inline-size;
 }
 
+/* The Library's tabs are pills (page.css), so its sliding highlight is the pill, not a line. */
+.lib-bar .settings-tabs > .glider {
+  border-radius: var(--r-full);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
+}
+
+.lib-bar .settings-tabs > .glider::after {
+  display: none;
+}
+
+.app .lib-bar .settings-tabs:has(> .glider[data-placed]) > .settings-tab[data-on] {
+  background: none;
+  box-shadow: none;
+}
+
 .lib-pane {
   display: flex;
   flex: 1;
@@ -1464,8 +1526,10 @@ fieldset.adb-group {
   flex-shrink: 0;
 }
 
-/* Each day, or each section, is one card of rows. */
+/* Each day, or each section, is one card of rows. (Positioned, so it paints over the sheet
+   drawn under it while it grows shorter: useListMotion.ts.) */
 .lib-body .list-group {
+  position: relative;
   padding: 4px;
   border-radius: var(--r-lg);
   background: var(--surface-1);

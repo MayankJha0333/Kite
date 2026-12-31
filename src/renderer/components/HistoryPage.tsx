@@ -66,6 +66,7 @@ export function HistoryPage() {
       title="History"
       subtitle={mine && spaces.length > 1 ? `Pages you’ve visited in “${spaceName}”, newest first. Nothing here leaves this computer.` : 'Pages you’ve visited, newest first. Nothing here leaves this computer.'}
       testId="history-page"
+      listKey={`${q}|${scope}|${limit}`}
       stats={history.length > 0 ? stats : undefined}
       actions={
         spaces.length > 1 && (
@@ -107,10 +108,10 @@ export function HistoryPage() {
         </div>
       )}
       {groups.map((g) => (
-        <section key={g.day} className="list-group" data-testid="history-group">
+        <section key={g.day} className="list-group" data-move={`day-${g.day}`} data-testid="history-group">
           <h3 className="section-label arch-day">{g.label}</h3>
           {g.items.map((h) => (
-            <div key={`${h.spaceId ?? ''}|${h.url}`} className="list-row" data-testid="history-row" data-url={h.url}>
+            <div key={`${h.spaceId ?? ''}|${h.url}`} data-move={`${h.spaceId ?? ''}|${h.url}`} className="list-row" data-testid="history-row" data-url={h.url}>
               <button
                 className="list-row-main"
                 data-testid="history-open"

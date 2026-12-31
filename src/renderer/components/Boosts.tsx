@@ -112,7 +112,7 @@ export function BoostEditor({ id }: { id: ID }) {
       <Field label="Hidden elements" hint="Ads, banners, sidebars: anything you click">
         <div className="zap-list" data-testid="zap-list">
           {b.zaps.map((z) => (
-            <span key={z} className="chip" data-testid="zap-chip">
+            <span key={z} data-move={z} className="chip" data-testid="zap-chip">
               <code title={z}>{z}</code>
               <button aria-label={`Show ${z} again`} title="Show again" onClick={(e) => { e.preventDefault(); act((d) => removeZap(d, id, z, now())); }}>
                 <X size={12} />
@@ -211,7 +211,7 @@ export function BoostsList() {
       {boosts.length > 0 && (
         <div className="list-group">
           {boosts.map((b) => (
-            <div key={b.id} className="list-row" data-testid="boost-row" data-domain={b.domain}>
+            <div key={b.id} data-move={b.id} className="list-row" data-testid="boost-row" data-domain={b.domain}>
               <button className="list-row-main" title="Edit this Boost" data-testid="boost-edit" onClick={() => setUi({ panel: 'boost', panelArg: b.id })}>
                 <SiteIcon url={`https://${b.domain}`} title={b.domain} size={16} />
                 <span className="list-row-text">

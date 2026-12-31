@@ -48,7 +48,7 @@ export function ExtensionCard({ x, onDetails, fresh }: { x: ExtensionInfo; onDet
     was.current = removing;
   }, [removing]);
   return (
-    <article className="ext-card" data-testid={`ext-${x.id}`} data-enabled={x.enabled || undefined} data-pending={!!x.pendingUpdate || undefined} data-fresh={fresh || undefined}>
+    <article className="ext-card" data-move={x.id} data-testid={`ext-${x.id}`} data-enabled={x.enabled || undefined} data-pending={!!x.pendingUpdate || undefined} data-fresh={fresh || undefined}>
       <div className="ext-card-head">
         <ExtIcon name={x.name} icon={x.icon} size="lg" />
         <div className="ext-card-title">

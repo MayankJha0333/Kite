@@ -15,7 +15,7 @@ import { stepAside } from '@shared/customize';
 import type { ID, SpaceTheme, ThemeMode } from '@shared/types';
 import { act, toast, useKite } from '../store';
 import { addImage, ImageError, useImageUrl } from '../images';
-import { Segmented, Slider } from './Sheet';
+import { Segmented, Slider, useTabTravel } from './Sheet';
 
 const useTheme = (spaceId: ID) => useKite((st) => st.s.spaces.find((x) => x.id === spaceId)?.theme);
 const setTheme = (spaceId: ID, patch: Partial<SpaceTheme>) => act((d) => setSpaceTheme(d, spaceId, patch));
@@ -319,19 +319,20 @@ function Pictures({ spaceId, theme: t, keepMode }: { spaceId: ID; theme: SpaceTh
 /** The two tabs: the colour field with the looks, or the pictures. */
 function Panel({ spaceId, theme: t, keepMode }: { spaceId: ID; theme: SpaceTheme; keepMode?: ThemeMode | null }) {
   const [tab, setTab] = useState<'colour' | 'picture'>(hasPicture(t) ? 'picture' : 'colour');
+  const dir = useTabTravel(tab === 'colour' ? 0 : 1);
   return (
     <>
       <Segmented fill testId="theme-tab" label="Colour or picture" value={tab} onChange={setTab} options={[{ value: 'colour', label: 'Color' }, { value: 'picture', label: 'Picture' }]} />
-      {tab === 'colour' ? (
-        <>
-          <ColourField spaceId={spaceId} theme={t} />
-          <Looks spaceId={spaceId} theme={t} keepMode={keepMode} />
-        </>
-      ) : (
-        <>
+      <div className="te-tab" key={tab} data-dir={dir || undefined}>
+        {tab === 'colour' ? (
+          <>
+            <ColourField spaceId={spaceId} theme={t} />
+            <Looks spaceId={spaceId} theme={t} keepMode={keepMode} />
+          </>
+        ) : (
           <Pictures spaceId={spaceId} theme={t} keepMode={keepMode} />
-        </>
-      )}
+        )}
+      </div>
     </>
   );
 }

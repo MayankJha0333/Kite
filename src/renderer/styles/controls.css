@@ -6,17 +6,29 @@
    expects are listed in the redesign's controls-contract.md; keep the two in step.
 
    How the states work, for every control here:
-   - Hover and pressed fills appear at once (a fill that fades in reads as lag); only the way
-     out eases, over --t-fast.
-   - A free-standing button gives a little when pressed (scale 0.97). Rows never do.
+   - A hover fill fades in quickly (--t-hover) and out more slowly (--t-key).
+   - Pressed, a control sinks at once (a button to 0.97, an icon button to 0.92, a list row
+     a hair) and lets go on a spring.
    - Keyboard focus is the real outline from foundations.css. Text fields and the search
      field draw it tight against the field, as macOS does.
    - Disabled is 45% strength and takes no pointer. */
 
+/* How fast a hover fill arrives; it leaves over --t-key. */
+.app {
+  --t-hover: calc(80ms * var(--speed, 1));
+}
+
+/* The layer a button's hover and pressed fills are painted with: registered so it can fade. */
+@property --tint {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
 /* ==== Button ================================================================== */
 
 /* The fill is the button's own color; hover and pressed are a second, tinted layer on top
-   (background-image), so every variant shares one hover and one pressed rule. */
+   (background-image, in --tint), so every variant shares one hover and one pressed rule. */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -36,8 +48,9 @@
   text-decoration: none;
   cursor: default;
   user-select: none;
-  /* letting go follows the user's motion feel; going in (below) is always quick */
-  transition: transform var(--press-dur, var(--t-fast)) var(--press-ease, var(--ease-out));
+  background-image: linear-gradient(var(--tint), var(--tint));
+  /* letting go springs back; going in (below) is always quick */
+  transition: transform var(--spring-springyFast-dur) var(--spring-springyFast), --tint var(--t-key) var(--ease-out), color var(--t-key) var(--ease-out), background-color var(--t-key) var(--ease-out), opacity var(--t-key) var(--ease-out);
 }
 
 .btn > svg {
@@ -45,11 +58,12 @@
 }
 
 .btn:hover {
-  background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
+  --tint: var(--fill-hover);
+  transition-duration: var(--spring-springyFast-dur), var(--t-hover), var(--t-hover), var(--t-hover), var(--t-hover);
 }
 
 .btn:active {
-  background-image: linear-gradient(var(--fill-press), var(--fill-press));
+  --tint: var(--fill-press);
   transform: scale(0.97);
   transition: transform var(--t-fast) var(--ease-out);
 }
@@ -80,7 +94,7 @@
 
 .btn.danger:hover,
 .btn.danger-solid:hover {
-  background-image: linear-gradient(var(--danger-soft), var(--danger-soft));
+  --tint: var(--danger-soft);
 }
 
 .btn.small {
@@ -130,18 +144,18 @@
   background-color: transparent;
   color: var(--ink-2);
   cursor: default;
-  transition: transform var(--press-dur, var(--t-fast)) var(--press-ease, var(--ease-out)), background-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
+  transition: transform var(--spring-springyFast-dur) var(--spring-springyFast), background-color var(--t-key) var(--ease-out), color var(--t-key) var(--ease-out);
 }
 
 .icon-btn:hover {
   background-color: var(--fill-hover);
   color: var(--ink);
-  transition-duration: var(--press-dur, var(--t-fast)), var(--t-instant), var(--t-instant);
+  transition-duration: var(--spring-springyFast-dur), var(--t-hover), var(--t-hover);
 }
 
 .icon-btn:active {
   background-color: var(--fill-press);
-  transform: scale(0.97);
+  transform: scale(0.92);
   transition: transform var(--t-fast) var(--ease-out);
 }
 
@@ -257,6 +271,7 @@ select.input {
   text-align: left;
   white-space: nowrap;
   cursor: default;
+  transition: background-color var(--t-key) var(--ease-out);
 }
 
 .select:hover,
@@ -303,6 +318,11 @@ select.input:disabled {
   flex: none;
 }
 
+/* The clear button grows into the field as there is something to clear. */
+.search-field > .icon-btn {
+  animation: pop-in var(--t-key) var(--ease-out);
+}
+
 .search-field input {
   flex: 1;
   min-width: 0;
@@ -339,10 +359,11 @@ select.input:disabled {
 
 /* ==== Segmented control ======================================================= */
 
-/* A track of buttons; the chosen one is a raised paper pill. .fill stretches the track, gives
-   every segment the same width and slides the pill (below); a track that sizes to its
-   labels changes its pill at once. */
+/* A track of buttons; the chosen one is a raised paper pill that slides to the next choice.
+   .fill stretches the track, gives every segment the same width and moves the pill in CSS
+   (below); a track that sizes to its labels has its pill placed by Segmented (Sheet.tsx). */
 .segmented {
+  position: relative;
   display: inline-flex;
   flex: none;
   max-width: 100%;
@@ -375,6 +396,8 @@ select.input:disabled {
   line-height: var(--lh-body);
   white-space: nowrap;
   cursor: default;
+  position: relative;
+  transition: color var(--t-key) var(--ease-out);
 }
 
 .segmented.fill > button {
@@ -400,6 +423,18 @@ select.input:disabled {
   pointer-events: none;
 }
 
+.segmented > .glider {
+  border-radius: var(--r-xs);
+  background: var(--pill);
+  box-shadow: var(--elev-1);
+}
+
+/* Once the sliding pill is placed, the chosen button has none of its own. */
+.segmented:has(> .glider[data-placed]) > button:is([data-on], [aria-checked='true'], [aria-selected='true'], [aria-pressed='true']) {
+  background: transparent;
+  box-shadow: none;
+}
+
 /* An equal-width track slides its pill: one pill drawn on the track, moved by the chosen
    segment's place (counted with :has(), so the markup stays as it is). Under Reduce Motion
    transform is not in the list that may transition, so the pill changes place at once. */
@@ -420,12 +455,8 @@ select.input:disabled {
   background: var(--pill);
   box-shadow: var(--elev-1);
   transform: translateX(calc(var(--seg-i) * 100%));
-  transition: transform var(--t-pop) var(--ease-in-out);
+  transition: transform var(--spring-firm-dur) var(--spring-firm);
   pointer-events: none;
-}
-
-.segmented.fill > button {
-  position: relative;
 }
 
 .segmented.fill > button:is([data-on], [aria-checked='true'], [aria-selected='true'], [aria-pressed='true']) {
@@ -469,7 +500,7 @@ select.input:disabled {
   border-radius: var(--h-sm);
   background-color: var(--line-strong);
   cursor: default;
-  transition: background-color var(--t-fast) var(--ease-out);
+  transition: background-color var(--t-key) var(--ease-out);
 }
 
 /* 22px tall to look at, 24px to hit. */
@@ -488,7 +519,9 @@ select.input:disabled {
   border-radius: 50%;
   background: var(--_knob);
   box-shadow: var(--elev-1);
-  transition: transform var(--t-fast) var(--ease-out), scale var(--t-fast) var(--ease-out);
+  /* It travels with a small overshoot and, held, stretches toward where it would go, like
+     the system's. The width is the one layout property that moves: an 18px dot of its own. */
+  transition: transform var(--spring-springy-dur) var(--spring-springy), width var(--t-fast) var(--ease-out);
 }
 
 .toggle:is([data-on], [aria-checked='true']) {
@@ -504,7 +537,11 @@ select.input:disabled {
 }
 
 .toggle:active .toggle-knob {
-  scale: 0.92;
+  width: 22px;
+}
+
+.toggle:is([data-on], [aria-checked='true']):active .toggle-knob {
+  transform: translateX(10px);
 }
 
 .toggle:disabled {
@@ -553,6 +590,13 @@ select.input:disabled {
   border-radius: 50%;
   background: var(--_knob);
   box-shadow: var(--elev-1);
+  transition: transform var(--t-fast) var(--ease-out);
+}
+
+/* Held, the knob grows a little. The fill follows it directly, with no lag. */
+.slider:active::-webkit-slider-thumb,
+.range:active::-webkit-slider-thumb {
+  transform: scale(1.2);
 }
 
 /* The ring goes around the knob, where the eye already is. */
@@ -588,6 +632,7 @@ select.input:disabled {
   background: var(--fill-field);
   box-shadow: inset 0 0 0 1px var(--line-strong);
   cursor: default;
+  transition: background-color var(--t-key) var(--ease-out);
 }
 
 /* 16px to look at, 24px to hit. */
@@ -612,8 +657,9 @@ select.input:disabled {
   background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
 }
 
-/* The tick: two sides of a small box, turned. */
-.checkbox:checked::after {
+/* The tick: two sides of a small box, turned. Ticking draws it: the clip opens from the start
+   of the short stroke to the end of the long one. */
+.checkbox::after {
   content: '';
   width: 4px;
   height: 8px;
@@ -621,27 +667,44 @@ select.input:disabled {
   border: solid var(--accent-ink);
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
+  clip-path: inset(70% 100% 0 0);
+}
+
+.checkbox:checked::after {
+  clip-path: inset(0);
+  transition: clip-path calc(160ms * var(--speed, 1)) var(--ease-out);
 }
 
 .checkbox:indeterminate::after {
-  content: '';
   width: 8px;
   height: 1.5px;
+  margin: 0;
+  border: 0;
   background: var(--accent-ink);
+  transform: none;
+  clip-path: none;
 }
 
 .checkbox[type='radio'] {
   border-radius: var(--r-full);
 }
 
-.checkbox[type='radio']:checked::after {
+.checkbox[type='radio']::after {
   width: 6px;
   height: 6px;
   margin: 0;
   border: 0;
   border-radius: var(--r-full);
   background: var(--accent-ink);
+  opacity: 0;
+  transform: scale(0.4);
+  clip-path: none;
+}
+
+.checkbox[type='radio']:checked::after {
+  opacity: 1;
   transform: none;
+  transition: opacity var(--t-fast) var(--ease-out), transform var(--spring-springyFast-dur) var(--spring-springyFast);
 }
 
 .checkbox:disabled {
@@ -733,7 +796,7 @@ select.input:disabled {
   background: transparent;
   color: var(--ink-3);
   cursor: default;
-  transition: transform var(--press-dur, var(--t-fast)) var(--press-ease, var(--ease-out));
+  transition: transform var(--spring-springyFast-dur) var(--spring-springyFast), background-color var(--t-key) var(--ease-out), color var(--t-key) var(--ease-out);
 }
 
 .chip > button::after {
@@ -745,6 +808,12 @@ select.input:disabled {
 .chip > button:hover {
   background: var(--fill-press);
   color: var(--ink);
+  transition-duration: var(--spring-springyFast-dur), var(--t-hover), var(--t-hover);
+}
+
+.chip > button:active {
+  transform: scale(0.92);
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 /* A count beside a label. The digits never shift as the number changes. */
@@ -802,14 +871,18 @@ select.input:disabled {
   min-height: 36px;
   padding-right: 6px;
   border-radius: var(--r-md);
+  transition: background-color var(--t-key) var(--ease-out), transform var(--spring-rowPress-dur) var(--spring-rowPress);
 }
 
 .list-row:hover {
   background: var(--fill-hover);
+  transition-duration: var(--t-hover), var(--spring-rowPress-dur);
 }
 
 .list-row:has(> .list-row-main:active) {
   background: var(--fill-press);
+  transform: scale(0.99);
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 .list-row[data-on] {
@@ -897,6 +970,7 @@ select.input:disabled {
 
 .list-row-actions {
   opacity: 0;
+  transition: opacity var(--t-key) var(--ease-out);
 }
 
 /* Hidden actions take no room: on hover they sit where the time was, and the time steps aside. */
@@ -1200,10 +1274,120 @@ select.input:disabled {
   margin: 8px 0 0;
 }
 
+/* What it opens is unrolled from under the summary, and rolled up again quicker. */
+.disclosure::details-content {
+  opacity: 0;
+  clip-path: inset(0 -8px 100%);
+  transition: opacity var(--t-exit) var(--ease-out), clip-path var(--t-exit) var(--ease-out), content-visibility var(--t-exit) allow-discrete;
+}
+
+.disclosure[open]::details-content {
+  opacity: 1;
+  clip-path: inset(-8px);
+  transition-duration: var(--t-settle);
+}
+
 /* Anything switched off by a setting above it. */
 [data-off] {
   opacity: 0.45;
   pointer-events: none;
+}
+
+/* ==== Things that arrive ====================================================== */
+
+/* A tab's content comes in from the side its tab is on (useTabTravel in Sheet.tsx). */
+.settings-body[data-dir='1'],
+.lib-pane[data-dir='1'],
+.te-tab[data-dir='1'] {
+  animation: tab-next var(--t-key) var(--ease-out) backwards;
+}
+
+.settings-body[data-dir='-1'],
+.lib-pane[data-dir='-1'],
+.te-tab[data-dir='-1'] {
+  animation: tab-prev var(--t-key) var(--ease-out) backwards;
+}
+
+@keyframes tab-next {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+}
+
+@keyframes tab-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+
+/* A line that reports something drops in under what it is about. */
+.field-error,
+.warn,
+.notice,
+.import-error,
+.ext-problem,
+.cz-kinds,
+.sheet-body > .list-group,
+.adb-group[data-opened] > .adb-list {
+  animation: note-in var(--t-settle) var(--ease-out) backwards;
+}
+
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* A list emptied under you, or a search that finds nothing: the sentence rises in. */
+.lib-body .empty,
+.sheet-body .empty {
+  animation: rise-in var(--t-key) var(--ease-out) backwards;
+}
+
+/* A count or a status that changes is drawn afresh and fades in. */
+.lib-body .badge,
+.set-badge,
+.lib-stat > dd,
+.lib-foot .inline-form,
+.ext-grid,
+.cz-row[data-sub] {
+  animation: fade-in var(--t-key) var(--ease-out);
+}
+
+/* What a list removes and closes up over is drawn inside these (useListMotion.ts). */
+.sheet-body,
+.lib-body,
+.set-card,
+.cz-card {
+  position: relative;
+}
+
+/* The check of a finished download; drawn once if it finished while you watched. */
+.dl-check {
+  margin-right: 4px;
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dl-check[data-draw] > path {
+  stroke-dasharray: 1;
+  animation: draw-check var(--t-settle) var(--ease-out) var(--t-fast) backwards;
+}
+
+@keyframes draw-check {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
 }
 
 /* ==== Sheets ================================================================== */
@@ -1243,14 +1427,15 @@ select.input:disabled {
   background: var(--surface-3);
   box-shadow: var(--elev-3);
   transform-origin: center;
-  transition: opacity var(--t-settle) var(--ease-settle), transform var(--t-settle) var(--ease-settle);
+  /* It lifts into place on a spring with no bounce. */
+  transition: opacity var(--spring-firm-dur) var(--ease-out), transform var(--spring-firm-dur) var(--spring-firm);
   user-select: text;
 }
 
 @starting-style {
   .sheet {
     opacity: 0;
-    transform: translateY(4px) scale(0.98);
+    transform: translateY(10px) scale(0.96);
   }
 }
 
@@ -1416,6 +1601,21 @@ select.input:disabled {
   width: min(var(--dock-w), 100%);
 }
 
+/* It slides in from the edge it is docked to (--dock-from: 1 the right, -1 the left). */
+.sheet-scrim[data-dock] {
+  overflow: clip;
+}
+
+.app[data-side='right'] .sheet-scrim[data-dock] {
+  --dock-from: -1;
+}
+
+@starting-style {
+  .sheet-scrim[data-dock] > .sheet {
+    transform: translateX(calc(var(--dock-from, 1) * (100% + var(--dock-inset))));
+  }
+}
+
 /* Leaving is quicker than arriving, and travels no further. */
 .sheet-scrim[data-leaving] {
   opacity: 0;
@@ -1425,15 +1625,19 @@ select.input:disabled {
 
 .sheet-scrim[data-leaving] .sheet {
   opacity: 0;
-  transform: translateY(4px) scale(0.98);
+  transform: translateY(6px) scale(0.97);
   transition-duration: var(--t-exit);
   transition-timing-function: var(--ease-out);
   pointer-events: none;
 }
 
-/* A docked sheet has no scrim to fade: only the sheet leaves. */
+/* A docked sheet has no scrim to fade: only the sheet leaves, back toward its edge. */
 .sheet-scrim[data-dock][data-leaving] {
   opacity: 1;
+}
+
+.sheet-scrim[data-dock][data-leaving] > .sheet {
+  transform: translateX(calc(var(--dock-from, 1) * 40%));
 }
 
 /* One sheet handing over to the next (Panels draws both): the new sheet's dim starts where the old
@@ -1800,11 +2004,28 @@ select.input:disabled {
   border-radius: var(--r-lg);
   background: var(--surface-1);
   box-shadow: var(--elev-1);
-  transition: box-shadow var(--t-pop) var(--ease-out);
+  position: relative;
+  transition: transform var(--spring-firm-dur) var(--spring-firm);
+}
+
+/* The deeper shadow under a card the pointer is on, faded in over the resting one. */
+.ext-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--elev-2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-key) var(--ease-out);
 }
 
 .ext-card:hover {
-  box-shadow: var(--elev-2);
+  transform: translateY(-2px);
+}
+
+.ext-card:hover::after {
+  opacity: 1;
 }
 
 .ext-card:not([data-enabled]) > .ext-card-desc {
@@ -2208,11 +2429,20 @@ select.input:disabled {
   border-radius: var(--r-lg);
   background: var(--surface-2);
   box-shadow: var(--elev-2);
-  transition: opacity var(--t-fast) var(--ease-out);
+  transform-origin: top center;
+  transition: opacity var(--t-fast) var(--ease-out), transform var(--spring-firmFast-dur) var(--spring-firmFast);
+}
+
+@starting-style {
+  .ext-menu {
+    opacity: 0;
+    transform: scale(0.94);
+  }
 }
 
 .ext-menu[data-leaving] {
   opacity: 0;
+  transform: scale(0.97);
   pointer-events: none;
 }
 
@@ -2700,10 +2930,17 @@ select.input:disabled {
   background: color-mix(in srgb, var(--ink) 3%, transparent);
   font-size: 18px;
   line-height: 1;
+  transition: transform var(--spring-springyFast-dur) var(--spring-springyFast), background-color var(--t-key) var(--ease-out);
 }
 
 .emoji:hover {
   background-color: var(--fill-hover);
+  transform: scale(1.12);
+}
+
+.emoji:active {
+  transform: scale(0.92);
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 /* Chosen: the selected fill and a hairline, never the accent (DESIGN.md, The Five Jobs Rule). */
@@ -2734,7 +2971,8 @@ select.input:disabled {
   border: 0;
   border-radius: var(--r-full);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2), 0 2px 6px rgb(0 0 0 / 0.25);
-  transition: transform var(--t-fast) var(--ease-out);
+  /* the chosen ring springs out around a 34px dot */
+  transition: transform var(--spring-springyFast-dur) var(--spring-springyFast), box-shadow var(--spring-springy-dur) var(--spring-springy);
 }
 
 /* A little light on each orb, so it reads as a thing to pick up. */
@@ -2747,7 +2985,12 @@ select.input:disabled {
 }
 
 .space-orb:hover {
-  transform: scale(1.06);
+  transform: scale(1.08);
+}
+
+.space-orb:active {
+  transform: scale(0.94);
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 .space-orb[data-on] {

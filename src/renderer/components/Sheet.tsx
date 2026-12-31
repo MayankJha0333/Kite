@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Archive, Download, History, Puzzle, Search, X } from 'lucide-react';
 import { setUi, useKite, type Panel } from '../store';
+import { reduceMotion } from '../flip';
+import { useGlider } from '../motion';
+import { useListMotion } from './useListMotion';
 import { motionScale } from '../theme';
 import { playSound } from '../sound';
 
@@ -180,6 +183,19 @@ const LIBRARY_TABS: { id: NonNullable<Panel>; label: string; icon: React.ReactNo
 ];
 
 /**
+ * Which way the last change of tab went along a row of tabs: 1 to a later one, -1 to an earlier
+ * one, 0 while the tab the surface opened on is still showing.
+ */
+export function useTabTravel(index: number): number {
+  const last = useRef({ index, dir: 0 });
+  if (last.current.index !== index) last.current = { index, dir: index > last.current.index ? 1 : -1 };
+  return last.current.dir;
+}
+
+/** For each LibraryPane: the side it comes in from (see useTabTravel). */
+const TravelContext = createContext(0);
+
+/**
  * The Library page, in the page area like Settings: the sidebar stays usable beside it, a row
  * of tabs moves between History, Downloads, Archive and Extensions without the page leaving,
  * and Esc or the close button returns to your page. Stage draws it; each of the four fills it
@@ -193,6 +209,9 @@ export function LibraryPage({ panel, leaving, children }: { panel: NonNullable<P
     if (isLibrary(useKite.getState().ui.panel)) closePanel();
   }, []);
   useEscToClose(close);
+  const dir = useTabTravel(LIBRARY_TABS.findIndex((t) => t.id === panel));
+  const fontScale = useKite((st) => st.s.settings.fontScale);
+  const glider = useGlider(strip, '[aria-selected="true"]', [panel, fontScale]);
   const name = LIBRARY_TABS.find((t) => t.id === panel)?.label ?? 'Library';
   const go = (id: NonNullable<Panel>) => setUi({ panel: id, panelArg: undefined });
   const onKey = (e: React.KeyboardEvent, i: number) => {
@@ -212,6 +231,7 @@ export function LibraryPage({ panel, leaving, children }: { panel: NonNullable<P
         <div className="lib">
           <header className="settings-bar lib-bar">
             <div className="settings-tabs" role="tablist" aria-label="Library" ref={strip}>
+              <div className="glider" ref={glider as React.RefObject<HTMLDivElement>} aria-hidden="true" />
               {LIBRARY_TABS.map((t, i) => (
                 <button key={t.id} role="tab" id={`library-tab-${t.id}`} aria-selected={panel === t.id} aria-controls="library-panel" tabIndex={panel === t.id ? 0 : -1} className="settings-tab" data-on={panel === t.id || undefined} data-testid={`library-${t.id}`} onClick={() => go(t.id)} onKeyDown={(e) => onKey(e, i)}>
                   <span className="settings-tab-icon" aria-hidden="true">{t.icon}</span>
@@ -220,7 +240,7 @@ export function LibraryPage({ panel, leaving, children }: { panel: NonNullable<P
               ))}
             </div>
           </header>
-          {children}
+          <TravelContext.Provider value={dir}>{children}</TravelContext.Provider>
         </div>
       </section>
     </SheetCloseContext.Provider>
@@ -232,10 +252,15 @@ export function LibraryPage({ panel, leaving, children }: { panel: NonNullable<P
  * the right of the title, tools that stay in view (search), the list in one centered column, and
  * a footer for the count and the one destructive action.
  */
-export function LibraryPane({ title, subtitle, actions, stats, tools, children, footer, testId }: { title: string; subtitle?: React.ReactNode; actions?: React.ReactNode; /** A few numbers under the title: what is in here, at a glance. */ stats?: { label: string; value: string }[]; tools?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; testId?: string }) {
+export function LibraryPane({ title, subtitle, actions, stats, tools, children, footer, testId, listKey }: { title: string; subtitle?: React.ReactNode; actions?: React.ReactNode; /** A few numbers under the title: what is in here, at a glance. */ stats?: { label: string; value: string }[]; tools?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; testId?: string; /** Changes when the list is another list (a search, a filter), so nothing in it moves. */ listKey?: string }) {
   const panel = useKite((st) => st.ui.panel ?? st.ui.leaving?.panel ?? null);
+  const dir = useContext(TravelContext);
+  const pane = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  useListMotion(body, listKey);
+  useRiseOnOpen(pane, dir === 0);
   return (
-    <div className="lib-pane" id="library-panel" role="tabpanel" aria-labelledby={panel ? `library-tab-${panel}` : undefined} data-testid={testId}>
+    <div className="lib-pane" ref={pane} data-dir={dir || undefined} id="library-panel" role="tabpanel" aria-labelledby={panel ? `library-tab-${panel}` : undefined} data-testid={testId}>
       <div className="lib-main">
         <div className="lib-col">
           <header className="lib-head">
@@ -250,13 +275,14 @@ export function LibraryPane({ title, subtitle, actions, stats, tools, children, 
               {stats.map((x) => (
                 <div key={x.label} className="lib-stat">
                   <dt>{x.label}</dt>
-                  <dd>{x.value}</dd>
+                  {/* Keyed by what it says, so a count that changes fades in. */}
+                  <dd key={x.value}>{x.value}</dd>
                 </div>
               ))}
             </dl>
           )}
           {tools && <div className="lib-tools">{tools}</div>}
-          <div className="lib-body">{children}</div>
+          <div className="lib-body" ref={body}>{children}</div>
         </div>
       </div>
       {footer && (
@@ -266,6 +292,27 @@ export function LibraryPane({ title, subtitle, actions, stats, tools, children, 
       )}
     </div>
   );
+}
+
+/** What rises in turn as a Library page opens, in the order it is read. */
+const RISES = '.lib-head, .lib-stat, .lib-tools, .list-head, .section-label, .list-row, .ext-card, .empty';
+
+/**
+ * The Library opening: its heading, numbers and rows rise in turn, once. A Web Animation on what
+ * is there at that moment, so nothing that arrives later (a search, a download) plays it again.
+ */
+function useRiseOnOpen(pane: React.RefObject<HTMLDivElement | null>, opening: boolean) {
+  const [play] = useState(opening);
+  useLayoutEffect(() => {
+    const root = pane.current;
+    if (!root || !play || reduceMotion()) return;
+    const k = motionScale(useKite.getState().s.settings);
+    const timing = (i: number): KeyframeAnimationOptions => ({ duration: 240 * k, delay: Math.min(i, 8) * 32 * k, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' });
+    const all = [...root.querySelectorAll<HTMLElement>(RISES)].map((el, i) => el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], timing(i)));
+    // The cards the rows lie on fade with them rather than standing empty.
+    for (const el of root.querySelectorAll<HTMLElement>('.list-group')) all.push(el.animate([{ opacity: 0 }, { opacity: 1 }], timing(2)));
+    return () => all.forEach((a) => a.cancel());
+  }, [pane, play]);
 }
 
 /** The sheet's own close, with its exit animation: for a button inside it that finishes the sheet. */
@@ -285,6 +332,8 @@ export function Sheet({ title, subtitle, children, onClose, testId, size, wide, 
   const ref = useRef<HTMLElement>(null);
   useSheetFocus(ref, !dock);
   const titleId = useId();
+  const body = useRef<HTMLDivElement>(null);
+  useListMotion(body);
   const width = size ?? (wide ? 'large' : 'medium');
   return (
     <SheetCloseContext.Provider value={close}>
@@ -300,7 +349,7 @@ export function Sheet({ title, subtitle, children, onClose, testId, size, wide, 
               <X size={16} />
             </button>
           </header>
-          <div className="sheet-body">{children}</div>
+          <div className="sheet-body" ref={body}>{children}</div>
           {footer && <footer className="sheet-foot">{footer}</footer>}
         </section>
       </div>
@@ -353,10 +402,42 @@ export function SearchField({ value, onChange, placeholder, label, testId, autoF
   );
 }
 
+/**
+ * The pill of a track that sizes to its labels (an equal-width track slides its own, in
+ * controls.css). Placed by offsets, which a sheet still scaling into place does not distort.
+ */
+function usePill(group: React.RefObject<HTMLDivElement | null>, value: string, count: number) {
+  const pill = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = group.current;
+    const el = pill.current;
+    if (!root || !el) return;
+    const place = () => {
+      const on = root.querySelector<HTMLElement>('button[data-on]');
+      if (!on?.offsetWidth) return void delete el.dataset.placed;
+      el.style.width = `${on.offsetWidth}px`;
+      el.style.height = `${on.offsetHeight}px`;
+      el.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+      // The first time, take the place at once; later moves slide.
+      if (el.dataset.placed === undefined) {
+        void el.offsetWidth;
+        el.dataset.placed = '';
+      }
+    };
+    place();
+    // The labels change size with the text size.
+    const watch = new ResizeObserver(place);
+    root.querySelectorAll('button').forEach((b) => watch.observe(b));
+    return () => watch.disconnect();
+  }, [group, value, count]);
+  return pill;
+}
+
 /** One choice out of a few. A single tab stop; the arrow keys move the choice, as in a native radio group. */
 export function Segmented<T extends string>({ value, options, onChange, testId, label, fill }: { value: T; options: { value: T; label: React.ReactNode }[]; onChange: (v: T) => void; testId?: string; label?: string; /** Take the full width, every segment the same size. */ fill?: boolean }) {
   const group = useRef<HTMLDivElement>(null);
   const chosen = options.findIndex((o) => o.value === value);
+  const pill = usePill(group, value, options.length);
   const step = (e: React.KeyboardEvent, i: number) => {
     const by = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
     if (!by) return;
@@ -367,6 +448,7 @@ export function Segmented<T extends string>({ value, options, onChange, testId, 
   };
   return (
     <div ref={group} className={fill ? 'segmented fill' : 'segmented'} role="radiogroup" aria-label={label} data-testid={testId}>
+      {!fill && <div className="glider" ref={pill} aria-hidden="true" />}
       {options.map((o, i) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} tabIndex={i === Math.max(chosen, 0) ? 0 : -1} data-on={value === o.value || undefined} data-testid={testId ? `${testId}-${o.value}` : undefined} onKeyDown={(e) => step(e, i)} onClick={(e) => { e.preventDefault(); onChange(o.value); }}>
           {o.label}
@@ -392,6 +474,8 @@ export function Slider({ value, min = 0, max = 100, step, onChange, label, testI
 
 /** A titled card of settings rows. */
 export function Group({ title, desc, children, testId, icon, badge, tone }: { title?: React.ReactNode; desc?: React.ReactNode; children: React.ReactNode; testId?: string; icon?: React.ReactNode; badge?: React.ReactNode; tone?: 'danger' }) {
+  const card = useRef<HTMLDivElement>(null);
+  useListMotion(card);
   return (
     <section className="set-group" data-testid={testId} data-tone={tone}>
       {(title || desc) && (
@@ -410,7 +494,7 @@ export function Group({ title, desc, children, testId, icon, badge, tone }: { ti
           {desc && <p className="set-group-desc">{desc}</p>}
         </header>
       )}
-      <div className="set-card">{children}</div>
+      <div className="set-card" ref={card}>{children}</div>
     </section>
   );
 }
@@ -418,7 +502,8 @@ export function Group({ title, desc, children, testId, icon, badge, tone }: { ti
 /** A small label beside a group's title: what is true right now. `on` adds a dot (green when true). */
 export function Badge({ children, on, tone }: { children: React.ReactNode; on?: boolean; tone?: 'accent' }) {
   return (
-    <span className="set-badge" data-on={on === undefined ? undefined : on} data-tone={tone}>
+    // Keyed by what it says, so a badge that changes fades in.
+    <span key={typeof children === 'string' ? children : undefined} className="set-badge" data-on={on === undefined ? undefined : on} data-tone={tone}>
       {children}
     </span>
   );

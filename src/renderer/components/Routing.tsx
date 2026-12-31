@@ -87,7 +87,7 @@ export function RoutingPanel() {
         />
       </Field>
 
-      <section className="list-group routes" data-testid="route-list">
+      <section className="list-group routes" data-move="routes" data-testid="route-list">
         <header className="list-head">
           <h3 className="section-label">Rules</h3>
           <span className="muted">Checked top to bottom. The first match wins.</span>
@@ -98,7 +98,7 @@ export function RoutingPanel() {
           </div>
         )}
         {routes.map((r, i) => (
-          <div key={r.id}>
+          <div key={r.id} data-move={r.id}>
           <div className="route-row" data-testid="route-row" data-enabled={r.enabled || undefined}>
             <select className="select" aria-label="How to match" value={r.matchType} data-testid="route-match" onChange={(e) => act((d) => updateRoute(d, r.id, { matchType: e.target.value as RouteMatchType }))}>
               {Object.entries(MATCH_LABELS).map(([k, v]) => (

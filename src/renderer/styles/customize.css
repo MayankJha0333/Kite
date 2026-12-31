@@ -31,6 +31,7 @@
 }
 
 .cz-nav-track {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 2px;
@@ -41,6 +42,7 @@
 }
 
 .cz-nav-btn {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -58,21 +60,28 @@
   font-weight: var(--fw-medium);
   line-height: var(--lh-micro);
   cursor: default;
-  transition: color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out);
+  transition: color var(--t-key) var(--ease-out), background-color var(--t-key) var(--ease-out), transform var(--spring-springyFast-dur) var(--spring-springyFast);
 }
 
 .cz-nav-btn:hover {
   color: var(--ink);
-  transition-duration: var(--t-instant);
+  transition-duration: var(--t-hover);
 }
 
 .cz-nav-btn:active {
   background: var(--fill-hover);
+  transform: scale(0.97);
+  transition: transform var(--t-fast) var(--ease-out);
+}
+
+/* One raised pill slides to the section in view (useGlider). */
+.cz-nav-track > .glider {
+  border-radius: 9px;
+  background: var(--pill);
+  box-shadow: var(--elev-1);
 }
 
 .cz-nav-btn[aria-current] {
-  background: var(--pill);
-  box-shadow: var(--elev-1);
   color: var(--ink);
 }
 

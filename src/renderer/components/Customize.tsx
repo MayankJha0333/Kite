@@ -17,6 +17,8 @@ import { act, setUi, toast, useKite } from '../store';
 import { addFavoriteCmd, undoable } from '../commands';
 import { Segmented, Sheet, Toggle } from './Sheet';
 import { ThemeControls } from './ThemeEditor';
+import { useListMotion } from './useListMotion';
+import { useGlider } from '../motion';
 import { WIDGET_ICON } from './home/widgets';
 
 /** A section of the panel: its name, a quiet chip saying how far it reaches, then its rows. */
@@ -58,8 +60,8 @@ function Switch({ label, checked, onChange, testId }: { label: string; checked: 
 const ALL_SPACES = 'All Spaces';
 
 /** Rows that belong together, on one card. `pad` is for content that lays itself out (the Look, the layouts). */
-function Card({ pad, children }: { pad?: boolean; children: React.ReactNode }) {
-  return <div className="cz-card" data-pad={pad || undefined}>{children}</div>;
+function Card({ pad, root, children }: { pad?: boolean; /** The card as a list's container (useListMotion). */ root?: React.Ref<HTMLDivElement>; children: React.ReactNode }) {
+  return <div ref={root} className="cz-card" data-pad={pad || undefined}>{children}</div>;
 }
 
 const SECTIONS: { id: string; name: string; icon: LucideIcon }[] = [
@@ -73,6 +75,9 @@ const SECTIONS: { id: string; name: string; icon: LucideIcon }[] = [
 function CzNav() {
   const ref = useRef<HTMLElement>(null);
   const [at, setAt] = useState(SECTIONS[0].id);
+  const track = useRef<HTMLDivElement>(null);
+  const fontScale = useKite((st) => st.s.settings.fontScale);
+  const glider = useGlider(track, '[aria-current="true"]', [at, fontScale]);
   const body = () => ref.current?.closest<HTMLElement>('.sheet-body') ?? null;
   const section = (id: string) => body()?.querySelector<HTMLElement>(`[data-testid="${id}"]`) ?? null;
   useEffect(() => {
@@ -98,7 +103,8 @@ function CzNav() {
   };
   return (
     <nav className="cz-nav" ref={ref} aria-label="Sections" data-testid="cz-nav">
-      <div className="cz-nav-track">
+      <div className="cz-nav-track" ref={track}>
+        <div className="glider" ref={glider as React.RefObject<HTMLDivElement>} aria-hidden="true" />
         {SECTIONS.map(({ id, name, icon: Icon }) => (
           <button key={id} type="button" className="cz-nav-btn" aria-current={at === id ? 'true' : undefined} data-testid={`cz-nav-${id}`} onClick={() => go(id)}>
             <Icon size={16} aria-hidden="true" />
@@ -255,12 +261,14 @@ function HomePage() {
 function Widgets() {
   const widgets = useKite((st) => st.s.home.widgets);
   const [adding, setAdding] = useState(false);
+  const card = useRef<HTMLDivElement>(null);
+  useListMotion(card);
   const add = (kind: WidgetKind) => {
     if (act((d) => addWidget(d.home, kind))) setAdding(false);
     else toast('That’s plenty of widgets for one page. Remove one to add another.');
   };
   return (
-    <Card pad>
+    <Card pad root={card}>
       {widgets.length === 0 && <p className="cz-empty" data-testid="cz-widgets-empty">No widgets on the home page yet.</p>}
       {widgets.length > 0 && (
         <ul className="cz-items" data-testid="cz-widgets">
@@ -268,7 +276,7 @@ function Widgets() {
             const def = WIDGET_KINDS.find((k) => k.id === w.kind)!;
             const Icon = WIDGET_ICON[w.kind];
             return (
-              <li key={w.id} className="cz-item" data-kind={w.kind} data-testid="cz-widget">
+              <li key={w.id} data-move={w.id} className="cz-item" data-kind={w.kind} data-testid="cz-widget">
                 <Icon size={16} aria-hidden="true" />
                 <span className="cz-item-name">{def.name}</span>
                 <button type="button" className="btn small ghost" aria-label={`Remove ${def.name}`} data-testid="cz-widget-remove" onClick={() => undoable(`Removed ${def.name}`, (d) => void removeWidget(d.home, w.id))}>

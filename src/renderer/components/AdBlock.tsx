@@ -185,7 +185,7 @@ function Filters({ sh, status, off }: { sh: Shields; status: ShieldsStatus | nul
         const onCount = lists.filter((l) => sh.lists.includes(l.id) || (sh.autoLanguage && auto.has(l.id))).length;
         const isOpen = !!q || open.has(g.id);
         return (
-          <fieldset className="adb-group" key={g.id} data-off={off || undefined} disabled={off || undefined} data-testid={`shields-group-${g.id}`}>
+          <fieldset className="adb-group" key={g.id} data-opened={(!q && open.has(g.id)) || undefined} data-off={off || undefined} disabled={off || undefined} data-testid={`shields-group-${g.id}`}>
             <button className="set-row adb-group-head" aria-expanded={isOpen} onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(g.id)) n.delete(g.id); else n.add(g.id); return n; })}>
               <span className="set-row-text">
                 <span className="set-row-title">{g.name}</span>
@@ -243,7 +243,7 @@ function Exceptions({ sh, off }: { sh: Shields; off: boolean }) {
         {problem && <p className="field-error" id="allow-problem" role="alert" data-testid="allow-problem">{problem}</p>}
         <span className="chip-list" data-testid="shields-allow-list">
           {list.map((a) => (
-            <span className="chip" key={a}>{a} <button aria-label={`Remove ${a}`} onClick={(e) => { e.preventDefault(); setSh({ [key]: list.filter((x) => x !== a) } as Partial<Shields>); }}>×</button></span>
+            <span className="chip" key={a} data-move={a}>{a} <button aria-label={`Remove ${a}`} onClick={(e) => { e.preventDefault(); setSh({ [key]: list.filter((x) => x !== a) } as Partial<Shields>); }}>×</button></span>
           ))}
           {list.length === 0 && <span className="muted">{sh.invert ? 'No sites yet: nothing is blocked anywhere.' : 'None yet.'}</span>}
         </span>
@@ -317,7 +317,7 @@ function CustomLists({ sh, status, off }: { sh: Shields; status: ShieldsStatus |
         {problem && <p className="field-error" id="custom-list-problem" role="alert" data-testid="custom-list-problem">{problem}</p>}
       </fieldset>
       {sh.custom.map((c) => (
-        <fieldset className="set-row" data-sub data-off={off || undefined} disabled={off || undefined} key={c.id} data-testid="shields-custom-row">
+        <fieldset className="set-row" data-sub data-off={off || undefined} disabled={off || undefined} key={c.id} data-move={c.id} data-testid="shields-custom-row">
           <span className="set-row-text">
             <span className="set-row-title">{status?.lists?.[c.id]?.title ?? c.name}</span>
             <span className="set-row-desc adb-url">{c.url}</span>

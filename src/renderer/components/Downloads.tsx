@@ -58,6 +58,9 @@ function fileMenu(d: DownloadEntry): ContextMenuItem[] {
   return items;
 }
 
+/** Downloads seen coming in, so the check of one that finishes while you watch is drawn once. */
+const seenLive = new Set<string>();
+
 /**
  * How a download is drawn. In a list it is a row. On the Downloads page the one furthest along
  * the list that is still coming in is the hero (a dial with its share done), the others still
@@ -72,6 +75,7 @@ export function Row({ d, look = 'row', span }: { d: DownloadEntry; look?: Downlo
   const Icon = ICON[d.kind] ?? FileDown;
   const p = progressOf(d);
   const live = d.state === 'progressing' || d.state === 'paused';
+  if (live) seenLive.add(d.id);
   // Cancelling deletes what was saved so far, so it is asked once in the row itself.
   const [asking, setAsking] = useState(false);
   useEffect(() => {
@@ -85,7 +89,7 @@ export function Row({ d, look = 'row', span }: { d: DownloadEntry; look?: Downlo
   const ext = dot > 0 ? d.name.slice(dot) : '';
   if (asking && live) {
     return (
-      <div className="list-row dl-row dl-confirm" data-state={d.state} data-look={look} style={look === 'hero' && span ? { gridRow: `span ${span}` } : undefined} data-testid={`download-${d.id}`} role="alertdialog" aria-label={`Cancel ${d.name}?`}>
+      <div className="list-row dl-row dl-confirm" data-move={d.id} data-state={d.state} data-look={look} style={look === 'hero' && span ? { gridRow: `span ${span}` } : undefined} data-testid={`download-${d.id}`} role="alertdialog" aria-label={`Cancel ${d.name}?`}>
         <div className="list-row-main">
           <AlertTriangle size={16} />
           <span className="list-row-text">
@@ -102,7 +106,7 @@ export function Row({ d, look = 'row', span }: { d: DownloadEntry; look?: Downlo
     );
   }
   return (
-    <div className="list-row dl-row" data-state={d.state} data-look={look} style={look === 'hero' && span ? { gridRow: `span ${span}` } : undefined} data-missing={d.missing || undefined} data-testid={`download-${d.id}`} onContextMenu={(e) => menu.length > 0 && openMenu(e, menu)}>
+    <div className="list-row dl-row" data-move={d.id} data-state={d.state} data-look={look} style={look === 'hero' && span ? { gridRow: `span ${span}` } : undefined} data-missing={d.missing || undefined} data-testid={`download-${d.id}`} onContextMenu={(e) => menu.length > 0 && openMenu(e, menu)}>
       {look === 'hero' && (
         // The dial: the share that has arrived, or just a turning arc when the size is unknown.
         <span className="dl-dial" data-busy={p === null || undefined} aria-hidden="true">
@@ -124,6 +128,11 @@ export function Row({ d, look = 'row', span }: { d: DownloadEntry; look?: Downlo
           <button className="list-row-title dl-name" title={d.state === 'completed' && !d.missing ? `Open ${d.path || d.name}` : d.path || d.url} disabled={d.state !== 'completed' || d.missing} onClick={() => void run('open', d.id)}><span className="dl-stem">{stem}</span><span className="dl-ext">{ext}</span></button>
           <span className="list-row-meta dl-status" data-testid="download-status" title={d.state === 'failed' ? d.rawError ?? d.error : undefined}>
             {d.state === 'failed' && <AlertTriangle size={12} aria-hidden="true" />}
+            {d.state === 'completed' && !d.missing && (
+              <svg className="dl-check" data-draw={seenLive.has(d.id) || undefined} viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" onAnimationEnd={() => seenLive.delete(d.id)}>
+                <path d="M2.5 6.5 5 9l4.5-5.5" pathLength={1} />
+              </svg>
+            )}
             {d.accelerated && <span className="dl-fast" title="Downloaded over several connections at once"><Zap size={12} aria-hidden="true" /> Fast ·</span>} {statusText(d)}
           </span>
         </span>
@@ -267,7 +276,7 @@ export function DownloadsPanel() {
     { label: 'Saved', value: formatBytes(list.reduce((n, d) => n + (d.state === 'completed' ? d.received : 0), 0)) },
   ];
   return (
-    <LibraryPane title="Downloads" subtitle="Saved to your Downloads folder." testId="downloads" stats={list.length > 0 ? stats : undefined} tools={<AddLink />}>
+    <LibraryPane listKey={filter} title="Downloads" subtitle="Saved to your Downloads folder." testId="downloads" stats={list.length > 0 ? stats : undefined} tools={<AddLink />}>
       <section className="list-group">
         {list.length > 0 && (hasPage || done) && (
           <header className="list-head">
@@ -287,7 +296,7 @@ export function DownloadsPanel() {
             fill
             value={filter}
             onChange={setFilter}
-            options={DOWNLOAD_FILTERS.map((f) => ({ value: f.id, label: <>{f.name}<span className="badge">{counts[f.id]}</span></> }))}
+            options={DOWNLOAD_FILTERS.map((f) => ({ value: f.id, label: <>{f.name}<span className="badge" key={counts[f.id]}>{counts[f.id]}</span></> }))}
           />
         )}
         {list.length > 0 && shown.length === 0 && <p className="empty" data-testid="downloads-filter-empty"><span>No downloads here. <button className="link" onClick={() => setFilter('all')}>Show all</button></span></p>}

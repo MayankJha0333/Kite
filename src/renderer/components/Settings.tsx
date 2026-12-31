@@ -13,7 +13,8 @@ import { activeSpace } from '@shared/tree';
 import { displayUrl } from '@shared/url';
 import { act, getS, setUi, toast, useKite } from '../store';
 import { bridge, isMac } from '../platform';
-import { Page, Segmented, Group, Row, SwitchRow, SearchField, Slider, Badge } from './Sheet';
+import { Page, Segmented, Group, Row, SwitchRow, SearchField, Slider, Badge, useTabTravel } from './Sheet';
+import { stagger, useGlider } from '../motion';
 import { KiteLogo } from './KiteLogo';
 import { ThemeControls } from './ThemeEditor';
 import { sleepOtherTabs, switchSpaceCmd, undoable } from '../commands';
@@ -34,8 +35,8 @@ const SECTIONS: SectionDef[] = [
   { id: 'claude', label: 'Claude', words: 'claude anthropic ai agent assistant code mcp space tools connect' },
   { id: 'search', label: 'Search', words: 'search engine google duckduckgo kagi bing brave custom address bar' },
   { id: 'links', label: 'Links from other apps', words: 'link routing default browser links other apps mail slack rules little window' },
-  { id: 'tabs', label: 'Tabs, Peek and video', words: 'archive tabs little window memory sleep awake tidy titles pinned peek shift click video picture floating pop out download button save' },
-  { id: 'motion', label: 'Motion and sound', words: 'reduce motion animation feel calm snappy bouncy speed sound sounds volume audio accessibility' },
+  { id: 'tabs', label: 'Tabs, Peek and video', words: 'archive tabs little window memory sleep awake tidy titles pinned tab previews hover rest pointer peek shift click video picture floating pop out download button save' },
+  { id: 'motion', label: 'Motion and sound', words: 'reduce motion animation living background drift pointer home feel calm snappy bouncy speed sound sounds volume audio accessibility' },
   { id: 'updates', label: 'Updates', words: 'update updates version check new release download github' },
   { id: 'spaces', label: 'Look of this Space', words: 'space theme color colour swatch hue mode dark light auto appearance grain intensity background picture gradient pattern look preset name icon' },
   { id: 'layout', label: 'Layout', words: 'style studio halo look glow sidebar side left right width spacing density compact regular roomy gap page margin edge floating airy corner corners radius square soft round favorites columns address bar url close buttons hover text size font scale reset' },
@@ -163,6 +164,14 @@ export function SettingsPanel() {
     .filter((b) => ('full' in b ? b.full.length : b.left.length + b.right.length));
   const body = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
+  const fontScale = useKite((x) => x.s.settings.fontScale);
+  const glider = useGlider(strip, '[aria-selected="true"]', [tab, tabs.length, fontScale]);
+  // A change of tab brings the new one in from its side. The cards rise in turn only as Settings
+  // opens: once a tab has changed or a search has been typed, content is simply there.
+  const dir = useTabTravel(TABS.indexOf(def));
+  const searched = useRef(false);
+  if (q) searched.current = true;
+  const opening = dir === 0 && !searched.current && !jumpTo;
   // How far down each tab was left, for as long as Settings stays open.
   const places = useRef<Partial<Record<Tab, number>>>({});
   // Searching jumps to the first tab that matches.
@@ -216,6 +225,7 @@ export function SettingsPanel() {
             Settings
           </span>
           <div className="settings-tabs" role="tablist" aria-label="Settings" ref={strip}>
+            <div className="glider" ref={glider as React.RefObject<HTMLDivElement>} aria-hidden="true" />
             {tabs.map((t, i) => (
               <button key={t.id} role="tab" id={`settings-tab-${t.id}`} aria-selected={tab === t.id} aria-controls="settings-panel" tabIndex={tab === t.id ? 0 : -1} className="settings-tab" data-on={tab === t.id || undefined} data-testid={`settings-${t.id}`} onClick={() => setTab(t.id)} onKeyDown={(e) => onTabKey(e, i)}>
                 <span className="settings-tab-icon" aria-hidden="true">{t.icon}</span>
@@ -234,7 +244,7 @@ export function SettingsPanel() {
               <button className="btn" onClick={() => setQuery('')}>Clear search</button>
             </div>
           ) : (
-            <div className="settings-body" key={tab} id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${tab}`}>
+            <div className="settings-body" key={tab} data-dir={dir || undefined} data-rise={opening || undefined} id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${tab}`}>
               <header className="settings-head">
                 <div className="settings-head-text">
                   <h1 className="settings-page-title">{def.label}</h1>
@@ -258,12 +268,13 @@ export function SettingsPanel() {
  */
 function Board({ blocks, query, even }: { blocks: BoardBlock[]; query: string; even?: boolean }) {
   const named = new Set<Section>();
+  let order = 0;
   const card = (c: Card) => {
     const [id, part] = split(c);
     const first = !named.has(id);
     named.add(id);
     return (
-      <section className="settings-section" key={c} data-section={first ? id : undefined} data-card={c} aria-label={first ? sectionDef(id).label : undefined}>
+      <section className="settings-section" key={c} style={stagger(++order)} data-section={first ? id : undefined} data-card={c} aria-label={first ? sectionDef(id).label : undefined}>
         {RENDER[id](query, part)}
       </section>
     );
@@ -460,6 +471,7 @@ function TabsSection({ part }: { part?: string }) {
             {ARCHIVE_CHOICES.map((c) => <option key={c.label} value={archiveValue(c.ms)}>{c.label}</option>)}
           </select>
         </Row>
+        <SwitchRow title="Tab previews" desc="Rest the pointer on a tab to see its page." checked={st.tabPreviews} onChange={(v) => set({ tabPreviews: v })} testId="set-tab-previews" />
         <SwitchRow title="Tidy titles when pinning" desc="“Inbox – Gmail” becomes “Inbox”." checked={st.tidyTitles} onChange={(v) => set({ tidyTitles: v })} testId="set-tidy" />
         <SliderRow k="awakeTabs" label="Tabs kept awake" desc="Older tabs sleep: their page unloads and comes back when you open them. Tabs that are playing never sleep." shown={(v) => `${v} tabs`} testId="set-awake" />
         <Row title="Free up memory now" desc="Puts every tab to sleep except the one you are on.">
@@ -484,6 +496,7 @@ function MotionSound() {
   return (
     <Group title="Motion and sound" icon={<AudioWaveform size={14} />} badge={<Badge>{st.reduceMotion ? 'Reduced motion' : FEELS.find((f) => f.id === feelOf(st.motionFeel))?.name}{st.sounds ? ' · sounds on' : ''}</Badge>}>
       <SwitchRow title="Reduce motion" desc="Things fade instead of sliding. Kite also follows your Mac’s Reduce Motion setting." checked={st.reduceMotion} onChange={(v) => set({ reduceMotion: v })} testId="set-motion" />
+      <SwitchRow title="Living background" desc="The home page’s background drifts slowly and follows the pointer." checked={st.ambientMotion && !st.reduceMotion} onChange={(v) => set({ ambientMotion: v })} testId="set-ambient" off={st.reduceMotion} />
       <Row title="Feel" desc="How sheets, panels and the sidebar move." off={st.reduceMotion}>
         <Segmented testId="set-feel" label="Feel" value={feelOf(st.motionFeel)} onChange={(v) => set({ motionFeel: v })} options={FEELS.map((f) => ({ value: f.id, label: f.name }))} />
       </Row>
@@ -651,7 +664,7 @@ function Permissions() {
       <div className="perm-list" data-testid="perm-list">
         {perms.length === 0 && <p className="muted set-empty">Nothing remembered yet.</p>}
         {perms.map((p) => (
-          <div className="perm-row" key={`${p.site}|${p.permission}`} data-allowed={p.allowed || undefined}>
+          <div className="perm-row" key={`${p.site}|${p.permission}`} data-move={`${p.site}|${p.permission}`} data-allowed={p.allowed || undefined}>
             <b title={p.site}>{displayUrl(p.site)}</b>
             <span title={`${p.allowed ? 'may' : 'may not'} ${p.label}`}>{p.allowed ? 'may' : 'may not'} {p.label}</span>
             <button className="icon-btn small" aria-label={`Forget the answer for ${p.site}`} title="Forget (the site will ask again)" onClick={() => bridge.forgetPermission(p.site, p.permission)}><Trash2 size={14} /></button>
@@ -896,7 +909,7 @@ function Backup() {
           </label>
         </Row>
         {pending && (
-          <div className="set-row" data-testid="backup-confirm">
+          <div className="set-row" data-move="backup-confirm" data-testid="backup-confirm">
             <span className="set-row-text">
               <span className="set-row-title">Replace everything in Kite with this backup?</span>
               <span className="set-row-desc">
