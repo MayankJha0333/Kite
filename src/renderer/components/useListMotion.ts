@@ -108,24 +108,41 @@ export function useListMotion(root: RefObject<HTMLElement | null>, resetKey: unk
     }
     // Marks `el` as a list of its own. A child's effects run first, so an outer list sees the mark.
     el.dataset.moves = '';
-    const next = new Map<string, Kept>();
-    const keep = (key: string, node: HTMLElement) => {
-      const owner = node.parentElement?.closest<HTMLElement>('[data-move]')?.dataset.move ?? null;
-      next.set(key, { node, parent: node.parentElement, owner, ...placeIn(el, node), w: node.offsetWidth, h: node.offsetHeight });
-    };
-    for (const node of el.querySelectorAll<HTMLElement>('[data-move]')) {
-      // Another list's row: only that list knows when it changes, so one kept here would go stale.
-      if (node.parentElement!.closest('[data-moves]') !== el) continue;
-      keep(node.dataset.move!, node);
-      for (let n = node.nextElementSibling as HTMLElement | null; n; n = n.nextElementSibling as HTMLElement | null) {
-        if (n.dataset.move === undefined && n.dataset.ghost === undefined) keep(followerKey(n), n);
+    const measure = () => {
+      const next = new Map<string, Kept>();
+      const keep = (key: string, node: HTMLElement) => {
+        const owner = node.parentElement?.closest<HTMLElement>('[data-move]')?.dataset.move ?? null;
+        next.set(key, { node, parent: node.parentElement, owner, ...placeIn(el, node), w: node.offsetWidth, h: node.offsetHeight });
+      };
+      // Each parent's followers are found once, from its first row: a walk from every row grows with the square of the list.
+      const walked = new Set<Element>();
+      for (const node of el.querySelectorAll<HTMLElement>('[data-move]')) {
+        const parent = node.parentElement!;
+        // Another list's row: only that list knows when it changes, so one kept here would go stale.
+        if (parent.closest('[data-moves]') !== el) continue;
+        keep(node.dataset.move!, node);
+        if (walked.has(parent)) continue;
+        walked.add(parent);
+        for (let n = node.nextElementSibling as HTMLElement | null; n; n = n.nextElementSibling as HTMLElement | null) {
+          if (n.dataset.move === undefined && n.dataset.ghost === undefined) keep(followerKey(n), n);
+        }
       }
-    }
+      return next;
+    };
     const before = last.current;
     const same = Object.is(lastKey.current, resetKey);
-    last.current = next;
     lastKey.current = resetKey;
-    if (!before || !same || reduceMotion()) return;
+    last.current = null;
+    // Nothing will move, so nothing is measured.
+    if (reduceMotion()) return;
+    if (!same) {
+      // Another list. It is measured once the typing stops, for the next change to it.
+      const t = setTimeout(() => (last.current = measure()), 250);
+      return () => clearTimeout(t);
+    }
+    const next = measure();
+    last.current = next;
+    if (!before) return;
     const removed = [...before.keys()].filter((k) => !next.has(k) && !k.startsWith('~'));
     const added = [...next.keys()].filter((k) => !before.has(k) && !k.startsWith('~'));
     if (removed.length > BULK || added.length > BULK) return;

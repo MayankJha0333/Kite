@@ -122,6 +122,21 @@ test.describe('motion: Settings and the Library', () => {
     await expect(page.locator('[data-ghost]')).toHaveCount(0);
     expect(await names(page, '.lib-body .list-row')).not.toContain('waapi');
   });
+
+  test('a row removed from search results still fades where it was', async ({ page }) => {
+    await openApp(page);
+    for (const u of ['alpha.com', 'beta.com']) await newTab(page, u);
+    await page.keyboard.press(`${MOD}+y`);
+    await page.getByTestId('library-history').click();
+    await settled(page, 'library');
+    await page.getByTestId('history-search').fill('.com');
+    // The new list is measured once the typing stops.
+    await page.waitForTimeout(400);
+    const rows = page.getByTestId('history-row');
+    await rows.first().hover();
+    await rows.first().getByTestId('history-delete').click();
+    await expect(page.locator('.lib-body [data-ghost]')).toHaveCount(1);
+  });
 });
 
 test.describe('motion: sheets', () => {
