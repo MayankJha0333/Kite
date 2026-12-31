@@ -149,6 +149,8 @@ export function defaultSettings(): Settings {
     videoDownloadBar: true,
     shortcuts: { ...DEFAULT_SHORTCUTS },
     reduceMotion: false,
+    ambientMotion: true,
+    tabPreviews: true,
     tidyTitles: true,
     sounds: true,
     soundVolume: 0.4,

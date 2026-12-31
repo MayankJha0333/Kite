@@ -35,6 +35,9 @@ export function updateSettings(s: AppState, patch: Partial<Settings>): void {
   // On unless switched off: a browser that never hears about security fixes is the bigger risk.
   next.checkForUpdates = next.checkForUpdates !== false;
   next.videoDownloadBar = next.videoDownloadBar !== false;
+  // On unless switched off, so a profile saved before they existed gets them.
+  next.ambientMotion = next.ambientMotion !== false;
+  next.tabPreviews = next.tabPreviews !== false;
   next.pinnedExtensions = Array.isArray(next.pinnedExtensions) ? [...new Set(next.pinnedExtensions.filter((x): x is string => typeof x === 'string'))] : [];
   if (typeof next.searchEngine !== 'string' || !next.searchEngine.includes('%s') || !/^https?:\/\//i.test(next.searchEngine)) next.searchEngine = s.settings.searchEngine;
   s.settings = next;
@@ -43,7 +46,7 @@ export function updateSettings(s: AppState, patch: Partial<Settings>): void {
 /** Layout, text size, motion and sound back to defaults (keeps shortcuts, archive and search choices). */
 export function resetAppearance(s: AppState): void {
   const d = defaultSettings();
-  const keys: (keyof Settings)[] = ['sidebarSide', 'sidebarWidth', 'density', 'fontScale', 'radius', 'gap', 'showUrlBar', 'showTabCloseOnHover', 'favoritesColumns', 'reduceMotion', 'motionSpeed', 'motionFeel', 'uiStyle', 'sounds', 'soundVolume'];
+  const keys: (keyof Settings)[] = ['sidebarSide', 'sidebarWidth', 'density', 'fontScale', 'radius', 'gap', 'showUrlBar', 'showTabCloseOnHover', 'favoritesColumns', 'reduceMotion', 'ambientMotion', 'motionSpeed', 'motionFeel', 'uiStyle', 'sounds', 'soundVolume'];
   for (const k of keys) (s.settings as unknown as Record<string, unknown>)[k] = d[k];
 }
 

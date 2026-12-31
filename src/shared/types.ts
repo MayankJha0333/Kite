@@ -200,6 +200,10 @@ export interface Settings {
   videoDownloadBar: boolean;
   shortcuts: Record<string, string>;
   reduceMotion: boolean;
+  /** The home page's background drifts slowly and leans toward the pointer. */
+  ambientMotion: boolean;
+  /** Resting on a tab in the sidebar shows a small card with its page. */
+  tabPreviews: boolean;
   tidyTitles: boolean;
   /** Soft interface sounds (tabs, Spaces, downloads). */
   sounds: boolean;
