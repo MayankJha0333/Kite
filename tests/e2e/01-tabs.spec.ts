@@ -299,7 +299,8 @@ test.describe('rows: one anatomy, honest states', () => {
     expect(await asleep.locator('.site-icon').evaluate((el) => [getComputedStyle(el).opacity, getComputedStyle(el).filter])).toEqual(['1', 'none']);
     const ink = await css(page, '.row[data-active] .row-title', 'color');
     expect(await asleep.locator('.row-title').evaluate((el) => getComputedStyle(el).color)).toBe(ink);
-    await expect(asleep).toHaveAttribute('title', /Asleep/);
+    await asleep.hover();
+    await expect(page.getByTestId('tab-preview')).toContainText('Asleep');
   });
 
   test('an icon too dark for a dark sidebar sits on a plate; it is left alone in the light', async ({ page }) => {

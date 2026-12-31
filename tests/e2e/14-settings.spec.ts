@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { dragDot } from './colourField';
-import { test, expect, openApp, newTab, todayRows, savedState, settled, MOD, settingsTab } from './fixtures';
+import { test, expect, openApp, newTab, todayRows, savedState, settled, MOD, settingsTab, settledRows } from './fixtures';
 
 async function openSettings(page: Page, section?: string) {
   await page.keyboard.press(`${MOD}+Comma`);
@@ -559,6 +559,7 @@ test.describe('design review fixes', () => {
   test('tab close buttons are at least 24px (WCAG 2.2 target size)', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
+    await settledRows(page); // a new row is still a hair small while it arrives
     const b = (await page.locator('.row[data-active] .row-btn').first().boundingBox())!;
     expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(24);
   });

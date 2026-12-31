@@ -263,7 +263,11 @@ test.describe('Space header and switcher: look', () => {
     const work = spaceBtn(page, 'Work');
     for (const dot of [home, work]) expect(await dot.evaluate((el) => [getComputedStyle(el).opacity, getComputedStyle(el).filter])).toEqual(['1', 'none']);
     await expect(work).toHaveAttribute('aria-selected', 'true');
-    expect(await work.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(await home.evaluate((el) => getComputedStyle(el).backgroundColor));
+    // The mark is one filled highlight, lying exactly behind the Space you are in.
+    const mark = page.locator('.space-bar > .glider');
+    expect(await mark.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    const active = page.locator('[data-space-dot][data-active]');
+    await expect.poll(async () => Math.abs((await mark.boundingBox())!.x - (await active.boundingBox())!.x)).toBeLessThan(1);
     // A real outline, drawn inside the button, so the scrolling bar cannot cut it off.
     // The switcher is one Tab stop (the current Space).
     await work.focus();

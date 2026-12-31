@@ -1,4 +1,20 @@
-import { test, expect, openApp, newTab, todayRows, pinnedRows, MOD } from './fixtures';
+import { test, expect, openApp, newTab, todayRows, pinnedRows, settledRows, MOD } from './fixtures';
+import { sidebarState } from './sidebarState';
+
+/** The entrance of the next Today row to be made, read before it has played. */
+const entrance = () =>
+  new Promise<{ duration: unknown; from: unknown; opacity: unknown }>((resolve) => {
+    const list = document.querySelector('[data-testid="today-list"]')!;
+    const before = new Set(list.querySelectorAll('[data-flip]'));
+    new MutationObserver((_, seen) => {
+      const row = [...list.querySelectorAll<HTMLElement>('[data-flip]')].find((r) => !before.has(r));
+      if (!row) return;
+      seen.disconnect();
+      const a = row.getAnimations().find((x) => !(x instanceof CSSTransition) && !(x instanceof CSSAnimation))!;
+      const kf = (a.effect as KeyframeEffect).getKeyframes()[0];
+      resolve({ duration: a.effect!.getTiming().duration, from: kf.transform, opacity: kf.opacity });
+    }).observe(list, { childList: true });
+  });
 
 /** Rows currently gliding (flip.ts) under the sidebar, by their flip key. */
 const gliding = (page: import('@playwright/test').Page) =>
@@ -22,22 +38,71 @@ test.describe('motion', () => {
     expect(await gliding(page)).toEqual([]);
   });
 
-  test('a row made from the keyboard is simply there; rows closing a gap settle quickly', async ({ page }) => {
+  test('a row made from the keyboard arrives from the sidebar\'s edge; rows closing a gap settle quickly', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
     await newTab(page, 'b.com');
+    await settledRows(page);
     await page.keyboard.press(`${MOD}+t`);
     await page.getByTestId('cb-input').fill('c.com');
+    // Read in the commit that makes the row, before any of it has played.
+    const entering = page.evaluate(entrance);
     await page.getByTestId('cb-input').press('Enter');
+    expect(await entering).toEqual({ duration: 150, from: 'translateX(-6px) scale(0.98)', opacity: '0' });
     await expect(todayRows(page)).toHaveCount(3);
-    // The new row (first) does not fade or slide in.
-    const entering = await todayRows(page).first().evaluate((el) => el.getAnimations().filter((a) => a.id !== 'flip').length);
-    expect(entering).toBe(0);
+    await settledRows(page);
     // Closing it: the rows below move up, and are at rest well inside 300ms.
     await page.keyboard.press(`${MOD}+w`);
     await expect(todayRows(page)).toHaveCount(2);
     await page.waitForTimeout(300);
     expect(await gliding(page)).toEqual([]);
+  });
+
+  test('with the sidebar on the right a new row comes from the right', async ({ page }) => {
+    const { ids: _ids, ...state } = sidebarState();
+    (state.settings as Record<string, unknown>).sidebarSide = 'right';
+    await openApp(page, { state });
+    await settledRows(page);
+    const entering = page.evaluate(entrance);
+    await newTab(page, 'c.com');
+    expect((await entering).from).toBe('translateX(6px) scale(0.98)');
+  });
+
+  test('a closed row leaves as a picture of itself, and is gone from the list at once', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await newTab(page, 'b.com');
+    await settledRows(page);
+    const seen = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('.row[data-active] .row-close')!.click();
+      await Promise.resolve();
+      const ghost = document.querySelector<HTMLElement>('.row-ghost')!;
+      const anim = ghost.getAnimations()[0];
+      return {
+        rows: document.querySelectorAll('[data-testid="today-list"] [data-testid^="row-"]').length,
+        findable: ghost.querySelectorAll('[data-testid], [data-flip], [id]').length + Number(ghost.matches('[data-testid], [data-flip], [id], [data-active]')),
+        text: ghost.textContent,
+        inert: [ghost.getAttribute('aria-hidden'), ghost.hasAttribute('inert'), getComputedStyle(ghost).pointerEvents],
+        duration: anim.effect!.getTiming().duration,
+        to: (anim.effect as KeyframeEffect).getKeyframes()[1].transform,
+      };
+    });
+    expect(seen).toEqual({ rows: 1, findable: 0, text: '', inert: ['true', true, 'none'], duration: 120, to: 'translateX(-6px) scale(0.96)' });
+    await expect(page.locator('.row-ghost')).toHaveCount(0);
+  });
+
+  test('with reduced motion a row neither travels in nor leaves a picture behind', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await newTab(page, 'b.com');
+    expect(await todayRows(page).first().evaluate((el) => el.getAnimations().filter((a) => !(a instanceof CSSTransition)).length)).toBe(0);
+    const ghosts = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('.row[data-active] .row-close')!.click();
+      await Promise.resolve();
+      return document.querySelectorAll('.row-ghost').length;
+    });
+    expect(ghosts).toBe(0);
   });
 
   test('a keyboard-focused row shows a real ring, drawn inside the row', async ({ page }) => {

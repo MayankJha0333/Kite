@@ -179,15 +179,19 @@ test('a hiding sidebar slides under the page, not over it', async ({ page }) => 
 });
 
 test.describe('changing Space', () => {
-  test('Favorites ride with the list; a key switch does not slide, a click does', async ({ page }) => {
+  test('Favorites ride with the list; a key switch slides sooner than a click does', async ({ page }) => {
     await seeded(page, { favorites: 2, extraSpace: true });
     await expect(page.locator('.space-pane .favorites-zone')).toHaveCount(1);
     await page.keyboard.press('Control+2');
     await expect(page.getByTestId('space-name')).toHaveText('Work');
-    await expect(page.locator('.space-pane')).toHaveAttribute('data-dir', 'none');
+    // The declared animation, which is still there to read once the short slide has played.
+    const slide = () => page.locator('.space-pane').evaluate((el) => `${getComputedStyle(el).animationName} ${getComputedStyle(el).animationDuration}`);
+    await expect(page.locator('.space-pane')).toHaveAttribute('data-dir', 'next');
+    expect(await slide()).toBe('slide-next 0.15s');
     await page.getByTestId('space-space_0000000000').click();
     await expect(page.getByTestId('space-name')).toHaveText('Home');
     await expect(page.locator('.space-pane')).toHaveAttribute('data-dir', 'prev');
+    expect(await slide()).toBe('slide-prev 0.28s');
   });
 });
 
@@ -290,23 +294,24 @@ test('the Space switcher is one Tab stop and the arrow keys move between Spaces'
 });
 
 test.describe('sidebar timing', () => {
-  test('a row\'s hover fill answers at once; the way out eases', async ({ page }) => {
+  test('a row\'s hover fill fades in quickly and out more slowly', async ({ page }) => {
     const ids = await seeded(page, { today: 3 });
     const row = page.getByTestId(`row-${ids.today[2]}`);
     await row.hover();
-    const hovered = await row.evaluate((el) => getComputedStyle(el).transitionDuration.split(',')[0].trim());
-    expect(parseFloat(hovered)).toBe(0);
+    const fade = () => row.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration.split(',')[0]));
+    expect(await fade()).toBeCloseTo(0.08, 3);
     await page.mouse.move(600, 400);
-    await expect.poll(() => row.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration.split(',')[0]))).toBeGreaterThan(0);
+    await expect.poll(fade).toBeCloseTo(0.15, 3);
   });
 
-  test('a Favorite tile sinks under a press', async ({ page }) => {
+  test('a Favorite tile lifts under the pointer and sinks under a press', async ({ page }) => {
     const ids = await seeded(page, { favorites: 2 });
     const tile = page.getByTestId(`fav-${ids.favorites[1]}`);
     const b = (await tile.boundingBox())!;
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await expect.poll(() => tile.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1.03, 0, 0, 1.03, 0, -1)');
     await page.mouse.down();
-    await expect.poll(() => tile.evaluate((el) => getComputedStyle(el).transform)).toMatch(/matrix\(0\.9/);
+    await expect.poll(() => tile.evaluate((el) => getComputedStyle(el).transform)).toMatch(/matrix\(0\.95/);
     await page.mouse.up();
   });
 

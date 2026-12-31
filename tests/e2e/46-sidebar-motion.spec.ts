@@ -1,0 +1,183 @@
+import { test, expect, openApp, newTab, settledRows, todayRows, MOD } from './fixtures';
+import type { Page } from '@playwright/test';
+import { sidebarState } from './sidebarState';
+
+/** A settled sidebar with no first-run hints. */
+const seeded = async (page: Page, opts: Parameters<typeof sidebarState>[0] = {}, settings: Record<string, unknown> = {}) => {
+  const { ids, ...state } = sidebarState(opts);
+  Object.assign(state.settings, settings);
+  await page.addInitScript(() => {
+    localStorage.setItem('kite-taught', JSON.stringify({ pinned: true, today: true }));
+    localStorage.setItem('kite.favoritesHintClosed', '1');
+  });
+  await openApp(page, { state });
+  await settledRows(page);
+  return ids;
+};
+
+const card = (page: Page) => page.getByTestId('tab-preview');
+
+test.describe('tab preview card', () => {
+  test('shows after the pointer rests, beside the sidebar and level with the row', async ({ page }) => {
+    const ids = await seeded(page);
+    const row = page.getByTestId(`row-${ids.today[1]}`);
+    await row.hover();
+    await page.waitForTimeout(250);
+    await expect(card(page)).toHaveCount(0);
+    await expect(card(page)).toContainText('Today 1');
+    await expect(card(page)).toContainText('t1.example.com');
+    await expect(card(page)).toHaveCSS('opacity', '1');
+    const [c, r, bar] = [(await card(page).boundingBox())!, (await row.boundingBox())!, (await page.getByTestId('sidebar').boundingBox())!];
+    expect(c.x).toBeGreaterThanOrEqual(bar.x + bar.width);
+    expect(Math.abs(c.y - r.y)).toBeLessThan(2);
+    // It only looks: nothing can point at it or focus it.
+    expect(await card(page).evaluate((el) => [getComputedStyle(el).pointerEvents, el.parentElement!.getAttribute('aria-hidden'), el.querySelectorAll('button, a, [tabindex]').length])).toEqual(['none', 'true', 0]);
+    // The system tooltip does not come up over it.
+    expect(await row.getAttribute('title')).toBeNull();
+  });
+
+  test('the same card moves to the next row at once', async ({ page }) => {
+    const ids = await seeded(page);
+    await page.getByTestId(`row-${ids.today[1]}`).hover();
+    await expect(card(page)).toContainText('Today 1');
+    await card(page).evaluate((el) => ((el as HTMLElement).dataset.same = 'yes'));
+    await page.getByTestId(`row-${ids.today[2]}`).hover();
+    await expect(card(page)).toContainText('Today 2', { timeout: 200 });
+    await expect(card(page)).toHaveAttribute('data-same', 'yes');
+    expect(await card(page).evaluate((el) => el.parentElement!.getAnimations().some((a) => a instanceof CSSTransition && a.transitionProperty === 'transform'))).toBe(true);
+  });
+
+  test('leaves after the pointer does, and waits again once the pointer has been away', async ({ page }) => {
+    const ids = await seeded(page);
+    await page.getByTestId(`row-${ids.today[1]}`).hover();
+    await expect(card(page)).toBeVisible();
+    await page.mouse.move(700, 400);
+    await expect(card(page)).toHaveCount(0);
+    await page.waitForTimeout(350);
+    await page.getByTestId(`row-${ids.today[2]}`).hover();
+    await page.waitForTimeout(150);
+    await expect(card(page)).toHaveCount(0);
+    await expect(card(page)).toContainText('Today 2');
+  });
+
+  for (const [what, act] of [
+    ['a key press', (page: Page) => page.keyboard.press('Shift')],
+    ['a click', (page: Page) => page.mouse.down().then(() => page.mouse.up())],
+    ['a scroll', (page: Page) => page.mouse.wheel(0, 40)],
+    ['a right-click', (page: Page) => page.mouse.down({ button: 'right' }).then(() => page.mouse.up({ button: 'right' }))],
+  ] as const) {
+    test(`goes at ${what} and stays away from that row`, async ({ page }) => {
+      const ids = await seeded(page);
+      await page.getByTestId(`row-${ids.today[1]}`).hover();
+      await expect(card(page)).toBeVisible();
+      await act(page);
+      await expect(card(page)).toHaveCount(0);
+      await page.waitForTimeout(600);
+      await expect(card(page)).toHaveCount(0);
+    });
+  }
+
+  test('sits to the left of a sidebar on the right', async ({ page }) => {
+    const ids = await seeded(page, {}, { sidebarSide: 'right' });
+    await page.getByTestId(`row-${ids.today[1]}`).hover();
+    await expect(card(page)).toHaveCSS('opacity', '1');
+    const [c, bar] = [(await card(page).boundingBox())!, (await page.getByTestId('sidebar').boundingBox())!];
+    expect(c.x + c.width).toBeLessThanOrEqual(bar.x);
+  });
+
+  test('no card for folders, and none when Settings turns them off (the tooltip is back)', async ({ page }) => {
+    const ids = await seeded(page);
+    await page.getByTestId(`row-${ids.folder}`).hover();
+    await page.waitForTimeout(700);
+    await expect(card(page)).toHaveCount(0);
+    const other = await page.context().newPage();
+    const off = await seeded(other, {}, { tabPreviews: false });
+    await other.getByTestId(`row-${off.today[1]}`).hover();
+    await other.waitForTimeout(700);
+    await expect(card(other)).toHaveCount(0);
+    expect(await other.getByTestId(`row-${off.today[1]}`).getAttribute('title')).toContain('t1.example.com');
+  });
+
+  test('with reduced motion it fades where it stands', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const ids = await seeded(page);
+    await page.getByTestId(`row-${ids.today[1]}`).hover();
+    await expect(card(page)).toBeVisible();
+    await page.getByTestId(`row-${ids.today[2]}`).hover();
+    await expect(card(page)).toContainText('Today 2');
+    expect(await card(page).evaluate((el) => el.parentElement!.getAnimations({ subtree: true }).filter((a) => a instanceof CSSTransition && a.transitionProperty === 'transform').length)).toBe(0);
+  });
+});
+
+test.describe('sidebar movements', () => {
+  test('a loading row turns an arc, and the icon that replaces it pops in once', async ({ page }) => {
+    await seeded(page);
+    await page.keyboard.press(`${MOD}+t`);
+    await page.getByTestId('cb-input').fill('slow.example');
+    const seen = page.evaluate(
+      () =>
+        new Promise<{ spin: string[]; pop: boolean }>((resolve) => {
+          let spin: string[] = [];
+          new MutationObserver((_, o) => {
+            const ring = document.querySelector('.row-pending');
+            if (ring && !spin.length) spin = ring.getAnimations({ subtree: true }).map((a) => `${(a as CSSAnimation).animationName} ${a.effect!.getTiming().iterations}`);
+            const icon = document.querySelector('.row[data-arrived] > :first-child');
+            if (!icon) return;
+            o.disconnect();
+            resolve({ spin, pop: icon.getAnimations().some((a) => (a as CSSAnimation).animationName === 'row-icon-pop') });
+          }).observe(document.querySelector('.sidebar')!, { childList: true, subtree: true, attributes: true });
+        }),
+    );
+    await page.getByTestId('cb-input').press('Enter');
+    expect(await seen).toEqual({ spin: ['row-turn Infinity'], pop: true });
+    await expect(todayRows(page).first()).not.toHaveAttribute('data-arrived', 'true');
+  });
+
+  test('a tab made a Favorite pops into its tile', async ({ page }) => {
+    const ids = await seeded(page, { favorites: 2 });
+    await page.getByTestId(`row-${ids.today[1]}`).click({ button: 'right' });
+    await page.getByTestId('menu-favorite').click();
+    const tile = page.getByTestId(`fav-${ids.today[1]}`);
+    expect(await tile.evaluate((el) => el.getAnimations().map((a) => (a.effect as KeyframeEffect).getKeyframes()[0].transform))).toContain('scale(0.6)');
+  });
+
+  test('Reload turns its arrow once', async ({ page }) => {
+    await seeded(page);
+    await page.getByTestId('btn-reload').click();
+    const turns = await page.getByTestId('btn-reload').evaluate((el) => el.firstElementChild!.getAnimations().map((a) => a.effect!.getTiming().duration));
+    expect(turns).toContain(500);
+  });
+
+  test('the sidebar peeking out slides away again as the same floating sheet', async ({ page }) => {
+    await seeded(page);
+    await page.keyboard.press(`${MOD}+s`);
+    await page.mouse.move(600, 400);
+    await page.mouse.move(3, 400, { steps: 4 });
+    const sidebar = page.getByTestId('sidebar');
+    await expect(sidebar).toHaveCSS('opacity', '1');
+    const seen = page.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          const el = document.querySelector('.sidebar')!;
+          new MutationObserver((_, o) => {
+            if (document.querySelector('.app')!.hasAttribute('data-sidebar-peek')) return;
+            o.disconnect();
+            resolve([el.getAttribute('data-unpeek')!, getComputedStyle(el).zIndex, getComputedStyle(el).borderTopWidth, getComputedStyle(el).pointerEvents]);
+          }).observe(document.querySelector('.app')!, { attributes: true });
+        }),
+    );
+    await page.mouse.move(700, 400);
+    expect(await seen).toEqual(['true', '30', '1px', 'none']);
+    await expect(sidebar).not.toHaveAttribute('data-unpeek', 'true');
+  });
+
+  test('a fill slides to the tool picked in the rail', async ({ page }) => {
+    await seeded(page);
+    await newTab(page, 'a.com');
+    await page.getByTestId('rail-history').focus();
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(async () => Math.abs((await page.locator('.sb-rail > .glider').boundingBox())!.y - (await page.getByTestId('rail-history').boundingBox())!.y))
+      .toBeLessThan(1);
+  });
+});
