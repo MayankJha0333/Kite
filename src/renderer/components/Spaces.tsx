@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Archive, ChevronDown, ChevronRight, MoreHorizontal, UserRoundCog } from 'lucide-react';
+import { Archive, ChevronRight, MoreHorizontal, UserRoundCog } from 'lucide-react';
 import type { ID, Space } from '@shared/types';
 import { ARCHIVE_CHOICES } from '@shared/defaults';
 import { createSpace, deleteSpace, updateSpace, moveSpace, setSpaceTheme } from '@shared/spaces';
@@ -16,6 +16,8 @@ import { useImageUrl } from '../images';
 import { useSystemDark } from '../systemDark';
 import { backdropById } from '@shared/backdrops';
 import { isMac, now } from '../platform';
+import { useGlider } from '../motion';
+import { lastInputWasPointer } from '../flip';
 import { SFSymbol } from './SFSymbol';
 
 /** The icon a Space gets when nobody chose one. Arc draws its own planet there. */
@@ -77,7 +79,7 @@ export function SpaceHeader({ space }: { space: Space }) {
           onClick={() => act((d) => togglePinnedSection(d, space.id))}
         >
           {folded && <span>{space.pinned.length} pinned</span>}
-          {folded ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+          <ChevronRight size={12} className="sb-chevron" />
         </button>
       )}
       {!renaming && (
@@ -215,6 +217,8 @@ export function SpaceBar() {
   const bar = useRef<HTMLDivElement>(null);
   const [reordering, setReordering] = useState<ID | null>(null);
   const justDragged = useRef(false);
+  // The chosen Space's mark slides from icon to icon.
+  const mark = useGlider(bar, '[data-space-dot][data-active]', [activeId, spaces.map((x) => x.id).join()]);
 
   // Fade the edges while the icons overflow, so it is clear there are more to scroll to.
   useEffect(() => {
@@ -287,7 +291,8 @@ export function SpaceBar() {
   };
 
   return (
-    <div className="space-bar" role="tablist" aria-label="Spaces" data-testid="space-bar" data-single={spaces.length === 1 || undefined} ref={bar} onKeyDown={moveBetween}>
+    <div className="space-bar" role="tablist" aria-label="Spaces" data-testid="space-bar" data-single={spaces.length === 1 || undefined} ref={bar} onKeyDown={moveBetween} data-by={lastInputWasPointer() ? 'pointer' : 'key'}>
+      <div className="glider" ref={mark as React.RefObject<HTMLDivElement>} aria-hidden="true" />
       {spaces.map((sp) => (
         <DropZone key={sp.id} zone={{ type: 'space', spaceId: sp.id }} className="space-dot-wrap">
           <button

@@ -7,24 +7,28 @@
 // Nothing here runs under Reduce Motion or while a drag is in progress (drag draws its
 // own ghost).
 //
-// Two kinds of movement, timed differently:
+// Three kinds of movement, timed differently:
 // - a reorder (the same rows in a new order: pinning, unpinning, a drop) travels across
 //   the list, easing both ways;
 // - making or closing room (a tab closed, a folder opened) answers at once and lands
-//   softly, like everything else that responds to the pointer.
-// A row that is new fades in only when the pointer made it; from the keyboard it is
-// simply there.
+//   softly, like everything else that responds to the pointer;
+// - arriving and leaving: a new row slides in from the sidebar's edge, a new Favorite pops
+//   in, and a closed one fades back out toward that edge while the rest close up over it
+//   (a copy of it does: the row itself is already gone).
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useKite } from './store';
 import { useExit } from './components/Sheet';
-import { motionScale } from './theme';
+import { SPRING_VARS, motionScale } from './theme';
 
 // The same curves and times as --ease-in-out / --t-move and --ease-out / --t-pop in
 // foundations.css (the Web Animations API cannot read them from there).
 const TRAVEL = { easing: 'cubic-bezier(0.77, 0, 0.175, 1)', ms: 280 };
 const SETTLE = { easing: 'cubic-bezier(0.23, 1, 0.32, 1)', ms: 180 };
-const ENTER_MS = 160;
+const ENTER_MS = 150;
+const LEAVE_MS = 120;
+/** How far a row arriving or leaving slides, from or to the sidebar's edge. */
+const EDGE_SLIDE = 6;
 /** A closing folder or a closed tab shifts rows below it by one row's height times this at most; the rest settle from that close. */
 const SETTLE_REACH = 3;
 /** A row that crosses more than this many of its own heights in a reorder rides above its neighbours. */
@@ -82,7 +86,7 @@ export function useFold<T extends HTMLElement>(open: boolean) {
   return { ref, drawn, folding };
 }
 
-/** Whether the last input was the pointer (or the trackpad): a Space switch from the keyboard does not slide. */
+/** Whether the last input was the pointer (or the trackpad): what a key starts is over sooner. */
 export const lastInputWasPointer = () => byPointer;
 
 export function reduceMotion(): boolean {
@@ -129,15 +133,53 @@ function inFlight(node: HTMLElement): { x: number; y: number } {
   return { x: m.m41, y: m.m42 };
 }
 
+/** A -1 or 1: which way the sidebar's edge lies. */
+const edgeSide = () => (useKite.getState().s.settings.sidebarSide === 'right' ? 1 : -1);
+
+/** Where a row rested when last measured, and the element that was drawn there. */
+interface Rest {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  node: HTMLElement;
+}
+
+/** What a copy of a row must not carry: it is a picture, not a row anything can find, name or reach. */
+const UNCOPIED = /^(data-(?!tone)|aria-|role$|title$|tabindex$|id$)/;
+
+/**
+ * A row that has gone leaves as a picture of itself, laid where it was, beneath the rows that
+ * close up over it. React has already let the element go, so a copy of it is drawn and removed.
+ */
+function ghost(root: HTMLElement, was: Rest, k: number) {
+  const copy = was.node.cloneNode(true) as HTMLElement;
+  for (const n of [copy, ...copy.querySelectorAll('*')]) for (const a of [...n.attributes]) if (UNCOPIED.test(a.name)) n.removeAttribute(a.name);
+  if (was.node.hasAttribute('data-active')) copy.setAttribute('data-ghost-active', '');
+  // Its words are drawn by the stylesheet, so a search of the sidebar's text does not find a row that has gone.
+  for (const t of copy.querySelectorAll<HTMLElement>('.row-title')) {
+    t.dataset.text = t.textContent ?? '';
+    t.textContent = '';
+  }
+  copy.classList.add('row-ghost');
+  copy.setAttribute('aria-hidden', 'true');
+  copy.setAttribute('inert', '');
+  Object.assign(copy.style, { left: `${was.left}px`, top: `${was.top}px`, width: `${was.width}px`, height: `${was.height}px` });
+  root.appendChild(copy);
+  const a = copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${edgeSide() * EDGE_SLIDE}px) scale(0.96)` }], { duration: LEAVE_MS * k, easing: SETTLE.easing, fill: 'forwards' });
+  a.onfinish = a.oncancel = () => copy.remove();
+}
+
 export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) {
-  const last = useRef<Map<string, { left: number; top: number }>>(new Map());
+  const last = useRef<Map<string, Rest>>(new Map());
   const lastKey = useRef(resetKey);
+  const lastRoot = useRef<HTMLElement | null>(null);
   /** Rows of a fold in progress, by the element that was remembered: a row drawn afresh under the same key (the fold has ended, and it opens again) is new. */
   const folding = useRef(new Map<string, HTMLElement>());
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    const next = new Map<string, { left: number; top: number }>();
+    const next = new Map<string, Rest>();
     // Rows of a folder (or the Pinned section) that is folding away are still drawn for its exit but are already gone as far as the list goes:
     // they keep the place they were remembered at, so a folder opened again mid-exit has nothing new to reveal.
     const leaving = (n: HTMLElement) => !!n.closest('[data-leaving]');
@@ -157,8 +199,11 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
     // is a ghost): nothing measured then is a real resting place, so it is neither
     // animated nor remembered. After the drop, rows glide from where they were before it.
     if (document.body.classList.contains('dragging')) return;
-    const fresh = lastKey.current !== resetKey || last.current.size === 0;
+    // Also afresh when the list itself is new (back from a tool in the rail): what came and went meanwhile is not news.
+    const fresh = lastKey.current !== resetKey || lastRoot.current !== el || last.current.size === 0;
     lastKey.current = resetKey;
+    lastRoot.current = el;
+    if (fresh) el.querySelectorAll(':scope > .row-ghost').forEach((n) => n.remove());
     const still = reduceMotion();
     const k = speed();
     // The same rows as before, only rearranged? Then this is a reorder.
@@ -193,7 +238,7 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
       // mistaken for every row moving, and a render that changes nothing leaves a glide
       // in flight alone.
       const at = placeIn(el, node);
-      next.set(key, at);
+      next.set(key, { ...at, width: node.offsetWidth, height: node.offsetHeight, node });
       const from = dropFrom.get(key);
       if (fresh || still) return;
       if (from) {
@@ -206,6 +251,11 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
         return;
       }
       const before = known(node) ? last.current.get(key) : undefined;
+      // A new Favorite, or a tab just made one, pops into its tile.
+      if (node.classList.contains('fav') && !before?.node.classList.contains('fav')) {
+        node.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'none' }], { duration: parseFloat(SPRING_VARS['--spring-springy-dur']) * k, easing: SPRING_VARS['--spring-springy'] });
+        return;
+      }
       if (!before) {
         // A folder's rows are revealed whoever opened it: the rows below make way for them either way.
         const body = newFolderBody(node);
@@ -219,9 +269,7 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
           }
           return;
         }
-        // A row the pointer just made settles in; one made from the keyboard is simply there.
-        if (!byPointer) return;
-        node.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: ENTER_MS * k, easing: SETTLE.easing });
+        node.animate([{ opacity: 0, transform: `translateX(${edgeSide() * EDGE_SLIDE}px) scale(0.98)` }, { opacity: 1, transform: 'none' }], { duration: ENTER_MS * k, easing: SETTLE.easing });
         return;
       }
       if (Math.abs(before.left - at.left) < 1 && Math.abs(before.top - at.top) < 1) return;
@@ -244,6 +292,13 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
       // A row crossing the list in a reorder passes over its neighbours, not through them (see .row[data-flying]).
       if (reorder && Math.abs(dy) > node.offsetHeight * FLY_ROWS) lift(node, a);
     });
+    // Rows that are gone leave. Not after a drop (the drag drew its own movement), and not a row only drawn elsewhere now.
+    if (!fresh && !still && !dropping) {
+      last.current.forEach((was, key) => {
+        if (next.has(key) || was.node.isConnected || !was.node.matches('.row:not(.new-tab), .fav')) return;
+        if (!offscreen(was.top, was.top, was.height)) ghost(el, was, k);
+      });
+    }
     dropFrom.clear();
     last.current = next;
   });

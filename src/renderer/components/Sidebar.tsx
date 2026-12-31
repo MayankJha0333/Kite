@@ -12,10 +12,13 @@ import { desktopChrome, isMac } from '../platform';
 import { ItemRow, TreeEntry } from './ItemRow';
 import { Favorites } from './Favorites';
 import { NewSpaceButton, SpaceBar, SpaceHeader, useSpaceSwipe } from './Spaces';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { lastInputWasPointer, useFlip, useFold } from '../flip';
+import { useEffect, useRef, useState } from 'react';
+import { lastInputWasPointer, reduceMotion, useFlip, useFold } from '../flip';
+import { motionScale } from '../theme';
 import { formatShortcut } from '@shared/shortcuts';
 import { openMenu } from './ContextMenu';
+import { useExit } from './Sheet';
+import { TabPreview } from './TabPreview';
 import { DropZone } from '../dnd';
 import { SecurityIcon, SiteInfo, useSecurity } from './SiteInfo';
 import { Rail, RailView } from './rail/Rail';
@@ -142,24 +145,38 @@ export function Sidebar() {
   // The rail's choice: your tabs, or one tool in their place.
   const view = useKite((st) => st.ui.sidebarView);
   const scroll = useRef<HTMLDivElement>(null);
-  // A Space switched from the keyboard is instant, the window's colour with it, so the new ink never shows on the old shell.
-  // This runs before useFlip, whose measuring would otherwise start the colour's transition first.
-  const shownSpace = useRef(space.id);
-  useLayoutEffect(() => {
-    if (shownSpace.current === space.id) return;
-    shownSpace.current = space.id;
-    if (lastInputWasPointer()) return;
-    const app = document.querySelector('.app');
-    app?.setAttribute('data-instant', '');
-    requestAnimationFrame(() => requestAnimationFrame(() => app?.removeAttribute('data-instant')));
-  }, [space.id]);
+  // The floating sidebar keeps its sheet while it slides away again.
+  const collapsed = useKite((st) => st.s.settings.sidebarCollapsed);
+  const floating = useKite((st) => st.ui.sidebarPeek) && collapsed;
+  const [stillDrawn] = useExit(floating);
+  const unpeeking = collapsed && !floating && stillDrawn;
+  // A Space switched from the keyboard changes the window's colour at once, so the new ink never shows on the old shell.
+  // Marked as the change is made, not after drawing it: the first thing to measure the new list (a row, the Space mark) would
+  // already have started the colour's transition.
+  useEffect(
+    () =>
+      useKite.subscribe((st, prev) => {
+        if (st.s.activeSpaceId === prev.s.activeSpaceId || lastInputWasPointer()) return;
+        const app = document.querySelector('.app');
+        app?.setAttribute('data-instant', '');
+        requestAnimationFrame(() => requestAnimationFrame(() => app?.removeAttribute('data-instant')));
+      }),
+    [],
+  );
   useFlip(scroll, space.id);
-  const lastIndex = useRef(spaceIndex);
-  const dir = spaceIndex === lastIndex.current ? 'none' : spaceIndex > lastIndex.current ? 'next' : 'prev';
-  lastIndex.current = spaceIndex;
+  // The lists slide in from the new Space's side, for the keyboard too (sooner done). Remembered until the next
+  // change, so a render while they slide does not cut the slide short.
+  const slide = useRef({ index: spaceIndex, dir: 'none', by: 'pointer' });
+  if (spaceIndex !== slide.current.index) slide.current = { index: spaceIndex, dir: spaceIndex > slide.current.index ? 'next' : 'prev', by: lastInputWasPointer() ? 'pointer' : 'key' };
+  // Coming back from a tool, the list fades in; a Space's slide is over by then.
+  const away = useRef(false);
+  if (view !== 'tabs') {
+    away.current = true;
+    slide.current.dir = 'none';
+  }
 
   return (
-    <aside className="sidebar" data-testid="sidebar" aria-label="Sidebar" style={{ width }}>
+    <aside className="sidebar" data-testid="sidebar" aria-label="Sidebar" data-unpeek={unpeeking || undefined} style={{ width }}>
       <div className="sb-top drag" data-lights={needsLightsGap || undefined}>
         <div className="sb-top-btns no-drag">
           <IconBtn label="Toggle sidebar" testId="btn-toggle-sidebar" releaseFocus onClick={actions.toggleSidebar}>
@@ -181,9 +198,9 @@ export function Sidebar() {
       <SiteInfo />
 
       {view !== 'tabs' ? <RailView view={view} /> : <>
-      <div className="sb-scroll" data-testid="sb-scroll" onWheel={onWheel} ref={scroll}>
+      <div className="sb-scroll" data-testid="sb-scroll" data-return={away.current || undefined} onWheel={onWheel} ref={scroll}>
         <TreeEntry.Provider value={treeEntry}>
-        <div className="space-pane" key={space.id} data-dir={lastInputWasPointer() ? dir : 'none'}>
+        <div className="space-pane" key={space.id} data-dir={slide.current.dir} data-by={slide.current.by}>
         <Favorites />
         <SpaceHeader space={space} />
 
@@ -227,6 +244,7 @@ export function Sidebar() {
       </div>
       </div>
       <SidebarResizer />
+      <TabPreview />
     </aside>
   );
 }
@@ -243,7 +261,16 @@ function NavButtons() {
       <IconBtn label="Forward" testId="btn-forward" disabled={!nav?.forward} onClick={actions.forward}>
         <SFSymbol name="arrow.right" size={16} weight="medium" />
       </IconBtn>
-      <IconBtn label="Reload" testId="btn-reload" disabled={!tab} onClick={actions.reload}>
+      <IconBtn
+        label="Reload"
+        testId="btn-reload"
+        disabled={!tab}
+        onClick={(e) => {
+          // One turn of the arrow: the click was heard.
+          if (!reduceMotion()) e.currentTarget.firstElementChild?.animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 500 * motionScale(useKite.getState().s.settings), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+          actions.reload();
+        }}
+      >
         <SFSymbol name="arrow.clockwise" size={16} weight="medium" />
       </IconBtn>
     </>
@@ -346,11 +373,11 @@ function UrlText({ url, remembered }: { url: string | null; remembered?: TabItem
   );
 }
 
-export function IconBtn({ label, onClick, children, testId, disabled, active, releaseFocus }: { label: string; onClick?: () => void; children: React.ReactNode; testId?: string; disabled?: boolean; active?: boolean; /** For a button no dialog returns focus to: a mouse click leaves no focus behind, so a later key press cannot light a keyboard ring on it. */ releaseFocus?: boolean }) {
+export function IconBtn({ label, onClick, children, testId, disabled, active, releaseFocus }: { label: string; onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void; children: React.ReactNode; testId?: string; disabled?: boolean; active?: boolean; /** For a button no dialog returns focus to: a mouse click leaves no focus behind, so a later key press cannot light a keyboard ring on it. */ releaseFocus?: boolean }) {
   return (
     <button className="icon-btn" aria-label={label} title={label} data-testid={testId} disabled={disabled} data-active={active || undefined} onClick={(e) => {
         if (releaseFocus && e.detail > 0) e.currentTarget.blur();
-        onClick?.();
+        onClick?.(e);
       }}
     >
       {children}

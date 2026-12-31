@@ -1,4 +1,4 @@
-import { createContext, Fragment, memo, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, Fragment, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Undo2, StickyNote, Columns2, Volume2, VolumeX, PictureInPicture2, MoreHorizontal } from 'lucide-react';
 import { toggleMute } from '../pipRuntime';
 
@@ -77,6 +77,15 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
     return playingTab ? { tab: playingTab, muted: !!st.ui.muted[playingTab], pipped: st.ui.pipped.includes(playingTab) } : null;
   }, shallowEq);
   const drag = useDragRow(id, item?.kind === 'folder');
+  // The icon that takes the loading ring's place pops in, once.
+  const wasLoading = useRef(loading);
+  const [arrived, setArrived] = useState(false);
+  useLayoutEffect(() => {
+    if (wasLoading.current !== loading) setArrived(!loading);
+    wasLoading.current = loading;
+  }, [loading]);
+  // The preview card says what the system tooltip would, so only one of the two shows.
+  const previews = useKite((st) => st.s.settings.tabPreviews);
   const entry = useContext(TreeEntry) === id;
   const node = useRef<HTMLElement | null>(null);
   // Ctrl+Tab and the like can pick a tab that is below the fold: the list follows. Instant, like every key.
@@ -117,6 +126,8 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
       data-asleep={asleep || undefined}
       data-acts={closable || undefined}
       data-drop={drag.dropHint ?? undefined}
+      data-arrived={arrived || undefined}
+      onAnimationEnd={(e) => e.animationName === 'row-icon-pop' && setArrived(false)}
       data-testid={`row-${id}`}
       data-title={title}
       style={{ ...treeStyle(depth), ['--n' as string]: fixedTail || undefined }}
@@ -126,16 +137,16 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
       onAuxClick={(e) => e.button === 1 && closeItemCmd(id)}
       onDoubleClick={(e) => item.kind !== 'split' && !(e.metaKey || e.ctrlKey || e.shiftKey) && setUi({ renaming: id })}
       onContextMenu={(e) => void openRowMenu(e, id, picked)}
-      title={item.kind === 'tab' ? `${title}\n${item.url}${awayFromHome ? '\nThis pinned tab has moved on from its page.' : ''}${asleep ? '\nAsleep to save memory. Opens instantly when you click.' : ''}` : title}
+      title={item.kind !== 'tab' ? title : previews ? undefined : [title, item.url, ...tabNotes(awayFromHome, asleep)].join('\n')}
     >
-      {/* A page on its way: a still mark where its icon will be (the string on the page is what moves). */}
+      {/* A page on its way: a ring with an arc going round it, where its icon will be. */}
       {item.kind === 'split' && !renaming ? (
         <SplitHalves panes={item.panes} />
       ) : (
         <>
           {loading ? (
             <span className="row-spinner" role="img" aria-label="Loading">
-              <span className="row-pending" />
+              <span className="row-pending" data-ambient />
             </span>
           ) : (
             <RowIcon item={item} />
@@ -156,7 +167,13 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
             toggleMute(sound.tab);
           }}
         >
-          {sound.muted ? <VolumeX size={14} /> : sound.pipped ? <PictureInPicture2 size={14} /> : <Volume2 size={14} />}
+          {sound.muted ? <VolumeX size={14} /> : sound.pipped ? <PictureInPicture2 size={14} /> : (
+            // Bars that move while it sounds; the speaker takes their place once you point at the row, to say what a click does.
+            <>
+              <span className="row-eq" aria-hidden="true"><i data-ambient /><i data-ambient /><i data-ambient /></span>
+              <Volume2 size={14} />
+            </>
+          )}
         </button>
       )}
       {awayFromHome && (
@@ -191,6 +208,11 @@ export const ItemRow = memo(function ItemRow({ id, list, depth, parentId, last }
     </div>
   );
 });
+
+/** What is worth knowing about a tab beyond its name and address (the tooltip and the preview card say it). */
+export function tabNotes(awayFromHome: boolean, asleep: boolean): string[] {
+  return [...(awayFromHome ? ['This pinned tab has moved on from its page.'] : []), ...(asleep ? ['Asleep to save memory. Opens instantly when you click.'] : [])];
+}
 
 /** Arc's split row: each pane is a half of the row, its icon and its title, with a hairline between. */
 function SplitHalves({ panes }: { panes: ID[] }) {
@@ -237,7 +259,9 @@ function ArcFolder({ open }: { open: boolean }) {
   return (
     <svg className="arc-folder" width="22" height="16" viewBox="0 0 22 16" aria-hidden="true" data-open={open || undefined}>
       <path d="M1.2 3.4c0-.9.7-1.6 1.6-1.6h4.1l1.7 1.7h9.4c.9 0 1.6.7 1.6 1.6v8.3c0 .9-.7 1.6-1.6 1.6H2.8c-.9 0-1.6-.7-1.6-1.6z" fill="var(--arc-folder-back)" />
-      {open ? <path d="M3.7 6.3c.2-.6.8-1 1.4-1H20c.8 0 1.3.8 1 1.5l-2.2 6.8c-.2.6-.8 1-1.4 1H2.2c-.7 0-1.2-.7-1-1.3z" fill="var(--arc-folder-front)" stroke="var(--arc-folder-edge)" strokeWidth="1" /> : <path d="M1.2 6h19.6v7.4c0 .9-.7 1.6-1.6 1.6H2.8c-.9 0-1.6-.7-1.6-1.6z" fill="var(--arc-folder-front)" stroke="var(--arc-folder-edge)" strokeWidth="1" />}
+      {/* Both fronts are drawn: one tips over into the other as the folder's rows fold or unfold. */}
+      <path className="arc-folder-open" d="M3.7 6.3c.2-.6.8-1 1.4-1H20c.8 0 1.3.8 1 1.5l-2.2 6.8c-.2.6-.8 1-1.4 1H2.2c-.7 0-1.2-.7-1-1.3z" fill="var(--arc-folder-front)" stroke="var(--arc-folder-edge)" strokeWidth="1" />
+      <path className="arc-folder-shut" d="M1.2 6h19.6v7.4c0 .9-.7 1.6-1.6 1.6H2.8c-.9 0-1.6-.7-1.6-1.6z" fill="var(--arc-folder-front)" stroke="var(--arc-folder-edge)" strokeWidth="1" />
     </svg>
   );
 }

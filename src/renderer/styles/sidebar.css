@@ -3,8 +3,8 @@
 
    The geometry everything hangs on: rows start 10px in from the window edge and their
    icons 8px further, so every icon in the sidebar (toolbar, favicons, glyphs, footer)
-   shares one left edge at x=18. Rows, tiles and the address field never animate their
-   hover or selection: the fill is there the moment the pointer is. */
+   shares one left edge at x=18. Every change of state here is drawn as a short movement:
+   fills fade, rows arrive and leave, marks slide, tiles lift. Nothing waits for one. */
 
 /* ---- shell --------------------------------------------------------------- */
 
@@ -17,8 +17,8 @@
   min-width: 0;
   /* Arc: everything in the sidebar lies in a 212pt column, 8pt from the edge on each side. */
   padding: 0 8px 7px 8px;
-  /* Showing and hiding the sidebar: it slides in about 0.1s with no overshoot (Arc's firmFast, a little quicker); the page takes the room at once. */
-  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.7) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.7) var(--spring-firmFast, ease-out);
+  /* Showing and hiding the sidebar: it slides on the firm spring; the page takes the room at once, so nothing on it reflows frame by frame. */
+  transition: transform var(--spring-firm-dur) var(--spring-firm), opacity var(--spring-firm-dur) var(--spring-firm);
 }
 
 .app[data-side='right'] .sidebar {
@@ -44,16 +44,20 @@
 /* Leaving is quicker than arriving, and it slides under the page card (z-index 1), never over it. */
 .app[data-collapsed]:not([data-sidebar-peek]) .sidebar {
   z-index: 0;
-  transition: transform calc(var(--spring-firmFast-dur, 140ms) * 0.6) var(--spring-firmFast, ease-out), opacity calc(var(--spring-firmFast-dur, 140ms) * 0.6) var(--spring-firmFast, ease-out);
+  transition-duration: calc(var(--spring-firm-dur) * 0.66);
 }
 
 /* The hidden sidebar, brought out by the pointer at the window's edge: a floating sheet of
    the shell's own paper over the page. Its inset (ARC_FLOAT_INSET) is the one App.tsx gives the window
-   buttons. */
+   buttons. While it slides away again (data-unpeek) it is still that sheet, over the page. */
 .app[data-sidebar-peek] .sidebar {
   transform: none;
   opacity: 1;
   pointer-events: auto;
+}
+
+.app[data-sidebar-peek] .sidebar,
+.app[data-collapsed] .sidebar[data-unpeek] {
   z-index: var(--z-sidebar);
   top: var(--arc-float-inset);
   bottom: var(--arc-float-inset);
@@ -65,11 +69,12 @@
   background: var(--arc-float-fill);
   -webkit-backdrop-filter: blur(24px) saturate(1.2);
   backdrop-filter: blur(24px) saturate(1.2);
-  box-shadow: none;
-  transition: transform var(--spring-firm-dur, 250ms) var(--spring-firm, ease-out), opacity var(--spring-firm-dur, 250ms) var(--spring-firm, ease-out);
+  /* The shadow is part of the sheet, so it fades in and out with it. */
+  box-shadow: var(--elev-3);
 }
 
-.app[data-side='right'][data-sidebar-peek] .sidebar {
+.app[data-side='right'][data-sidebar-peek] .sidebar,
+.app[data-side='right'][data-collapsed] .sidebar[data-unpeek] {
   left: auto;
   right: var(--arc-float-inset);
 }
@@ -189,6 +194,21 @@
 
 .sb-top .icon-btn:disabled {
   color: var(--arc-ink-disabled);
+}
+
+/* Back and Forward lean the way they go while pressed, and ease back. */
+.sb-top .icon-btn > * {
+  transition: transform var(--spring-springyFast-dur) var(--spring-springyFast);
+}
+
+.sb-top [data-testid='btn-back']:active > * {
+  transform: translateX(-2px);
+  transition: transform var(--t-fast) var(--ease-out);
+}
+
+.sb-top [data-testid='btn-forward']:active > * {
+  transform: translateX(2px);
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 /* The sidebar switch sits by the window buttons, navigation at the far end. */
@@ -353,7 +373,9 @@ button.url-boost {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 10px 0 8px;
+  /* 4px of side room inside the clipping box, taken back outside it: a lifted tile is not cut at the column's edge. */
+  margin: 0 -4px;
+  padding: 10px 4px 8px;
   scrollbar-width: none;
   mask-image: linear-gradient(to bottom, transparent, #000 8px, #000 calc(100% - 16px), transparent);
   /* The mask's own fade lengths: a row scrolled into view lands clear of them. */
@@ -362,6 +384,11 @@ button.url-boost {
 
 .sb-scroll::-webkit-scrollbar {
   display: none;
+}
+
+/* Back from a tool in the rail. */
+.sb-scroll[data-return] {
+  animation: fade-in var(--t-pop) var(--ease-out);
 }
 
 .sb-section {
@@ -409,18 +436,25 @@ button.url-boost {
   border-radius: var(--r-md);
   background-color: var(--fill-field);
   cursor: default;
-  /* A tile gives under a press, like the buttons beside it (0.97), and eases back. */
-  transition: transform var(--t-fast) var(--ease-out);
+  /* A tile lifts under the pointer, sinks under a press and lets go with a little bounce. */
+  transition: transform var(--spring-springy-dur) var(--spring-springy), background-color var(--t-key) var(--ease-out);
 }
 
 .fav:hover {
   background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
 }
 
-.fav:active {
+/* The lift is movement, so Reduce Motion (Kite's switch or the system's) goes without it. */
+@media (prefers-reduced-motion: no-preference) {
+  .app[data-motion='full'] .fav:hover {
+    transform: translateY(-1px) scale(1.03);
+  }
+}
+
+.app[data-motion] .fav:active {
   background-image: linear-gradient(var(--fill-press), var(--fill-press));
-  transform: scale(0.97);
-  transition-duration: var(--t-fast);
+  transform: scale(0.95);
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 .fav[data-active] {
@@ -443,6 +477,7 @@ button.url-boost {
   border-radius: var(--r-xs);
   background: var(--ink);
   pointer-events: none;
+  animation: drop-mark-y var(--t-fast) var(--ease-out);
 }
 
 .fav[data-drop='before']::before {
@@ -561,6 +596,16 @@ body.dragging .pin-slot {
 .sb-clear {
   flex: none;
   opacity: 0;
+  transition: opacity var(--t-fast) var(--ease-out);
+}
+
+/* The Pinned fold's chevron turns as the rows fold, on the same time and curve. */
+.sb-chevron {
+  transition: transform var(--t-pop) var(--ease-out);
+}
+
+.sb-pin-toggle[aria-expanded='true'] .sb-chevron {
+  transform: rotate(90deg);
 }
 
 .sb-clear {
@@ -662,13 +707,13 @@ body.dragging .pin-slot {
   letter-spacing: var(--arc-tracking);
   text-align: left;
   cursor: default;
-  /* The fill answers at once (see :hover) and fades only on the way out; letting go of a press springs back (response 0.2, damping 0.5). */
-  transition: background-color var(--t-fast) var(--ease-out), transform var(--spring-rowPress-dur, 250ms) var(--spring-rowPress, ease-out);
+  /* The fill fades in quickly (see :hover), out more slowly, and cross-fades as the open tab changes; letting go of a press springs back (response 0.2, damping 0.5). */
+  transition: background-color var(--t-key) var(--ease-out), transform var(--spring-rowPress-dur, 250ms) var(--spring-rowPress, ease-out);
 }
 
 .row:hover {
   background-color: var(--fill-hover);
-  transition-duration: var(--t-instant), var(--spring-rowPress-dur, 250ms);
+  transition-duration: calc(var(--t-fast) * 2 / 3), var(--spring-rowPress-dur, 250ms);
 }
 
 /* Pressed (scale 0.992 about the centre), unless the press is on one of the row's own buttons. */
@@ -690,6 +735,29 @@ body.dragging .pin-slot {
 .arc-folder {
   flex: none;
   margin: 0 -4px 0 -2px;
+}
+
+/* The front tips open on the same time and curve as the rows unfold below it (flip.ts). */
+.arc-folder > path {
+  transform-origin: bottom;
+  transform-box: fill-box;
+}
+
+.arc-folder > :is(.arc-folder-open, .arc-folder-shut) {
+  transition: transform var(--t-pop) var(--ease-out), opacity var(--t-pop) var(--ease-out);
+}
+
+.arc-folder:not([data-open]) > .arc-folder-open,
+.arc-folder[data-open] > .arc-folder-shut {
+  opacity: 0;
+}
+
+.arc-folder:not([data-open]) > .arc-folder-open {
+  transform: skewX(9deg) scaleY(1.06);
+}
+
+.arc-folder[data-open] > .arc-folder-shut {
+  transform: skewX(-9deg) scaleY(0.9);
 }
 
 /* While Settings is open, the sidebar's selected tab isn't what you're looking at. */
@@ -756,10 +824,15 @@ body.dragging .pin-slot {
 /* The plus is centred on x 26: 14pt wide inside the 16pt icon column. */
 .row.new-tab .row-glyph {
   margin: 0 1px;
+  transition: transform var(--spring-firm-dur) var(--spring-firm);
 }
 
-/* A page on its way: a still ring stands where the favicon will be. Nothing in the chrome
-   spins; the string along the page is the one thing that moves while a page loads. */
+/* The plus gives a quarter turn when pointed at. It looks the same at both ends, so only the turn is seen. */
+.row.new-tab:hover .row-glyph {
+  transform: rotate(90deg);
+}
+
+/* A page on its way: a ring stands where the favicon will be, an arc of the accent going round it. */
 .row-spinner {
   display: grid;
   place-items: center;
@@ -768,10 +841,39 @@ body.dragging .pin-slot {
 }
 
 .row-pending {
-  width: 10px;
-  height: 10px;
+  position: relative;
+  width: 12px;
+  height: 12px;
   border: 1.5px solid var(--ink-4);
   border-radius: 50%;
+}
+
+.row-pending::after {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border: 1.5px solid transparent;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: row-turn calc(900ms * var(--speed, 1)) linear infinite;
+}
+
+@keyframes row-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The icon that takes the ring's place (ItemRow marks the row for this once). */
+.row[data-arrived] > :first-child {
+  animation: row-icon-pop var(--spring-springy-dur) var(--spring-springy);
+}
+
+@keyframes row-icon-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
 }
 
 .split-halves {
@@ -863,6 +965,14 @@ body.dragging .pin-slot {
 .row-close,
 .folder-more {
   display: none;
+  transition: opacity var(--t-fast) var(--ease-out);
+}
+
+/* They come up under the pointer rather than being there all at once. */
+@starting-style {
+  .row:hover :is(.row-close, .folder-more) {
+    opacity: 0;
+  }
 }
 
 .row:hover .row-close,
@@ -877,6 +987,48 @@ body.dragging .pin-slot {
 .row:has(.rename) .row-tail,
 .row:has(.rename) .row-count {
   display: none;
+}
+
+/* Three bars that move while a tab sounds. */
+.row-eq {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 12px;
+}
+
+.row-eq > i {
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: row-eq calc(900ms * var(--speed, 1)) var(--ease-in-out) infinite alternate;
+}
+
+.row-eq > i:nth-child(2) {
+  animation-delay: calc(-600ms * var(--speed, 1));
+}
+
+.row-eq > i:nth-child(3) {
+  animation-delay: calc(-300ms * var(--speed, 1));
+}
+
+@keyframes row-eq {
+  from {
+    transform: scaleY(0.25);
+  }
+}
+
+.row-eq ~ svg,
+.row-sound:is(:hover, :focus-visible) > .row-eq {
+  opacity: 0;
+}
+
+.row-sound:is(:hover, :focus-visible) > .row-eq ~ svg {
+  opacity: 1;
 }
 
 /* Muted is its own glyph; it also steps back a level. */
@@ -900,6 +1052,23 @@ body.dragging .pin-slot {
   margin-top: var(--row-gap);
 }
 
+/* The picture of a row that has just been closed (flip.ts): laid where it was, under the rows closing up over it. */
+.sb-scroll > .row-ghost {
+  position: absolute;
+  z-index: -1;
+  margin: 0;
+  pointer-events: none;
+  transition: none;
+}
+
+.row-ghost .row-title::before {
+  content: attr(data-text);
+}
+
+.sb-scroll > .row-ghost[data-ghost-active] {
+  background-color: var(--fill-chosen);
+}
+
 /* A closing folder's rows, or a folding Pinned section, are drawn only to fold away (flip.ts useFold): out of the flow, so the rows below close up at
    once, and nothing reaches them. */
 .folder {
@@ -912,6 +1081,8 @@ body.dragging .pin-slot {
 }
 
 .folder-children[data-leaving],
+/* (Said again, more firmly, for a folder: the styles' guide line makes an open folder's contents "relative", in looks.css.) */
+.app[data-style] .folder > .folder-children.folder-children[data-leaving],
 .sb-section[data-leaving] {
   position: absolute;
   right: 0;
@@ -1027,8 +1198,7 @@ body.dragging .pin-slot {
 
 /* ---- dragging ------------------------------------------------------------ */
 
-/* Where the dragged row will land: a line at the level it will sit at. It follows the
-   pointer, so it is simply there; nothing draws in. */
+/* Where the dragged row will land: a line at the level it will sit at, drawn out from that level. */
 .row[data-drop='before']::before,
 .row[data-drop='after']::after,
 .row[data-drop='into-start']::after {
@@ -1041,6 +1211,22 @@ body.dragging .pin-slot {
   background: var(--ink);
   pointer-events: none;
   z-index: var(--z-raised);
+  transform-origin: left;
+  animation: drop-mark-x var(--t-fast) var(--ease-out);
+}
+
+@keyframes drop-mark-x {
+  from {
+    opacity: 0;
+    transform: scaleX(0.6);
+  }
+}
+
+@keyframes drop-mark-y {
+  from {
+    opacity: 0;
+    transform: scaleY(0.6);
+  }
 }
 
 .row[data-drop='before']::before {
@@ -1106,6 +1292,8 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   border-radius: var(--r-xs);
   background: var(--ink);
   pointer-events: none;
+  transform-origin: left;
+  animation: drop-mark-x var(--t-fast) var(--ease-out);
 }
 
 .list-end[data-empty][data-over] {
@@ -1178,6 +1366,89 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   font-size: var(--fs-micro);
   font-weight: var(--fw-semibold);
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- the tab preview card ------------------------------------------------- */
+
+/* The outer box only says where: it travels from row to row on the firm spring. */
+.tab-preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* The sidebar's own layer: it takes no clicks, so it need not be among the floating things that claim theirs. */
+  z-index: var(--z-sidebar);
+  width: 240px;
+  pointer-events: none;
+}
+
+.tab-preview[data-placed] {
+  transition: transform var(--spring-firm-dur) var(--spring-firm);
+}
+
+/* The card grows out from the sidebar's side and goes back the same way. */
+.tab-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  box-shadow: var(--elev-2);
+  color: var(--ink);
+  transform-origin: left top;
+  transition: opacity var(--t-pop) var(--ease-out), transform var(--t-pop) var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.tab-preview-card[data-side='right'] {
+  transform-origin: right top;
+}
+
+.tab-preview-card[data-leaving] {
+  opacity: 0;
+  transform: scale(0.97);
+  transition-duration: var(--t-fast);
+}
+
+.tab-preview-picture {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 6px;
+  border-radius: var(--r-sm);
+  object-fit: cover;
+  object-position: top;
+}
+
+.tab-preview-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-body);
+}
+
+.tab-preview-host,
+.tab-preview-note {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.tab-preview-host {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-preview-note {
+  margin-top: 4px;
 }
 
 /* ---- footer -------------------------------------------------------------- */
@@ -1327,6 +1598,7 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
 }
 
 .space-bar {
+  position: relative;
   display: flex;
   flex: 1;
   justify-content: center;
@@ -1367,8 +1639,37 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   transform: scale(0.97);
 }
 
-.space-dot[data-active] {
+/* The chosen Space's mark is one highlight that slides between the icons (Spaces.tsx, useGlider). */
+.space-bar > .glider {
+  /* The button's own size, whatever its press is doing while it is measured. */
+  width: var(--h-sm) !important;
+  height: var(--h-sm) !important;
+  border-radius: var(--r-sm);
   background-color: var(--fill-selected);
+}
+
+.space-bar[data-by='key'] > .glider[data-placed] {
+  transition-duration: var(--t-key);
+}
+
+.space-bar[data-single] > .glider {
+  display: none;
+}
+
+/* The styles' light and rim go with the mark, not the button (looks.css dresses .space-dot[data-active]). */
+.app[data-style] .space-bar > .space-dot-wrap > .space-dot[data-active] {
+  background-image: none;
+  box-shadow: none;
+}
+
+.app[data-style] .space-bar > .glider {
+  box-shadow: var(--lit), var(--rim);
+}
+
+.app[data-style='halo'] .space-bar > .glider {
+  border-radius: var(--r-full);
+  background-image: linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.03));
+  box-shadow: var(--lit-strong), var(--rim), var(--lift);
 }
 
 .space-dot-wrap {
@@ -1396,13 +1697,17 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   flex-direction: column;
 }
 
-/* The list arrives from the side its Space sits on in the switcher. */
+/* The list arrives from the side its Space sits on in the switcher; sooner when a key asked. */
 .space-pane[data-dir='next'] {
   animation: slide-next var(--t-move) var(--ease-out);
 }
 
 .space-pane[data-dir='prev'] {
   animation: slide-prev var(--t-move) var(--ease-out);
+}
+
+.space-pane[data-by='key'] {
+  animation-duration: var(--t-key);
 }
 
 @keyframes slide-next {
@@ -1472,6 +1777,11 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
 }
 
 /* data-call: Kite itself calls the rail out for a moment (a download landing on it; downloadFly.ts). */
+.sb-rail > .glider {
+  border-radius: var(--r-md);
+  background-color: var(--fill-selected);
+}
+
 .sb-rail:is([data-shown], [data-call], :has(:focus-visible)) {
   opacity: 1;
   pointer-events: auto;
@@ -1536,6 +1846,7 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   opacity: 0;
   pointer-events: none;
   transform: translateY(-50%);
+  transition: opacity var(--t-fast) var(--ease-out);
 }
 
 .app[data-side='right'] .rail-tip {
@@ -1574,9 +1885,8 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   transform: scale(0.96);
 }
 
-/* The view that is open: the selected fill, like the selected row. */
+/* The view that is open: its ink here, its fill on the mark that slides to it (Rail.tsx). */
 .rail-btn[data-on] {
-  background-color: var(--fill-selected);
   color: var(--ink);
 }
 
@@ -1608,6 +1918,11 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
+
+/* A tool arrives when it is picked; what changes in it afterwards is simply there. */
+.sb-view {
+  animation: arrive var(--t-pop) var(--ease-out);
 }
 
 .sbv-head {

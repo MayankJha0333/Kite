@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Archive, Download, History, PanelsTopLeft, StickyNote, Wand2 } from 'lucide-react';
 import { setUi, useKite, type SidebarView } from '../../store';
+import { useGlider } from '../../motion';
 import { HistoryView } from './HistoryView';
 import { ArchiveView } from './ArchiveView';
 import { DownloadsView } from './DownloadsView';
@@ -39,6 +40,8 @@ export function Rail() {
   const [shown, setShown] = useState(false);
   const shownNow = useRef(false);
   shownNow.current = shown;
+  // The open view's mark slides from icon to icon.
+  const mark = useGlider(strip, '.rail-btn[data-on]', [view]);
 
   useEffect(() => {
     const sidebar = strip.current?.closest<HTMLElement>('.sidebar');
@@ -107,6 +110,7 @@ export function Rail() {
 
   return (
     <nav className="sb-rail no-drag" ref={strip} role="tablist" aria-label="Sidebar views" aria-orientation="vertical" data-testid="rail" data-shown={shown || undefined}>
+      <div className="glider" ref={mark as React.RefObject<HTMLDivElement>} aria-hidden="true" />
       {VIEWS.map((v, i) => {
         const on = view === v.id;
         const busy = v.id === 'downloads' && coming.length > 0;
