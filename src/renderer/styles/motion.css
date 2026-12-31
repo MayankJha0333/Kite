@@ -11,7 +11,8 @@
 /* Kite's switch (Settings → Reduce Motion). */
 .app[data-motion='reduced'] *,
 .app[data-motion='reduced'] *::before,
-.app[data-motion='reduced'] *::after {
+.app[data-motion='reduced'] *::after,
+.app[data-motion='reduced'] *::details-content {
   animation-duration: 0.001ms !important;
   animation-delay: 0s !important;
   transition-property: background, background-color, color, opacity, box-shadow, border-color, fill, stroke !important;
@@ -48,7 +49,8 @@
 @media (prefers-reduced-motion: reduce) {
   .app *,
   .app *::before,
-  .app *::after {
+  .app *::after,
+  .app *::details-content {
     animation-duration: 0.001ms !important;
     animation-delay: 0s !important;
     transition-property: background, background-color, color, opacity, box-shadow, border-color, fill, stroke !important;

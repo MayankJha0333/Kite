@@ -570,3 +570,19 @@ test.describe('design review fixes', () => {
     expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(24);
   });
 });
+
+test('under Reduce Motion "More layout options" opens without unrolling', async ({ page }) => {
+  await openApp(page);
+  await openSettings(page, 'layout');
+  await page.getByTestId('settings-general').click();
+  await page.getByTestId('set-motion').click();
+  await expect(page.getByTestId('app')).toHaveAttribute('data-motion', 'reduced');
+  await page.getByTestId('settings-appearance').click();
+  // getAnimations() does not list a ::details-content transition: the clip just after opening says whether one runs.
+  const clip = await page.getByTestId('layout-more').evaluate(async (summary) => {
+    (summary as HTMLElement).click();
+    await new Promise((r) => requestAnimationFrame(r));
+    return getComputedStyle(summary.parentElement!, '::details-content').clipPath;
+  });
+  expect(clip).toBe('inset(-8px)');
+});
