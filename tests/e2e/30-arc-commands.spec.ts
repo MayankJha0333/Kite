@@ -295,6 +295,8 @@ test.describe('toasts', () => {
     await page.waitForTimeout(600);
     expect(await left()).toBeLessThan(early - 0.05);
     await toast.hover();
+    // The pause lands a frame or so after the pointer does.
+    await page.waitForTimeout(150);
     const held = await left();
     await page.waitForTimeout(400);
     expect(await left()).toBeCloseTo(held, 3);

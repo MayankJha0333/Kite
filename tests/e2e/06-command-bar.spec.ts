@@ -484,8 +484,8 @@ test.describe('command bar movement', () => {
     expect(await travels()).toEqual([]);
     await page.keyboard.press('Escape');
     expect(await travels()).toEqual([]);
-    const bar = page.locator('.cb-scrim[data-leaving] .cb');
-    if (await bar.count()) expect(await bar.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+    // Still leaving or already gone, it was never shrunk on the way out.
+    expect(await page.evaluate(() => [...document.querySelectorAll('.cb')].map((el) => getComputedStyle(el).transform).filter((t) => t !== 'none'))).toEqual([]);
     await expect(page.locator('.cb')).toHaveCount(0);
   });
 });
