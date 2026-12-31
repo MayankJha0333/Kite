@@ -12,9 +12,10 @@
 //   the list, easing both ways;
 // - making or closing room (a tab closed, a folder opened) answers at once and lands
 //   softly, like everything else that responds to the pointer;
-// - arriving and leaving: a new row slides in from the sidebar's edge, a new Favorite pops
-//   in, and a closed one fades back out toward that edge while the rest close up over it
-//   (a copy of it does: the row itself is already gone).
+// - arriving and leaving: the rows below make room and the new row drops into the gap with a
+//   soft light crossing it once, a new Favorite pops in, and a closed row slides off toward
+//   the sidebar's edge (a copy of it does: the row itself is already gone) while the rest close
+//   up on a spring a beat later, so one is seen to cause the other.
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useKite } from './store';
@@ -25,10 +26,10 @@ import { SPRING_VARS, motionScale } from './theme';
 // foundations.css (the Web Animations API cannot read them from there).
 const TRAVEL = { easing: 'cubic-bezier(0.77, 0, 0.175, 1)', ms: 280 };
 const SETTLE = { easing: 'cubic-bezier(0.23, 1, 0.32, 1)', ms: 180 };
-const ENTER_MS = 150;
-const LEAVE_MS = 120;
-/** How far a row arriving or leaving slides, from or to the sidebar's edge. */
-const EDGE_SLIDE = 6;
+/** A new row: how long it takes to land, how soon it shows, and how long it waits for the rows below to start making room. */
+const LAND = { ms: 280, fadeMs: 140, wait: 60, drop: 14, scale: 0.94 };
+/** A closed row: how long it takes to go, how far toward the sidebar's edge, and the beat before the others follow. */
+const LEAVE = { ms: 200, slide: 28, scale: 0.9, beat: 60, easing: 'cubic-bezier(0, 0, 0.58, 1)' };
 /** A closing folder or a closed tab shifts rows below it by one row's height times this at most; the rest settle from that close. */
 const SETTLE_REACH = 3;
 /** A row that crosses more than this many of its own heights in a reorder rides above its neighbours. */
@@ -165,9 +166,32 @@ function ghost(root: HTMLElement, was: Rest, k: number) {
   copy.setAttribute('aria-hidden', 'true');
   copy.setAttribute('inert', '');
   Object.assign(copy.style, { left: `${was.left}px`, top: `${was.top}px`, width: `${was.width}px`, height: `${was.height}px` });
+  // Closing tab after tab empties the same slot again and again: only the latest is drawn leaving it.
+  root.querySelectorAll<HTMLElement>(':scope > .row-ghost').forEach((g) => g.style.left === copy.style.left && g.style.top === copy.style.top && g.remove());
   root.appendChild(copy);
-  const a = copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${edgeSide() * EDGE_SLIDE}px) scale(0.96)` }], { duration: LEAVE_MS * k, easing: SETTLE.easing, fill: 'forwards' });
+  // It stays solid for the first half of the way, so it is seen to go somewhere.
+  const a = copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0.7, offset: 0.45 }, { opacity: 0, transform: `translateX(${edgeSide() * LEAVE.slide}px) scale(${LEAVE.scale})` }], { duration: LEAVE.ms * k, easing: LEAVE.easing, fill: 'forwards' });
   a.onfinish = a.oncancel = () => copy.remove();
+}
+
+/**
+ * A new row drops into the gap the rows below have opened for it, a little past its place and
+ * back, and a soft light crosses it once (see [data-landed] in sidebar.css). The drop is a
+ * 'flip' like any glide, so another change mid-fall carries on from where it is; the fade is
+ * its own animation, so that change does not cut it short.
+ */
+function land(node: HTMLElement, k: number) {
+  const delay = LAND.wait * k;
+  const fall = node.animate([{ transform: `translateY(${-LAND.drop}px) scale(${LAND.scale})` }, { transform: 'none' }], { duration: LAND.ms * k, delay, easing: SPRING_VARS['--spring-springy'], fill: 'backwards' });
+  fall.id = 'flip';
+  node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: LAND.fadeMs * k, delay, easing: SETTLE.easing, fill: 'backwards' });
+  node.dataset.landed = '';
+  const swept = (e: AnimationEvent) => {
+    if (e.animationName !== 'row-sweep') return;
+    delete node.dataset.landed;
+    node.removeEventListener('animationend', swept);
+  };
+  node.addEventListener('animationend', swept);
 }
 
 export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) {
@@ -231,6 +255,9 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
     };
     const band = { top: el.scrollTop, bottom: el.scrollTop + el.clientHeight };
     const offscreen = (a: number, b: number, h: number) => (a + h < band.top || a > band.bottom) && (b + h < band.top || b > band.bottom);
+    // Rows that have gone for good: not after a drop (the drag drew its own movement), and not a row only drawn elsewhere now.
+    const drawnNow = new Set([...all].map((n) => n.dataset.flip));
+    const gone = fresh || still || dropping ? [] : [...last.current].filter(([key, was]) => !drawnNow.has(key) && !was.node.isConnected && was.node.matches('.row:not(.new-tab), .fav') && !offscreen(was.top, was.top, was.height));
     nodes.forEach((node) => {
       const key = node.dataset.flip!;
       // Resting places are compared, inside the list (root is their offset parent: see
@@ -269,7 +296,9 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
           }
           return;
         }
-        node.animate([{ opacity: 0, transform: `translateX(${edgeSide() * EDGE_SLIDE}px) scale(0.98)` }, { opacity: 1, transform: 'none' }], { duration: ENTER_MS * k, easing: SETTLE.easing });
+        // Only a row that is news lands: a drop has drawn its own movement, and a hint just appears.
+        if (node.classList.contains('row') && !dropping) land(node, k);
+        else node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: LAND.fadeMs * k, easing: SETTLE.easing });
         return;
       }
       if (Math.abs(before.left - at.left) < 1 && Math.abs(before.top - at.top) < 1) return;
@@ -287,18 +316,17 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown) 
       }
       node.getAnimations().forEach((a) => a.id === 'flip' && a.cancel());
       delete node.dataset.flying;
-      const a = node.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: glide.ms * k, easing: glide.easing });
+      // Closing up over a row that has gone waits a beat for it to move off, then springs shut. A row already on its way does not stop to wait.
+      const after = gone.length > 0 && !reorder;
+      const timing = after
+        ? { duration: parseFloat(SPRING_VARS['--spring-firm-dur']) * k, easing: SPRING_VARS['--spring-firm'], delay: held.x || held.y ? 0 : LEAVE.beat * k, fill: 'backwards' as const }
+        : { duration: glide.ms * k, easing: glide.easing };
+      const a = node.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], timing);
       a.id = 'flip';
       // A row crossing the list in a reorder passes over its neighbours, not through them (see .row[data-flying]).
       if (reorder && Math.abs(dy) > node.offsetHeight * FLY_ROWS) lift(node, a);
     });
-    // Rows that are gone leave. Not after a drop (the drag drew its own movement), and not a row only drawn elsewhere now.
-    if (!fresh && !still && !dropping) {
-      last.current.forEach((was, key) => {
-        if (next.has(key) || was.node.isConnected || !was.node.matches('.row:not(.new-tab), .fav')) return;
-        if (!offscreen(was.top, was.top, was.height)) ghost(el, was, k);
-      });
-    }
+    gone.forEach(([, was]) => ghost(el, was, k));
     dropFrom.clear();
     last.current = next;
   });

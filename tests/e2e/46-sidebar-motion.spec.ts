@@ -200,3 +200,95 @@ test.describe('sidebar movements', () => {
       .toBeLessThan(1);
   });
 });
+
+test.describe('a tab\'s row arriving and leaving', () => {
+  const landed = (page: Page) => page.locator('.sb-scroll .row[data-landed]');
+  const newRows = (page: Page) => page.evaluate(() => document.querySelectorAll('.row-ghost').length);
+
+  test('a new row is crossed by one light, inside its own edges, and the mark is taken away', async ({ page }) => {
+    await seeded(page);
+    await expect(landed(page)).toHaveCount(0); // nothing lands at launch
+    const seen = page.evaluate(
+      () =>
+        new Promise<{ sweep: unknown; clip: string }>((resolve) => {
+          new MutationObserver((_, o) => {
+            const row = document.querySelector<HTMLElement>('.row[data-landed]');
+            if (!row) return;
+            o.disconnect();
+            const sweep = row.getAnimations({ subtree: true }).find((a) => (a as CSSAnimation).animationName === 'row-sweep')!;
+            resolve({ sweep: sweep.effect!.getTiming().duration, clip: getComputedStyle(row).overflow });
+          }).observe(document.querySelector('.sb-scroll')!, { childList: true, subtree: true, attributes: true });
+        }),
+    );
+    await newTab(page, 'c.com');
+    const { sweep, clip } = await seen;
+    expect(Math.round(sweep as number)).toBe(448);
+    expect(clip).toBe('clip');
+    await expect(landed(page)).toHaveCount(0);
+  });
+
+  test('pinning a tab only glides it: it is not news', async ({ page }) => {
+    const ids = await seeded(page);
+    await page.getByTestId(`row-${ids.today[1]}`).click();
+    await page.keyboard.press(`${MOD}+d`);
+    await expect(page.getByTestId('pinned-list').getByTestId(`row-${ids.today[1]}`)).toHaveCount(1);
+    await expect(landed(page)).toHaveCount(0);
+  });
+
+  test('the rows below start closing a beat after the closed one starts to go, on a spring', async ({ page }) => {
+    const ids = await seeded(page);
+    const timing = await page.evaluate(async (below) => {
+      document.querySelector<HTMLElement>('.row[data-active] .row-close')!.click();
+      await Promise.resolve();
+      const a = document.querySelector(`[data-testid="row-${below}"]`)!.getAnimations().find((x) => x.id === 'flip')!;
+      const t = a.effect!.getTiming();
+      return { delay: t.delay, fill: t.fill, spring: String(t.easing).startsWith('linear(') };
+    }, ids.today[1]);
+    expect(timing).toEqual({ delay: 60, fill: 'backwards', spring: true });
+  });
+
+  test('closing several in a row never piles copies up, and leaves none behind', async ({ page }) => {
+    await seeded(page);
+    const peak = await page.evaluate(async () => {
+      let max = 0;
+      for (let i = 0; i < 4; i++) {
+        document.querySelector<HTMLElement>('.row[data-active] .row-close')!.click();
+        await new Promise((r) => setTimeout(r, 20));
+        max = Math.max(max, document.querySelectorAll('.row-ghost').length);
+      }
+      return max;
+    });
+    expect(peak).toBe(1); // they all left from the same slot
+    await expect.poll(() => newRows(page)).toBe(0);
+  });
+
+  test('a tab archived from its menu leaves as a closed one does', async ({ page }) => {
+    const ids = await seeded(page);
+    // The macOS menu is native; the test stands in for it and picks Archive Tab.
+    await page.evaluate(() => Object.assign((window as any).__kiteTest.nativeMenu, { enabled: true, pick: 'Archive Tab' }));
+    const seen = page.evaluate(
+      () =>
+        new Promise<unknown>((resolve) => {
+          new MutationObserver((_, o) => {
+            const ghost = document.querySelector('.row-ghost');
+            if (!ghost) return;
+            o.disconnect();
+            resolve(ghost.getAnimations()[0].effect!.getTiming().duration);
+          }).observe(document.querySelector('.sb-scroll')!, { childList: true });
+        }),
+    );
+    await page.getByTestId(`row-${ids.today[1]}`).click({ button: 'right' });
+    expect(await seen).toBe(200);
+  });
+
+  test('archiving every tab sends each row off the same way', async ({ page }) => {
+    await seeded(page);
+    const count = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('[data-testid="btn-clear-today"]')!.click();
+      await Promise.resolve();
+      return document.querySelectorAll('.row-ghost').length;
+    });
+    expect(count).toBe(5);
+    await expect.poll(() => newRows(page)).toBe(0);
+  });
+});

@@ -797,6 +797,28 @@ body.dragging .pin-slot {
   opacity: 0.4;
 }
 
+/* A row that has just arrived (flip.ts): as it lands, one soft light in the ink crosses it,
+   left to right, kept inside the row for as long as it takes. */
+.row[data-landed] {
+  overflow: clip;
+}
+
+.row[data-landed]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 25%, color-mix(in srgb, var(--ink) 11%, transparent) 50%, transparent 75%);
+  pointer-events: none;
+  transform: translateX(-100%);
+  animation: row-sweep calc(var(--t-move) * 1.6) var(--ease-in-out) calc(var(--t-move) * 0.6) both;
+}
+
+@keyframes row-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 .row-title {
   flex: 1;
   min-width: 0;

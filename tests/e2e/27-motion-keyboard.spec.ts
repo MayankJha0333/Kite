@@ -3,16 +3,15 @@ import { sidebarState } from './sidebarState';
 
 /** The entrance of the next Today row to be made, read before it has played. */
 const entrance = () =>
-  new Promise<{ duration: unknown; from: unknown; opacity: unknown }>((resolve) => {
+  new Promise<{ duration: unknown; delay: unknown; from: unknown; opacity: unknown }>((resolve) => {
     const list = document.querySelector('[data-testid="today-list"]')!;
     const before = new Set(list.querySelectorAll('[data-flip]'));
     new MutationObserver((_, seen) => {
       const row = [...list.querySelectorAll<HTMLElement>('[data-flip]')].find((r) => !before.has(r));
       if (!row) return;
       seen.disconnect();
-      const a = row.getAnimations().find((x) => !(x instanceof CSSTransition) && !(x instanceof CSSAnimation))!;
-      const kf = (a.effect as KeyframeEffect).getKeyframes()[0];
-      resolve({ duration: a.effect!.getTiming().duration, from: kf.transform, opacity: kf.opacity });
+      const [fall, fade] = row.getAnimations().filter((x) => !(x instanceof CSSTransition) && !(x instanceof CSSAnimation)).map((x) => x.effect as KeyframeEffect);
+      resolve({ duration: fall.getTiming().duration, delay: fall.getTiming().delay, from: fall.getKeyframes()[0].transform, opacity: fade.getKeyframes()[0].opacity });
     }).observe(list, { childList: true });
   });
 
@@ -38,7 +37,7 @@ test.describe('motion', () => {
     expect(await gliding(page)).toEqual([]);
   });
 
-  test('a row made from the keyboard arrives from the sidebar\'s edge; rows closing a gap settle quickly', async ({ page }) => {
+  test('a row made from the keyboard drops into its gap; rows closing one follow on a spring', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
     await newTab(page, 'b.com');
@@ -48,24 +47,28 @@ test.describe('motion', () => {
     // Read in the commit that makes the row, before any of it has played.
     const entering = page.evaluate(entrance);
     await page.getByTestId('cb-input').press('Enter');
-    expect(await entering).toEqual({ duration: 150, from: 'translateX(-6px) scale(0.98)', opacity: '0' });
+    expect(await entering).toEqual({ duration: 280, delay: 60, from: 'translateY(-14px) scale(0.94)', opacity: '0' });
     await expect(todayRows(page)).toHaveCount(3);
     await settledRows(page);
-    // Closing it: the rows below move up, and are at rest well inside 300ms.
+    // Closing it: the rows below move up a beat later, and are at rest well inside 400ms.
     await page.keyboard.press(`${MOD}+w`);
     await expect(todayRows(page)).toHaveCount(2);
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(400);
     expect(await gliding(page)).toEqual([]);
   });
 
-  test('with the sidebar on the right a new row comes from the right', async ({ page }) => {
+  test('with the sidebar on the right a closed row leaves toward the right', async ({ page }) => {
     const { ids: _ids, ...state } = sidebarState();
     (state.settings as Record<string, unknown>).sidebarSide = 'right';
     await openApp(page, { state });
     await settledRows(page);
-    const entering = page.evaluate(entrance);
-    await newTab(page, 'c.com');
-    expect((await entering).from).toBe('translateX(6px) scale(0.98)');
+    const to = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('.row[data-active] .row-close')!.click();
+      await Promise.resolve();
+      const frames = (document.querySelector('.row-ghost')!.getAnimations()[0].effect as KeyframeEffect).getKeyframes();
+      return frames[frames.length - 1].transform;
+    });
+    expect(to).toBe('translateX(28px) scale(0.9)');
   });
 
   test('a closed row leaves as a picture of itself, and is gone from the list at once', async ({ page }) => {
@@ -84,10 +87,10 @@ test.describe('motion', () => {
         text: ghost.textContent,
         inert: [ghost.getAttribute('aria-hidden'), ghost.hasAttribute('inert'), getComputedStyle(ghost).pointerEvents],
         duration: anim.effect!.getTiming().duration,
-        to: (anim.effect as KeyframeEffect).getKeyframes()[1].transform,
+        to: (anim.effect as KeyframeEffect).getKeyframes().at(-1)!.transform,
       };
     });
-    expect(seen).toEqual({ rows: 1, findable: 0, text: '', inert: ['true', true, 'none'], duration: 120, to: 'translateX(-6px) scale(0.96)' });
+    expect(seen).toEqual({ rows: 1, findable: 0, text: '', inert: ['true', true, 'none'], duration: 200, to: 'translateX(-28px) scale(0.9)' });
     await expect(page.locator('.row-ghost')).toHaveCount(0);
   });
 
@@ -97,6 +100,7 @@ test.describe('motion', () => {
     await newTab(page, 'a.com');
     await newTab(page, 'b.com');
     expect(await todayRows(page).first().evaluate((el) => el.getAnimations().filter((a) => !(a instanceof CSSTransition)).length)).toBe(0);
+    await expect(page.locator('.row[data-landed]')).toHaveCount(0); // and no light crosses it
     const ghosts = await page.evaluate(async () => {
       document.querySelector<HTMLElement>('.row[data-active] .row-close')!.click();
       await Promise.resolve();
