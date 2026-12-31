@@ -145,3 +145,23 @@ test.describe('Customize: one panel', () => {
     await expect(panel(page).getByTestId('theme-controls')).toBeVisible();
   });
 });
+
+test('a widget removed here is not replayed when something else in the panel changes', async ({ page }) => {
+  await openApp(page);
+  await openCustomize(page);
+  const rows = panel(page).getByTestId('cz-widget');
+  const count = await rows.count();
+  await rows.first().getByTestId('cz-widget-remove').click();
+  await expect(rows).toHaveCount(count - 1);
+  await expect(panel(page).locator('[data-ghost]')).toHaveCount(0);
+  await page.evaluate(() => {
+    const w = window as unknown as { ghosts: number };
+    w.ghosts = 0;
+    new MutationObserver((all) => all.forEach((m) => m.addedNodes.forEach((n) => void (n instanceof HTMLElement && n.hasAttribute('data-ghost') && w.ghosts++)))).observe(document.body, { subtree: true, childList: true });
+  });
+  // The panel redraws; the card of widgets does not.
+  const other = panel(page).getByTestId('cz-corners').locator('[aria-checked="false"]').first();
+  await other.click();
+  await expect(panel(page).getByTestId('cz-corners').locator('[aria-checked="true"]')).toHaveCount(1);
+  expect(await page.evaluate(() => (window as unknown as { ghosts: number }).ghosts)).toBe(0);
+});

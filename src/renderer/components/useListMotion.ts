@@ -4,7 +4,8 @@
 //
 // Mark each row with `data-move="a key"` inside one container, and call the hook in the
 // component that draws them. A card that holds rows may carry `data-move` too: its rows are
-// then measured against it, so they do not travel twice. The container must be positioned
+// then measured against it, so they do not travel twice. A container inside another one (a
+// card with its own hook, in a sheet's body) keeps its rows to itself. The container must be positioned
 // (`position: relative`): a removed row is put back there for the length of its exit. Whatever
 // follows a marked thing (an "Add" button under the rows) glides with them, marked or not.
 
@@ -105,12 +106,16 @@ export function useListMotion(root: RefObject<HTMLElement | null>, resetKey: unk
       last.current = null;
       return;
     }
+    // Marks `el` as a list of its own. A child's effects run first, so an outer list sees the mark.
+    el.dataset.moves = '';
     const next = new Map<string, Kept>();
     const keep = (key: string, node: HTMLElement) => {
       const owner = node.parentElement?.closest<HTMLElement>('[data-move]')?.dataset.move ?? null;
       next.set(key, { node, parent: node.parentElement, owner, ...placeIn(el, node), w: node.offsetWidth, h: node.offsetHeight });
     };
     for (const node of el.querySelectorAll<HTMLElement>('[data-move]')) {
+      // Another list's row: only that list knows when it changes, so one kept here would go stale.
+      if (node.parentElement!.closest('[data-moves]') !== el) continue;
       keep(node.dataset.move!, node);
       for (let n = node.nextElementSibling as HTMLElement | null; n; n = n.nextElementSibling as HTMLElement | null) {
         if (n.dataset.move === undefined && n.dataset.ghost === undefined) keep(followerKey(n), n);
