@@ -686,8 +686,9 @@
   }
 }
 
-/* A download starting: a badge flies from the page to Downloads in the sidebar, which answers
-   with a ring (downloadFly.ts moves them). Above everything, and never in the pointer's way. */
+/* A download starting: a chip with the file's type flies to Downloads in the sidebar, trailing
+   ghosts of itself, and the button rings as it catches it (downloadFly.ts moves them). Above
+   everything, and never in the pointer's way. */
 .dl-fly,
 .dl-ring {
   position: fixed;
@@ -698,16 +699,28 @@
 .dl-fly {
   left: 0;
   top: 0;
-  display: grid;
-  place-items: center;
-  width: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 28px;
   height: 28px;
-  border-radius: var(--r-full);
+  padding: 0 7px;
+  border-radius: var(--r-md);
   background: var(--accent);
   color: var(--accent-ink);
   box-shadow: var(--elev-2);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold);
+  font-variant-caps: all-small-caps;
+  white-space: nowrap;
   opacity: 0;
   will-change: transform, opacity;
+}
+
+/* A ghost carries no shadow of its own: four stacked would darken the path. */
+.dl-fly.dl-trail {
+  box-shadow: none;
 }
 
 .dl-ring {

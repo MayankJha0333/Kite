@@ -136,6 +136,123 @@ test.describe('Shields and privacy settings', () => {
   });
 });
 
+test.describe('a download, from the button to the finished file', () => {
+  const MB = 1024 * 1024;
+  const give = (page: Page, list: unknown[]) => hooks(page, 't.setDownloads(arg)', list);
+  const home = (page: Page) => page.getByTestId('dl-home');
+  const share = (page: Page) => home(page).locator('.dl-progress-done');
+  /** What is in the air, read in the frame the download appears. */
+  const takeOff = (page: Page, list: unknown[]) =>
+    page.evaluate((l) => {
+      (window as any).__kiteTest.setDownloads(l);
+      const chips = [...document.querySelectorAll<HTMLElement>('[data-testid="dl-fly"]')];
+      const first = chips[0]?.getAnimations()[0]?.effect as KeyframeEffect | undefined;
+      return {
+        chips: chips.map((c) => c.textContent),
+        ghosts: document.querySelectorAll('.dl-trail').length,
+        from: first?.getKeyframes()[0].transform,
+        moves: [...new Set(first?.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)).sort(),
+      };
+    }, list);
+
+  test('a chip with the file type flies for each, trailing three ghosts, and the button catches it', async ({ page }) => {
+    await openApp(page);
+    const seen = await takeOff(page, [entry({ name: 'report.pdf' }), entry({ id: 'dl-2', name: 'no-extension' })]);
+    expect(seen.chips).toEqual(['PDF', '']);
+    expect(seen.ghosts).toBe(6);
+    expect(seen.from).toContain('scale(0.5)');
+    expect(seen.moves).toEqual(['opacity', 'transform']);
+    // Caught: the button squashes and springs back, and its ring bursts.
+    await page.waitForFunction(() => document.querySelector('[data-testid="rail-downloads"]')!.getAnimations().some((a) => !(a instanceof CSSTransition) && !(a instanceof CSSAnimation)) && !!document.querySelector('.dl-ring'));
+    // Nothing is left behind.
+    await expect(page.locator('.dl-fly, .dl-ring')).toHaveCount(0);
+  });
+
+  test('while the rail is away the ring is at the foot of the sidebar, and shows the share of everything coming', async ({ page }) => {
+    await openApp(page);
+    await expect(home(page)).toHaveCount(0);
+    await give(page, [entry({ received: MB, total: 4 * MB })]);
+    await expect(page.locator('.dl-fly')).toHaveCount(0); // the landing has been and gone
+    await expect(page.getByTestId('rail')).toHaveCSS('opacity', '0');
+    await expect(home(page)).toHaveCSS('opacity', '1');
+    await expect(share(page)).toHaveAttribute('stroke-dashoffset', '0.75');
+    // Two at once: one ring, their bytes together.
+    await give(page, [entry({ received: MB, total: 4 * MB }), entry({ id: 'dl-2', received: 3 * MB, total: 4 * MB })]);
+    await expect(share(page)).toHaveAttribute('stroke-dashoffset', '0.5');
+    // One done: it still counts, so the ring never goes back, and the finish waits for the last.
+    await give(page, [entry({ received: MB, total: 4 * MB }), entry({ id: 'dl-2', state: 'completed', received: 4 * MB, total: 4 * MB })]);
+    await expect(share(page)).toHaveAttribute('stroke-dashoffset', '0.375');
+    await expect(home(page)).toHaveAttribute('data-dl', 'busy');
+    // The rail, when called, wears the ring instead: one at a time.
+    await page.getByTestId('rail-edge').hover();
+    await expect(page.getByTestId('rail-downloads').locator('.dl-progress')).toHaveCount(1);
+    await expect(home(page)).toHaveCSS('opacity', '0');
+  });
+
+  test('a size nobody knows turns a still quarter of the ring, as something ambient', async ({ page }) => {
+    await openApp(page);
+    await give(page, [entry({ total: 0 })]);
+    await expect(share(page)).toHaveAttribute('data-ambient', 'true');
+    await expect(share(page)).toHaveAttribute('stroke-dashoffset', '0.75');
+    expect(await share(page).evaluate((el) => el.getAnimations().map((a) => `${(a as CSSAnimation).animationName} ${a.effect!.getTiming().iterations}`))).toEqual(['row-turn Infinity']);
+  });
+
+  test('finished, the ring closes, a check draws and one pulse follows; then the button is itself again', async ({ page }) => {
+    await openApp(page);
+    await give(page, [entry({})]);
+    await give(page, [entry({ state: 'completed', received: 2 * MB })]);
+    await expect(home(page)).toHaveAttribute('data-dl', 'done');
+    await expect(share(page)).toHaveAttribute('stroke-dashoffset', '0');
+    const names = await home(page).evaluate((el) => el.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName).filter(Boolean));
+    expect(names).toEqual(expect.arrayContaining(['draw-check', 'dl-pulse']));
+    await expect(home(page)).toHaveCount(0, { timeout: 4000 });
+    await expect(page.getByTestId('rail-downloads')).not.toHaveAttribute('data-dl', /.*/);
+  });
+
+  test('a failure is a still mark in the danger color, then the dot; a pause says nothing', async ({ page }) => {
+    await openApp(page);
+    await give(page, [entry({})]);
+    await give(page, [entry({ state: 'paused' })]);
+    await expect(home(page)).toHaveCount(0);
+    await give(page, [entry({})]);
+    await give(page, [entry({ state: 'failed', error: 'The connection dropped' })]);
+    await expect(home(page)).toHaveAttribute('data-dl', 'failed');
+    const look = await home(page).evaluate((el) => {
+      const probe = el.appendChild(document.createElement('i'));
+      probe.style.color = 'var(--danger)';
+      const danger = getComputedStyle(probe).color;
+      probe.remove();
+      return { mark: getComputedStyle(el.querySelector('.dl-mark')!).stroke === danger, pulse: el.getAnimations({ subtree: true }).some((a) => (a as CSSAnimation).animationName === 'dl-pulse') };
+    });
+    expect(look).toEqual({ mark: true, pulse: false });
+    await expect(home(page)).toHaveCount(0, { timeout: 4000 });
+    await expect(page.getByTestId('rail-downloads').locator('.rail-dot')).toHaveCount(1);
+  });
+
+  test('the list sends a faint light along an active download, and not along a paused one', async ({ page }) => {
+    await openApp(page);
+    await give(page, [entry({}), entry({ id: 'dl-2', state: 'paused' })]);
+    await page.keyboard.press(`${MOD}+Shift+j`);
+    const glint = page.getByTestId('download-dl-1').getByTestId('dl-glint');
+    await expect(glint.locator('[data-ambient]')).toHaveCount(1);
+    expect(await glint.locator('i').evaluate((el) => el.getAnimations().map((a) => a.effect!.getTiming().iterations))).toEqual([Infinity]);
+    await expect(page.getByTestId('download-dl-2').getByTestId('dl-glint')).toHaveCount(0);
+  });
+
+  test('with Reduce Motion nothing flies or bounces, and the ring still grows', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    const seen = await takeOff(page, [entry({ total: 0 })]);
+    expect([seen.chips, seen.ghosts]).toEqual([[], 0]);
+    await expect(page.locator('.dl-ring')).toHaveCount(0);
+    const rail = page.getByTestId('rail-downloads');
+    expect(await rail.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => !(a instanceof CSSTransition) && Number(a.effect!.getComputedTiming().endTime) > 1).length)).toBe(0);
+    await give(page, [entry({ received: MB, total: 2 * MB })]);
+    await expect(share(page)).toHaveAttribute('stroke-dashoffset', '0.5');
+    expect(await share(page).evaluate((el) => getComputedStyle(el).transitionProperty.includes('stroke-dashoffset'))).toBe(false);
+  });
+});
+
 test.describe('Downloads panel', () => {
   test('shows progress, pause/resume/cancel, finished files, and clears the list', async ({ page }) => {
     await openApp(page);
@@ -189,8 +306,8 @@ test.describe('Downloads panel', () => {
     await openApp(page);
     await newTab(page, 'https://example.com');
     await hooks(page, 't.setDownloads(arg)', [entry({}), entry({ id: 'dl-2', name: 'stream.ts', total: 0 })]);
-    // The rail's icon carries the string while something is coming down.
-    await expect(page.getByTestId('rail-downloads').locator('.thread')).toHaveCount(1);
+    // The rail's icon wears the ring while something is coming down.
+    await expect(page.getByTestId('rail-downloads').locator('.dl-progress')).toHaveCount(1);
     await page.keyboard.press(`${MOD}+Shift+j`);
     const panel = page.getByTestId('downloads');
     await expect(panel).toBeVisible();

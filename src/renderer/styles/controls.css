@@ -1755,9 +1755,30 @@ select.input:disabled {
 }
 
 .dl-string {
+  position: relative;
   overflow: hidden;
   border-radius: var(--thread-w);
   background: var(--line);
+}
+
+.dl-glint {
+  position: absolute;
+  inset: 0;
+}
+
+/* Out of sight at both ends of its run, and at rest when motion is off. */
+.dl-glint > i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 35%, color-mix(in srgb, white 65%, transparent) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: dl-glint calc(var(--t-intro) * 3) linear infinite;
+}
+
+@keyframes dl-glint {
+  to {
+    transform: translateX(100%);
+  }
 }
 
 .dl-row[data-state='paused'] .thread {

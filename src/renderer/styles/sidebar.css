@@ -1912,11 +1912,121 @@ body.dragging .row:not([data-active]) :is(.row-close, .folder-more) {
   color: var(--ink);
 }
 
-.rail-btn > .thread {
-  position: absolute;
-  right: 6px;
-  bottom: 3px;
-  left: 6px;
+/* The Downloads button, on the rail and at the sidebar's foot: the icon, and while files are
+   on their way the string curled round it (components/rail/downloadStatus.tsx). */
+.dl-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+}
+
+.dl-face > * {
+  grid-area: 1 / 1;
+}
+
+.dl-face > svg:first-child {
+  transition: transform var(--spring-springy-dur) var(--spring-springy), opacity var(--t-fast) var(--ease-out);
+}
+
+/* The icon draws back to make room inside the ring, and gives way to the check or the mark. */
+.dl-face:not([data-phase='idle']) > svg:first-child {
+  transform: scale(0.75);
+}
+
+.dl-face:is([data-phase='done'], [data-phase='failed']) > svg:first-child {
+  opacity: 0;
+}
+
+.dl-progress,
+.dl-mark {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* From the top, clockwise. */
+.dl-progress {
+  transform: rotate(-90deg);
+  animation: fade-in var(--t-pop) var(--ease-out);
+}
+
+.dl-progress-track {
+  stroke: var(--line-strong);
+}
+
+.dl-progress-done {
+  stroke: var(--accent);
+  transform-origin: center;
+  transition: stroke-dashoffset var(--t-settle) var(--ease-out);
+}
+
+.dl-progress[data-unknown] > .dl-progress-done {
+  animation: row-turn calc(var(--t-intro) * 3) linear infinite;
+}
+
+.dl-mark {
+  stroke: var(--accent);
+}
+
+/* The check draws once the ring has all but closed. */
+.dl-face[data-phase='done'] > .dl-mark > path {
+  stroke-dasharray: 1;
+  animation: draw-check var(--t-settle) var(--ease-out) var(--t-fast) backwards;
+}
+
+/* A failure is still: a mark in the danger color, no movement. */
+.dl-face[data-phase='failed'] > .dl-mark,
+.dl-face[data-phase='failed'] .dl-progress-done {
+  stroke: var(--danger);
+}
+
+/* One soft pulse as the check lands. */
+[data-dl='done'] > .dl-face {
+  animation: dl-pulse var(--t-intro) var(--ease-in-out) var(--t-settle);
+}
+
+@keyframes dl-pulse {
+  45% {
+    transform: scale(1.16);
+  }
+}
+
+/* At the sidebar's foot the button takes the far left, out of the room kept there to centre the Spaces. */
+.sb-footer > .dl-home {
+  order: -1;
+}
+
+.sb-footer:has(> .dl-home)::before {
+  width: var(--h-sm);
+}
+
+.dl-home {
+  flex: none;
+  width: var(--h-sm);
+  height: var(--h-sm);
+  animation: pop-in var(--t-pop) var(--ease-out);
+}
+
+.dl-home > .dl-face {
+  width: 22px;
+  height: 22px;
+}
+
+/* A tool with no footer keeps it in its bottom corner. */
+.sbv > .dl-home {
+  align-self: flex-start;
+}
+
+/* While the rail is out, the ring is on its Downloads button: one ring at a time. */
+.sb-body:has(> .sb-rail:is([data-shown], [data-call])) .dl-home,
+.sb-body:has(> .sb-rail :focus-visible) .dl-home {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Something in there needs a look (a failed download, an extension that couldn't start). */

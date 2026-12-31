@@ -8,7 +8,7 @@
 // before it goes: easy to call, hard to lose.
 
 import { useEffect, useRef, useState } from 'react';
-import { Archive, Download, History, PanelsTopLeft, StickyNote, Wand2 } from 'lucide-react';
+import { Archive, History, PanelsTopLeft, StickyNote, Wand2 } from 'lucide-react';
 import { setUi, useKite, type SidebarView } from '../../store';
 import { useGlider } from '../../motion';
 import { HistoryView } from './HistoryView';
@@ -16,10 +16,11 @@ import { ArchiveView } from './ArchiveView';
 import { DownloadsView } from './DownloadsView';
 import { NotesView } from './NotesView';
 import { BoostsView } from './BoostsView';
+import { DownloadFace, useDownloadStatus } from './downloadStatus';
 
 const VIEWS: { id: SidebarView; label: string; icon: React.ReactNode }[] = [
   { id: 'tabs', label: 'Tabs', icon: <PanelsTopLeft size={16} /> },
-  { id: 'downloads', label: 'Downloads', icon: <Download size={16} /> },
+  { id: 'downloads', label: 'Downloads', icon: null },
   { id: 'history', label: 'History', icon: <History size={16} /> },
   { id: 'archive', label: 'Archive', icon: <Archive size={16} /> },
   { id: 'notes', label: 'Notes', icon: <StickyNote size={16} /> },
@@ -91,11 +92,10 @@ export function Rail() {
     };
   }, [side]);
 
-  // Downloads: the string under the icon while a file is coming in; a dot when one failed.
+  // Downloads: the button wears the ring while a file is coming in (downloadStatus.tsx); a dot stays when one failed.
   const downloads = useKite((st) => st.ui.downloads);
   const coming = downloads.filter((d) => d.state === 'progressing');
-  const known = coming.filter((d) => d.total > 0);
-  const p = known.length ? known.reduce((a, d) => a + d.received, 0) / known.reduce((a, d) => a + d.total, 0) : null;
+  const phase = useDownloadStatus((st) => st.phase);
   const failed = !coming.length && downloads.some((d) => d.state === 'failed');
 
   const pick = (id: SidebarView) => setUi({ sidebarView: id !== 'tabs' && id === view ? 'tabs' : id });
@@ -115,12 +115,12 @@ export function Rail() {
         const on = view === v.id;
         const busy = v.id === 'downloads' && coming.length > 0;
         const alert = v.id === 'downloads' && failed;
+        const dl = v.id === 'downloads' && phase !== 'idle' ? phase : undefined;
         const title = busy ? `${v.label}: ${coming.length} coming in` : alert ? `${v.label}: needs a look` : v.label;
         return (
-          <button key={v.id} role="tab" className="rail-btn" aria-selected={on} aria-controls="sb-view" aria-label={title} tabIndex={on ? 0 : -1} data-on={on || undefined} data-busy={busy || undefined} data-testid={`rail-${v.id}`} onClick={(e) => { pick(v.id); /* A mouse click leaves no focus (and no keyboard ring) behind. */ if (e.detail > 0) e.currentTarget.blur(); }} onKeyDown={(e) => onKey(e, i)}>
-            {v.icon}
-            {busy && (p === null ? <span className="thread" data-busy aria-hidden="true" /> : <span className="thread" style={{ ['--p' as string]: p }} aria-hidden="true" />)}
-            {alert && <span className="rail-dot" aria-hidden="true" />}
+          <button key={v.id} role="tab" className="rail-btn" aria-selected={on} aria-controls="sb-view" aria-label={title} tabIndex={on ? 0 : -1} data-on={on || undefined} data-busy={busy || undefined} data-dl={dl} data-testid={`rail-${v.id}`} onClick={(e) => { pick(v.id); /* A mouse click leaves no focus (and no keyboard ring) behind. */ if (e.detail > 0) e.currentTarget.blur(); }} onKeyDown={(e) => onKey(e, i)}>
+            {v.id === 'downloads' ? <DownloadFace /> : v.icon}
+            {alert && !dl && <span className="rail-dot" aria-hidden="true" />}
             {/* Its name, beside it at once: no waiting for the system's tooltip. */}
             <span className="rail-tip" aria-hidden="true">{title}</span>
           </button>

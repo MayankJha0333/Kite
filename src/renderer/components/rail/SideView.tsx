@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { setUi, type Panel } from '../../store';
+import { DownloadStatus } from './downloadStatus';
 
 export function SideView({ title, actions, tools, footer, children, testId }: { title: string; /** Icon buttons at the right of the title. */ actions?: ReactNode; tools?: ReactNode; footer?: ReactNode; children: ReactNode; testId: string }) {
   return (
@@ -18,7 +19,14 @@ export function SideView({ title, actions, tools, footer, children, testId }: { 
       </header>
       {tools && <div className="sbv-tools">{tools}</div>}
       <div className="sbv-scroll">{children}</div>
-      {footer && <footer className="sbv-foot">{footer}</footer>}
+      {footer ? (
+        <footer className="sbv-foot">
+          <DownloadStatus />
+          {footer}
+        </footer>
+      ) : (
+        <DownloadStatus />
+      )}
     </section>
   );
 }

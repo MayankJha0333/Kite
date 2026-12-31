@@ -22,6 +22,7 @@ import { TabPreview } from './TabPreview';
 import { DropZone } from '../dnd';
 import { SecurityIcon, SiteInfo, useSecurity } from './SiteInfo';
 import { Rail, RailView } from './rail/Rail';
+import { DownloadStatus } from './rail/downloadStatus';
 import { UpdateBanner } from './UpdateBanner';
 import { ExtensionsButtons } from './ExtensionsMenu';
 import { SFSymbol } from './SFSymbol';
@@ -234,6 +235,7 @@ export function Sidebar() {
 
       <UpdateBanner />
       <footer className="sb-footer">
+        <DownloadStatus />
         <SpaceBar />
         <IconBtn label="Customize" testId="btn-settings" active={customizing || inSettings} onClick={() => (customizing ? setUi({ panel: null, panelArg: undefined }) : actions.customize())}>
           <SlidersHorizontal size={16} />

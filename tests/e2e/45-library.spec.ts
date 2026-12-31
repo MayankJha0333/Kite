@@ -1,4 +1,4 @@
-import { test, expect, openApp, newTab, todayRows, MOD } from './fixtures';
+import { test, expect, openApp, newTab, settledRows, todayRows, MOD } from './fixtures';
 import type { Page } from '@playwright/test';
 
 const hooks = <T>(page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a]) => new Function('t', 'arg', `return ${f}`)((window as any).__kiteTest, a), [fn, arg] as const) as Promise<T>;
@@ -22,6 +22,7 @@ test.describe('the rail', () => {
     await expect(page.getByTestId('rail-tabs')).toHaveAttribute('aria-selected', 'true');
     // On your tabs it is hidden, and the rows keep the sidebar's full width.
     await expect(rail).toHaveCSS('opacity', '0');
+    await settledRows(page); // measured where the new row comes to rest, not while it lands
     const row = (await todayRows(page).first().boundingBox())!;
     const side = (await page.getByTestId('sidebar').boundingBox())!;
     expect(Math.round(row.x - side.x)).toBeLessThanOrEqual(8);
@@ -97,9 +98,9 @@ test.describe('the rail', () => {
     await expect(page.getByTestId('side-archive-row')).toHaveCount(1);
     await page.getByTestId('side-archive-restore').click();
     await expect(todayRows(page)).toHaveCount(1);
-    // A download coming in: the string under the rail's icon, and its row in the view.
+    // A download coming in: the ring round the rail's icon, and its row in the view.
     await hooks(page, 't.setDownloads(arg)', [entry({})]);
-    await expect(page.getByTestId('rail-downloads').locator('.thread')).toHaveCSS('--p', '0.25');
+    await expect(page.getByTestId('rail-downloads').locator('.dl-progress-done')).toHaveAttribute('stroke-dashoffset', '0.75');
     await callRail(page);
     await page.getByTestId('rail-downloads').click();
     await expect(page.getByTestId('side-downloads').getByTestId('download-dl-1')).toBeVisible();

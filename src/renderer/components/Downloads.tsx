@@ -151,6 +151,12 @@ export function Row({ d, look = 'row', span }: { d: DownloadEntry; look?: Downlo
         // The string: how far along it is, or just that it is moving when the size is unknown.
         <span className="dl-string" role="progressbar" aria-label={`${d.name}: progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={p === null ? undefined : Math.round(p * 100)}>
           {p === null ? <span className="thread" data-busy={d.state === 'progressing' || undefined} /> : <span className="thread" style={{ ['--p' as string]: p }} />}
+          {p !== null && d.state === 'progressing' && (
+            // A faint light going along what has arrived: it is still coming.
+            <span className="dl-glint" data-testid="dl-glint" aria-hidden="true" style={{ clipPath: `inset(0 ${(1 - p) * 100}% 0 0)` }}>
+              <i data-ambient />
+            </span>
+          )}
         </span>
       )}
       {live && d.accelerated && d.parts && d.total > 0 && (
