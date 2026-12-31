@@ -94,15 +94,19 @@ function Watch() {
       enter(e.target instanceof Element ? e.target.closest<HTMLElement>(ROWS) : null);
     };
     const pointerOut = (e: PointerEvent) => !e.relatedTarget && enter(null); // out of the window
-    const events = ['pointerdown', 'keydown', 'contextmenu', 'wheel', 'scroll', 'blur'];
+    // The window losing the keyboard, not a field inside it (which this capturing listener hears too).
+    const away = (e: Event) => e.target === window && hide();
+    const events = ['pointerdown', 'keydown', 'contextmenu', 'wheel', 'scroll'];
     document.addEventListener('pointerover', pointerOver);
     document.addEventListener('pointerout', pointerOut);
     events.forEach((type) => window.addEventListener(type, hide, true));
+    window.addEventListener('blur', away);
     return () => {
       clear();
       document.removeEventListener('pointerover', pointerOver);
       document.removeEventListener('pointerout', pointerOut);
       events.forEach((type) => window.removeEventListener(type, hide, true));
+      window.removeEventListener('blur', away);
     };
   }, []);
 

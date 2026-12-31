@@ -146,7 +146,7 @@ interface Rest {
 }
 
 /** What a copy of a row must not carry: it is a picture, not a row anything can find, name or reach. */
-const UNCOPIED = /^(data-(?!tone)|aria-|role$|title$|tabindex$|id$)/;
+const UNCOPIED = /^(data-(?!tone|open)|aria-|role$|title$|tabindex$|id$)/;
 
 /**
  * A row that has gone leaves as a picture of itself, laid where it was, beneath the rows that

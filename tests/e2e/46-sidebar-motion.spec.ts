@@ -17,13 +17,30 @@ const seeded = async (page: Page, opts: Parameters<typeof sidebarState>[0] = {},
 
 const card = (page: Page) => page.getByTestId('tab-preview');
 
+/** Point at a row and say how long (ms) the card took, timed inside the page so a busy machine cannot blur it. */
+async function waitedFor(page: Page, rowId: string) {
+  const waited = page.evaluate(
+    (id) =>
+      new Promise<number>((resolve) => {
+        let since = 0;
+        document.querySelector(`[data-testid="row-${id}"]`)!.addEventListener('pointerover', (e) => (since ||= e.timeStamp));
+        new MutationObserver((_, o) => {
+          if (!document.querySelector('[data-testid="tab-preview"]')) return;
+          o.disconnect();
+          resolve(performance.now() - since);
+        }).observe(document.querySelector('.app')!, { childList: true, subtree: true });
+      }),
+    rowId,
+  );
+  await page.getByTestId(`row-${rowId}`).hover();
+  return waited;
+}
+
 test.describe('tab preview card', () => {
   test('shows after the pointer rests, beside the sidebar and level with the row', async ({ page }) => {
     const ids = await seeded(page);
     const row = page.getByTestId(`row-${ids.today[1]}`);
-    await row.hover();
-    await page.waitForTimeout(250);
-    await expect(card(page)).toHaveCount(0);
+    expect(await waitedFor(page, ids.today[1])).toBeGreaterThanOrEqual(440);
     await expect(card(page)).toContainText('Today 1');
     await expect(card(page)).toContainText('t1.example.com');
     await expect(card(page)).toHaveCSS('opacity', '1');
@@ -40,11 +57,15 @@ test.describe('tab preview card', () => {
     const ids = await seeded(page);
     await page.getByTestId(`row-${ids.today[1]}`).hover();
     await expect(card(page)).toContainText('Today 1');
-    await card(page).evaluate((el) => ((el as HTMLElement).dataset.same = 'yes'));
+    await card(page).evaluate((el) => {
+      (el as HTMLElement).dataset.same = 'yes';
+      // Heard as it starts: the move is short.
+      el.parentElement!.addEventListener('transitionrun', (e) => e.target === el.parentElement && ((el as HTMLElement).dataset.travelled = e.propertyName));
+    });
     await page.getByTestId(`row-${ids.today[2]}`).hover();
-    await expect(card(page)).toContainText('Today 2', { timeout: 200 });
+    await expect(card(page)).toContainText('Today 2');
     await expect(card(page)).toHaveAttribute('data-same', 'yes');
-    expect(await card(page).evaluate((el) => el.parentElement!.getAnimations().some((a) => a instanceof CSSTransition && a.transitionProperty === 'transform'))).toBe(true);
+    await expect(card(page)).toHaveAttribute('data-travelled', 'transform');
   });
 
   test('leaves after the pointer does, and waits again once the pointer has been away', async ({ page }) => {
@@ -54,9 +75,7 @@ test.describe('tab preview card', () => {
     await page.mouse.move(700, 400);
     await expect(card(page)).toHaveCount(0);
     await page.waitForTimeout(350);
-    await page.getByTestId(`row-${ids.today[2]}`).hover();
-    await page.waitForTimeout(150);
-    await expect(card(page)).toHaveCount(0);
+    expect(await waitedFor(page, ids.today[2])).toBeGreaterThanOrEqual(440);
     await expect(card(page)).toContainText('Today 2');
   });
 
