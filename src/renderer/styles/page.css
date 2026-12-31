@@ -1259,6 +1259,11 @@ body.resizing .split-divider::after {
   animation: contour-drift 24s var(--ease-in-out) infinite alternate;
 }
 
+/* Nobody is watching: it rests where it is (restWhenUnwatched in motion.ts). */
+.load-error[data-ambient-idle] > .contour-field {
+  animation-play-state: paused;
+}
+
 @keyframes contour-drift {
   from {
     transform: translate(-8px, -4px);

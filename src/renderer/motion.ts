@@ -1,7 +1,8 @@
 // Motion helpers every surface shares. The curves and times live in foundations.css (the
-// --t-* and --ease-* tokens) and theme.ts (the springs); this file holds the three things a
-// stylesheet cannot do alone: number the children of a group that arrives in turn, slide one
-// highlight to whichever item is chosen, and say whether the window plays its entrance.
+// --t-* and --ease-* tokens) and theme.ts (the springs); this file holds what a stylesheet
+// cannot do alone: number the children of a group that arrives in turn, slide one highlight
+// to whichever item is chosen, rest a page's loops when nobody is watching, and say whether
+// the window plays its entrance.
 
 import { useLayoutEffect, useRef, type CSSProperties, type DependencyList, type RefObject } from 'react';
 import { isElectron } from './platform';
@@ -61,6 +62,36 @@ export function useGlider<C extends HTMLElement>(container: RefObject<C | null>,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return glider;
+}
+
+/** With no pointer or key for this long, a page's loops rest. */
+const IDLE_MS = 20_000;
+
+/**
+ * A loop keeps the screen being redrawn for as long as it runs, so it rests when nobody is
+ * there to see it: after a while with no pointer or key, and while another app is in front.
+ * Marks `page` with `data-ambient-idle` for its stylesheet to pause the loops under it.
+ * Returns the way to stop watching.
+ */
+export function restWhenUnwatched(page: HTMLElement): () => void {
+  let idle = 0;
+  const rest = () => void (page.dataset.ambientIdle = '');
+  const wake = () => {
+    delete page.dataset.ambientIdle;
+    window.clearTimeout(idle);
+    idle = window.setTimeout(rest, IDLE_MS);
+  };
+  const away = (e: Event) => e.target === window && rest();
+  const signs = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focus'] as const;
+  wake();
+  signs.forEach((type) => window.addEventListener(type, wake, { passive: true }));
+  window.addEventListener('blur', away);
+  return () => {
+    signs.forEach((type) => window.removeEventListener(type, wake));
+    window.removeEventListener('blur', away);
+    window.clearTimeout(idle);
+    delete page.dataset.ambientIdle;
+  };
 }
 
 /**

@@ -212,6 +212,23 @@ test.describe('the find bar', () => {
 });
 
 test.describe('a page that did not load', () => {
+  test('its drifting field rests when nobody is there, and carries on when they are', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await setUi(page, { loadError: { [await shownId(page)]: { code: -105, desc: 'ERR_NAME_NOT_RESOLVED', url: 'https://a.com/' } } });
+    const field = page.getByTestId('load-error').locator('.contour-field');
+    await expect(field).toHaveCSS('animation-play-state', 'running');
+    // Installed only now (setUi needs the real clock): the next key starts the wait on this one.
+    await page.clock.install();
+    await page.keyboard.press('Shift');
+    await page.clock.fastForward(21_000);
+    await expect(field).toHaveCSS('animation-play-state', 'paused');
+    await page.keyboard.press('Shift');
+    await expect(field).toHaveCSS('animation-play-state', 'running');
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect(field).toHaveCSS('animation-play-state', 'paused');
+  });
+
   test('its words come up one after another, and fade when the page is tried again', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');

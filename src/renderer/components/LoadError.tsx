@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { ID } from '@shared/types';
 import { PAGE_GONE, loadErrorText } from '@shared/shields';
 import { hostOf } from '@shared/url';
@@ -6,7 +7,7 @@ import { surface } from '../surfaces';
 import { useKite } from '../store';
 import { setShieldsForSite } from '../browserRuntime';
 import { closeItemCmd } from '../commands';
-import { stagger } from '../motion';
+import { restWhenUnwatched, stagger } from '../motion';
 
 export type Failure = { code: number; desc: string; url: string };
 type Kind = 'crash' | 'cert' | 'dns' | 'offline' | 'timeout' | 'refused' | 'secure' | 'shields' | 'port' | 'other';
@@ -72,8 +73,11 @@ export function LoadError({ id, error, own, leaving }: { id: ID; error: Failure;
   const detail = canHttp && kind !== 'secure' ? `${said.detail} If the site has no secure (https) version, you can open it without encryption.` : said.detail;
   const code = kind === 'crash' ? (error.desc === 'oom' ? 'Out of memory' : '') : [error.desc, error.code].filter(Boolean).join(' · ');
   const page = () => surface(id);
+  // The drifting field rests as the home page's background does: a failed page can stay up for hours.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => restWhenUnwatched(root.current!), []);
   return (
-    <div className="load-error" data-testid="load-error" data-kind={kind} data-cert={kind === 'cert' || undefined} data-leaving={leaving || undefined} {...(leaving ? ({ inert: '' } as object) : {})} role="alert" data-stagger>
+    <div ref={root} className="load-error" data-testid="load-error" data-kind={kind} data-cert={kind === 'cert' || undefined} data-leaving={leaving || undefined} {...(leaving ? ({ inert: '' } as object) : {})} role="alert" data-stagger>
       <div className="contour-field" data-ambient aria-hidden="true" />
       {/* What happened, then why, then the way out: each a beat after the one before. */}
       <h2 style={stagger(1)}>{title}</h2>
