@@ -624,6 +624,8 @@ test.describe('home page suggestions', () => {
     await page.keyboard.press(`${MOD}+a`);
     await page.keyboard.type('Reading');
     await expect(page.getByTestId('space-name-input')).toHaveValue('Reading');
+    // The home page left behind stays drawn (inert) while its card goes.
+    await expect(page.locator('.surface-slot[data-leaving]')).toHaveCount(0);
     await expect(page.getByTestId('start-input')).toHaveValue('');
   });
   test('the small to-do list fades only while more rows are below', async ({ page }) => {
