@@ -96,16 +96,16 @@ export interface Trail {
 
 export const emptyTrail = (): Trail => ({ urls: [], i: 0 });
 
-/** The page a step of `dir` (-1 Back, 1 Forward) lands on, or null at the end. */
-export function trailTarget(t: Trail, dir: -1 | 1): string | null {
+/** The page `dir` steps away (-1 Back, 1 Forward; -2 is Back pressed twice before the first landed), or null past the end. */
+export function trailTarget(t: Trail, dir: number): string | null {
   return t.urls[t.i + dir] ?? null;
 }
 
 /**
  * A main-frame navigation committed at `url`. `step` is the history step this tab asked for
- * (-1, 1) or 0 for a normal navigation; a step only counts if it landed where the trail expected.
+ * (negative Back, positive Forward) or 0 for a normal navigation; a step only counts if it landed where the trail expected.
  */
-export function trailCommit(t: Trail, url: string, step: -1 | 0 | 1): Trail {
+export function trailCommit(t: Trail, url: string, step: number): Trail {
   const here = t.urls[t.i];
   if (here !== undefined && pageKey(here) === pageKey(url)) return t;
   if (step !== 0 && t.urls[t.i + step] !== undefined && pageKey(t.urls[t.i + step]) === pageKey(url)) return { urls: t.urls, i: t.i + step };

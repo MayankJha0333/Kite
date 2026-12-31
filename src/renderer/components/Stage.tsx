@@ -1,4 +1,4 @@
-import { locate } from '@shared/tree';
+import { flatVisible, locate } from '@shared/tree';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ID, Item, SplitOrientation } from '@shared/types';
 import * as ops from '@shared/ops';
@@ -47,51 +47,82 @@ type Rect = { left: number; top: number; width: number; height: number };
 const FULL: Rect = { left: 0, top: 0, width: 100, height: 100 };
 
 /* ---- what changes on screen -------------------------------------------------
-   A tab switched cross-fades: the page you leave stays drawn underneath while the one you
-   arrive at fades in over it, so the card's own color never shows between them. A pane added
-   to (or closed in) a Split View slides in from (out to) its side instead. Only the last
-   change is ever drawn: switching again mid-way drops the page before. */
+   Tabs are cards in a stack. A new tab is dealt onto the top from below while the page you
+   leave sinks back; closing one drops the top card away and the one beneath comes forward;
+   switching between tabs comes up from below or down from above, as their rows lie in the
+   sidebar. A pane added to (or closed in) a Split View slides in from (out to) its side. Only
+   the last change is ever drawn: changing again mid-way drops the page before. */
 
 type Side = 'left' | 'right' | 'up' | 'down';
-/** A page as it was on screen: where it lay. */
+/** `deal`: a tab that did not exist; `reveal`: the one under a closed tab; `below` / `above`: by its row in the sidebar; `fade`: no order to go by. */
+type Enter = 'deal' | 'reveal' | 'below' | 'above' | 'fade' | Side;
+/** `under`: still while the next page fades in over it; `out`: fades away; `sink`: goes back under a dealt card; `shut`: closed, drops away; a side: the closed pane slides off. */
+type Exit = 'under' | 'out' | 'sink' | 'shut' | Side;
+/** A page as it was on screen: where it lay. `from`: where its own movement had got to when it was told to leave. */
 type Shot = { id: ID; rect: Rect; inSplit: boolean };
-/** `under`: still while the next page fades in over it; `out`: fades away; a side: the closed pane slides off. */
-type Leaving = Shot & { exit: 'under' | 'out' | Side };
-/** `bare`: a note or the start page, card-colored, with no page slot. */
-type Shown = { shots: Shot[]; bare: boolean };
+type Leaving = Shot & { exit: Exit; from?: React.CSSProperties };
+/** `at`: the selected item; `bare`: a note or the start page, card-colored, with no page slot; `items`: what existed. */
+type Shown = { shots: Shot[]; bare: boolean; at: ID | null; items: Record<ID, Item> };
 /** `held`: the keyboard was in a page that left. */
-type Swap = { key: string; leaving: Leaving[]; enter: Partial<Record<ID, 'fade' | Side>>; ms: number; held: boolean };
+type Swap = { key: string; leaving: Leaving[]; enter: Partial<Record<ID, Enter>>; ms: number; held: boolean };
 
-/** A tab's change of page, in ms at Calm and 1× (--t-key), and a pane's (--spring-firm-dur). */
+/** Each change's length in ms at Calm and 1× (page.css): --t-key, --t-move, --t-settle, and a pane's --spring-firm-dur. */
 const SWITCH_MS = 150;
+const DEAL_MS = 280;
+const SHUT_MS = 240;
 const PANE_MS = 250;
 
 const sideOf = (r: Rect): Side => (r.width < 100 ? (r.left + r.width / 2 < 50 ? 'left' : 'right') : r.top + r.height / 2 < 50 ? 'up' : 'down');
+
+/** Which way the sidebar says you went: down its list or up it. Unknown across Spaces and into closed folders. */
+function wayTo(from: ID | null, to: ID | null): 'below' | 'above' | 'fade' {
+  const { s } = useKite.getState();
+  const order = flatVisible(s, s.activeSpaceId, true);
+  const a = from ? order.indexOf(from) : -1;
+  const b = to ? order.indexOf(to) : -1;
+  return a < 0 || b < 0 ? 'fade' : b > a ? 'below' : 'above';
+}
+
+/** Where a page that is still moving has got to, so its way out starts there and not from rest. */
+function whereNow(id: ID): React.CSSProperties | undefined {
+  const el = document.querySelector(`[data-testid="slot-${id}"]`);
+  if (!el?.getAnimations().length) return undefined;
+  const { transform, opacity } = getComputedStyle(el);
+  return { '--from-transform': transform, '--from-opacity': opacity } as React.CSSProperties;
+}
 
 function planSwap(key: string, was: Shown, now: Shown): Swap {
   const stays = new Set(now.shots.map((x) => x.id));
   const stood = new Set(was.shots.map((x) => x.id));
   const gone = was.shots.filter((x) => !stays.has(x.id));
+  const { s, ui } = useKite.getState();
+  // Still a tab with its page: otherwise it was closed or archived (a pinned one, closed, has its page let go).
+  const kept = (id: ID) => s.items[id]?.kind === 'tab' && ui.loaded.includes(id);
   const enter: Swap['enter'] = {};
   // A page common to both means panes came or went; none means another tab altogether.
   const panes = now.shots.some((x) => stood.has(x.id));
   let leaving: Leaving[];
+  let ms: number;
   if (panes) {
+    ms = PANE_MS;
     for (const x of now.shots) if (!stood.has(x.id)) enter[x.id] = sideOf(x.rect);
     leaving = gone.map((x) => ({ ...x, exit: sideOf(x.rect) }));
   } else {
-    // Fade in only over something: a page left underneath, or the card's own color as a note or the start page showed it.
-    if (gone.length || was.bare) for (const x of now.shots) enter[x.id] = 'fade';
+    const dealt = now.shots.some((x) => !was.items[x.id]);
+    const closed = !dealt && gone.some((x) => !kept(x.id));
+    ms = dealt ? DEAL_MS : closed ? SHUT_MS : SWITCH_MS;
+    // Otherwise come in only over something: a page left underneath, or the card's own color as a note or the start page showed it.
+    const how = dealt ? 'deal' : closed ? 'reveal' : gone.length || was.bare ? wayTo(was.at, now.at) : undefined;
+    if (how) for (const x of now.shots) enter[x.id] = how;
     // With nothing arriving over it (the start page took over), the page fades away instead.
     const covered = now.shots.length > 0 || key.startsWith('note:');
-    leaving = gone.map((x) => ({ ...x, exit: covered ? 'under' : 'out' }));
+    leaving = gone.map((x) => ({ ...x, exit: closed ? 'shut' : dealt ? 'sink' : covered ? 'under' : 'out', from: whereNow(x.id) }));
   }
   // A closed or archived tab that was making sound goes at once: kept, it could be popped out into a floating video
-  // on its way. Gone is no longer a tab, or (a pinned one, closed) a tab with its page let go.
-  const { s, ui } = useKite.getState();
-  leaving = leaving.filter((x) => !ui.playing[x.id] || (s.items[x.id]?.kind === 'tab' && ui.loaded.includes(x.id)));
+  // on its way.
+  leaving = leaving.filter((x) => !ui.playing[x.id] || kept(x.id));
   const focused = document.activeElement?.closest('.surface-slot')?.getAttribute('data-testid');
-  return { key, leaving, enter, ms: panes ? PANE_MS : SWITCH_MS, held: gone.some((x) => focused === `slot-${x.id}`) };
+  return { key, leaving, enter, ms, held: gone.some((x) => focused === `slot-${x.id}`) };
 }
 
 function useSlotMotion(key: string, shown: Shown): Swap {
@@ -162,6 +193,8 @@ export function Stage() {
   const shown: Shown = {
     shots: Object.entries(rects).map(([id, rect]) => ({ id, rect, inSplit: active?.kind === 'split' })),
     bare: !active || active.kind === 'note',
+    at: activeId,
+    items,
   };
   const swap = useSlotMotion(`${active?.kind === 'note' ? `note:${active.id}` : ''}|${Object.keys(rects).sort().join(' ')}`, shown);
   const leaving = new Map(swap.leaving.map((x) => [x.id, x]));
@@ -364,7 +397,7 @@ function DropHint({ active }: { active: Item | null }) {
   );
 }
 
-function SurfaceSlot({ id, rect, focusedInSplit, inSplit, enter, leaving }: { id: ID; rect?: Rect; focusedInSplit: boolean; inSplit: boolean; enter?: 'fade' | Side; leaving?: Leaving }) {
+function SurfaceSlot({ id, rect, focusedInSplit, inSplit, enter, leaving }: { id: ID; rect?: Rect; focusedInSplit: boolean; inSplit: boolean; enter?: Enter; leaving?: Leaving }) {
   const live = useKite((st) => st.s.items[id]) as Extract<Item, { kind: 'tab' }> | undefined;
   // A tab moved into (or out of) an isolated Space reloads with that Space's cookie jar.
   const livePartition = useKite((st) => partitionForTab(st.s, id));
@@ -405,6 +438,7 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit, enter, leaving }: { id
       ? paneStyle(at.rect)
       : { left: `${at.rect.left}%`, top: `calc(${at.rect.top}% + var(--page-top, 0px))`, width: `${at.rect.width}%`, height: `calc(${at.rect.height}% - var(--page-top, 0px))` }
     : undefined;
+  const drawnStyle = leaving?.from ? { ...style, ...leaving.from } : style;
   const surfaceEl = (
       <WebSurface
         key={partition}
@@ -446,7 +480,7 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit, enter, leaving }: { id
       {...(leaving || (claude && !visible) ? ({ inert: '' } as object) : {})}
       data-focused={focusedInSplit || undefined}
       data-split={at?.inSplit || undefined}
-      style={style}
+      style={drawnStyle}
       data-testid={`slot-${id}`}
     >
       {isNewTabUrl(item.url) ? (

@@ -65,7 +65,7 @@ function runAt(el: HTMLElement | null): { l: number; r: number } {
 }
 
 /**
- * The string along the top edge of a page while it loads (foundations.css `.thread`).
+ * The string along the top edge of a page while it loads (foundations.css `.thread`), with the light round its rim.
  * A webview does not report how far along a load is, so it never pretends to: a length of
  * string runs across until the page has loaded, then pulls taut from wherever it is to
  * both ends and lets go (page.css). It is gone whenever `loading` is false, so it cannot
@@ -100,6 +100,11 @@ export function PageThread({ loading }: { loading: boolean }) {
   if (phase === 'idle') return null;
   const done = phase === 'done';
   return (
+    <>
+    {/* A light going round the edge of the page, and the whole edge once as it lands (page.css). */}
+    <div className="page-rim" data-done={done || undefined} data-testid="page-rim" aria-hidden="true">
+      <i data-ambient />
+    </div>
     <div className="page-thread" data-done={done || undefined} data-testid="page-thread" aria-hidden="true">
       <span
         ref={line}
@@ -109,6 +114,7 @@ export function PageThread({ loading }: { loading: boolean }) {
         onAnimationEnd={(e) => e.animationName === 'fade-out' && setPhase('idle')}
       />
     </div>
+    </>
   );
 }
 
@@ -134,7 +140,8 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
     let wcId: number | null = null;
     // The pages this webview has been to, to know what Back and Forward will land on.
     let trail = emptyTrail();
-    let step: -1 | 0 | 1 = 0;
+    // History steps asked for and not yet landed.
+    let step = 0;
     // A small JPEG of what the page shows now (the webview draws it; nothing is read from the page).
     const grab = async (): Promise<string | null> => {
       const img = await wv.capturePage();
@@ -157,11 +164,10 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
         /* not ready yet */
       }
     };
+    const here = () => trail.urls[trail.i] ?? wv.getURL();
     const go = (to: -1 | 1) => {
-      const target = trailTarget(trail, to);
-      snap();
-      step = to;
-      if (target) layerRef.current.cover(target);
+      step += to;
+      layerRef.current.depart(grab, here(), step, trailTarget(trail, step));
     };
     let zoom = 0;
     const nav = () => {
@@ -173,7 +179,11 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
     };
     const handle: SurfaceHandle = {
       load: (url) => {
-        snap();
+        try {
+          layerRef.current.depart(grab, here(), 0);
+        } catch {
+          /* not ready yet */
+        }
         void wv.loadURL(url).catch(() => undefined);
       },
       back: () => {
@@ -249,10 +259,12 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
     const onStartNav = (e: Electron.DidStartNavigationEvent) => {
       if (!e.isMainFrame || e.isInPlace) return;
       evRef.current.onFail?.(null);
-      // The page being left is still on screen: picture it for the way back.
-      snap();
+      // The page being left is still on screen: picture it, for its way out and for the way back.
+      if (trail.urls.length) layerRef.current.depart(grab, here(), 0);
     };
     const onStop = () => {
+      // A step that never landed (aborted, failed) is not counted into the next one.
+      step = 0;
       evRef.current.onLoading(false);
       nav();
       layerRef.current.ready(true);
@@ -366,6 +378,13 @@ function SimulatedSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITI
     // A stand-in picture: a tiny SVG naming the page, so tests can tell which page it shows.
     const grab = async () => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="40"><text x="2" y="20">${current()}</text></svg>`)}`;
     const snap = () => layerRef.current.remember(grab, current());
+    const step = (to: -1 | 1) => {
+      const h = hist.current;
+      if (h.stack[h.i + to] === undefined) return;
+      layerRef.current.depart(grab, current(), to, h.stack[h.i + to]);
+      h.i += to;
+      render();
+    };
     const report = () => evRef.current.onNav(hist.current.i > 0, hist.current.i < hist.current.stack.length - 1);
     const render = () => {
       evRef.current.onLoading(true);
@@ -377,7 +396,7 @@ function SimulatedSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITI
       else frame.srcdoc = html;
     };
     const go = (url: string) => {
-      snap();
+      layerRef.current.depart(grab, current(), 0);
       const h = hist.current;
       h.stack = [...h.stack.slice(0, h.i + 1), url];
       h.i = h.stack.length - 1;
@@ -385,22 +404,8 @@ function SimulatedSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITI
     };
     const handle: SurfaceHandle = {
       load: (url) => go(url),
-      back: () => {
-        if (hist.current.i > 0) {
-          snap();
-          hist.current.i--;
-          layerRef.current.cover(current());
-          render();
-        }
-      },
-      forward: () => {
-        if (hist.current.i < hist.current.stack.length - 1) {
-          snap();
-          hist.current.i++;
-          layerRef.current.cover(current());
-          render();
-        }
-      },
+      back: () => step(-1),
+      forward: () => step(1),
       reload: () => render(),
       hardReload: () => render(),
       stop: () => evRef.current.onLoading(false),

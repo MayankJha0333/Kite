@@ -88,19 +88,129 @@ async function twoTabs(page: Page) {
   await atRest(page);
 }
 
-test.describe('switching tabs', () => {
-  test('cross-fades: the page left is drawn underneath, takes nothing, and is gone after', async ({ page }) => {
+/** Writes down every animation the page slots and pictures run, as it starts: name, then length in ms. */
+async function watchMoves(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __moves: string[] };
+    w.__moves = [];
+    document.querySelector('.stage > .card')!.addEventListener('animationstart', (e) => {
+      const el = e.target as HTMLElement;
+      if (!el.matches('.surface-slot, .surface, .page-snapshot, .page-left, .page-rim')) return;
+      const a = el.getAnimations().find((x) => (x as CSSAnimation).animationName === (e as AnimationEvent).animationName);
+      w.__moves.push(`${el.classList[0]} ${(e as AnimationEvent).animationName} ${a?.effect?.getTiming().duration}`);
+    });
+  });
+}
+const moves = (page: Page) => page.evaluate(() => (window as unknown as { __moves: string[] }).__moves.splice(0).sort());
+
+/** At rest with no picture left over, and the one page on screen taking the pointer. */
+const clean = async (page: Page) => {
+  await atRest(page);
+  await expect(page.locator('.page-left, .page-snapshot')).toHaveCount(0, { timeout: 4000 });
+  await expect(page.locator('.surface-slot[data-visible]')).toHaveCSS('pointer-events', 'auto');
+  await expect(page.locator('.surface-slot[data-visible]')).not.toHaveAttribute('inert');
+};
+
+test.describe('a new tab is dealt on, a closed one drops away', () => {
+  test('the new page rises over the one that sinks back, and takes keys at once', async ({ page }) => {
     await twoTabs(page);
     const was = await shownId(page);
     await watchSlots(page);
-    await todayRows(page).nth(1).click();
+    await watchMoves(page);
+    await newTab(page, 'c.com');
     const first = (await seen(page))[0];
-    expect(first.visible).toHaveLength(1);
-    expect(first.visible[0]).not.toBe(was);
-    expect(first.entering).toEqual(['fade slot-in']);
+    expect(first.entering).toEqual(['deal deal-in']);
+    expect(first.leaving).toEqual([`${was} sink visible none inert=true`]);
+    await clean(page);
+    expect(await moves(page)).toEqual(['surface-slot deal-in 280', 'surface-slot sink-back 280']);
+  });
+
+  test('a new empty tab arrives the same way, under the home page', async ({ page }) => {
+    await twoTabs(page);
+    await watchSlots(page);
+    await page.getByTestId('btn-new-tab').click();
+    expect((await seen(page))[0].entering).toEqual(['deal deal-in']);
+    await clean(page);
+  });
+
+  test('⌘W: the closed page drops away on top while the one beneath comes forward', async ({ page }) => {
+    await twoTabs(page);
+    const was = await shownId(page);
+    await watchSlots(page);
+    await watchMoves(page);
+    await page.keyboard.press(`${MOD}+w`);
+    const first = (await seen(page))[0];
+    expect(first.entering).toEqual(['reveal come-forward']);
+    expect(first.leaving).toEqual([`${was} shut visible none inert=true`]);
+    await clean(page);
+    expect(await moves(page)).toEqual(['surface-slot come-forward 240', 'surface-slot drop-away 240']);
+    await expect(page.getByTestId(`slot-${was}`)).toHaveCount(0);
+  });
+
+  test('closing the last tab drops it off the start page', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await clean(page);
+    const was = await shownId(page);
+    await watchSlots(page);
+    await page.keyboard.press(`${MOD}+w`);
+    expect((await seen(page))[0].leaving).toEqual([`${was} shut visible none inert=true`]);
+    await expect(page.getByTestId(`slot-${was}`)).toHaveCount(0);
+  });
+
+  for (const [name, keys] of [
+    ['a new tab then close', ['new', `${MOD}+w`]],
+    ['close then close', [`${MOD}+w`, `${MOD}+w`]],
+    ['close then a new tab', [`${MOD}+w`, 'new']],
+  ] as const) {
+    test(`${name}, within a tenth of a second: one page behind at most, none stuck`, async ({ page }) => {
+      await twoTabs(page);
+      await newTab(page, 'c.com');
+      await clean(page);
+      await watchSlots(page);
+      for (const k of keys) {
+        if (k === 'new') await page.getByTestId('btn-new-tab').click();
+        else await page.keyboard.press(k);
+      }
+      expect(Math.max(...(await seen(page)).map((s) => s.leaving.length))).toBe(1);
+      await clean(page);
+    });
+  }
+
+  test('with a Peek open, and with Split View, the same holds', async ({ page }) => {
+    await twoTabs(page);
+    await visibleFrame(page).locator('#external').click({ modifiers: ['Shift'] });
+    await expect(page.getByTestId('peek')).toBeVisible();
+    await page.keyboard.press(`${MOD}+w`);
+    await page.keyboard.press(`${MOD}+w`);
+    await clean(page);
+    await page.keyboard.press(`${MOD}+Shift+Equal`);
+    await page.getByTestId('cb-input').fill('d.com');
+    await page.getByTestId('cb-input').press('Enter');
+    await expect(page.locator('.surface-slot[data-visible]')).toHaveCount(2);
+    await newTab(page, 'e.com');
+    await page.keyboard.press(`${MOD}+w`);
+    await expect(page.locator('.surface-slot[data-leaving], .surface-slot[data-enter]')).toHaveCount(0);
+    await expect(page.locator('.surface-slot[data-visible]')).toHaveCount(2);
+  });
+});
+
+test.describe('switching tabs', () => {
+  test('a row further down comes up from below, one further up comes down, over the page left', async ({ page }) => {
+    await twoTabs(page);
+    const order = await todayRows(page).evaluateAll((els) => els.map((e) => e.hasAttribute('data-active')));
+    const [other, here] = [order.indexOf(false), order.indexOf(true)];
+    const was = await shownId(page);
+    await watchSlots(page);
+    await todayRows(page).nth(other).click();
+    const first = (await seen(page))[0];
+    expect(first.entering).toEqual([other > here ? 'below from-below' : 'above from-above']);
     expect(first.leaving).toEqual([`${was} under visible none inert=true`]);
-    await atRest(page);
-    await expect(page.getByTestId(`slot-${was}`)).toBeHidden();
+    await clean(page);
+    await seen(page);
+    await todayRows(page).nth(here).click();
+    expect((await seen(page))[0].entering).toEqual([here > other ? 'below from-below' : 'above from-above']);
+    await clean(page);
   });
 
   test('the keyboard is in the new page at once', async ({ page }) => {
@@ -147,21 +257,6 @@ test.describe('switching tabs', () => {
     await page.locator('[data-testid="today-list"] .row[data-active]').click({ button: 'right' });
     await expect(page.getByTestId(`slot-${id}`)).toHaveCount(0);
     expect((await seen(page)).flatMap((x) => x.leaving)).toEqual([]);
-  });
-
-  test('the start page takes part, and so does a tab being closed', async ({ page }) => {
-    await twoTabs(page);
-    await watchSlots(page);
-    await page.getByTestId('btn-new-tab').click();
-    expect((await seen(page))[0].entering).toEqual(['fade slot-in']);
-    await atRest(page);
-    await seen(page);
-    const start = await shownId(page);
-    await page.keyboard.press(`${MOD}+w`);
-    // The closed tab's page lies under the next one while that comes in, then it is gone for good.
-    expect((await seen(page))[0].leaving).toEqual([`${start} under visible none inert=true`]);
-    await atRest(page);
-    await expect(page.getByTestId(`slot-${start}`)).toHaveCount(0);
   });
 });
 
@@ -317,6 +412,112 @@ test.describe('what else moves over the page', () => {
   });
 });
 
+/** a.com, then a step on to a.com/page-2, both pictured. */
+async function twoPages(page: Page) {
+  await openApp(page);
+  await newTab(page, 'a.com');
+  await page.waitForTimeout(700);
+  await visibleFrame(page).locator('#same').click();
+  await expect(page.getByTestId('url-pill')).toContainText('page-2');
+  await page.waitForTimeout(700);
+  await clean(page);
+}
+const picture = (page: Page, testId: string) => page.getByTestId(testId).getAttribute('src').then((s) => decodeURIComponent(s!));
+
+test.describe('Back and Forward push sideways', () => {
+  test('the page left slides off to the right over the one returned to; Forward mirrors it', async ({ page }) => {
+    await twoPages(page);
+    await watchMoves(page);
+    await page.evaluate(() => (window.__kiteTest!.loadDelayMs = 600));
+    await page.getByTestId('btn-back').click();
+    const left = page.getByTestId('page-left');
+    await expect(left).toHaveAttribute('data-move', 'back');
+    await expect(left).toHaveCSS('pointer-events', 'none');
+    expect(await picture(page, 'page-left')).toContain('a.com/page-2');
+    expect(await picture(page, 'page-snapshot')).not.toContain('page-2');
+    await clean(page);
+    expect(await moves(page)).toEqual(expect.arrayContaining(['page-left push-to-right 280', 'page-snapshot push-from-left 280', 'surface push-from-left 280']));
+    await page.getByTestId('btn-forward').click();
+    await expect(left).toHaveAttribute('data-move', 'forward');
+    expect(await picture(page, 'page-left')).not.toContain('page-2');
+    await clean(page);
+    expect(await moves(page)).toEqual(expect.arrayContaining(['page-left push-to-left 280', 'surface push-from-right 280']));
+  });
+
+  test('Back twice quickly chains: one picture leaving, nothing left over', async ({ page }) => {
+    await twoPages(page);
+    await visibleFrame(page).locator('#same').click();
+    await page.waitForTimeout(700);
+    await page.evaluate(() => (window.__kiteTest!.loadDelayMs = 300));
+    const most = await page.evaluate(async () => {
+      let most = 0;
+      const look = new MutationObserver(() => (most = Math.max(most, document.querySelectorAll('.page-left').length, document.querySelectorAll('.page-snapshot').length)));
+      look.observe(document.querySelector('.stage > .card')!, { subtree: true, childList: true });
+      const back = document.querySelector<HTMLElement>('[data-testid=btn-back]')!;
+      back.click();
+      await new Promise((r) => setTimeout(r, 60));
+      back.click();
+      await new Promise((r) => setTimeout(r, 60));
+      look.disconnect();
+      return most;
+    });
+    expect(most).toBe(1);
+    await clean(page);
+    await expect(page.getByTestId('url-pill')).toHaveText('a.com');
+  });
+
+  test('Back then a new tab leaves no picture behind', async ({ page }) => {
+    await twoPages(page);
+    await page.evaluate(() => (window.__kiteTest!.loadDelayMs = 600));
+    await page.getByTestId('btn-back').click();
+    await page.getByTestId('btn-new-tab').click();
+    await clean(page);
+  });
+});
+
+test.describe('a new page in the same tab', () => {
+  test('the page left is held, then fades as the new one settles up', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await clean(page);
+    await watchMoves(page);
+    await visibleFrame(page).locator('#same').click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __moves: string[] }).__moves.length)).toBe(2);
+    expect(await moves(page)).toEqual(['page-left fade-out 180', 'surface settle-up 180']);
+    await clean(page);
+  });
+
+  test('a light goes round the page while it loads, then the whole edge glows once', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await clean(page);
+    await watchMoves(page);
+    await page.evaluate(() => (window.__kiteTest!.loadDelayMs = 900));
+    await visibleFrame(page).locator('#same').click();
+    const rim = page.getByTestId('page-rim');
+    await expect(rim).toBeVisible();
+    await expect(rim).toHaveCSS('pointer-events', 'none');
+    await expect(rim.locator('[data-ambient]')).toHaveCSS('animation-name', 'rim-turn');
+    await expect(rim.locator('[data-ambient]')).toHaveCSS('animation-duration', '1.6s');
+    // A ring: its middle is masked away, so the page is not covered.
+    expect(await rim.evaluate((el) => [getComputedStyle(el).paddingTop, getComputedStyle(el).maskComposite, getComputedStyle(el).borderRadius === getComputedStyle(el.closest('.card')!).borderRadius])).toEqual(['2px', 'exclude, add', true]);
+    await expect(rim).toHaveAttribute('data-done', 'true');
+    await expect(rim).toHaveCount(0);
+    expect(await moves(page)).toContain('page-rim fade-out 380');
+  });
+
+  test('each loading pane of a Split View has its own rim, on its own corners', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await page.evaluate(() => (window.__kiteTest!.loadDelayMs = 1500));
+    await page.keyboard.press(`${MOD}+Shift+Equal`);
+    await page.getByTestId('cb-input').fill('b.com');
+    await page.getByTestId('cb-input').press('Enter');
+    await expect(page.getByTestId('page-rim')).toHaveCount(1);
+    await expect(page.getByTestId('page-rim')).toHaveCSS('border-radius', '0px 0px 10px 10px');
+  });
+});
+
 test.describe('Reduce Motion', () => {
   test('nothing travels: tabs, panes and the find bar change without moving', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -345,5 +546,19 @@ test.describe('Reduce Motion', () => {
       return getComputedStyle(document.querySelector('[data-testid=find-bar]')!).transform;
     });
     expect(transform).toBe('none');
+  });
+
+  test('no page travels on Back, and there is no rim', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await twoPages(page);
+    await watchMoves(page);
+    await page.evaluate(() => (window.__kiteTest!.loadDelayMs = 700));
+    await page.getByTestId('btn-back').click();
+    await expect(page.getByTestId('page-snapshot')).toBeVisible();
+    await expect(page.getByTestId('page-left')).toHaveCount(0);
+    await expect(page.getByTestId('page-rim')).toBeHidden();
+    expect(await page.locator('.surface-slot[data-visible] .surface').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+    await clean(page);
+    expect((await moves(page)).filter((m) => /push|settle|deal|drop|sink|forward/.test(m))).toEqual([]);
   });
 });

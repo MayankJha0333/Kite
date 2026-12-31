@@ -104,6 +104,8 @@ test.describe('peek', () => {
   test('it grows from the link that opened it, and Reopen grows from there again', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
+    // The new tab is still rising: measure the link once its card is at rest.
+    await expect(page.locator('.surface-slot[data-enter]')).toHaveCount(0);
     const link = (await visibleFrame(page).locator('#external').boundingBox())!;
     // The point the transform grows from, in window pixels (the card is measured before it is scaled).
     const origin = () =>

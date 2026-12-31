@@ -113,27 +113,109 @@
 .surface-slot {
   position: absolute;
   inset: 0;
+  /* A page pushed aside by Back or Forward stays within its own pane. */
+  overflow: hidden;
   visibility: hidden;
   pointer-events: none;
 }
 
 /* ---- a page arriving, a page leaving (Stage.tsx) ------------------------------ */
 
-/* Switching tabs: the page you leave lies still underneath while the next one fades in over it,
-   so the card's own color never shows between them. Only the slot's opacity and transform move;
-   its size never does, which would lay the web page out again every frame. */
+/* Tabs are cards in a stack (Stage.tsx). Only a slot's opacity and transform move; its size never
+   does, which would lay the web page out again every frame. */
 .surface-slot[data-enter] {
   z-index: 1;
 }
 
+.surface-slot:is([data-enter], [data-leaving]) {
+  background: var(--card);
+}
+
+/* The card that travels has a card's edge: its corners and its shadow. */
+.surface-slot:not([data-split]):is([data-enter='deal'], [data-leaving='shut']) {
+  border-radius: var(--radius);
+  box-shadow: var(--elev-3);
+}
+
+/* Switching: up from below or down from above, as the rows lie in the sidebar, while the page
+   left lies still underneath so the card's own color never shows between them. */
 .surface-slot[data-enter='fade'] {
   animation: slot-in var(--t-key) var(--ease-out);
+}
+
+.surface-slot[data-enter='below'] {
+  animation: from-below var(--t-key) var(--ease-out);
+}
+
+.surface-slot[data-enter='above'] {
+  animation: from-above var(--t-key) var(--ease-out);
+}
+
+/* A new tab is dealt onto the stack. */
+.surface-slot[data-enter='deal'] {
+  animation: deal-in var(--t-move) var(--spring-firm);
+}
+
+/* The card under a closed one comes forward. */
+.surface-slot[data-enter='reveal'] {
+  animation: come-forward var(--t-settle) var(--ease-out);
 }
 
 @keyframes slot-in {
   from {
     opacity: 0;
     transform: scale(0.992);
+  }
+}
+
+@keyframes from-below {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes from-above {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes deal-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+  }
+}
+
+@keyframes come-forward {
+  from {
+    opacity: 0.5;
+    transform: scale(0.97);
+  }
+}
+
+/* The two exits start where the card was (--from-*), if it was still on its way in. */
+@keyframes sink-back {
+  from {
+    opacity: var(--from-opacity, 1);
+    transform: var(--from-transform, none);
+  }
+  to {
+    opacity: 0.5;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes drop-away {
+  from {
+    opacity: var(--from-opacity, 1);
+    transform: var(--from-transform, none);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(24px) scale(0.95);
   }
 }
 
@@ -190,9 +272,17 @@
   opacity: 1;
 }
 
-/* With nothing arriving over it (the last tab closed), or as a closed pane, it goes on top of what takes its place. */
-.surface-slot[data-leaving]:not([data-leaving='under']) {
+/* A closed card, a closed pane or a page with nothing arriving goes on top of what takes its place. */
+.surface-slot[data-leaving]:not([data-leaving='under'], [data-leaving='sink']) {
   z-index: 2;
+}
+
+.surface-slot[data-leaving='sink'] {
+  animation: sink-back var(--t-move) var(--spring-firm) forwards;
+}
+
+.surface-slot[data-leaving='shut'] {
+  animation: drop-away var(--t-settle) var(--ease-out) forwards;
 }
 
 .surface-slot[data-leaving='out'] {
@@ -259,7 +349,78 @@ body.resizing-v * {
   }
 }
 
+/* ---- the rim: the same flight, seen at the edge ------------------------------ */
+
+/* A 2px ring on the page's own corners (masked, so it never lies over the page), with a wide
+   cone of light turning under the mask: only the head and tail of it show, running round the
+   edge. A transform, so the ring is not repainted. */
+.page-rim {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-raised);
+  overflow: hidden;
+  container-type: size;
+  padding: 2px;
+  border-radius: var(--radius);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.page-rim > i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 150cqmax;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(transparent 250deg, color-mix(in srgb, var(--thread) 45%, transparent) 325deg, var(--thread) 352deg, transparent 360deg);
+  animation: rim-turn calc(1600ms * var(--speed, 1)) linear infinite;
+}
+
+@keyframes rim-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Landed: the whole edge lights once and lets go, as long as the string takes to finish. */
+.page-rim[data-done] {
+  animation: fade-out calc(var(--t-settle) + var(--t-exit)) var(--ease-out) forwards;
+}
+
+.page-rim[data-done]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--thread);
+}
+
+.surface-slot[data-split] .page-rim {
+  border-radius: 0 0 10px 10px;
+}
+
+@container style(--gap: 0px) {
+  .surface-slot:not([data-split]) .page-rim {
+    border-radius: 0;
+  }
+}
+
+.peek-body .page-rim {
+  border-radius: 10px;
+}
+
+.app[data-motion='reduced'] .page-rim {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-rim {
+    display: none;
+  }
+}
+
 /* Settings covers the page: nothing of the page's own shows through it. */
+.app[data-page] .page-rim,
 .app[data-page] .page-thread,
 .app[data-page] .find-bar {
   display: none;
@@ -1582,6 +1743,84 @@ body.resizing .split-divider::after {
 
 .page-snapshot[data-leaving] {
   opacity: 0;
+}
+
+/* ---- the page being left ---------------------------------------------------- */
+
+/* Its picture, over the page that comes (pageSnapshot.tsx). Back and Forward push it aside like
+   the leaf of a book while the page returned to follows from the other side; a new page in the
+   same tab fades through it and settles. The real page is only ever moved from its own slot. */
+/* It goes on the spring and fades evenly: still nearly solid while the page behind it has yet to
+   reach the far edge. */
+.page-left {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  background: var(--card);
+  pointer-events: none;
+  user-select: none;
+}
+
+.page-left[data-move='back'] {
+  animation:
+    push-to-right var(--t-move) var(--spring-firm) forwards,
+    fade-out var(--t-move) linear forwards;
+}
+
+.page-left[data-move='forward'] {
+  animation:
+    push-to-left var(--t-move) var(--spring-firm) forwards,
+    fade-out var(--t-move) linear forwards;
+}
+
+.surface-slot:has(> .page-left[data-move='back']) > :is(.surface, .page-snapshot) {
+  animation: push-from-left var(--t-move) var(--spring-firm);
+}
+
+.surface-slot:has(> .page-left[data-move='forward']) > :is(.surface, .page-snapshot) {
+  animation: push-from-right var(--t-move) var(--spring-firm);
+}
+
+.page-left[data-move='arrive']:not([data-hold]) {
+  animation: fade-out var(--t-pop) var(--ease-out) forwards;
+}
+
+.surface-slot:has(> .page-left[data-move='arrive']:not([data-hold])) > .surface {
+  animation: settle-up var(--t-pop) var(--ease-out);
+}
+
+@keyframes push-to-right {
+  to {
+    transform: translateX(18%);
+  }
+}
+
+@keyframes push-to-left {
+  to {
+    transform: translateX(-18%);
+  }
+}
+
+@keyframes push-from-left {
+  from {
+    transform: translateX(-18%);
+  }
+}
+
+@keyframes push-from-right {
+  from {
+    transform: translateX(18%);
+  }
+}
+
+@keyframes settle-up {
+  from {
+    transform: translateY(8px);
+  }
 }
 
 /* ---- the update note's way out (its arrival is in sidebar.css) ---------------- */
