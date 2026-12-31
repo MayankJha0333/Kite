@@ -8,6 +8,8 @@ import { CELL_H, CELL_W, COLS, GAP, PITCH_Y, WIDGET_KINDS, columnsFor, layoutWid
 import { act, useKite, type ContextMenuItem } from '../../store';
 import { undoable } from '../../commands';
 import { openMenu } from '../ContextMenu';
+import { stagger } from '../../motion';
+import { useListMotion } from './useListMotion';
 import { CalendarWidget, ClockWidget, NoteWidget, TimerWidget, TodoWidget, WeatherWidget } from './widgets';
 
 const BODY = { clock: ClockWidget, weather: WeatherWidget, note: NoteWidget, todo: TodoWidget, calendar: CalendarWidget, timer: TimerWidget } as const;
@@ -17,8 +19,10 @@ const FULL_WIDTH = COLS * CELL_W + (COLS - 1) * GAP;
 export function WidgetLayer({ editable }: { editable: boolean }) {
   const widgets = useKite((st) => st.s.home.widgets);
   const ref = useRef<HTMLDivElement>(null);
+  // A removed widget fades where it was (a new one brings its own entrance: [data-new] in home.css).
+  useListMotion(ref, '.widget', useKite((st) => st.s.activeSpaceId), false);
   const [width, setWidth] = useState(FULL_WIDTH);
-  // Widgets already there when the page appears are simply there; one added afterwards settles in.
+  // Widgets already there when the page appears arrive with it (home.css); one added afterwards settles in by itself.
   const [onArrival] = useState(() => new Set(widgets.map((w) => w.id)));
   useLayoutEffect(() => {
     const el = ref.current;
@@ -36,14 +40,14 @@ export function WidgetLayer({ editable }: { editable: boolean }) {
   const rows = Math.max(...placed.map((p) => p.row + p.rows));
   return (
     <div className="home-widgets" ref={ref} data-testid="home-widgets" data-cols={cols} style={{ height: rows * PITCH_Y - GAP }}>
-      {widgets.map((w) => (
-        <WidgetFrame key={w.id} widget={w} at={placed.find((p) => p.id === w.id)!} cell={cell} movable={editable && cols === COLS} editable={editable} fresh={!onArrival.has(w.id)} />
+      {widgets.map((w, i) => (
+        <WidgetFrame key={w.id} order={i} widget={w} at={placed.find((p) => p.id === w.id)!} cell={cell} movable={editable && cols === COLS} editable={editable} fresh={!onArrival.has(w.id)} />
       ))}
     </div>
   );
 }
 
-function WidgetFrame({ widget, at, cell, movable, editable, fresh }: { widget: Widget; at: Placed; cell: number; movable: boolean; editable: boolean; fresh: boolean }) {
+function WidgetFrame({ widget, order, at, cell, movable, editable, fresh }: { widget: Widget; order: number; at: Placed; cell: number; movable: boolean; editable: boolean; fresh: boolean }) {
   const def = WIDGET_KINDS.find((k) => k.id === widget.kind)!;
   const Body = BODY[widget.kind];
   const left = at.col * (cell + GAP);
@@ -122,7 +126,8 @@ function WidgetFrame({ widget, at, cell, movable, editable, fresh }: { widget: W
       data-dragging={drag ? true : undefined}
       data-new={fresh || undefined}
       data-testid={`widget-${widget.id}`}
-      style={{ translate: `${left + (drag?.dx ?? 0)}px ${top + (drag?.dy ?? 0)}px`, width: at.cols * cell + (at.cols - 1) * GAP, height: at.rows * CELL_H + (at.rows - 1) * GAP }}
+      data-key={widget.id}
+      style={{ ...stagger(order), translate: `${left + (drag?.dx ?? 0)}px ${top + (drag?.dy ?? 0)}px`, width: at.cols * cell + (at.cols - 1) * GAP, height: at.rows * CELL_H + (at.rows - 1) * GAP }}
       onContextMenu={editable ? menu : undefined}
     >
       <div className="widget-head" data-movable={movable || undefined} onPointerDown={onPointerDown} title={movable ? 'Drag to move' : undefined}>

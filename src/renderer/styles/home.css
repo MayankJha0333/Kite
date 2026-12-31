@@ -3,14 +3,14 @@
 
 /* ==== Start page =================================================================
    One centered 640px column on the shell's own tint, the chart's contour lines behind it:
-   greeting, search field, Favorites, then widgets on the same column grid. It is simply
-   there when a tab opens. Nothing on it animates in: a new tab is opened a hundred times
-   a day, and an entrance there reads as waiting. */
+   greeting, search field, Favorites, then widgets on the same column grid. It arrives in
+   turn when it opens and answers the pointer: see "Movement on the home page" below. */
 .start {
   position: absolute;
   inset: 0;
   background: var(--chrome-mid);
   container-type: inline-size;
+  overflow: hidden;
   /* where the lines thin out: behind the greeting and the search field */
   --contour-clear: 50% 32%;
 }
@@ -319,36 +319,50 @@
   border-radius: var(--r-lg);
   background: var(--surface-1);
   box-shadow: var(--elev-1);
-  transition: transform var(--t-fast) var(--ease-out);
+  transition: transform var(--spring-springy-dur) var(--spring-springy);
 }
 
+.start-tile-plate > * {
+  transition: transform var(--spring-springy-dur) var(--spring-springy);
+}
+
+/* Hover lifts the plate and brings its icon forward; the Add tile turns its plus. */
 .start-tile:hover .start-tile-plate {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 
-.app[data-motion='reduced'] .start-tile:hover .start-tile-plate {
+.start-tile:hover .start-tile-plate > * {
+  transform: scale(1.06);
+}
+
+.start-tile-add:hover .start-tile-plate > svg {
+  transform: rotate(90deg);
+}
+
+.app[data-motion='reduced'] .start-tile:hover :is(.start-tile-plate, .start-tile-plate > *) {
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .start-tile:hover .start-tile-plate {
+  .start-tile:hover :is(.start-tile-plate, .start-tile-plate > *) {
     transform: none;
   }
 }
 
-/* A press sinks the plate (it does not travel, so it stays under Reduce Motion, as on .btn). */
+/* A press sinks the plate (it does not travel, so it stays under Reduce Motion, as on .btn),
+   and letting go springs it back. */
 .start-tile:active .start-tile-plate {
-  transform: scale(0.96);
-  transition-duration: var(--t-fast);
+  transform: scale(0.95);
+  transition: transform var(--t-fast) var(--ease-out);
 }
 
 .app[data-motion='reduced'] .start-tile:active .start-tile-plate {
-  transform: scale(0.96);
+  transform: scale(0.95);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .start-tile:active .start-tile-plate {
-    transform: scale(0.96);
+    transform: scale(0.95);
   }
 }
 
@@ -610,13 +624,37 @@
   line-height: var(--lh-small);
   white-space: nowrap;
   cursor: default;
-  transition: background-color var(--t-fast) var(--ease-out);
+  transition: transform var(--spring-firmFast-dur) var(--spring-firmFast);
 }
 
+/* The fill answers in the same frame; the lift follows. */
 .start-pill:hover {
   background-color: var(--fill-hover);
   color: var(--ink);
-  transition-duration: var(--t-instant);
+  transform: translateY(-1px);
+}
+
+.start-pill:active {
+  transform: scale(0.96);
+}
+
+.start-customize svg {
+  transition: transform var(--spring-springy-dur) var(--spring-springy);
+}
+
+.start-customize:hover svg {
+  transform: rotate(-16deg);
+}
+
+.app[data-motion='reduced'] :is(.start-pill:hover, .start-customize:hover svg) {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-pill:hover,
+  .start-customize:hover svg {
+    transform: none;
+  }
 }
 
 .start .start-customize {
@@ -849,12 +887,12 @@
   left: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
   /* a raised panel, lit along its top edge, like the cards above it */
   border-radius: 16px;
   background: linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0)), color-mix(in srgb, var(--surface-1) 82%, transparent);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px var(--line), 0 16px 36px -16px rgb(0 0 0 / 0.6);
   color: var(--ink);
+  transition: transform var(--t-pop) var(--ease-out);
 }
 
 .app[data-theme='light'] .widget {
@@ -873,10 +911,10 @@
 .home-widgets[data-cols='3'] .widget {
   transition:
     translate var(--t-move) var(--ease-in-out),
-    box-shadow var(--t-fast) var(--ease-out);
+    transform var(--t-pop) var(--ease-out);
 }
 
-/* One added just now settles in; those already on the page are simply there. */
+/* One added just now settles in; those already there arrive with the page. */
 .widget[data-new] {
   animation: arrive var(--t-pop) var(--ease-out);
 }
@@ -885,7 +923,9 @@
   z-index: var(--z-raised);
   box-shadow: var(--elev-2);
   cursor: grabbing;
-  transition: none;
+  /* The drag follows the pointer at once; only the pick-up itself eases. */
+  transform: scale(1.02);
+  transition: transform var(--t-pop) var(--ease-out);
 }
 
 .widget-head {
@@ -914,18 +954,17 @@
   text-overflow: ellipsis;
 }
 
-/* The options button shows with the pointer or the keyboard in the widget: at once coming in, eased going out. */
+/* The options button fades up with the pointer or the keyboard in the widget. */
 .widget-head .icon-btn.widget-more {
   width: var(--h-sm);
   height: var(--h-sm);
   opacity: 0.55;
-  transition: opacity var(--t-fast) var(--ease-out);
+  transition: opacity var(--t-pop) var(--ease-out);
 }
 
 .widget:hover .widget-more,
 .widget:focus-within .widget-more {
   opacity: 1;
-  transition-duration: var(--t-instant);
 }
 
 .widget-body {
@@ -934,6 +973,8 @@
   flex-direction: column;
   min-height: 0;
   padding: 0 12px 12px;
+  overflow: clip;
+  border-radius: 0 0 16px 16px;
 }
 
 /* A widget's one large figure (the time, the temperature, the countdown) and the line under it. */
@@ -1151,6 +1192,7 @@
 }
 
 .wg-todo-list {
+  position: relative;
   flex: 1;
   min-height: 0;
   margin: 0;
@@ -1175,17 +1217,90 @@
   padding: 0 2px;
 }
 
+.wg-todo-text {
+  transition: color var(--t-settle) var(--ease-out);
+}
+
 .wg-todo-list li[data-done] .wg-todo-text {
   color: var(--ink-3);
-  text-decoration: line-through;
 }
 
 .wg-todo-text {
+  display: flex;
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   white-space: nowrap;
+}
+
+/* As wide as the words, so the line through a done one is as long as they are. */
+.wg-todo-word {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.wg-todo-word::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--t-settle) var(--ease-out);
+}
+
+.wg-todo-list li[data-done] .wg-todo-word::after {
+  transform: scaleX(1);
+}
+
+/* The tick is drawn over the box, along its path, in place of the box's own. */
+.wg-todo-check {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.wg-todo-check .checkbox {
+  transition: transform var(--spring-springyFast-dur) var(--spring-springyFast);
+}
+
+.wg-todo-check .checkbox:active {
+  transform: scale(0.88);
+}
+
+.wg-todo-check .checkbox:checked::after {
+  display: none;
+}
+
+.wg-todo-check svg {
+  position: absolute;
+  inset: 0;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--accent-ink);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.wg-todo-check path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset var(--t-settle) var(--ease-out),
+    opacity var(--t-fast) var(--ease-out);
+}
+
+.wg-todo-list li[data-done] .wg-todo-check path {
+  stroke-dashoffset: 0;
+  opacity: 1;
 }
 
 .wg-todo-x {
@@ -1295,6 +1410,416 @@
 
 .wg-timer-length > .segmented {
   flex: 1;
+}
+
+/* ==== Movement on the home page ==================================================
+   A new home page arrives in turn, once (home/useEntrance.ts sets data-entrance, then
+   data-live when it is at rest). The search field takes typing from the first frame:
+   everything here is opacity and transform on things already in place. All of it is over
+   in half a second. */
+@keyframes start-field {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+.start[data-entrance] :is(.start-word, .start-clock, .start-date, .start-card-wrap, .widget) {
+  animation: rise-in var(--t-settle) var(--ease-out) backwards;
+}
+
+.start[data-entrance] .start-word {
+  display: inline-block;
+  animation-delay: calc(min(var(--i), 4) * 40ms * var(--speed, 1));
+}
+
+.start[data-entrance] .start-date {
+  animation-delay: calc(100ms * var(--speed, 1));
+}
+
+.start[data-entrance] .start-box {
+  animation: start-field var(--t-settle) var(--ease-out) calc(90ms * var(--speed, 1)) backwards;
+}
+
+.start[data-entrance] .start-top > * {
+  animation: fade-in var(--t-settle) var(--ease-out) calc(60ms * var(--speed, 1)) backwards;
+}
+
+.start[data-entrance] :is(.start-sec-head, .start-freq > .section-label) {
+  animation: fade-in var(--t-pop) var(--ease-out) calc(140ms * var(--speed, 1)) backwards;
+}
+
+.start[data-entrance] .start-tile {
+  animation: pop-in var(--spring-springyFast-dur) var(--spring-springyFast) backwards;
+  animation-delay: calc((140ms + min(var(--i), 5) * 30ms) * var(--speed, 1));
+}
+
+/* A list's rows rise rather than pop. */
+.start[data-fav-style='list'][data-entrance] .start-favs .start-tile {
+  animation: rise-in var(--t-pop) var(--ease-out) calc((140ms + min(var(--i), 5) * 30ms) * var(--speed, 1)) backwards;
+}
+
+/* Focus: the dock comes up, and its icons pop as it lands. */
+.start[data-layout='focus'][data-entrance] .start-favs .start-drop {
+  animation: rise-in var(--t-settle) var(--ease-out) calc(120ms * var(--speed, 1)) backwards;
+}
+
+.start[data-entrance] .start-card-wrap {
+  animation-delay: calc((170ms + min(var(--i), 3) * 30ms) * var(--speed, 1));
+}
+
+.start[data-entrance] .widget {
+  animation-delay: calc((180ms + min(var(--i), 2) * 40ms) * var(--speed, 1));
+}
+
+.start[data-entrance] .start-hint {
+  animation: fade-in var(--t-pop) var(--ease-out) calc(300ms * var(--speed, 1)) backwards;
+}
+
+.start[data-entrance] .start-foot {
+  animation: fade-in var(--t-pop) var(--ease-out) calc(320ms * var(--speed, 1)) backwards;
+}
+
+.start[data-entrance] .ambient {
+  animation: fade-in calc(var(--t-settle) * 2) var(--ease-out) backwards;
+}
+
+/* Once at rest, what is switched on or comes to be there fades into place. */
+.start[data-live] :is(.start-hello > *, .start-box, .start-sec, .start-hint, .home-widgets, .start-foot, .start-bg, .wg-weather > *, .wg-todo-foot, .shortcut-pop-error) {
+  transition:
+    opacity var(--t-pop) var(--ease-out),
+    transform var(--t-pop) var(--ease-out);
+}
+
+@starting-style {
+  .start[data-live] :is(.start-hello > *, .start-box, .start-sec, .start-hint, .home-widgets, .start-foot, .wg-weather > *, .wg-todo-foot, .shortcut-pop-error) {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  .start[data-live] .start-bg {
+    opacity: 0;
+  }
+}
+
+/* The suggestions drop from the field as they open (typing only changes their rows). */
+.start[data-live] .start-suggest {
+  transition:
+    opacity var(--t-key) var(--ease-out),
+    transform var(--t-key) var(--ease-out);
+}
+
+@starting-style {
+  .start[data-live] .start-suggest {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* Small things that change places pop: the engine's name, Return's key, the timer's button. */
+.start-engine-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.start[data-live] :is(.start-engine-name, .start-search > .kbd, .wg-timer-top svg, .wg-timer-length) {
+  transition:
+    opacity var(--t-pop) var(--ease-out),
+    transform var(--spring-springyFast-dur) var(--spring-springyFast);
+}
+
+@starting-style {
+  .start[data-live] :is(.start-engine-name, .start-search > .kbd, .wg-timer-top svg, .wg-timer-length) {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+/* The engine menu unfolds from its button's corner. A clip, not a scale: the menu measures
+   itself as it opens to line up with the button, and a scaled one would measure small. */
+.app .menu:has([data-testid^='home-engine-']) {
+  animation: engine-menu var(--t-key) var(--ease-out);
+}
+
+@keyframes engine-menu {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 45% 35% round 12px);
+  }
+
+  to {
+    clip-path: inset(-48px round 12px);
+  }
+}
+
+/* The search field's soft ring, drawn once and cross-faded as the field takes the caret. */
+.start-search {
+  position: relative;
+}
+
+.start-search::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
+    0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent),
+    0 10px 34px -8px color-mix(in srgb, var(--accent) 40%, transparent);
+  opacity: 0;
+  transform: scale(0.985);
+  pointer-events: none;
+  transition:
+    opacity var(--t-settle) var(--ease-out),
+    transform var(--spring-firm-dur) var(--spring-firm);
+}
+
+.start-search:has(.start-input:focus)::after {
+  opacity: 1;
+  transform: none;
+}
+
+.start-search-icon {
+  transition: transform var(--spring-springy-dur) var(--spring-springy);
+}
+
+.start-search:has(.start-input:focus) .start-search-icon {
+  transform: translateX(2px) scale(1.1);
+}
+
+.app[data-motion='reduced'] .start-search:has(.start-input:focus) .start-search-icon {
+  transform: none;
+}
+
+/* Added, removed and closing up (home/useListMotion.ts): the parents the copies are placed in. */
+.start-grid,
+.start-cards {
+  position: relative;
+}
+
+/* Cards and widgets lift under the pointer; the deeper shadow is already drawn and cross-fades. */
+.start-card-wrap {
+  transition: transform var(--t-pop) var(--ease-out);
+}
+
+.widget::after,
+.start-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 22px 40px -18px rgb(0 0 0 / 0.7), 0 0 0 1px var(--line-strong);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-pop) var(--ease-out);
+}
+
+.app[data-theme='light'] :is(.widget, .start-card)::after {
+  box-shadow: 0 20px 36px -18px rgb(0 0 0 / 0.28), 0 0 0 1px var(--line);
+}
+
+.start-card {
+  position: relative;
+}
+
+.widget:hover,
+.start-card-wrap:hover {
+  transform: translateY(-2px);
+}
+
+.home-widgets .widget:is(:hover, [data-dragging])::after,
+.start-card-wrap:hover > .start-card::after {
+  opacity: 1;
+}
+
+.home-widgets .widget[data-dragging] {
+  transform: scale(1.02);
+}
+
+.app[data-motion='reduced'] :is(.widget, .start-card-wrap):hover,
+.app[data-motion='reduced'] .home-widgets .widget[data-dragging] {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .widget:hover,
+  .start-card-wrap:hover,
+  .home-widgets .widget[data-dragging] {
+    transform: none;
+  }
+}
+
+/* A figure whose digits roll (home/Rolling.tsx). The line clips only while it rolls, so a
+   halo over a picture is whole at rest. */
+.roll {
+  display: inline-block;
+  white-space: pre;
+}
+
+.roll:has(> [data-old]) {
+  animation: roll-clip var(--t-settle);
+}
+
+.roll-in {
+  display: inline-block;
+  position: relative;
+}
+
+.roll-in[data-old] {
+  animation: roll-in var(--t-settle) var(--ease-out);
+}
+
+.roll-in[data-old]::before {
+  content: attr(data-old) / '';
+  position: absolute;
+  top: -100%;
+  right: 0;
+  left: 0;
+  text-align: center;
+  animation: fade-out var(--t-settle) var(--ease-out) forwards;
+}
+
+@keyframes roll-clip {
+  from,
+  to {
+    clip-path: inset(0 -0.25em);
+  }
+}
+
+@keyframes roll-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* The calendar's month comes in from the side it was stepped toward. */
+.wg-cal {
+  overflow-x: clip;
+}
+
+.wg-cal-grid[data-from] {
+  animation: wg-cal-turn var(--t-key) var(--ease-out);
+}
+
+.wg-cal-grid[data-from='prev'] {
+  --from: -16px;
+}
+
+@keyframes wg-cal-turn {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from, 16px));
+  }
+}
+
+/* ---- the living background (home/Ambient.tsx) ----
+   Three lights in the Space's colours, each a gradient with soft stops on a layer of its own
+   (no blur), drifting on loops of different lengths so they never line up the same way twice.
+   Only transforms move. */
+.ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+}
+
+.ambient-lean {
+  position: absolute;
+  inset: 0;
+}
+
+.ambient-glow {
+  position: absolute;
+  background: radial-gradient(closest-side, var(--glow), color-mix(in srgb, var(--glow) 55%, transparent) 40%, color-mix(in srgb, var(--glow) 18%, transparent) 72%, transparent);
+  will-change: transform;
+}
+
+.ambient-lean:nth-child(1) > .ambient-glow {
+  --glow: color-mix(in srgb, var(--accent) 19%, transparent);
+  top: -300px;
+  left: 50%;
+  width: 980px;
+  height: 640px;
+  margin-left: -490px;
+  animation: ambient-a 41s ease-in-out infinite;
+}
+
+.ambient-lean:nth-child(2) > .ambient-glow {
+  --glow: color-mix(in srgb, var(--tint-2) 11%, transparent);
+  top: 28%;
+  left: -300px;
+  width: 760px;
+  height: 760px;
+  animation: ambient-b 53s ease-in-out infinite;
+}
+
+.ambient-lean:nth-child(3) > .ambient-glow {
+  --glow: color-mix(in srgb, color-mix(in srgb, var(--tint-1), var(--accent) 60%) 11%, transparent);
+  right: -320px;
+  bottom: -300px;
+  width: 860px;
+  height: 740px;
+  animation: ambient-c 67s ease-in-out infinite;
+}
+
+.app[data-theme='light'] .ambient-lean:nth-child(1) > .ambient-glow {
+  --glow: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.app[data-theme='light'] .ambient-lean:nth-child(2) > .ambient-glow {
+  --glow: color-mix(in srgb, var(--tint-2) 6%, transparent);
+}
+
+.app[data-theme='light'] .ambient-lean:nth-child(3) > .ambient-glow {
+  --glow: color-mix(in srgb, color-mix(in srgb, var(--tint-1), var(--accent) 60%) 6%, transparent);
+}
+
+@keyframes ambient-a {
+  0%,
+  100% {
+    transform: translate3d(-9%, 0, 0);
+  }
+  50% {
+    transform: translate3d(9%, 8%, 0) scale(1.1);
+  }
+}
+
+@keyframes ambient-b {
+  0%,
+  100% {
+    transform: translate3d(0, -12%, 0);
+  }
+  50% {
+    transform: translate3d(22%, 10%, 0) scale(0.9);
+  }
+}
+
+@keyframes ambient-c {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-20%, -16%, 0) scale(1.14);
+  }
+}
+
+/* The contour lines behind them pan a few pixels, too slowly to watch. */
+.start > .contour-field[data-ambient] {
+  inset: -20px;
+  animation: contour-pan 55s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes contour-pan {
+  from {
+    transform: translate3d(-9px, -5px, 0);
+  }
+  to {
+    transform: translate3d(9px, 5px, 0);
+  }
 }
 
 /* ==== First run ==================================================================

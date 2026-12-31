@@ -9,7 +9,8 @@
 // and each part switched off or restyled. All of it is set in Customize and drawn from the
 // data-* attributes on the page (styles/home-layouts.css), so a layout is never a second page.
 //
-// It is simply there the moment a new tab opens: nothing on it animates in.
+// A new home page arrives in turn, once, over in half a second, and takes typing from its
+// first frame (home/useEntrance.ts, and the motion section of home.css).
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { CornerDownLeft, Palette, Plus, Search, X } from 'lucide-react';
@@ -39,8 +40,15 @@ import { openMenu } from './ContextMenu';
 import { WidgetLayer } from './home/WidgetLayer';
 import { ShortcutPopover, type ShortcutDraft } from './home/ShortcutPopover';
 import { DropZone } from '../dnd';
+import { reduceMotion } from '../flip';
+import { motionScale } from '../theme';
 import { Highlight } from './CommandBar';
 import { useCustomizeGlide } from './home/useCustomizeGlide';
+import { useEntrance } from './home/useEntrance';
+import { useListMotion } from './home/useListMotion';
+import { Ambient } from './home/Ambient';
+import { Rolling } from './home/Rolling';
+import { stagger } from '../motion';
 import { siteName, tileName } from './home/siteName';
 import { SpaceIcon } from './Spaces';
 
@@ -85,6 +93,36 @@ function greeting(hour: number): string {
   return 'Good evening';
 }
 
+/** The greeting. While the page arrives its words rise in turn; the heading reads as one line throughout. */
+function Greeting({ text, words }: { text: string; words: boolean }) {
+  if (!words) return <h1 className="start-greet">{text}</h1>;
+  return (
+    <h1 className="start-greet" aria-label={text}>
+      {text.split(' ').map((word, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          <span className="start-word" aria-hidden="true" style={stagger(i)}>
+            {word}
+          </span>
+        </Fragment>
+      ))}
+    </h1>
+  );
+}
+
+/** Reduce Motion, from Kite's switch or the system's, as it stands now. */
+function useStill(): boolean {
+  const kite = useKite((st) => st.s.settings.reduceMotion);
+  const [system, setSystem] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    const query = matchMedia('(prefers-reduced-motion: reduce)');
+    const change = () => setSystem(query.matches);
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
+  return kite || system;
+}
+
 /** The time, large, at the head of the page. It ticks often enough that the minute never reads late. */
 function HeadClock({ h24 }: { h24: boolean }) {
   const [t, setT] = useState(() => new Date());
@@ -96,8 +134,10 @@ function HeadClock({ h24 }: { h24: boolean }) {
   const period = parts.find((x) => x.type === 'dayPeriod')?.value;
   const time = parts.filter((x) => x.type !== 'dayPeriod').map((x) => x.value).join('').trim();
   return (
-    <p className="start-clock" data-testid="start-clock">
-      <span>{time}</span>
+    <p className="start-clock" data-testid="start-clock" role="time" aria-label={period ? `${time} ${period}` : time}>
+      <span aria-hidden="true">
+        <Rolling text={time} />
+      </span>
       {period && <span className="start-clock-period">{period}</span>}
     </p>
   );
@@ -151,6 +191,21 @@ export function StartPage({ tabId }: { tabId?: ID }) {
   const favs = useRef<HTMLElement>(null);
   const page = useRef<HTMLDivElement>(null);
   useCustomizeGlide(page, useKite((st) => st.ui.panel === 'customize'));
+  // Under the first run nobody can see the page: it neither arrives nor drifts until that is over.
+  const covered = useKite((st) => st.ui.panel === 'welcome');
+  const { entrance, live } = useEntrance(page, tabId ?? `space:${activeSpaceId}`, covered);
+  const ambient = useKite((st) => st.s.settings.ambientMotion);
+  const still = useStill();
+  useListMotion(favs, '.start-tile[data-key]', activeSpaceId, true);
+  const sites = useRef<HTMLElement>(null);
+  useListMotion(sites, '.start-card-wrap', activeSpaceId, true);
+  // Another layout puts the same parts elsewhere: the page cross-fades to it rather than jumping.
+  const layout = useRef(home.layout);
+  useEffect(() => {
+    if (layout.current === home.layout) return;
+    layout.current = home.layout;
+    if (!reduceMotion()) page.current?.querySelector('.start-inner')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240 * motionScale(getS().settings), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  }, [home.layout]);
   const input = useRef<HTMLInputElement>(null);
   const ic = useInlineCompletion(input, '', (text) => completeAddress(getS(), text));
   const suggestWords = useKite((st) => st.s.settings.searchSuggestions);
@@ -320,6 +375,9 @@ export function StartPage({ tabId }: { tabId?: ID }) {
         ? { id: 'gradient', tone: gradientTone(theme.gradient), plate: gradientNeedsPlate(theme.gradient), image: `linear-gradient(${theme.gradient.angle}deg, ${theme.gradient.colors.join(', ')})` }
         : null;
   const tone = bg ? bg.tone : undefined;
+  // A picture stands alone; the plain page and a gradient carry the lights and the contour lines.
+  const plain = !theme.photo && (!bg || bg.id === 'gradient');
+  const alive = plain && ambient && !still && !covered;
 
   const barKeys = formatShortcut(sc.commandBar, isMac);
 
@@ -339,18 +397,17 @@ export function StartPage({ tabId }: { tabId?: ID }) {
       data-tile-shape={opt.tileShape}
       data-names={opt.tileNames || undefined}
       data-testid={tabId ? 'start-page' : 'empty-state'}
+      data-entrance={entrance || undefined}
+      data-live={live || undefined}
       data-backdrop={bg ? bg.id : undefined} data-tone={tone} data-plate={(bg && bg.plate) || undefined}
       onContextMenu={pageMenu}
     >
       {/* A Space's picture or gradient behind the page. The chart's contour lines and a soft light of the
-          accent from above are drawn on the plain page and over a gradient; a picture stands alone. */}
-      {bg && <div className="start-bg" aria-hidden="true" data-testid="start-bg" style={{ backgroundImage: bg.image }} />}
-      {(!bg || bg.id === 'gradient') && (
-        <>
-          <div className="contour-field" aria-hidden="true" />
-          <div className="start-glow" aria-hidden="true" />
-        </>
-      )}
+          accent from above are drawn on the plain page and over a gradient; a picture stands alone. With
+          ambient motion on, the light is three lights that drift (Ambient), and the lines drift with them. */}
+      {bg && <div className="start-bg" key={bg.id} aria-hidden="true" data-testid="start-bg" style={{ backgroundImage: bg.image }} />}
+      {plain && <div className="contour-field" aria-hidden="true" data-ambient={alive || undefined} />}
+      {plain && (alive ? <Ambient /> : <div className="start-glow" aria-hidden="true" />)}
       <div className="start-scroll">
         <div className="start-top">
           <button className="start-pill start-space" title="Edit this Space" data-testid="home-space" onClick={actions.editSpace}>
@@ -368,7 +425,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
           {(opt.greeting || opt.clock !== 'off' || opt.date) && (
             <header className="start-hello">
               {opt.clock !== 'off' && <HeadClock h24={opt.clock === '24'} />}
-              {opt.greeting && <h1 className="start-greet">{greeting(today.getHours())}{home.name && `, ${home.name}`}</h1>}
+              {opt.greeting && <Greeting text={`${greeting(today.getHours())}${home.name ? `, ${home.name}` : ''}`} words={entrance} />}
               {opt.date && <p className="start-date">{today.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
             </header>
           )}
@@ -431,8 +488,10 @@ export function StartPage({ tabId }: { tabId?: ID }) {
                 </kbd>
               )}
               <button className="select start-engine" type="button" aria-haspopup="menu" title="Search engine" aria-label={`Search engine: ${engineName(engine)}`} data-testid="home-engine" onClick={pickEngine}>
-                <SiteIcon url={engine.replace('%s', '')} title={engineName(engine)} size={14} />
-                <span>{engineName(engine)}</span>
+                <span className="start-engine-name" key={engine}>
+                  <SiteIcon url={engine.replace('%s', '')} title={engineName(engine)} size={14} />
+                  <span>{engineName(engine)}</span>
+                </span>
               </button>
             </label>
             {open && rows.length > 0 && (
@@ -478,11 +537,11 @@ export function StartPage({ tabId }: { tabId?: ID }) {
             )}
             <DropZone zone={{ type: 'end', list: 'favorites', spaceId: activeSpaceId, home: true }} className="start-drop" testId="start-favorites">
               <div className="start-grid">
-                {favorites.map((f) => (
-                  <Tile key={f.id} id={f.id} url={f.url} title={f.title} customTitle={f.customTitle} favicon={f.favicon} testId="start-favorite" iconSize={opt.favStyle === 'list' ? 20 : ICON_SIZE[opt.tileSize]} meta={opt.favStyle === 'list'} onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
+                {favorites.map((f, i) => (
+                  <Tile key={f.id} at={i} id={f.id} url={f.url} title={f.title} customTitle={f.customTitle} favicon={f.favicon} testId="start-favorite" iconSize={opt.favStyle === 'list' ? 20 : ICON_SIZE[opt.tileSize]} meta={opt.favStyle === 'list'} onOpen={() => openFavorite(f.id)} onMenu={(e) => favoriteMenu(e, f)} />
                 ))}
                 {(!favorites.length || dock) && (
-                  <button className="start-tile start-tile-add" data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
+                  <button className="start-tile start-tile-add" style={stagger(favorites.length)} data-testid="start-add-shortcut" title="Add a site to Favorites" aria-haspopup="dialog" onClick={() => setEditing({ name: '', url: '' })}>
                     <span className="start-tile-plate"><Plus size={opt.tileSize === 'small' || opt.favStyle === 'list' ? 16 : 18} /></span>
                     <span className="start-tile-name">Add</span>
                   </button>
@@ -514,11 +573,11 @@ export function StartPage({ tabId }: { tabId?: ID }) {
           </section>
           )}
           {frequent.length > 0 && (
-            <section className="start-sec start-freq" aria-label="Frequently visited">
+            <section className="start-sec start-freq" aria-label="Frequently visited" ref={sites}>
               <h2 className="section-label">Frequently visited</h2>
               <div className="start-cards" data-count={opt.frequentCount} data-testid="start-sites">
-                {frequent.map((h) => (
-                  <SiteCard key={h.url} h={h} onOpen={() => go(h.url)} onOpenNew={() => openUrl(h.url, 'new')} onRemove={() => undoable(`Removed “${tileName(h.url, h.title)}” from Frequently visited`, (d) => hideSite(d.home, hostOf(h.url)))} />
+                {frequent.map((h, i) => (
+                  <SiteCard key={h.url} at={i} h={h} onOpen={() => go(h.url)} onOpenNew={() => openUrl(h.url, 'new')} onRemove={() => undoable(`Removed “${tileName(h.url, h.title)}” from Frequently visited`, (d) => hideSite(d.home, hostOf(h.url)))} />
                 ))}
               </div>
             </section>
@@ -544,7 +603,7 @@ export function StartPage({ tabId }: { tabId?: ID }) {
 type MenuAnchor = { clientX: number; clientY: number; preventDefault?: () => void; stopPropagation?: () => void };
 
 /** A site you often visit, as a card: its icon, its name, then its address and when you were last there. */
-function SiteCard({ h, onOpen, onOpenNew, onRemove }: { h: HistoryEntry; onOpen: () => void; onOpenNew: () => void; onRemove: () => void }) {
+function SiteCard({ h, at, onOpen, onOpenNew, onRemove }: { h: HistoryEntry; at: number; onOpen: () => void; onOpenNew: () => void; onRemove: () => void }) {
   const name = tileName(h.url, h.title);
   const menu = (e: MenuAnchor) =>
     openMenu(e, [
@@ -554,7 +613,7 @@ function SiteCard({ h, onOpen, onOpenNew, onRemove }: { h: HistoryEntry; onOpen:
       { label: 'Remove from Frequently Visited', danger: true, testId: 'start-site-remove-item', onSelect: onRemove },
     ]);
   return (
-    <div className="start-card-wrap">
+    <div className="start-card-wrap" data-key={h.url} style={stagger(at)}>
     <button className="start-card" data-testid="start-site" title={`${name}\n${displayUrl(h.url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(h.url)} onContextMenu={menu} aria-haspopup="menu" onKeyDown={(e) => {
       if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu' || (e.key === 'Enter' && e.ctrlKey)) {
         const r = e.currentTarget.getBoundingClientRect();
@@ -579,11 +638,11 @@ function SiteCard({ h, onOpen, onOpenNew, onRemove }: { h: HistoryEntry; onOpen:
 }
 
 /** A site as a tile: its icon on a small plate, its name underneath. */
-function Tile({ id, url, title, customTitle, favicon, testId, iconSize = 28, meta, onOpen, onMenu }: { id?: ID; url: string; title?: string; customTitle?: string; favicon?: string; testId: string; iconSize?: number; /** Say where it goes after its name (a Favorite in a list). */ meta?: boolean; onOpen: () => void; onMenu?: (e: MenuAnchor) => void }) {
+function Tile({ at, id, url, title, customTitle, favicon, testId, iconSize = 28, meta, onOpen, onMenu }: { /** Its place in the row, for the entrance. */ at: number; id?: ID; url: string; title?: string; customTitle?: string; favicon?: string; testId: string; iconSize?: number; /** Say where it goes after its name (a Favorite in a list). */ meta?: boolean; onOpen: () => void; onMenu?: (e: MenuAnchor) => void }) {
   // A name the person chose is shown as typed (the ellipsis handles length); only a site's own title is shortened.
   const name = tileName(url, title, customTitle);
   return (
-    <button className="start-tile" data-testid={testId} data-fav-id={id} aria-label={name} title={`${name}\n${displayUrl(url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(url)} onContextMenu={onMenu} aria-haspopup={onMenu ? 'menu' : undefined} onKeyDown={onMenu && ((e) => {
+    <button className="start-tile" data-testid={testId} data-fav-id={id} data-key={id} style={stagger(at)} aria-label={name} title={`${name}\n${displayUrl(url)}`} onClick={onOpen} onPointerEnter={() => preconnectSoon(url)} onContextMenu={onMenu} aria-haspopup={onMenu ? 'menu' : undefined} onKeyDown={onMenu && ((e) => {
       // Edit and Remove are in the tile's menu, so the keyboard needs a way to open it: Shift+F10, the Menu key or Ctrl+Enter.
       if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu' || (e.key === 'Enter' && e.ctrlKey)) {
         const r = e.currentTarget.getBoundingClientRect();

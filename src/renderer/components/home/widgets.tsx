@@ -7,6 +7,8 @@ import type { Widget, WeatherReport, WidgetKind } from '@shared/home';
 import { toF, updateWidget, weatherText } from '@shared/home';
 import { bridge } from '../../platform';
 import { undoable } from '../../commands';
+import { useListMotion } from './useListMotion';
+import { Rolling } from './Rolling';
 
 export interface WidgetProps {
   widget: Widget;
@@ -35,8 +37,8 @@ export function ClockWidget({ data, set }: WidgetProps) {
   const time = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: seconds ? '2-digit' : undefined, hour12: !h24 });
   return (
     <div className="wg-clock">
-      <button className="wg-figure" title={h24 ? 'Show 12-hour time' : 'Show 24-hour time'} onClick={() => set({ h24: !h24 })} data-testid="wg-clock-time">
-        {time}
+      <button className="wg-figure" title={h24 ? 'Show 12-hour time' : 'Show 24-hour time'} onClick={() => set({ h24: !h24 })} data-testid="wg-clock-time" aria-label={time}>
+        <Rolling text={time} />
       </button>
     </div>
   );
@@ -113,7 +115,7 @@ export function WeatherWidget({ data, set, widget }: WidgetProps) {
             <Icon size={28} className="wg-weather-icon" aria-hidden="true" />
             <div className="wg-weather-main">
               <div className="wg-weather-top">
-                <button className="wg-figure" title={unit === 'c' ? 'Show Fahrenheit' : 'Show Celsius'} onClick={() => set({ unit: unit === 'c' ? 'f' : 'c' })} data-testid="wg-weather-temp">{deg(report.current.temp)}</button>
+                <button className="wg-figure" title={unit === 'c' ? 'Show Fahrenheit' : 'Show Celsius'} onClick={() => set({ unit: unit === 'c' ? 'f' : 'c' })} aria-label={deg(report.current.temp)} data-testid="wg-weather-temp"><Rolling text={deg(report.current.temp)} /></button>
                 <span className="wg-sub wg-weather-wind"><Wind size={12} aria-label="Wind" /> {unit === 'f' ? `${Math.round(report.current.wind * 0.621)} mph` : `${report.current.wind} km/h`}</span>
               </div>
               <div className="wg-sub">{cur!.label}</div>
@@ -165,6 +167,8 @@ export function TodoWidget({ data, set, widget }: WidgetProps) {
   // The list fades at its foot only while there is more below it: a short list is never faded.
   const list = useRef<HTMLUListElement>(null);
   const [more, setMore] = useState(false);
+  // A new to-do arrives, a removed one fades, and the rest close up.
+  useListMotion(list, 'li', widget.id, true);
   const measure = () => {
     const el = list.current;
     if (el) setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 1);
@@ -194,16 +198,24 @@ export function TodoWidget({ data, set, widget }: WidgetProps) {
       </form>
       <ul className="wg-todo-list" ref={list} data-more={more || undefined} onScroll={measure}>
         {items.map((t) => (
-          <li key={t.id} data-done={t.done || undefined} data-testid="wg-todo-item">
-            <input type="checkbox" className="checkbox" checked={t.done} aria-label={t.done ? 'Mark not done' : 'Mark done'} onChange={() => save(items.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))} />
-            <span className="wg-todo-text" title={t.text}>{t.text}</span>
+          <li key={t.id} data-key={t.id} data-done={t.done || undefined} data-testid="wg-todo-item">
+            {/* The tick is a path of its own, so it can be drawn as it is made. */}
+            <span className="wg-todo-check">
+              <input type="checkbox" className="checkbox" checked={t.done} aria-label={t.done ? 'Mark not done' : 'Mark done'} onChange={() => save(items.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))} />
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 8.4 6.8 11 12 5.4" pathLength={1} />
+              </svg>
+            </span>
+            <span className="wg-todo-text" title={t.text}>
+              <span className="wg-todo-word">{t.text}</span>
+            </span>
             <button className="icon-btn small wg-todo-x" aria-label={`Remove “${t.text}”`} onClick={() => drop('Removed a to-do', items.filter((x) => x.id !== t.id))}><X size={14} /></button>
           </li>
         ))}
       </ul>
       {items.length > 0 && (
         <div className="wg-todo-foot">
-          <span className="muted">{left} left</span>
+          <span className="muted"><Rolling text={`${left} left`} /></span>
           {items.some((t) => t.done) && <button className="btn small ghost" onClick={() => drop('Cleared done to-dos', items.filter((t) => !t.done))}>Clear done</button>}
         </div>
       )}
@@ -224,6 +236,9 @@ export function CalendarWidget({ data, set }: WidgetProps) {
   const names = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, (startsMonday ? 1 : 0) + i).toLocaleDateString(undefined, { weekday: 'narrow' }));
   const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   const isToday = (d: number) => offset === 0 && d === today.getDate();
+  // Which way the month was turned, so the new one comes in from that side (none as it first appears).
+  const [month, setMonth] = useState({ offset, from: undefined as 'next' | 'prev' | undefined });
+  if (month.offset !== offset) setMonth({ offset, from: offset > month.offset ? 'next' : 'prev' });
   return (
     <div className="wg-cal" data-testid="wg-calendar">
       <div className="wg-cal-head">
@@ -231,7 +246,7 @@ export function CalendarWidget({ data, set }: WidgetProps) {
         <button className="wg-cal-month" title="Back to this month" onClick={() => set({ offset: 0 })}>{first.toLocaleDateString(undefined, { month: 'long', year: offset ? 'numeric' : undefined })}</button>
         <button className="icon-btn small" aria-label="Next month" onClick={() => set({ offset: offset + 1 })}><ChevronRight size={14} /></button>
       </div>
-      <div className="wg-cal-grid">
+      <div className="wg-cal-grid" key={offset} data-from={month.from}>
         {names.map((n, i) => <span key={`n${i}`} className="wg-cal-dow">{n}</span>)}
         {cells.map((d, i) => (d === null ? <span key={`e${i}`} /> : <span key={d} className="wg-cal-day" data-today={isToday(d) || undefined}>{d}</span>))}
       </div>
