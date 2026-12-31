@@ -70,6 +70,16 @@ describe('injected link catcher', () => {
     expect(parseLinkMessage(msgs[0], 'n1')).toEqual({ decision: 'peek', url: 'https://news.site/a' });
   });
 
+  it('says where the link was pressed, with the message itself; a key press has no place', () => {
+    const { dom, msgs } = page({ ...base, pinnedHost: 'mail.example.com' });
+    const link = dom.window.document.getElementById('ext')!;
+    const at = { clientX: dom.window.innerWidth / 4, clientY: dom.window.innerHeight / 2 };
+    link.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...at }));
+    link.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+    expect(parseLinkMessage(msgs[0], 'n1')?.at).toEqual({ x: 0.25, y: 0.5 });
+    expect(parseLinkMessage(msgs[1], 'n1')).not.toHaveProperty('at');
+  });
+
   it('leaves same-site links alone', () => {
     const { dom, msgs } = page({ ...base, pinnedHost: 'mail.example.com' });
     const ev = new dom.window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });

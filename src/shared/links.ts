@@ -77,12 +77,15 @@ export function linkCatcherScript(policy: LinkPolicy, nonce: string): string {
     if (d === 'default') return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    console.debug(${JSON.stringify(LINK_MARKER + nonce)} + JSON.stringify({ decision: d, url: a.href }));
+    // Where it was pressed, as a share of the page, for Peek to grow from (a key press has no place: detail is 0).
+    // It goes with the message: asking the page afterwards would not be answered until it had finished loading.
+    const at = e.detail ? { x: e.clientX / innerWidth, y: e.clientY / innerHeight } : undefined;
+    console.debug(${JSON.stringify(LINK_MARKER + nonce)} + JSON.stringify({ decision: d, url: a.href, at }));
   }, true);
 })();`;
 }
 
-export function parseLinkMessage(message: string, nonce: string): { decision: ClickDecision; url: string } | null {
+export function parseLinkMessage(message: string, nonce: string): { decision: ClickDecision; url: string; at?: { x: number; y: number } } | null {
   const head = LINK_MARKER + nonce;
   if (!nonce || !message.startsWith(head)) return null;
   try {

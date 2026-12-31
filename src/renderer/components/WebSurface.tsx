@@ -47,12 +47,6 @@ interface Props extends SurfaceEvents {
 /** A load shorter than this shows no string at all: nothing flashes for an instant page. */
 const THREAD_DELAY_MS = 150;
 
-/**
- * Runs in the page, out of its scripts' sight: remembers the last press as a share of the page's
- * size, and answers with it for a moment. A webview sends the window no pointer events of its own.
- */
-const TRACK_PRESS = `if (!window.__kitePress) { let p = null; addEventListener('pointerdown', (e) => { p = { x: e.clientX / innerWidth, y: e.clientY / innerHeight, at: Date.now() }; }, true); window.__kitePress = () => (p && Date.now() - p.at < 1000 ? p : null); }`;
-
 /** Notes a press at a share (`p`) of the surface `el`, in window pixels. */
 function noteAt(el: Element, p: { x: number; y: number }) {
   const r = el.getBoundingClientRect();
@@ -224,7 +218,6 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
       bridge.registerPage(wcId, id);
       readyId.current = wcId;
       bridge.setPageScheme(wcId, schemeRef.current);
-      void bridge.execIsolated(wcId, TRACK_PRESS).catch(() => undefined);
       nav();
       evRef.current.onReady(handle, wv.getURL());
       layerRef.current.ready();
@@ -268,14 +261,9 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
     const onConsole = (e: Electron.ConsoleMessageEvent) => {
       const m = parseLinkMessage(e.message, NONCE);
       if (!m) return;
-      const go = () => evRef.current.onLink(m.decision as 'peek' | 'little', m.url);
-      if (m.decision !== 'peek' || wcId === null) return go();
-      // Peek grows from the link: ask the page where it was pressed first.
-      void bridge
-        .execIsolated(wcId, 'window.__kitePress?.()')
-        .then((p) => p && noteAt(wv, p as { x: number; y: number }))
-        .catch(() => undefined)
-        .then(go);
+      // A webview sends the window no pointer events of its own: the message says where the link was pressed.
+      if (m.at) noteAt(wv, m.at);
+      evRef.current.onLink(m.decision as 'peek' | 'little', m.url);
     };
     const onFocus = () => evRef.current.onFocus?.();
     const onFound = (e: Electron.FoundInPageEvent) => evRef.current.onFound?.(e.result.activeMatchOrdinal, e.result.matches);
