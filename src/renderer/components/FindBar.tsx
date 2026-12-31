@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import * as ops from '@shared/ops';
 import { getS, setUi, useKite } from '../store';
 import { surface } from '../surfaces';
+import { useExit } from './Sheet';
 
 /** Find-in-page bar (⌘F): type to search, Enter / ⇧Enter step through matches. */
 export function FindBar() {
@@ -11,6 +12,9 @@ export function FindBar() {
   const [q, setQ] = useState('');
   const ref = useRef<HTMLInputElement>(null);
   const h = () => surface(ops.activeTab(getS())?.id);
+  // Closed, it stays drawn while it goes, and takes nothing while it does.
+  const [drawn, leaving] = useExit(open);
+  const said = useRef('');
   // Opened again: the last search is still there, selected, and its matches are marked again.
   useEffect(() => {
     if (!open) return;
@@ -18,16 +22,18 @@ export function FindBar() {
     ref.current?.select();
     if (ref.current?.value) h()?.find(ref.current.value);
   }, [open]);
-  if (!open) return null;
+  if (!drawn) return null;
   const close = () => {
     h()?.stopFind();
     setUi({ findOpen: false, findResult: null });
     h()?.focus();
   };
   const none = !!q && result !== null && result.total === 0;
-  const count = q && result && result.total > 0 ? `${result.active} of ${result.total}` : none ? 'No matches' : '';
+  // The count it closed with stays on it while it goes.
+  if (!leaving) said.current = q && result && result.total > 0 ? `${result.active} of ${result.total}` : none ? 'No matches' : '';
+  const count = said.current;
   return (
-    <div className="find-bar" data-testid="find-bar" role="search" data-none={none || undefined}>
+    <div className="find-bar" data-testid="find-bar" role="search" data-none={none || undefined} data-leaving={leaving || undefined} {...(leaving ? ({ inert: '' } as object) : {})}>
       <label className="search-field">
         <Search size={14} aria-hidden="true" />
         <input

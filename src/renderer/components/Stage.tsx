@@ -1,5 +1,5 @@
 import { locate } from '@shared/tree';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ID, Item, SplitOrientation } from '@shared/types';
 import * as ops from '@shared/ops';
 import { act, markLoaded, setUi, toast, useKite } from '../store';
@@ -12,7 +12,8 @@ import { FindBar } from './FindBar';
 import { StoreBar } from './StoreBar';
 import { SplitChrome, splitRects, paneStyle } from './SplitView';
 // Loaded on first use: the editor and Settings are large and most sessions never open them.
-const NoteEditor = lazy(() => import('./NoteEditor').then((m) => ({ default: m.NoteEditor })));
+const loadNoteEditor = () => import('./NoteEditor').then((m) => ({ default: m.NoteEditor }));
+const NoteEditor = lazy(loadNoteEditor);
 const SettingsPanel = lazy(() => import('./Settings').then((m) => ({ default: m.SettingsPanel })));
 import { Peek } from './Peek';
 import { DropZone, onStageDrop, useDnd } from '../dnd';
@@ -26,18 +27,91 @@ import { extensionPageOf, stoppedExtensionOf, useExtensionPages } from '../exten
 import { ExtensionNotice } from './ExtensionNotice';
 import { SourceView } from './SourceView';
 import { PanelGuard } from './Panels';
-import { LIBRARY, LibraryPage, OVER_SETTINGS, isLibrary } from './Sheet';
+import { LIBRARY, LibraryPage, OVER_SETTINGS, isLibrary, useExit } from './Sheet';
+import { motionScale, SPRING_VARS } from '../theme';
+import { reduceMotion } from '../flip';
+import { surface } from '../surfaces';
 import { HistoryPage } from './HistoryPage';
 import { ArchivePage } from './ArchivePage';
 import { DownloadsPanel } from './Downloads';
 import { ExtensionsPanel } from './Extensions';
 import { ExtensionSidePanel } from './ExtensionSidePanel';
 
-// Settings' code is fetched when the window is idle, so the first open fades in once, not after a blank wait.
-setTimeout(() => void import('./Settings'), 1500);
+// Settings' and the editor's code are fetched when the window is idle, so the first open fades in once, not after a blank wait.
+setTimeout(() => {
+  void import('./Settings');
+  void loadNoteEditor();
+}, 1500);
 
 type Rect = { left: number; top: number; width: number; height: number };
 const FULL: Rect = { left: 0, top: 0, width: 100, height: 100 };
+
+/* ---- what changes on screen -------------------------------------------------
+   A tab switched cross-fades: the page you leave stays drawn underneath while the one you
+   arrive at fades in over it, so the card's own color never shows between them. A pane added
+   to (or closed in) a Split View slides in from (out to) its side instead. Only the last
+   change is ever drawn: switching again mid-way drops the page before. */
+
+type Side = 'left' | 'right' | 'up' | 'down';
+/** A page as it was on screen: where it lay. */
+type Shot = { id: ID; rect: Rect; inSplit: boolean };
+/** `under`: still while the next page fades in over it; `out`: fades away; a side: the closed pane slides off. */
+type Leaving = Shot & { exit: 'under' | 'out' | Side };
+/** `bare`: a note or the start page, card-colored, with no page slot. */
+type Shown = { shots: Shot[]; bare: boolean };
+/** `held`: the keyboard was in a page that left. */
+type Swap = { key: string; leaving: Leaving[]; enter: Partial<Record<ID, 'fade' | Side>>; ms: number; held: boolean };
+
+/** A tab's change of page, in ms at Calm and 1× (--t-key), and a pane's (--spring-firm-dur). */
+const SWITCH_MS = 150;
+const PANE_MS = 250;
+
+const sideOf = (r: Rect): Side => (r.width < 100 ? (r.left + r.width / 2 < 50 ? 'left' : 'right') : r.top + r.height / 2 < 50 ? 'up' : 'down');
+
+function planSwap(key: string, was: Shown, now: Shown): Swap {
+  const stays = new Set(now.shots.map((x) => x.id));
+  const stood = new Set(was.shots.map((x) => x.id));
+  const gone = was.shots.filter((x) => !stays.has(x.id));
+  const enter: Swap['enter'] = {};
+  // A page common to both means panes came or went; none means another tab altogether.
+  const panes = now.shots.some((x) => stood.has(x.id));
+  let leaving: Leaving[];
+  if (panes) {
+    for (const x of now.shots) if (!stood.has(x.id)) enter[x.id] = sideOf(x.rect);
+    leaving = gone.map((x) => ({ ...x, exit: sideOf(x.rect) }));
+  } else {
+    // Fade in only over something: a page left underneath, or the card's own color as a note or the start page showed it.
+    if (gone.length || was.bare) for (const x of now.shots) enter[x.id] = 'fade';
+    // With nothing arriving over it (the start page took over), the page fades away instead.
+    const covered = now.shots.length > 0 || key.startsWith('note:');
+    leaving = gone.map((x) => ({ ...x, exit: covered ? 'under' : 'out' }));
+  }
+  // A closed tab that was making sound goes at once: kept, it could be popped out into a floating video on its way.
+  const { ui } = useKite.getState();
+  leaving = leaving.filter((x) => !ui.playing[x.id] || ui.loaded.includes(x.id));
+  const focused = document.activeElement?.closest('.surface-slot')?.getAttribute('data-testid');
+  return { key, leaving, enter, ms: panes ? PANE_MS : SWITCH_MS, held: gone.some((x) => focused === `slot-${x.id}`) };
+}
+
+function useSlotMotion(key: string, shown: Shown): Swap {
+  const scale = useKite((st) => motionScale(st.s.settings));
+  const [swap, setSwap] = useState<Swap>(() => ({ key, leaving: [], enter: {}, ms: 0, held: false }));
+  const last = useRef(shown);
+  // Planned in the same pass that changes the page, so the one being left is never hidden for a frame.
+  const next = swap.key === key ? swap : planSwap(key, last.current, shown);
+  if (next !== swap) setSwap(next);
+  useLayoutEffect(() => {
+    last.current = shown;
+  });
+  useEffect(() => {
+    if (!next.leaving.length && !Object.keys(next.enter).length) return;
+    // A little over the animation's own time, so its last frame is drawn before the marks go.
+    const t = setTimeout(() => setSwap((s) => ({ ...s, leaving: [], enter: {}, held: false })), next.ms * scale + 50);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [next.key]);
+  return next;
+}
 
 export function Stage() {
   const activeId = useKite((st) => ops.activeItemId(st.s));
@@ -84,25 +158,48 @@ export function Stage() {
     return {};
   }, [active]);
 
-  // Pages that should be on screen must be mounted even if not yet in the loaded list.
+  const shown: Shown = {
+    shots: Object.entries(rects).map(([id, rect]) => ({ id, rect, inSplit: active?.kind === 'split' })),
+    bare: !active || active.kind === 'note',
+  };
+  const swap = useSlotMotion(`${active?.kind === 'note' ? `note:${active.id}` : ''}|${Object.keys(rects).sort().join(' ')}`, shown);
+  const leaving = new Map(swap.leaving.map((x) => [x.id, x]));
+
+  // The keyboard was in the page that left: it goes to the new one at once.
+  useEffect(() => {
+    if (swap.held) surface(active?.kind === 'split' ? active.panes[active.focused] : active?.id)?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [swap.key]);
+
+  // Pages that should be on screen must be mounted even if not yet in the loaded list,
+  // and a page closed a moment ago stays mounted until it has gone from view.
   // Each keeps its place among them: `loaded` puts the tab you open last, and React moves an
   // element it reorders. A moved <webview> starts over, so the tab you came back to lost its Back history.
   const order = useRef<ID[]>([]);
   const mounted = useMemo(() => {
-    const want = new Set([...loaded, ...Object.keys(rects)].filter((id) => items[id]?.kind === 'tab'));
+    const closing = new Set(swap.leaving.map((x) => x.id));
+    const want = new Set([...loaded, ...Object.keys(rects), ...closing].filter((id) => items[id]?.kind === 'tab' || closing.has(id)));
     const kept = order.current.filter((id) => want.has(id));
     for (const id of want) if (!kept.includes(id)) kept.push(id);
     order.current = kept;
     return kept;
-  }, [loaded, rects, items]);
+  }, [loaded, rects, items, swap]);
 
   return (
     <main className="stage" data-testid="stage">
       <DropZone zone={{ type: 'stage' }} className="card" testId="page-card" data-split={active?.kind === 'split' || undefined}>
         {mounted.map((id) => (
-          <SurfaceSlot key={id} id={id} rect={rects[id]} inSplit={active?.kind === 'split' && active.panes.includes(id)} focusedInSplit={active?.kind === 'split' && active.panes[active.focused] === id} />
+          <SurfaceSlot
+            key={id}
+            id={id}
+            rect={rects[id]}
+            inSplit={active?.kind === 'split' && active.panes.includes(id)}
+            focusedInSplit={active?.kind === 'split' && active.panes[active.focused] === id}
+            enter={swap.enter[id]}
+            leaving={rects[id] ? undefined : leaving.get(id)}
+          />
         ))}
-        {active?.kind === 'split' && <SplitChrome split={active} />}
+        {active?.kind === 'split' && <SplitChrome split={active} enter={swap.enter} />}
         <DropHint active={active} />
         {active?.kind === 'note' && (
           <Suspense fallback={<div className="lazy-wait" aria-busy="true" />}>
@@ -191,6 +288,20 @@ function dropOnPage(tabId: ID, place: Place | null) {
   if (split?.kind === 'split') split.panes.forEach(markLoaded);
 }
 
+/** How long the hint takes to glide to another part of the page (--t-pop). */
+const HINT_MS = 180;
+
+/** Glides `el` from where it was drawn to where it now lies; `stretch` carries its size across too. */
+function glide(el: HTMLElement | null, from: DOMRect | undefined, ms: number, stretch: boolean) {
+  if (!el || !from) return;
+  el.getAnimations().forEach((a) => a.cancel());
+  const to = el.getBoundingClientRect();
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  const size = stretch ? ` scale(${from.width / to.width}, ${from.height / to.height})` : '';
+  el.animate([{ transform: `translate(${dx}px, ${dy}px)${size}` }, { transform: 'none' }], { duration: ms, easing: SPRING_VARS['--spring-firm'] });
+}
+
 /** While a tab is dragged over the page: a neutral wash over the part of the page it will take. */
 function DropHint({ active }: { active: Item | null }) {
   const dragId = useDnd((st) => (st.target?.type === 'stage' ? st.dragging : null));
@@ -199,6 +310,19 @@ function DropHint({ active }: { active: Item | null }) {
   const ref = useRef({ active, place });
   ref.current = { active, place };
   const on = dragged?.kind === 'tab';
+  const wash = useRef<HTMLDivElement | null>(null);
+  const label = useRef<HTMLDivElement | null>(null);
+  // Where the two were drawn just before the target changed (mid-glide counts).
+  const from = useRef<{ wash?: DOMRect; label?: DOMRect }>({});
+  const scale = useKite((st) => motionScale(st.s.settings));
+  useLayoutEffect(() => {
+    if (reduceMotion()) return;
+    glide(wash.current, from.current.wash, HINT_MS * scale, true);
+    // The words only travel: stretched with the wash they would smear.
+    glide(label.current, from.current.label, HINT_MS * scale, false);
+    from.current = {};
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [place]);
 
   useEffect(() => {
     onStageDrop((id) => {
@@ -218,7 +342,9 @@ function DropHint({ active }: { active: Item | null }) {
       const next = placeFor(ref.current.active, dragId, (e.clientX - card.left) / card.width, (e.clientY - card.top) / card.height);
       aim = next;
       const was = ref.current.place;
-      if (next?.index !== was?.index || next?.orientation !== was?.orientation || !next !== !was) setPlace(next);
+      if (next?.index === was?.index && next?.orientation === was?.orientation && !next === !was) return;
+      from.current = { wash: wash.current?.getBoundingClientRect(), label: label.current?.getBoundingClientRect() };
+      setPlace(next);
     };
     window.addEventListener('pointermove', move);
     return () => window.removeEventListener('pointermove', move);
@@ -226,26 +352,39 @@ function DropHint({ active }: { active: Item | null }) {
 
   if (!on || !place) return null;
   const r = place.rect;
+  const at = { left: `${r.left}%`, top: `${r.top}%`, width: `${r.width}%`, height: `${r.height}%` };
   return (
-    <div className="drop-hint" data-testid="drop-hint" aria-hidden="true" style={{ left: `${r.left}%`, top: `${r.top}%`, width: `${r.width}%`, height: `${r.height}%` }}>
-      <span>Open here</span>
-    </div>
+    <>
+      <div ref={wash} className="drop-hint" data-testid="drop-hint" aria-hidden="true" style={at} />
+      <div ref={label} className="drop-label" aria-hidden="true" style={at}>
+        <span>Open here</span>
+      </div>
+    </>
   );
 }
 
-function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rect; focusedInSplit: boolean; inSplit: boolean }) {
-  const item = useKite((st) => st.s.items[id]) as Extract<Item, { kind: 'tab' }>;
-  usePolicySync(id, false);
+function SurfaceSlot({ id, rect, focusedInSplit, inSplit, enter, leaving }: { id: ID; rect?: Rect; focusedInSplit: boolean; inSplit: boolean; enter?: 'fade' | Side; leaving?: Leaving }) {
+  const live = useKite((st) => st.s.items[id]) as Extract<Item, { kind: 'tab' }> | undefined;
   // A tab moved into (or out of) an isolated Space reloads with that Space's cookie jar.
-  const partition = useKite((st) => partitionForTab(st.s, id));
+  const livePartition = useKite((st) => partitionForTab(st.s, id));
   // A Space that is always dark (or light) shows its pages that way; 'system' leaves them following the system.
-  const scheme = useKite((st) => {
+  const liveScheme = useKite((st) => {
     const mode = st.s.spaces.find((sp) => sp.id === locate(st.s, id)?.spaceId)?.theme.mode;
     return mode === 'dark' || mode === 'light' ? mode : null;
   });
+  // A page on its way out keeps what it had: a closed tab has no item left, and another cookie jar would reload it.
+  const kept = useRef({ item: live!, partition: livePartition, scheme: liveScheme });
+  if (!leaving && live) kept.current = { item: live, partition: livePartition, scheme: liveScheme };
+  const { item, partition, scheme } = kept.current;
+  usePolicySync(id, false);
   const error = useKite((st) => st.ui.loadError[id]);
   const loading = useKite((st) => !!st.ui.loading[id]);
   const visible = !!rect;
+  const drawn = visible || !!leaving;
+  // The failed page's message fades out when the page is tried again.
+  const [errorDrawn] = useExit(!!error);
+  const lastError = useRef(error);
+  if (error) lastError.current = error;
   // Claude's tabs stay drawn while nobody sees them (see .surface-slot[data-claude] in page.css).
   const claude = useKite((st) => inClaudeSpace(st.s, id));
   const pages = useExtensionPages();
@@ -254,15 +393,16 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
   const stopped = stoppedExtensionOf(pages, item);
   // Remember which extension a page belongs to, so the tab can still name it once it is off or gone.
   const who = ext?.who;
-  const kept = item.extension;
+  const known = item.extension;
   useEffect(() => {
-    if (!who || (kept?.id === who.id && kept.name === who.name && kept.icon === who.icon && kept.storeId === who.storeId && !kept.popup)) return;
+    if (!who || (known?.id === who.id && known.name === who.name && known.icon === who.icon && known.storeId === who.storeId && !known.popup)) return;
     act((d) => ops.updateTab(d, id, { extension: { ...who } }, now()));
-  }, [id, who, kept]);
-  const style = rect
-    ? inSplit
-      ? paneStyle(rect)
-      : { left: `${rect.left}%`, top: `calc(${rect.top}% + var(--page-top, 0px))`, width: `${rect.width}%`, height: `calc(${rect.height}% - var(--page-top, 0px))` }
+  }, [id, who, known]);
+  const at = rect ? { rect, inSplit } : leaving;
+  const style = at
+    ? at.inSplit
+      ? paneStyle(at.rect)
+      : { left: `${at.rect.left}%`, top: `calc(${at.rect.top}% + var(--page-top, 0px))`, width: `${at.rect.width}%`, height: `calc(${at.rect.height}% - var(--page-top, 0px))` }
     : undefined;
   const surfaceEl = (
       <WebSurface
@@ -296,11 +436,22 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
       />
   );
   return (
-    <div className="surface-slot" data-visible={visible || undefined} data-claude={(claude && !visible) || undefined} {...(claude && !visible ? ({ inert: '' } as object) : {})} data-focused={focusedInSplit || undefined} data-split={inSplit || undefined} style={style} data-testid={`slot-${id}`}>
+    <div
+      className="surface-slot"
+      data-visible={visible || undefined}
+      data-enter={enter}
+      data-leaving={leaving?.exit}
+      data-claude={(claude && !drawn) || undefined}
+      {...(leaving || (claude && !visible) ? ({ inert: '' } as object) : {})}
+      data-focused={focusedInSplit || undefined}
+      data-split={at?.inSplit || undefined}
+      style={style}
+      data-testid={`slot-${id}`}
+    >
       {isNewTabUrl(item.url) ? (
-        visible && <StartPage tabId={id} />
+        drawn && <StartPage tabId={id} />
       ) : sourceTarget(item.url) ? (
-        visible && <SourceView url={sourceTarget(item.url)!} partition={partition} />
+        drawn && <SourceView url={sourceTarget(item.url)!} partition={partition} />
       ) : (
         <>
           {/* Each page has its own string, so each pane of a Split View shows its own load. */}
@@ -308,7 +459,7 @@ function SurfaceSlot({ id, rect, focusedInSplit, inSplit }: { id: ID; rect?: Rec
           {stopped ? stopped.state === 'starting' ? null : <ExtensionNotice id={id} stopped={stopped} /> : surfaceEl}
         </>
       )}
-      {error && visible && <LoadError id={id} error={error} />}
+      {errorDrawn && drawn && lastError.current && <LoadError id={id} error={lastError.current} leaving={!error} />}
     </div>
   );
 }

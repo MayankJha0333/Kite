@@ -53,7 +53,7 @@ const DIVIDER_REACH = GAP / 2;
 /** How far an arrow key moves a divider, as a share of the whole split. */
 const DIVIDER_STEP = 0.02;
 
-export function SplitChrome({ split }: { split: SplitItem }) {
+export function SplitChrome({ split, enter }: { split: SplitItem; enter: Partial<Record<ID, string>> }) {
   const rects = splitRects(split);
   const items = useKite((st) => st.s.items);
   const nav = useKite((st) => st.ui.nav);
@@ -67,7 +67,7 @@ export function SplitChrome({ split }: { split: SplitItem }) {
         const name = displayTitle(tab);
         const focused = split.focused === i;
         return (
-          <div key={id} className="pane-frame" data-focused={focused || undefined} data-testid={`pane-${i}`} style={paneFrameStyle(r)}>
+          <div key={id} className="pane-frame" data-enter={enter[id]} data-focused={focused || undefined} data-testid={`pane-${i}`} style={paneFrameStyle(r)}>
             <div className="pane-head" onMouseDown={() => selectItem(id)}>
               <div className="pane-nav">
                 <button className="pane-btn" aria-label="Back" disabled={!nav[id]?.back} onClick={() => surface(id)?.back()}>

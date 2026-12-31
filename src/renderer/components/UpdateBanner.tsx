@@ -5,11 +5,14 @@
 import { ArrowDownToLine, RotateCw, X } from 'lucide-react';
 import { setUi, useKite } from '../store';
 import { openUpdate, restartToUpdate } from '../updateRuntime';
+import { useExit } from './Sheet';
 
 export function UpdateBanner() {
   const status = useKite((st) => st.ui.update);
   const dismissed = useKite((st) => st.ui.updateDismissed);
-  if ((status.kind !== 'ready' && status.kind !== 'available') || dismissed === status.update.version) return null;
+  // Dismissed, it goes the way it came instead of vanishing.
+  const [drawn, leaving] = useExit((status.kind === 'ready' || status.kind === 'available') && dismissed !== status.update.version);
+  if (!drawn || (status.kind !== 'ready' && status.kind !== 'available')) return null;
   const { kind, update } = status;
   const ready = kind === 'ready';
   const click = () => {
@@ -18,7 +21,7 @@ export function UpdateBanner() {
     setUi({ updateDismissed: update.version });
   };
   return (
-    <div className="sb-update" data-testid="update-banner" data-kind={kind} role="status" aria-live="polite">
+    <div className="sb-update" data-testid="update-banner" data-kind={kind} data-leaving={leaving || undefined} {...(leaving ? ({ inert: '' } as object) : {})} role="status" aria-live="polite">
       <button className="sb-update-main" data-testid="update-banner-action" onClick={click}>
         <span className="sb-update-icon" aria-hidden>
           {ready ? <RotateCw size={16} /> : <ArrowDownToLine size={16} />}

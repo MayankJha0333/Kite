@@ -187,7 +187,7 @@ export function SiteInfo() {
               <span className="site-info-zoom" role="group" aria-label="Zoom">
                 <button className="icon-btn" aria-label="Zoom out" title="Zoom out (⌘−)" onClick={() => page?.zoom(-1)}><Minus size={16} /></button>
                 <button className="btn small ghost site-info-zoom-value" data-testid="site-info-zoom" title="Actual size (⌘0)" aria-label={`Zoom ${zoom}%. Reset to actual size`} onClick={() => page?.zoom('reset')}>
-                  {zoom}%
+                  <span key={zoom} className="site-info-zoom-now">{zoom}%</span>
                 </button>
                 <button className="icon-btn" aria-label="Zoom in" title="Zoom in (⌘+)" onClick={() => page?.zoom(1)}><Plus size={16} /></button>
               </span>

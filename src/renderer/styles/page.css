@@ -117,6 +117,61 @@
   pointer-events: none;
 }
 
+/* ---- a page arriving, a page leaving (Stage.tsx) ------------------------------ */
+
+/* Switching tabs: the page you leave lies still underneath while the next one fades in over it,
+   so the card's own color never shows between them. Only the slot's opacity and transform move;
+   its size never does, which would lay the web page out again every frame. */
+.surface-slot[data-enter] {
+  z-index: 1;
+}
+
+.surface-slot[data-enter='fade'] {
+  animation: slot-in var(--t-key) var(--ease-out);
+}
+
+@keyframes slot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.992);
+  }
+}
+
+/* A pane of a Split View comes in from its side, header and page together, and leaves the same way. */
+:is(.surface-slot, .pane-frame):is([data-enter='left'], [data-enter='right'], [data-enter='up'], [data-enter='down']) {
+  animation: pane-in var(--spring-firm-dur) var(--spring-firm);
+}
+
+:is([data-enter='left'], [data-leaving='left']) {
+  --pane-x: -24px;
+}
+
+:is([data-enter='right'], [data-leaving='right']) {
+  --pane-x: 24px;
+}
+
+:is([data-enter='up'], [data-leaving='up']) {
+  --pane-y: -24px;
+}
+
+:is([data-enter='down'], [data-leaving='down']) {
+  --pane-y: 24px;
+}
+
+@keyframes pane-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--pane-x, 0px), var(--pane-y, 0px));
+  }
+}
+
+@keyframes pane-out {
+  to {
+    opacity: 0;
+    transform: translate(var(--pane-x, 0px), var(--pane-y, 0px));
+  }
+}
+
 /* A tab in Claude's Space that you are not looking at stays drawn, only see-through: a page that is
    hidden draws nothing, and Claude could not take a picture of it. Nothing reaches it from here (inert). */
 .surface-slot[data-claude] {
@@ -127,6 +182,25 @@
 .surface-slot[data-visible] {
   visibility: visible;
   pointer-events: auto;
+}
+
+/* Leaving: still drawn, but nothing reaches it (inert). */
+.surface-slot[data-leaving] {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* With nothing arriving over it (the last tab closed), or as a closed pane, it goes on top of what takes its place. */
+.surface-slot[data-leaving]:not([data-leaving='under']) {
+  z-index: 2;
+}
+
+.surface-slot[data-leaving='out'] {
+  animation: fade-out var(--t-key) var(--ease-out) forwards;
+}
+
+.surface-slot:is([data-leaving='left'], [data-leaving='right'], [data-leaving='up'], [data-leaving='down']) {
+  animation: pane-out var(--spring-firmFast-dur) var(--ease-out) forwards;
 }
 
 .surface {
@@ -193,7 +267,8 @@ body.resizing-v * {
 
 /* ---- find bar ---------------------------------------------------------------- */
 
-/* A small popover in the page's top corner. It opens from ⌘F, so it does not animate. */
+/* A small popover in the page's top corner: it drops in from above and goes back up, quicker.
+   A transition, so ⌘F again while it is going turns it round where it is. */
 .find-bar {
   position: absolute;
   top: 8px;
@@ -206,6 +281,24 @@ body.resizing-v * {
   border-radius: var(--r-lg);
   background: var(--surface-2);
   box-shadow: var(--elev-2);
+  transition:
+    opacity var(--t-key) var(--ease-out),
+    transform var(--t-key) var(--spring-firm);
+}
+
+@starting-style {
+  .find-bar {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.find-bar[data-leaving] {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition-duration: calc(100ms * var(--speed, 1));
+  transition-timing-function: var(--ease-out);
 }
 
 /* A docked panel (Downloads) takes the corner away from the sidebar: stand clear of it. */
@@ -255,6 +348,7 @@ body.resizing-v * {
   inset: 0;
   z-index: var(--z-raised);
   pointer-events: none;
+  animation: fade-in var(--t-key) var(--ease-out);
 }
 
 .pane-frame {
@@ -262,6 +356,8 @@ body.resizing-v * {
   border-radius: 10px;
 }
 
+/* Every pane has the hairline; the focused one's stronger edge lies ready on each and fades across. */
+.pane-frame::before,
 .pane-frame::after {
   content: '';
   position: absolute;
@@ -271,8 +367,14 @@ body.resizing-v * {
   pointer-events: none;
 }
 
-.pane-frame[data-focused]::after {
+.pane-frame::before {
   box-shadow: inset 0 0 0 1px var(--line-strong);
+  opacity: 0;
+  transition: opacity var(--t-pop) var(--ease-out);
+}
+
+.pane-frame[data-focused]::before {
+  opacity: 1;
 }
 
 .pane-head {
@@ -286,6 +388,9 @@ body.resizing-v * {
   box-shadow: inset 0 -0.5px 0 var(--line);
   pointer-events: auto;
   container-type: inline-size;
+  transition:
+    background-color var(--t-pop) var(--ease-out),
+    color var(--t-pop) var(--ease-out);
 }
 
 /* A narrow pane keeps Back and the address; Forward and Reload give way. */
@@ -438,20 +543,35 @@ body.resizing .split-divider::after {
 }
 
 /* Dragging a tab over the page: the part of the page it will take is laid over with a
-   neutral wash, and one line says so. */
-.drop-hint {
+   neutral wash, and one line says so. Both come up together and glide to the next part (Stage.tsx). */
+.drop-hint,
+.drop-label {
   position: absolute;
   z-index: var(--z-sticky);
-  display: grid;
-  place-items: center;
+  pointer-events: none;
+  animation: hint-in var(--t-pop) var(--ease-out);
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+.drop-hint {
   border: 1px solid var(--line-strong);
   /* Halfway between ink and paper is a middle grey in either mode, so the wash shows on a
      light page and on a dark one. */
   background: color-mix(in srgb, color-mix(in srgb, var(--ink) 50%, var(--card)) 36%, transparent);
-  pointer-events: none;
 }
 
-.drop-hint > span {
+.drop-label {
+  display: grid;
+  place-items: center;
+}
+
+.drop-label > span {
   padding: 4px 8px;
   border-radius: var(--r-sm);
   background: var(--surface-2);
@@ -494,7 +614,7 @@ body.resizing .split-divider::after {
   border-radius: 10px;
   background: var(--card);
   box-shadow: 0 14px 22px rgba(0, 0, 0, 0.4);
-  /* It grows from the link that opened it when that point is known. */
+  /* It grows from the link that opened it when that point is known (Peek.tsx). */
   transform-origin: var(--peek-origin, 50% 40%);
   transition:
     opacity var(--spring-firm-dur, 225ms) var(--spring-firm, var(--ease-settle)),
@@ -504,24 +624,41 @@ body.resizing .split-divider::after {
 @starting-style {
   .peek {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.9);
   }
 }
 
-/* Closed with the pointer: it goes quicker than it came. (Esc just removes it.) A transition, so a
-   Peek closed mid-entrance turns round from where it is instead of jumping. */
+/* Closed, it goes back toward the link in two thirds of the time. A transition, so a Peek closed
+   mid-entrance turns round from where it is instead of jumping. */
 .peek-scrim[data-leaving] {
   pointer-events: none;
   opacity: 0;
-  transition-duration: var(--spring-firmFast-dur, 150ms);
-  transition-timing-function: var(--ease-out);
+  transition-duration: calc(var(--spring-firm-dur) * 2 / 3);
 }
 
 .peek-scrim[data-leaving] > .peek {
   opacity: 0;
-  transform: translateY(4px) scale(0.98);
-  transition-duration: var(--spring-firmFast-dur, 150ms);
+  transform: scale(0.92);
+  transition-duration: calc(var(--spring-firm-dur) * 2 / 3);
   transition-timing-function: var(--ease-out);
+}
+
+/* Turned into a tab: the card grows to the page's size (Peek.tsx sets where), then lets the tab
+   show through. The dim lifts around it. */
+.peek-scrim[data-leaving='grow'] {
+  opacity: 1;
+  background: transparent;
+  transition: background-color var(--t-pop) var(--ease-out);
+}
+
+.peek-scrim[data-leaving='grow'] > .peek {
+  transition:
+    transform var(--spring-firm-dur) var(--spring-firm),
+    opacity var(--t-exit) var(--ease-out) var(--t-fast);
+}
+
+.peek-scrim[data-leaving='grow'] .peek-actions {
+  visibility: hidden;
 }
 
 /* The address, for screen readers and tests: Arc draws none. */
@@ -541,6 +678,12 @@ body.resizing .split-divider::after {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* The three buttons pop out beside the card, one after another. */
+.peek-actions[data-stagger] > * {
+  animation: pop-in var(--spring-springyFast-dur) var(--spring-springyFast) backwards;
+  animation-delay: calc(var(--t-fast) / 2 + var(--i, 0) * var(--t-stagger));
 }
 
 .peek-btn {
@@ -590,6 +733,8 @@ body.resizing .split-divider::after {
   flex-direction: column;
   background: var(--card);
   user-select: text;
+  /* Over the page it takes the place of, which stays underneath until it is in. */
+  animation: fade-in var(--t-key) var(--ease-out);
 }
 
 .note-toolbar {
@@ -638,13 +783,13 @@ body.resizing .split-divider::after {
 @starting-style {
   .note-link-form {
     opacity: 0;
-    transform: translateY(4px) scale(0.98);
+    transform: translateY(-4px) scale(0.96);
   }
 }
 
 .note-link-form[data-leaving] {
   opacity: 0;
-  transform: translateY(4px) scale(0.98);
+  transform: translateY(-4px) scale(0.96);
   transition-duration: var(--t-exit);
   pointer-events: none;
 }
@@ -665,6 +810,7 @@ body.resizing .split-divider::after {
   max-width: calc(54ch + 48px);
   margin: 0 auto;
   padding: 32px 24px 96px;
+  animation: rise-in var(--t-key) var(--ease-out);
 }
 
 .note-title {
@@ -874,14 +1020,14 @@ body.resizing .split-divider::after {
   color: var(--ink);
   transform-origin: 20px 0;
   /* A transition, like the sheets': closing mid-entrance or reopening mid-exit turns round from where it is. */
-  transition: opacity var(--t-pop) var(--ease-out), transform var(--t-pop) var(--ease-out);
+  transition: opacity var(--t-pop) var(--ease-out), transform var(--spring-firm-dur) var(--spring-firm);
   user-select: text;
 }
 
 @starting-style {
   .site-info {
     opacity: 0;
-    transform: translateY(4px) scale(0.98);
+    transform: scale(0.94);
   }
 }
 
@@ -889,11 +1035,22 @@ body.resizing .split-divider::after {
   outline: none;
 }
 
+/* What a fold opens to comes down into place; a new zoom level pops. */
+.site-info details[open] > ul {
+  animation: drop-in var(--t-pop) var(--ease-out);
+}
+
+.site-info-zoom-now {
+  display: inline-block;
+  animation: pop-in var(--t-key) var(--ease-out);
+}
+
 /* Closing plays the arrival backwards, and takes no clicks while it goes. */
 .site-info[data-leaving] {
   opacity: 0;
-  transform: translateY(4px) scale(0.98);
+  transform: scale(0.96);
   transition-duration: var(--t-exit);
+  transition-timing-function: var(--ease-out);
   pointer-events: none;
 }
 
@@ -1089,8 +1246,26 @@ body.resizing .split-divider::after {
   animation: fade-in var(--t-pop) var(--ease-out);
 }
 
+/* The page is tried again: the message goes and the page is under it. */
+.load-error[data-leaving] {
+  pointer-events: none;
+  animation: fade-out var(--t-exit) var(--ease-out) forwards;
+}
+
+/* The pressure field behind drifts, barely. Cut wider than the page so no edge shows. */
 .load-error > .contour-field {
+  inset: -16px;
   z-index: -1;
+  animation: contour-drift 24s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes contour-drift {
+  from {
+    transform: translate(-8px, -4px);
+  }
+  to {
+    transform: translate(8px, 4px);
+  }
 }
 
 .load-error h2 {
@@ -1190,6 +1365,8 @@ body.resizing .split-divider::after {
   --h-sm: 24px;
   --h-md: 28px;
   --t-fast: 120ms;
+  --t-settle: 240ms;
+  --t-stagger: 32ms;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   position: fixed;
   inset: 0;
@@ -1226,6 +1403,21 @@ body.resizing .split-divider::after {
   border-radius: var(--r-xl);
   background: var(--surface-3);
   box-shadow: var(--elev-3);
+}
+
+/* The same beat as the other failure pages. This screen is outside .app, so Reduce Motion is honored here. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-crash-card > * {
+    animation: rise-in var(--t-settle) var(--ease-out) backwards;
+  }
+
+  .app-crash-card > :nth-child(2) {
+    animation-delay: var(--t-stagger);
+  }
+
+  .app-crash-card > :nth-child(n + 3) {
+    animation-delay: calc(2 * var(--t-stagger));
+  }
 }
 
 .app-crash-card h1 {
@@ -1323,6 +1515,7 @@ body.resizing .split-divider::after {
   overflow: auto;
   padding: 8px 0;
   user-select: text;
+  animation: fade-in var(--t-pop) var(--ease-out);
 }
 
 .source-table {
@@ -1384,6 +1577,26 @@ body.resizing .split-divider::after {
 
 .page-snapshot[data-leaving] {
   opacity: 0;
+}
+
+/* ---- the update note's way out (its arrival is in sidebar.css) ---------------- */
+
+.sb-update[data-leaving] {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  pointer-events: none;
+  transition-duration: var(--t-exit);
+}
+
+/* Reduce Motion (motion.css leaves these their fade): what leaves by moving only fades. */
+.app[data-motion='reduced'] :is(.find-bar[data-leaving], .sb-update[data-leaving]) {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app :is(.find-bar[data-leaving], .sb-update[data-leaving]) {
+    transform: none;
+  }
 }
 
 /* ==== The Library pages, as a gallery ============================================

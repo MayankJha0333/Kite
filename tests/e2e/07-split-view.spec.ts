@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab, todayRows, savedState, MOD, settledRows } from './fixtures';
+import { test, expect, openApp, newTab, todayRows, savedState, MOD, settled, settledRows } from './fixtures';
 
 async function splitWith(page: Page, url: string) {
   await page.keyboard.press(`${MOD}+Shift+Equal`);
@@ -141,12 +141,16 @@ test.describe('split view', () => {
     await newTab(page, 'three.com'); // showing: three.com; rows: three, two, one
     // Near the left edge: the left half is offered, and the dropped page becomes the first pane.
     let card = await dragOverPage(page, 1, 0.2, 0.5);
-    let hint = (await page.getByTestId('drop-hint').boundingBox())!;
+    const atRest = async () => {
+      await settled(page, 'drop-hint'); // it glides between the parts of the page
+      return (await page.getByTestId('drop-hint').boundingBox())!;
+    };
+    let hint = await atRest();
     expect(Math.round(hint.x - card.x)).toBe(0);
     expect(Math.abs(hint.width - card.width / 2)).toBeLessThan(2);
     // Near the top edge: the top half, for a stacked split.
     await page.mouse.move(card.x + card.width * 0.5, card.y + card.height * 0.1, { steps: 4 });
-    hint = (await page.getByTestId('drop-hint').boundingBox())!;
+    hint = await atRest();
     expect(Math.abs(hint.height - card.height / 2)).toBeLessThan(2);
     expect(Math.abs(hint.width - card.width)).toBeLessThan(2);
     await page.mouse.move(card.x + card.width * 0.2, card.y + card.height * 0.5, { steps: 4 });
@@ -156,7 +160,7 @@ test.describe('split view', () => {
     await expect(page.getByTestId('pane-0')).toHaveAttribute('data-focused', 'true');
     // Onto a split: between the panes nearest the pointer (here, after the last one).
     card = await dragOverPage(page, 1, 0.9, 0.5);
-    hint = (await page.getByTestId('drop-hint').boundingBox())!;
+    hint = await atRest();
     expect(Math.abs(hint.width - card.width / 3)).toBeLessThan(2);
     expect(Math.abs(hint.x + hint.width - (card.x + card.width))).toBeLessThan(2);
     await page.mouse.up();
@@ -191,11 +195,22 @@ test.describe('split view', () => {
     await openApp(page);
     await newTab(page, 'p1.com');
     await splitWith(page, 'p2.com');
-    const edges = await page.locator('.pane-frame').evaluateAll((els) => els.map((e) => ({ focused: e.hasAttribute('data-focused'), shadow: getComputedStyle(e, '::after').boxShadow })));
-    expect(edges).toHaveLength(2);
-    for (const e of edges) expect(e.shadow).not.toBe('none');
-    const [on, off] = [edges.find((e) => e.focused)!, edges.find((e) => !e.focused)!];
-    expect(on.shadow).not.toBe(off.shadow);
+    // The hairline is always there (::after); the stronger edge (::before) is drawn on the focused pane only, fading across.
+    const edges = () =>
+      page.locator('.pane-frame').evaluateAll((els) =>
+        els.map((e) => ({
+          focused: e.hasAttribute('data-focused'),
+          hair: getComputedStyle(e, '::after').boxShadow !== 'none',
+          strong: Number(getComputedStyle(e, '::before').opacity),
+          differs: getComputedStyle(e, '::before').boxShadow !== getComputedStyle(e, '::after').boxShadow,
+        })),
+      );
+    await expect.poll(edges).toEqual([
+      { focused: false, hair: true, strong: 0, differs: true },
+      { focused: true, hair: true, strong: 1, differs: true },
+    ]);
+    await page.getByTestId('pane-handle-0').click();
+    await expect.poll(async () => (await edges()).map((e) => e.strong)).toEqual([1, 0]);
   });
 
   test('up to 4 panes; a fifth is refused', async ({ page }) => {

@@ -91,7 +91,7 @@ function Toolbar({ editor, children }: { editor: Editor; children?: React.ReactN
   const [href, setHref] = useState('');
   // Each opening is its own form, so one reopened while it was fading still takes the focus.
   const [opening, setOpening] = useState(0);
-  // Clicking away fades the address field out; Enter and Esc take it away at once.
+  // The address field fades out however it is left; the caret is back in the note at once.
   const exit = usePopoverExit();
   useEffect(() => {
     const fn = () => force((x) => x + 1);
@@ -164,13 +164,13 @@ function Toolbar({ editor, children }: { editor: Editor; children?: React.ReactN
               if (editor.state.selection.empty) c().insertContent({ type: 'text', text: v, marks: [{ type: 'link', attrs: { href } }] }).run();
               else c().setLink({ href }).run();
             }
-            setLinking(false);
+            exit.leave(() => setLinking(false));
             editor.commands.focus(); // the caret goes back to the note
           }}
         >
           <input autoFocus className="input" placeholder="Paste a link and press Enter" value={href} data-testid="note-link-input" onChange={(e) => setHref(e.target.value)} onKeyDown={(e) => {
               if (e.key !== 'Escape') return;
-              setLinking(false);
+              exit.leave(() => setLinking(false));
               editor.commands.focus();
             }} onBlur={() => exit.leave(() => setLinking(false))} />
         </form>

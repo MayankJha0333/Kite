@@ -4,7 +4,7 @@ import type { ID } from '@shared/types';
 import { parseLinkMessage } from '@shared/links';
 import { NONCE } from '../nonce';
 import { bridge, isElectron } from '../platform';
-import { registerSurface, type SurfaceHandle } from '../surfaces';
+import { notePress, registerSurface, type SurfaceHandle } from '../surfaces';
 import { fakeFavicon, fakePageHtml, fakeTitle } from '../fakePage';
 import { DEFAULT_PARTITION } from '@shared/profiles';
 import { PAGE_GONE } from '@shared/shields';
@@ -46,6 +46,18 @@ interface Props extends SurfaceEvents {
 
 /** A load shorter than this shows no string at all: nothing flashes for an instant page. */
 const THREAD_DELAY_MS = 150;
+
+/**
+ * Runs in the page, out of its scripts' sight: remembers the last press as a share of the page's
+ * size, and answers with it for a moment. A webview sends the window no pointer events of its own.
+ */
+const TRACK_PRESS = `if (!window.__kitePress) { let p = null; addEventListener('pointerdown', (e) => { p = { x: e.clientX / innerWidth, y: e.clientY / innerHeight, at: Date.now() }; }, true); window.__kitePress = () => (p && Date.now() - p.at < 1000 ? p : null); }`;
+
+/** Notes a press at a share (`p`) of the surface `el`, in window pixels. */
+function noteAt(el: Element, p: { x: number; y: number }) {
+  const r = el.getBoundingClientRect();
+  notePress(r.left + p.x * r.width, r.top + p.y * r.height);
+}
 
 /** Where the running length of string is right now, as the two gaps (in percent) on either side of it. */
 function runAt(el: HTMLElement | null): { l: number; r: number } {
@@ -212,6 +224,7 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
       bridge.registerPage(wcId, id);
       readyId.current = wcId;
       bridge.setPageScheme(wcId, schemeRef.current);
+      void bridge.execIsolated(wcId, TRACK_PRESS).catch(() => undefined);
       nav();
       evRef.current.onReady(handle, wv.getURL());
       layerRef.current.ready();
@@ -254,7 +267,15 @@ function ElectronSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITIO
     };
     const onConsole = (e: Electron.ConsoleMessageEvent) => {
       const m = parseLinkMessage(e.message, NONCE);
-      if (m) evRef.current.onLink(m.decision as 'peek' | 'little', m.url);
+      if (!m) return;
+      const go = () => evRef.current.onLink(m.decision as 'peek' | 'little', m.url);
+      if (m.decision !== 'peek' || wcId === null) return go();
+      // Peek grows from the link: ask the page where it was pressed first.
+      void bridge
+        .execIsolated(wcId, 'window.__kitePress?.()')
+        .then((p) => p && noteAt(wv, p as { x: number; y: number }))
+        .catch(() => undefined)
+        .then(go);
     };
     const onFocus = () => evRef.current.onFocus?.();
     const onFound = (e: Electron.FoundInPageEvent) => evRef.current.onFound?.(e.result.activeMatchOrdinal, e.result.matches);
@@ -472,6 +493,8 @@ function SimulatedSurface({ id, initialUrl, visible, partition = DEFAULT_PARTITI
       const doc = frame.contentDocument;
       if (!win || !doc) return;
       const url = current();
+      // Here the frame is the window's own, so it can simply listen.
+      doc.addEventListener('pointerdown', (e) => noteAt(frame, { x: e.clientX / win.innerWidth, y: e.clientY / win.innerHeight }), true);
       win.console.debug = (msg: unknown) => {
         const m = typeof msg === 'string' ? parseLinkMessage(msg, NONCE) : null;
         if (m) evRef.current.onLink(m.decision as 'peek' | 'little', m.url);

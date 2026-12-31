@@ -1,4 +1,4 @@
-import { test, expect, openApp, newTab, todayRows, pinnedRows, visibleFrame, MOD } from './fixtures';
+import { test, expect, openApp, newTab, todayRows, pinnedRows, visibleFrame, MOD, settled } from './fixtures';
 
 test.describe('peek', () => {
   test('a link to another site from a pinned tab opens in Peek; the tab stays put', async ({ page }) => {
@@ -67,12 +67,12 @@ test.describe('peek', () => {
     await expect(page.getByTestId('peek')).toHaveCount(0);
   });
 
-  test('closed with the pointer it leaves briefly; closed with Esc it is simply gone; its bar is three quiet actions', async ({ page }) => {
+  test('however it is closed it leaves briefly, taking no input; its bar is three quiet actions', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'a.com');
     await visibleFrame(page).locator('#external').click({ modifiers: ['Shift'] });
     await expect(page.getByTestId('peek')).toBeVisible();
-    await expect.poll(() => page.locator('.peek').evaluate((el) => el.getAnimations().length)).toBe(0); // it has settled
+    await settled(page, 'peek');
     for (const id of ['peek-expand', 'peek-split', 'peek-close']) {
       const b = (await page.getByTestId(id).boundingBox())!;
       expect([b.width, b.height]).toEqual([34, 34]);
@@ -81,24 +81,65 @@ test.describe('peek', () => {
     await expect(page.locator('.peek-actions button')).toHaveCount(3);
     // The exit is brief and a loaded machine can skip past it between two polls, so a recorder watches for it instead.
     await page.evaluate(() => {
-      const w = window as unknown as { __peekLeft: number };
-      w.__peekLeft = 0;
+      const w = window as unknown as { __peekLeft: string[] };
+      w.__peekLeft = [];
       new MutationObserver(() => {
-        if (document.querySelector('.peek-scrim[data-leaving]')) w.__peekLeft++;
+        const el = document.querySelector('.peek-scrim[data-leaving]');
+        if (el) w.__peekLeft.push(`${el.getAttribute('data-leaving')} ${el.hasAttribute('inert')} ${getComputedStyle(el).pointerEvents}`);
       }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-leaving'] });
     });
-    const exits = () => page.evaluate(() => (window as unknown as { __peekLeft: number }).__peekLeft);
+    const exits = () => page.evaluate(() => (window as unknown as { __peekLeft: string[] }).__peekLeft.splice(0));
     await page.getByTestId('peek-close').click();
     await expect(page.getByTestId('peek')).toHaveCount(0);
-    await expect.poll(exits).toBeGreaterThan(0); // it was still drawn, on its way out
     await expect(page.locator('.peek-scrim')).toHaveCount(0);
+    expect((await exits())[0]).toBe('shrink true none'); // it was still drawn, on its way out
     await page.getByTestId('toast').getByText('Reopen').click();
     await expect(page.getByTestId('peek')).toBeVisible();
     await expect(page.getByTestId('toast').getByText('Reopen')).toHaveCount(0); // no offer to reopen over an open Peek
-    const before = await exits();
     await page.keyboard.press('Escape');
     await expect(page.locator('.peek-scrim')).toHaveCount(0);
-    expect(await exits()).toBe(before); // from the keyboard: it never played an exit
+    expect((await exits())[0]).toBe('shrink true none');
+  });
+
+  test('it grows from the link that opened it, and Reopen grows from there again', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    const link = (await visibleFrame(page).locator('#external').boundingBox())!;
+    // The point the transform grows from, in window pixels (the card is measured before it is scaled).
+    const origin = () =>
+      page.locator('.peek').evaluate((el: HTMLElement) => {
+        const scrim = el.offsetParent!.getBoundingClientRect();
+        const [x, y] = el.style.getPropertyValue('--peek-origin').split(' ').map(parseFloat);
+        return { x: scrim.left + el.offsetLeft + x, y: scrim.top + el.offsetTop + y };
+      });
+    await visibleFrame(page).locator('#external').click({ modifiers: ['Shift'] });
+    for (const round of ['first', 'reopened']) {
+      await expect(page.getByTestId('peek'), round).toBeVisible();
+      const at = await origin();
+      expect(Math.abs(at.x - (link.x + link.width / 2)), round).toBeLessThan(3);
+      expect(Math.abs(at.y - (link.y + link.height / 2)), round).toBeLessThan(3);
+      if (round === 'reopened') break;
+      await page.keyboard.press('Escape');
+      await page.getByTestId('toast').getByText('Reopen').click();
+    }
+  });
+
+  test('turned into a tab it grows into the page card', async ({ page }) => {
+    await openApp(page);
+    await newTab(page, 'a.com');
+    await visibleFrame(page).locator('#external').click({ modifiers: ['Shift'] });
+    await settled(page, 'peek');
+    await page.evaluate(() => {
+      const w = window as unknown as { __grow: string };
+      new MutationObserver(() => {
+        const el = document.querySelector<HTMLElement>('.peek-scrim[data-leaving="grow"] > .peek');
+        if (el?.style.transform) w.__grow = el.style.transform;
+      }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style', 'data-leaving'] });
+    });
+    await page.getByTestId('peek-expand').click();
+    await expect(page.locator('.peek-scrim')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __grow: string }).__grow)).toMatch(/^translate\(.+\) scale\(1\.\d+, 1(\.\d+)?\)$/);
+    await expect(page.getByTestId('url-pill')).toContainText('elsewhere.test/article');
   });
 
   test('Open turns the Peek into a tab', async ({ page }) => {

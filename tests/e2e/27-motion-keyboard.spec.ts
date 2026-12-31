@@ -116,19 +116,6 @@ test.describe('motion', () => {
     expect(await row.evaluate((el) => [getComputedStyle(el).outlineStyle, getComputedStyle(el).outlineOffset])).toEqual(['solid', '-2px']);
   });
 
-  test('switching tabs and opening the command bar are instant', async ({ page }) => {
-    await openApp(page);
-    await newTab(page, 'a.com');
-    await newTab(page, 'b.com');
-    await page.keyboard.press(`${MOD}+t`);
-    const cbAnims = await page.locator('.cb').evaluate((el) => el.getAnimations().length);
-    expect(cbAnims).toBe(0);
-    await page.keyboard.press('Escape');
-    await todayRows(page).nth(1).click();
-    const slotAnims = await page.locator('.surface-slot[data-visible]').first().evaluate((el) => el.getAnimations().length);
-    expect(slotAnims).toBe(0);
-  });
-
   test('reduce motion keeps fades and colour feedback but drops movement', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press(`${MOD}+Comma`);

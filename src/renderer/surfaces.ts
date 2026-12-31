@@ -43,3 +43,17 @@ export function registerSurface(id: ID, h: SurfaceHandle) {
 export function surface(id: ID | null | undefined): SurfaceHandle | undefined {
   return id ? surfaces.get(id) : undefined;
 }
+
+/** Where a link was just pressed, in window pixels: a page cannot say so itself, so its surface notes it for Peek to grow from. */
+let pressed: { x: number; y: number; at: number } | null = null;
+/** A press older than this did not open what is opening now (a link followed from the keyboard). */
+const PRESS_MS = 1000;
+
+export function notePress(x: number, y: number) {
+  pressed = { x, y, at: Date.now() };
+}
+
+/** The press that just happened, if one did. */
+export function recentPress(): { x: number; y: number } | null {
+  return pressed && Date.now() - pressed.at < PRESS_MS ? pressed : null;
+}

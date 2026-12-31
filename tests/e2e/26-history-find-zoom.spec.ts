@@ -1,4 +1,4 @@
-import { test, expect, openApp, newTab, todayRows, visibleFrame, MOD } from './fixtures';
+import { test, expect, openApp, newTab, todayRows, visibleFrame, MOD, settled } from './fixtures';
 
 test.describe('history page', () => {
   test('lists visited pages newest first, searches, reopens, forgets and clears', async ({ page }) => {
@@ -72,13 +72,14 @@ test.describe('find in page', () => {
     await expect(page.getByTestId('find-bar')).toHaveCount(0);
   });
 
-  test('opens at once in the page’s corner, keeps the last search selected, and says “No matches” in the text only', async ({ page }) => {
+  test('drops into the page’s corner typing at once, keeps the last search selected, and says “No matches” in the text only', async ({ page }) => {
     await openApp(page);
     await newTab(page, 'https://words.com');
     await page.keyboard.press(`${MOD}+f`);
     const bar = page.getByTestId('find-bar');
-    // Opened from the keyboard: it is simply there.
-    expect(await bar.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    // It has the keyboard from its first frame, while it is still coming down.
+    await expect(page.getByTestId('find-input')).toBeFocused();
+    await settled(page, 'find-bar');
     const card = (await page.getByTestId('page-card').boundingBox())!;
     const box = (await bar.boundingBox())!;
     expect(Math.round(card.x + card.width - box.x - box.width)).toBe(8);

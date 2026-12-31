@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { hostOf } from '@shared/url';
 import { getUi, setUi, toast, useKite } from '../store';
 import { openUrl, openInSplit, setClosePeek } from '../commands';
 import { PageThread, WebSurface } from './WebSurface';
 import { setupPage } from '../pageSetup';
 import { SFSymbol } from './SFSymbol';
+import { notePress, recentPress } from '../surfaces';
+import { reduceMotion } from '../flip';
+import { stagger } from '../motion';
 import { partitionForSpace } from '@shared/profiles';
 import { activeSpace } from '@shared/tree';
 import type { Space } from '@shared/types';
@@ -13,19 +16,27 @@ let peekSeq = 0;
 const PEEK_CLOSED = 'Closed Peek';
 setClosePeek(() => closePeek());
 let lastClosed: { url: string; sourceTabId: string | null } | null = null;
-/** The next close was made with the pointer, so the Peek goes with its short exit. Esc just removes it. */
-let leaveSoftly = false;
+/** The next close turns the Peek into a tab, so it goes by growing into the page card. */
+let growNext = false;
+/** Where the Peek on screen grew from, so that Reopen grows from there too. */
+let grewFrom: ReturnType<typeof recentPress> = null;
 
-export function closePeek(withUndo = true, byPointer = false) {
+export function closePeek(withUndo = true) {
   const p = getUi().peek;
   if (!p) return;
-  leaveSoftly = byPointer;
   setUi({ peek: null });
   if (withUndo) {
     lastClosed = { url: p.url, sourceTabId: p.sourceTabId };
-    toast(PEEK_CLOSED, 'Reopen', () => lastClosed && setUi({ peek: { ...lastClosed } }));
+    const from = grewFrom;
+    toast(PEEK_CLOSED, 'Reopen', () => {
+      if (!lastClosed) return;
+      if (from) notePress(from.x, from.y);
+      setUi({ peek: { ...lastClosed } });
+    });
   }
 }
+
+type Gone = { key: string; url: string; grow: boolean };
 
 /** A floating preview of a link over the current page. */
 export function Peek() {
@@ -34,16 +45,16 @@ export function Peek() {
   const [, redraw] = useState(0);
   const opened = useRef<string | null>(null);
   const last = useRef({ key: '', url: '' });
-  // A Peek closed with the pointer stays drawn, as the same page, while its exit plays.
-  const going = useRef<{ key: string; url: string } | null>(null);
+  // A closed Peek stays drawn, as the same page, while its exit plays.
+  const going = useRef<Gone | null>(null);
   if (peek && key) {
     last.current = { key, url: peek.url };
     going.current = null;
-  } else if (!peek && leaveSoftly && last.current.key) {
-    going.current = last.current;
+  } else if (!peek && last.current.key) {
+    going.current = { ...last.current, grow: growNext };
+    growNext = false;
     last.current = { key: '', url: '' };
   }
-  if (!peek) leaveSoftly = false;
   // Each new Peek gets a fresh page; navigating inside it keeps the same one.
   useEffect(() => {
     // A Peek is open again: the offer to bring back the last one has no place over it.
@@ -71,6 +82,7 @@ export function Peek() {
       key={gone.key}
       id={gone.key}
       url={gone.url}
+      grow={gone.grow}
       onGone={() => {
         going.current = null;
         redraw((n) => n + 1);
@@ -92,7 +104,8 @@ function addressParts(url: string): { host: string; rest: string } {
 const schemeOf = (sp: Space | undefined) => (sp?.theme.mode === 'dark' || sp?.theme.mode === 'light' ? sp.theme.mode : null);
 
 /** One Peek. `onGone` is set while it plays its exit: it is still drawn, but no longer the Peek. */
-function PeekWindow({ id, url, onGone }: { id: string; url: string; onGone?: () => void }) {
+function PeekWindow({ id, url, grow, onGone }: { id: string; url: string; grow?: boolean; onGone?: () => void }) {
+  const card = useRef<HTMLDivElement | null>(null);
   const [initial] = useState(url);
   const [title, setTitle] = useState('');
   const [loading, setLoading] = useState(false);
@@ -101,9 +114,27 @@ function PeekWindow({ id, url, onGone }: { id: string; url: string; onGone?: () 
   // The page follows the Space's light or dark, like the pages behind it.
   const [scheme] = useState(() => schemeOf(activeSpace(useKite.getState().s)));
   const live = !onGone;
+  // It grows from the link that opened it, and shrinks back toward it.
+  useLayoutEffect(() => {
+    const el = card.current!;
+    const p = recentPress();
+    grewFrom = p;
+    const scrim = el.offsetParent?.getBoundingClientRect();
+    if (p && scrim) el.style.setProperty('--peek-origin', `${p.x - scrim.left - el.offsetLeft}px ${p.y - scrim.top - el.offsetTop}px`);
+  }, []);
+  // Turning into a tab: it grows into the page card, where the tab is coming up.
+  useLayoutEffect(() => {
+    const el = card.current!;
+    const to = document.querySelector('.stage > .card')?.getBoundingClientRect();
+    const scrim = el.offsetParent?.getBoundingClientRect();
+    if (live || !grow || !to || !scrim || reduceMotion()) return;
+    el.style.transformOrigin = '0 0';
+    el.style.transform = `translate(${to.left - scrim.left - el.offsetLeft}px, ${to.top - scrim.top - el.offsetTop}px) scale(${to.width / el.offsetWidth}, ${to.height / el.offsetHeight})`;
+  }, [live, grow]);
 
   const expand = () => {
     const to = getUi().peek?.url ?? initial;
+    growNext = true;
     setUi({ peek: null });
     openUrl(to, 'new');
   };
@@ -118,11 +149,17 @@ function PeekWindow({ id, url, onGone }: { id: string; url: string; onGone?: () 
     <div
       className="peek-scrim"
       data-testid={live ? 'peek' : undefined}
-      data-leaving={live ? undefined : true}
-      onMouseDown={(e) => live && e.target === e.currentTarget && closePeek(true, true)}
-      onTransitionEnd={(e) => !live && e.target === e.currentTarget && e.propertyName === 'opacity' && onGone()}
+      data-leaving={live ? undefined : grow ? 'grow' : 'shrink'}
+      {...(live ? {} : ({ inert: '' } as object))}
+      onMouseDown={(e) => live && e.target === e.currentTarget && closePeek()}
     >
-      <div className="peek" role="dialog" aria-label={title ? `Peek: ${title}` : 'Peek'}>
+      <div
+        ref={card}
+        className="peek"
+        role="dialog"
+        aria-label={title ? `Peek: ${title}` : 'Peek'}
+        onTransitionEnd={(e) => !live && e.target === e.currentTarget && e.propertyName === 'opacity' && onGone()}
+      >
         {/* Arc draws no bar: the page fills the card, and its three buttons sit outside it, to the right. */}
         <span className="peek-url" data-testid={live ? 'peek-url' : undefined}>
           {host}
@@ -150,14 +187,14 @@ function PeekWindow({ id, url, onGone }: { id: string; url: string; onGone?: () 
             onEscape={() => closePeek()}
           />
         </div>
-        <span className="peek-actions">
-          <button className="peek-btn" data-testid="peek-close" aria-label="Close Peek" title="Close (esc)" onClick={() => closePeek(true, true)}>
+        <span className="peek-actions" data-stagger>
+          <button className="peek-btn" style={stagger(0)} data-testid="peek-close" aria-label="Close Peek" title="Close (esc)" onClick={() => closePeek()}>
             <SFSymbol name="xmark" size={15} weight="semibold" />
           </button>
-          <button className="peek-btn" data-testid="peek-expand" aria-label="Open in a new tab" title="Open in a new tab" onClick={expand}>
+          <button className="peek-btn" style={stagger(1)} data-testid="peek-expand" aria-label="Open in a new tab" title="Open in a new tab" onClick={expand}>
             <SFSymbol name="arrow.up.left.and.arrow.down.right" size={15} weight="semibold" />
           </button>
-          <button className="peek-btn" data-testid="peek-split" aria-label="Open in Split View" title="Open in Split View" onClick={toSplit}>
+          <button className="peek-btn" style={stagger(2)} data-testid="peek-split" aria-label="Open in Split View" title="Open in Split View" onClick={toSplit}>
             <SFSymbol name="square.split.2x1" size={15} weight="semibold" />
           </button>
         </span>
