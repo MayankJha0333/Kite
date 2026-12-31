@@ -86,9 +86,10 @@ function planSwap(key: string, was: Shown, now: Shown): Swap {
     const covered = now.shots.length > 0 || key.startsWith('note:');
     leaving = gone.map((x) => ({ ...x, exit: covered ? 'under' : 'out' }));
   }
-  // A closed tab that was making sound goes at once: kept, it could be popped out into a floating video on its way.
-  const { ui } = useKite.getState();
-  leaving = leaving.filter((x) => !ui.playing[x.id] || ui.loaded.includes(x.id));
+  // A closed or archived tab that was making sound goes at once: kept, it could be popped out into a floating video
+  // on its way. Gone is no longer a tab, or (a pinned one, closed) a tab with its page let go.
+  const { s, ui } = useKite.getState();
+  leaving = leaving.filter((x) => !ui.playing[x.id] || (s.items[x.id]?.kind === 'tab' && ui.loaded.includes(x.id)));
   const focused = document.activeElement?.closest('.surface-slot')?.getAttribute('data-testid');
   return { key, leaving, enter, ms: panes ? PANE_MS : SWITCH_MS, held: gone.some((x) => focused === `slot-${x.id}`) };
 }

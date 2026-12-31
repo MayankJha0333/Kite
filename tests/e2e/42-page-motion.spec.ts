@@ -137,6 +137,18 @@ test.describe('switching tabs', () => {
     expect((await seen(page)).flatMap((x) => x.leaving)).toEqual([]);
   });
 
+  test('an archived tab that was making sound goes at once too', async ({ page }) => {
+    await twoTabs(page);
+    const id = await shownId(page);
+    await setUi(page, { playing: { [id]: true } });
+    await watchSlots(page);
+    // Stands in for the macOS row menu, where "Archive Tab" lives.
+    await page.evaluate(() => Object.assign((window as unknown as { __kiteTest: { nativeMenu: object } }).__kiteTest.nativeMenu, { enabled: true, pick: 'Archive Tab' }));
+    await page.locator('[data-testid="today-list"] .row[data-active]').click({ button: 'right' });
+    await expect(page.getByTestId(`slot-${id}`)).toHaveCount(0);
+    expect((await seen(page)).flatMap((x) => x.leaving)).toEqual([]);
+  });
+
   test('the start page takes part, and so does a tab being closed', async ({ page }) => {
     await twoTabs(page);
     await watchSlots(page);
