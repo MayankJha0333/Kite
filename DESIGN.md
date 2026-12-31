@@ -269,8 +269,9 @@ string's ends. The page card's radius is the user's Corners setting.
 - 32px regular, 8px radius, title at 400; the selected row is 500 on the selected fill; fills
   fade (80ms in, 150ms out); a row sinks very slightly on press (scale 0.992) and lets go on
   a firm spring (`rowPress` in `src/shared/designTokens.ts`). Trailing actions (close, more) fade the
-  title's end instead of re-truncating it. A new row slides in 6px from the sidebar's edge
-  and a closed one leaves the same way while the rest close up. A loading row shows a 10px
+  title's end instead of re-truncating it. A new row drops into its gap with a small bounce
+  and one soft light sweeping across it; a closed one slides off toward the sidebar's edge
+  and the rest spring shut behind it. A loading row shows a 10px
   ring with an arc travelling round it (the string, curled up) and its icon pops in when the
   page arrives. Icons too dark or too light for the shell sit on a small neutral plate.
 - Resting on a tab for 450ms shows a preview card beside the sidebar (picture, title, site);
@@ -305,8 +306,11 @@ string's ends. The page card's radius is the user's Corners setting.
 
 ## Motion
 
-Kite moves all the time and never makes you wait. A tab switch cross-fades (the page you
-leave stays underneath, so the card's color never flashes between two pages); the command
+Kite moves all the time and never makes you wait. Tabs are cards in a stack: a new one is
+dealt on from below while the page you leave sinks back, a closed one drops away and the one
+beneath comes forward, switching brings a page in from the side of the list it lies on, Back
+and Forward push sideways like pages of a book, and a loading page is lit round its rim.
+These page movements run 150 to 280ms and never hold input. The command
 bar, menus, sheets and Peek grow from where they were asked for; rows, tiles and widgets
 arrive in turn when their surface opens and glide when the list around them changes; one
 highlight slides between tabs, results and Spaces instead of a fill that jumps. At launch the
@@ -316,7 +320,11 @@ sidebar slides in and the page card rises.
   settle 240, move 280, exit 140, stagger 32 between items, intro 520.
 - **Curves:** `--ease-out` for things that appear, `--ease-settle` and `--spring-firm` for things
   that travel, `--spring-springy` for small things that may overshoot.
-- **Only** transform, opacity and clip-path move.
+- **Only** transform, opacity and clip-path move, plus `stroke-dashoffset` on small drawn marks
+  (a check, the download ring).
+- **Downloads** are one story: a chip with the file's type flies to the Downloads button on an
+  arc, the button wears the string curled into a progress ring, and a check draws when the last
+  file lands.
 - **Reduce Motion** (Kite's switch or the system's): nothing travels; surfaces fade in 120–140ms;
   loops stop.
 
@@ -325,7 +333,7 @@ sidebar slides in and the page card rises.
 ### Do:
 - **Do** use the tokens: `--fs-*`, `--fw-*`, `--r-*`, `--h-*`, `--fill-*`, `--surface-*`, `--elev-*`, `--z-*`, `--t-*`, `--ease-*`.
 - **Do** draw every change of state as a movement, and let input through from the first frame: nothing waits for an animation to end.
-- **Do** keep what a key starts within `--t-key` (150ms): tab switches, ⌘T, menus opening. What the pointer starts takes 180–280ms; an exit about two thirds of its entrance.
+- **Do** keep overlays a key starts within `--t-key` (150ms): ⌘T, menus opening, a plain tab switch. A new or closed tab, Back and Forward, and a sidebar row arriving or leaving may take up to about 300ms, because input never waits for them. What the pointer starts takes 180–280ms; an exit about two thirds of its entrance.
 - **Do** use the shared movements (`arrive`, `pop-in`, `rise-in`, `drop-in`, `[data-stagger]`, `.glider`) before writing a new one.
 - **Do** mark anything that loops without end `data-ambient`, so Reduce Motion stops it, and rest it when nobody is watching.
 - **Do** keep text at ≥ 4.5:1 and the accent at ≥ 3:1 in every Space and mode.
