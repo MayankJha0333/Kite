@@ -46,8 +46,8 @@ Ad and tracker blocking, fast downloads and floating video are built in rather t
 - Built: sidebar tabs, Favorites, pinned tabs, folders, Spaces with their own colors, auto-archive
   and Archive, command bar, Split View, Peek, little window, Boosts, link routing, notes,
   Shields (ad/tracker blocking), accelerated downloads, floating video, History, a home page
-  with widgets, Chrome extensions, import from Arc.
-- Not built: private windows, several main windows, tab hover previews, passwords and
+  with widgets, Chrome extensions, import from Arc, tab hover previews.
+- Not built: private windows, several main windows, passwords and
   autofill, translate, import from Chrome or Safari.
 - Left out on purpose: accounts, sync, AI features.
 - DRM video: Widevine through castlabs' Electron (`electron` in package.json). Netflix refuses a user

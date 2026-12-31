@@ -149,8 +149,9 @@ Glass and blur are not part of the world; surfaces are paper.
 - One flat tinted shell per mode; a page card on a hairline and a soft shadow.
 - Four ink strengths, three weights, 13px regular body text.
 - Magenta only for focus, the primary action, things switched on, links, and the string.
-- Keyboard actions are instant; things that arrive under the pointer settle in without bounce.
-- The contour field never moves; the string is the only thing in the chrome that does.
+- Every change of state is drawn as a movement, and none of them makes you wait: typing and
+  clicking work from the first frame, and what a key starts is over in 150ms.
+- Panels and pages settle without bounce; only small things (a knob, a tile, a button let go) spring.
 
 ## Colors
 
@@ -247,8 +248,9 @@ string's ends. The page card's radius is the user's Corners setting.
 - **Default:** a neutral well (field fill + hairline). **Primary:** the accent with its own text
   color; one per surface, on the right. **Ghost:** no fill until hover. **Danger:** red text on
   neutral. **Small:** 24px, 12px text.
-- **States:** hover adds the hover fill instantly; press adds the press fill and scales to 0.97
-  over 120ms; focus is the 2px accent outline, offset 2px, keyboard only.
+- **States:** the hover fill fades in over 80ms and out over 150ms; press adds the press fill and
+  sinks to 0.97 (icon buttons 0.92), letting go on a spring; focus is the 2px accent outline,
+  offset 2px, keyboard only.
 
 ### Inputs / Fields
 - **Style:** 28px, 6px radius, field fill, hairline; placeholder at the third ink.
@@ -258,28 +260,35 @@ string's ends. The page card's radius is the user's Corners setting.
 
 ### Choice controls
 - **Segmented:** 28px track, 6px radius; the chosen segment is a raised paper pill (night: ink at 17%).
-- **Switch:** 36×22, 18px knob, on = accent. **Slider:** 4px track, 16px knob, filled part accent.
+- **Switch:** 36×22, 18px knob, on = accent; the knob travels on a spring and stretches while
+  held. **Slider:** 4px track, 16px knob (a little larger while dragged), filled part accent.
 - **Disclosure:** a drawn chevron that turns when open; labels say what opens
   ("More layout options").
 
 ### Sidebar rows
-- 32px regular, 8px radius, title at 400; the selected row is 500 on the selected fill; hover
-  and press fills are instant; a row sinks very slightly on press (scale 0.992) and lets go on
+- 32px regular, 8px radius, title at 400; the selected row is 500 on the selected fill; fills
+  fade (80ms in, 150ms out); a row sinks very slightly on press (scale 0.992) and lets go on
   a firm spring (`rowPress` in `src/shared/designTokens.ts`). Trailing actions (close, more) fade the
-  title's end instead of re-truncating it. A loading row shows a still 10px ring where its
-  icon will be. Icons too dark or too light for the shell sit on a small neutral plate.
+  title's end instead of re-truncating it. A new row slides in 6px from the sidebar's edge
+  and a closed one leaves the same way while the rest close up. A loading row shows a 10px
+  ring with an arc travelling round it (the string, curled up) and its icon pops in when the
+  page arrives. Icons too dark or too light for the shell sit on a small neutral plate.
+- Resting on a tab for 450ms shows a preview card beside the sidebar (picture, title, site);
+  it follows the pointer from row to row and never takes a click.
 
 ### Menus
 - 12px radius, 5px padding, 24px items at 5px radius, 13px regular; shortcut hints 12px at the
-  third ink; 1px separators with 5px margin. They open in one frame and fade out in 120ms,
-  growing from the corner nearest the pointer. Long menus end in one "More" submenu.
+  third ink; 1px separators with 5px margin. They grow from the corner nearest the pointer
+  (from 92%, about 120ms) and take keys from the first frame; item hover is instant, so the
+  highlight tracks the pointer exactly. Long menus end in one "More" submenu.
 
 ### Command bar
 - Arc's measured geometry: 766px wide, 12px radius, lifted; a 62.5px input row with 18px text
   and a magnifier; 46px result rows (13px, 500) at 6px radius, five before the list scrolls. The
   selected row takes the Space's accent (white text in the Kite look), not a neutral fill. Open
-  tabs rank first; the tab you are on is never listed. Opens and closes with no animation,
-  above sheets.
+  tabs rank first; the tab you are on is never listed. It pops in from 96% in 150ms over a
+  faint dim and takes typing from the first frame; one highlight slides between results; the
+  results rise in turn only as the bar opens, never while you type. Above sheets.
 
 ### The string (signature)
 - A 2px rounded line in the accent. Indeterminate while a page loads (a segment travelling left
@@ -290,20 +299,42 @@ string's ends. The page card's radius is the user's Corners setting.
 ### The contour field (signature)
 - Generated isobars (`scripts/backgrounds/contour.mjs`), drawn as a mask in the fourth ink at
   ~10%, thinning around the content column; on the start page, first run, error pages and large
-  empty states only. It never moves and never sits behind dense text.
+  empty states only. On the home page it pans a few pixels, too slowly to watch, under three
+  soft lights in the Space's colors that drift on 41–67s loops and lean toward the pointer
+  (Settings → Living background). It never sits behind dense text.
+
+## Motion
+
+Kite moves all the time and never makes you wait. A tab switch cross-fades (the page you
+leave stays underneath, so the card's color never flashes between two pages); the command
+bar, menus, sheets and Peek grow from where they were asked for; rows, tiles and widgets
+arrive in turn when their surface opens and glide when the list around them changes; one
+highlight slides between tabs, results and Spaces instead of a fill that jumps. At launch the
+sidebar slides in and the page card rises.
+
+- **Durations** (`--t-*`, all scaled by Settings → Speed and Feel): fast 120, key 150, pop 180,
+  settle 240, move 280, exit 140, stagger 32 between items, intro 520.
+- **Curves:** `--ease-out` for things that appear, `--ease-settle` and `--spring-firm` for things
+  that travel, `--spring-springy` for small things that may overshoot.
+- **Only** transform, opacity and clip-path move.
+- **Reduce Motion** (Kite's switch or the system's): nothing travels; surfaces fade in 120–140ms;
+  loops stop.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** use the tokens: `--fs-*`, `--fw-*`, `--r-*`, `--h-*`, `--fill-*`, `--surface-*`, `--elev-*`, `--z-*`, `--t-*`, `--ease-*`.
-- **Do** keep keyboard actions instant: tab switches, ⌘T, menus opening.
-- **Do** settle things that arrive under the pointer in 180–240ms on `--ease-out` or `--ease-settle`, from `translateY(4px) scale(0.98)`; exits 140ms.
+- **Do** draw every change of state as a movement, and let input through from the first frame: nothing waits for an animation to end.
+- **Do** keep what a key starts within `--t-key` (150ms): tab switches, ⌘T, menus opening. What the pointer starts takes 180–280ms; an exit about two thirds of its entrance.
+- **Do** use the shared movements (`arrive`, `pop-in`, `rise-in`, `drop-in`, `[data-stagger]`, `.glider`) before writing a new one.
+- **Do** mark anything that loops without end `data-ambient`, so Reduce Motion stops it, and rest it when nobody is watching.
 - **Do** keep text at ≥ 4.5:1 and the accent at ≥ 3:1 in every Space and mode.
 - **Do** write one calm sentence for an empty state, saying what will appear and how.
 
 ### Don't:
 - **Don't** put the accent on icons, selection fills or borders (The Five Jobs Rule).
-- **Don't** add a second progress language: no spinners in the chrome, no other progress bars.
+- **Don't** add a second progress language: the string, and the same line curled into a tab's loading ring; no other spinners or progress bars.
 - **Don't** use backdrop blur, gradient text, uppercase tracked labels, or a border under an elevation.
-- **Don't** animate width, height, top, left, margin or padding; never `transition: all`; never ease in; nothing bounces.
+- **Don't** animate width, height, top, left, margin or padding, nor a shadow or blur on anything larger than an icon; never `transition: all`; never ease in; panels and pages never bounce.
+- **Don't** stagger content that changes after its surface opened (results while typing, a filtered list).
 - **Don't** use emoji as icons in the chrome (a Space's own emoji is the person's content).

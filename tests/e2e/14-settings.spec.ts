@@ -477,6 +477,7 @@ test.describe('Customize', () => {
     await expect(panel.locator('[data-testid^="preset-"]')).toHaveCount(28);
     await expect(panel.getByTestId('space-intensity')).toBeVisible();
     const tint = await cssVar(page, '--tint-1');
+    await settled(page, 'customize'); // it slides in: a drag needs the field where it will stay
     await dragDot(page, 0, 0.62, 0.72);
     expect(await cssVar(page, '--tint-1')).not.toBe(tint);
     await panel.getByTestId('preset-ember').click();

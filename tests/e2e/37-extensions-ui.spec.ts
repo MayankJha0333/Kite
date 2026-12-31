@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openApp, newTab, savedState, MOD } from './fixtures';
+import { test, expect, openApp, newTab, savedState, MOD, settledPage } from './fixtures';
 
 const hooks = <T>(page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a]) => new Function('t', 'arg', `return ${f}`)((window as any).__kiteTest, a), [fn, arg] as const) as Promise<T>;
 
@@ -35,6 +35,7 @@ test.describe('Add to Kite bar', () => {
     await openApp(page);
     await newTab(page, STORE);
     const slot = page.locator('.surface-slot[data-visible]');
+    await settledPage(page);
     const top = async () => (await slot.boundingBox())!.y;
     const before = await top();
     await expect(page.getByTestId('store-bar')).toBeVisible();
@@ -354,6 +355,7 @@ test.describe('Extension pages open as tabs', () => {
     await openOptions(page);
     await expect(page.getByTestId('url-pill')).toContainText('Dark Pages');
     await expect(page.getByTestId('url-pill')).not.toContainText('abcdefghijklmnop');
+    await settledPage(page);
     const slot = (await page.locator('.surface-slot[data-visible]').boundingBox())!;
     const full = (await page.locator('.surface-slot[data-visible] .surface').boundingBox())!;
     expect(Math.round(full.width)).toBe(Math.round(slot.width));
