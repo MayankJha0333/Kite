@@ -225,7 +225,7 @@ export function SettingsPanel() {
             Settings
           </span>
           <div className="settings-tabs" role="tablist" aria-label="Settings" ref={strip}>
-            <div className="glider" ref={glider as React.RefObject<HTMLDivElement>} aria-hidden="true" />
+            <div className="glider" ref={glider} aria-hidden="true" />
             {tabs.map((t, i) => (
               <button key={t.id} role="tab" id={`settings-tab-${t.id}`} aria-selected={tab === t.id} aria-controls="settings-panel" tabIndex={tab === t.id ? 0 : -1} className="settings-tab" data-on={tab === t.id || undefined} data-testid={`settings-${t.id}`} onClick={() => setTab(t.id)} onKeyDown={(e) => onTabKey(e, i)}>
                 <span className="settings-tab-icon" aria-hidden="true">{t.icon}</span>

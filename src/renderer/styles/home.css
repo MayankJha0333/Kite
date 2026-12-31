@@ -1806,6 +1806,12 @@
   }
 }
 
+/* Nobody is watching (no pointer or key for a while, or another app in front): the drift rests
+   where it is, and the screen stops being redrawn for it (Ambient.tsx). */
+.start[data-ambient-idle] :is(.ambient-glow, .contour-field)[data-ambient] {
+  animation-play-state: paused;
+}
+
 /* The contour lines behind them pan a few pixels, too slowly to watch. */
 .start > .contour-field[data-ambient] {
   inset: -20px;

@@ -231,7 +231,7 @@ export function LibraryPage({ panel, leaving, children }: { panel: NonNullable<P
         <div className="lib">
           <header className="settings-bar lib-bar">
             <div className="settings-tabs" role="tablist" aria-label="Library" ref={strip}>
-              <div className="glider" ref={glider as React.RefObject<HTMLDivElement>} aria-hidden="true" />
+              <div className="glider" ref={glider} aria-hidden="true" />
               {LIBRARY_TABS.map((t, i) => (
                 <button key={t.id} role="tab" id={`library-tab-${t.id}`} aria-selected={panel === t.id} aria-controls="library-panel" tabIndex={panel === t.id ? 0 : -1} className="settings-tab" data-on={panel === t.id || undefined} data-testid={`library-${t.id}`} onClick={() => go(t.id)} onKeyDown={(e) => onKey(e, i)}>
                   <span className="settings-tab-icon" aria-hidden="true">{t.icon}</span>

@@ -6,6 +6,10 @@
 // a hidden tab runs nothing; the loops start partway through, by the clock, so coming back does
 // not show them starting over. StartPage draws none of it when Settings → ambient motion is off,
 // motion is reduced, or the Space has a picture.
+//
+// A loop keeps the screen being redrawn for as long as it runs, so it rests when nobody is
+// there to see it: after a while with no pointer or key, and while another app is in front
+// (`data-ambient-idle` on the page, home.css). It carries on from where it stopped.
 
 import { useEffect, useRef, useState } from 'react';
 
@@ -15,6 +19,8 @@ const DEPTH = [1, 0.65, 0.4];
 /** A soft, slightly overdamped spring: it follows the pointer late and never passes it. */
 const STIFFNESS = 24;
 const DAMPING = 11;
+/** With no pointer or key for this long, the drift rests. */
+const IDLE_MS = 20_000;
 
 export function Ambient() {
   const root = useRef<HTMLDivElement>(null);
@@ -48,9 +54,25 @@ export function Ambient() {
       at = performance.now();
       frame = requestAnimationFrame(step);
     };
+    let idle = 0;
+    const rest = () => void (page.dataset.ambientIdle = '');
+    const wake = () => {
+      delete page.dataset.ambientIdle;
+      window.clearTimeout(idle);
+      idle = window.setTimeout(rest, IDLE_MS);
+    };
+    const away = (e: Event) => e.target === window && rest();
+    const signs = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focus'] as const;
+    wake();
     page.addEventListener('pointermove', move);
+    signs.forEach((type) => window.addEventListener(type, wake, { passive: true }));
+    window.addEventListener('blur', away);
     return () => {
       page.removeEventListener('pointermove', move);
+      signs.forEach((type) => window.removeEventListener(type, wake));
+      window.removeEventListener('blur', away);
+      window.clearTimeout(idle);
+      delete page.dataset.ambientIdle;
       cancelAnimationFrame(frame);
     };
   }, []);

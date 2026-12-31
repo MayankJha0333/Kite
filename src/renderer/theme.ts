@@ -54,7 +54,8 @@ const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
  * share. A feel is one length factor on every duration (--speed). Sheets, panels, the sidebar, a
  * change of Space, row glides and the springs all take their time from it, so a feel is felt
  * everywhere at once. None of them goes past its resting place: a sheet or a menu that overshoots
- * reads as a wobble, so the bounce of "Bouncy" lives only in the press (below). Snappy is quick;
+ * reads as a wobble, so the bounce of "Bouncy" lives in the press (below) and in the small things that spring
+ * (a knob, a tile, a button let go). Snappy is quick;
  * Bouncy is looser and slower, by a margin you can feel. "Smooth" and "Springy", which older
  * versions offered, were the same as Calm or Bouncy to the eye: a saved one reads as Calm
  * (`feelOf`).

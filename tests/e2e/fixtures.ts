@@ -85,9 +85,19 @@ export async function settledRows(page: Page) {
   await page.evaluate(() => Promise.all([...document.querySelectorAll('.sb-scroll [data-flip]')].flatMap((el) => el.getAnimations().map((a) => a.finished.catch(() => undefined)))));
 }
 
-/** Wait for an element's entry/exit animations (and its children's) to finish. */
+/**
+ * Wait for an element's entry/exit animations (and its children's) to finish. What never finishes is
+ * not waited for: a loop (the living background, a loading ring) or a paused one (a toast's timer under the pointer).
+ */
 export async function settled(page: Page, testId: string) {
-  await page.getByTestId(testId).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))));
+  await page.getByTestId(testId).evaluate((el) =>
+    Promise.all(
+      el
+        .getAnimations({ subtree: true })
+        .filter((a) => a.playState !== 'paused' && a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
 }
 
 /** Which Settings tab each section lives in (tabs across the top; sections stack inside them). */

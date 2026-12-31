@@ -104,7 +104,7 @@ function CzNav() {
   return (
     <nav className="cz-nav" ref={ref} aria-label="Sections" data-testid="cz-nav">
       <div className="cz-nav-track" ref={track}>
-        <div className="glider" ref={glider as React.RefObject<HTMLDivElement>} aria-hidden="true" />
+        <div className="glider" ref={glider} aria-hidden="true" />
         {SECTIONS.map(({ id, name, icon: Icon }) => (
           <button key={id} type="button" className="cz-nav-btn" aria-current={at === id ? 'true' : undefined} data-testid={`cz-nav-${id}`} onClick={() => go(id)}>
             <Icon size={16} aria-hidden="true" />

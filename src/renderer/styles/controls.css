@@ -2208,7 +2208,7 @@ select.input:disabled {
 }
 
 /* A popover over the page, like the find bar: the page never moves for it. Under the find bar when both are open. */
-.card:has(> .find-bar) > .ext-bar {
+.card:has(> .find-bar:not([data-leaving])) > .ext-bar {
   top: 56px;
 }
 
@@ -2216,7 +2216,7 @@ select.input:disabled {
   top: 20px;
 }
 
-.card[data-split]:has(> .find-bar) > .ext-bar {
+.card[data-split]:has(> .find-bar:not([data-leaving])) > .ext-bar {
   top: 68px;
 }
 
@@ -2430,21 +2430,8 @@ select.input:disabled {
   border-radius: var(--r-lg);
   background: var(--surface-2);
   box-shadow: var(--elev-2);
+  /* How it arrives and goes is the menus' own (overlays.css). */
   transform-origin: top center;
-  transition: opacity var(--t-fast) var(--ease-out), transform var(--spring-firmFast-dur) var(--spring-firmFast);
-}
-
-@starting-style {
-  .ext-menu {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-}
-
-.ext-menu[data-leaving] {
-  opacity: 0;
-  transform: scale(0.97);
-  pointer-events: none;
 }
 
 .ext-menu .ext-icon {
