@@ -383,6 +383,18 @@ body.resizing-v * {
   }
 }
 
+/* The glow: the same turning cone seen through a band that fades inward from each edge, not a thin
+   ring. Still only a transform under a still mask. */
+.page-rim-glow {
+  padding: 0;
+  opacity: 0.6;
+  mask:
+    linear-gradient(to bottom, #000, transparent 26px),
+    linear-gradient(to top, #000, transparent 26px),
+    linear-gradient(to right, #000, transparent 26px),
+    linear-gradient(to left, #000, transparent 26px);
+}
+
 /* Landed: the whole edge lights once and lets go, as long as the string takes to finish. */
 .page-rim[data-done] {
   animation: fade-out calc(var(--t-settle) + var(--t-exit)) var(--ease-out) forwards;

@@ -105,6 +105,10 @@ export function PageThread({ loading }: { loading: boolean }) {
     <div className="page-rim" data-done={done || undefined} data-testid="page-rim" aria-hidden="true">
       <i data-ambient />
     </div>
+    {/* The same light again as a soft band inside the edge, so it reads on a white page as well as a dark one. */}
+    <div className="page-rim page-rim-glow" data-done={done || undefined} aria-hidden="true">
+      <i data-ambient />
+    </div>
     <div className="page-thread" data-done={done || undefined} data-testid="page-thread" aria-hidden="true">
       <span
         ref={line}
